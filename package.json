@@ -1,6 +1,6 @@
 {
   "name": "alpaca-chart",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "description": "The chart library for AI artifacts, in the Alpaca style: one JSON spec in, a finished accessible SVG, page or dashboard out. Bars, lines, Gantt charts, treemaps, sankeys, alluvials, maps from any GeoJSON/TopoJSON, networks and seaborn-style plots. Zero dependencies.",
   "type": "module",
   "main": "./src/index.js",
