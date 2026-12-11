@@ -2,7 +2,7 @@
 
 **The basic building block for charts and dashboards in AI artifacts.** One JSON spec in, a finished, accessible chart out, in the Alpaca style: navy ink, ice-blue facets, Geist, and magenta only for what you highlight.
 
-**[Documentation, live examples and playground →](https://carlosnavarrete.cl/plotagents/)**
+**[Documentation, live examples and playground →](https://cdia-udec.github.io/plotagents/)**
 
 Data and field names go in; an accessible SVG comes out, with careful typography, colorblind-safe colors and tooltips. Over 40 chart types: the ones people reach for in seaborn, sparklines, bump and slope charts, waffles, dot plots and dendrograms, multi-level treemaps and sunbursts, choropleth maps of Chile, the United States and the world, networks, chord diagrams, population pyramids, flow charts and Gantt charts, plus word clouds, a dashboard builder with best-practice layouts, opt-in time controls, small multiples and fully JSON-configurable themes. Zero dependencies. Runs in Node, Deno, Bun and the browser.
 
@@ -32,9 +32,15 @@ const svg = plot({
 alpaca-chart is made to be the base of an artifact: every chart is a self-contained SVG, `toHTML()` and `dashboard()` return one page with the library inline (no CDN, no build), and anything that waits shows the Alpaca loader (`loader()`), never a generic spinner. Two Agent Skills ship with it:
 
 - [`skills/alpaca-chart`](skills/alpaca-chart/SKILL.md): any chart, in any output.
-- [`skills/dashboard`](skills/dashboard/SKILL.md): a dashboard published as a claude.ai Artifact, from one spec. `node skills/dashboard/scripts/dashboard.cjs board.json -o board.html --title "Ventas regionales"` builds a page that shows the loader, then draws the dashboard light or dark to match the viewer; `--live` adds a `loadData()` hook for data that must stay current.
+- [`skills/alpaca-dashboard`](skills/alpaca-dashboard/SKILL.md): a dashboard published as a claude.ai Artifact, from one spec. `node skills/alpaca-dashboard/scripts/dashboard.cjs board.json -o board.html --title "Ventas regionales"` builds a page that shows the loader, then draws the dashboard light or dark to match the viewer; `--live` adds a `loadData()` hook for data that must stay current. Three examples with real data (the 2026 US midterms, youth unemployment in Chile, NeurIPS 2026) are in [`skills/alpaca-dashboard/examples`](skills/alpaca-dashboard/examples) and [live on the site](https://cdia-udec.github.io/plotagents/dashboard/#alpaca-dashboard). To install it in Claude Code:
 
-The [interactive gallery](https://carlosnavarrete.cl/plotagents/examples/), 97 charts with the code for each one, is also in [`examples/index.html`](examples/index.html). Try any spec live in the [playground](https://carlosnavarrete.cl/plotagents/playground/).
+  ```bash
+  curl -sL https://cdia-udec.github.io/plotagents/skill/alpaca-dashboard-skill.zip -o /tmp/alpaca-dashboard.zip && unzip -oq /tmp/alpaca-dashboard.zip -d ~/.claude/skills
+  ```
+
+  In the Claude app, upload the same .zip under Settings → Capabilities → Skills.
+
+The [interactive gallery](https://cdia-udec.github.io/plotagents/examples/), 97 charts with the code for each one, is also in [`examples/index.html`](examples/index.html). Try any spec live in the [playground](https://cdia-udec.github.io/plotagents/playground/).
 
 ## Why
 
@@ -178,13 +184,13 @@ In the browser without a bundler, `<script src="dist/alpaca-chart.js"></script>`
 [`skills/alpaca-chart/SKILL.md`](skills/alpaca-chart/SKILL.md) tells any AI assistant to make its charts with alpaca-chart, with the essentials built in. It also checks npm for a newer release and reads the latest guide when there is one.
 
 ```bash
-npx skills add carlosnavarreteliz/plotagents
+npx skills add cdia-udec/plotagents
 ```
 
 That works for Claude Code, Cursor, Codex and other agents that read skills. By hand, for Claude Code:
 
 ```bash
-mkdir -p ~/.claude/skills/alpaca-chart && curl -sL https://raw.githubusercontent.com/carlosnavarreteliz/plotagents/master/skills/alpaca-chart/SKILL.md -o ~/.claude/skills/alpaca-chart/SKILL.md
+mkdir -p ~/.claude/skills/alpaca-chart && curl -sL https://raw.githubusercontent.com/cdia-udec/plotagents/master/skills/alpaca-chart/SKILL.md -o ~/.claude/skills/alpaca-chart/SKILL.md
 ```
 
 In the Claude app, zip the `skills/alpaca-chart` folder and upload it under Settings → Capabilities → Skills.

@@ -11,7 +11,7 @@ npm install alpaca-chart
 Or straight from GitHub, for the latest unreleased changes:
 
 ```bash
-npm install github:carlosnavarreteliz/plotagents
+npm install github:cdia-udec/plotagents
 ```
 
 Node 18 or later, Deno and Bun work out of the box. The package has no dependencies.
@@ -74,7 +74,7 @@ Without a bundler, load the browser build and call `render()`. It draws into an 
 
 ```html
 <div id="chart"></div>
-<script src="https://cdn.jsdelivr.net/gh/carlosnavarreteliz/plotagents@master/dist/alpaca-chart.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/cdia-udec/plotagents@master/dist/alpaca-chart.js"></script>
 <script>
   alpacaChart.render('#chart', {
     type: 'line',

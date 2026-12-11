@@ -965,7 +965,7 @@ export interface DashboardSpec {
   title?: string; subtitle?: string; source?: string; updated?: string; note?: string;
   locale?: Locale; theme?: Spec['theme']; font?: Spec['font']; palette?: string | string[]; palettes?: Spec['palettes'];
   data?: Table;
-  kpis?: Array<{ label: string; value?: number; delta?: number; period?: string; previous?: number; display?: string; trend?: number[]; good?: 'up' | 'down'; format?: Format;
+  kpis?: Array<{ label: string; value?: number; delta?: number; deltaFormat?: "percent" | "number" | Format; note?: string; period?: string; previous?: number; display?: string; trend?: number[]; good?: 'up' | 'down'; format?: Format;
     field?: string; agg?: 'sum' | 'mean' | 'median' | 'min' | 'max' | 'count' | 'distinct' | 'ratio'; over?: string; scale?: number;
     compare?: { field: string; current: string | number; previous: string | number }; trendBy?: string }>;
   /** Optional when there are `kpis`. */

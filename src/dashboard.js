@@ -158,6 +158,14 @@ export function planDashboard(spec = {}) {
   let primary = charts.find((c) => c.primary) || charts.find((c) => ['line', 'area'].includes(c.spec.type));
   if (spec.layout === 'grid') primary = null;
   if (primary && spec.order !== 'given') charts = [primary, ...charts.filter((c) => c !== primary)];
+  // Las claves (valores de texto y nombres de series anchas) que un gráfico puede pintar;
+  // null si no se pueden saber (sin data en filas).
+  const keysOf = (cs) => {
+    if (!Array.isArray(cs.data)) return null;
+    const out = new Set([].concat(cs.y ?? []).filter((v) => typeof v === 'string'));
+    for (const r of cs.data) if (r && typeof r === 'object') for (const v of Object.values(r)) if (typeof v === 'string' || typeof v === 'number') out.add(String(v));
+    return out;
+  };
   // Colores comunes: misma entidad, mismo color en todos los gráficos.
   const theme = themeFor(core.resolveDefaults ? core.resolveDefaults({ ...base }) : { ...base });
   // Por campo: cada dimensión (región, canal…) parte del primer color de la
@@ -200,7 +208,10 @@ export function planDashboard(spec = {}) {
     // compartido no lo tapa, salvo que el dashboard lo haya fijado a mano.
     const hl = c.spec.highlight == null ? [] : [].concat(c.spec.highlight);
     const spot = hl.length === 1 && !(spec.colors && spec.colors[hl[0]]) ? String(hl[0]) : null;
-    const common = spot ? Object.fromEntries(Object.entries(colors).filter(([k]) => k !== spot)) : colors;
+    // Sólo los colores de entidades que este gráfico muestra: un color fijado para otra
+    // dimensión no le quita tonos de la paleta a sus propias series.
+    const present = keysOf(c.spec);
+    const common = Object.fromEntries(Object.entries(colors).filter(([k]) => k !== spot && (!present || present.has(k))));
     const s = { ...c.spec, colors: { ...common, ...(c.spec.colors || {}) } };
     if (source && s.source === source) delete s.source;
     // Alto común por fila (los que se dimensionan solos, se respetan).
@@ -287,13 +298,18 @@ export function kpiMarkup(plan, rows) {
     const shown = k.display ?? (Number.isFinite(v) ? fmt(v) : '—');
     let d = '';
     let delta = k.delta !== undefined ? num(k.delta) : k.previous !== undefined && num(k.previous) ? (v - num(k.previous)) / Math.abs(num(k.previous)) : NaN;
+    // deltaFormat distinto de "percent": la variación es absoluta (+46 escaños, +2,7 puntos),
+    // en el formato del KPI ("number") o en el que se indique.
+    const absolute = k.delta !== undefined && k.deltaFormat != null && k.deltaFormat !== 'percent';
     if (Number.isFinite(delta)) {
-      if (Math.abs(delta) > 1.5 && k.delta !== undefined && !cmp) delta /= 100;
+      if (!absolute && Math.abs(delta) > 1.5 && k.delta !== undefined && !cmp) delta /= 100;
       // Una variación que se redondea a 0% se muestra como estable (sin flecha verde engañosa).
-      const flat = Math.abs(delta) < (Math.abs(delta) < 0.1 ? 0.0005 : 0.005), up = delta > 0 && !flat, good = flat ? null : up === ((k.good ?? 'up') === 'up');
+      const flat = absolute ? delta === 0 : Math.abs(delta) < (Math.abs(delta) < 0.1 ? 0.0005 : 0.005), up = delta > 0 && !flat, good = flat ? null : up === ((k.good ?? 'up') === 'up');
       const c = good === null ? 'var(--d-lede)' : good ? 'var(--d-good)' : 'var(--d-bad)';
-      d = `<p class="d" style="color:${c};margin:0">${flat ? '■' : up ? '▲' : '▼'} ${up ? '+' : flat ? '' : '−'}${formatNumber(Math.abs(delta) * 100, Math.abs(delta) < 0.1 ? 1 : 0, locale, true)}%${k.period ? `<small>${esc(k.period)}</small>` : ''}</p>`;
-    } else if (k.period) d = `<p class="d" style="margin:0"><small style="margin:0">${esc(k.period)}</small></p>`;
+      const dfmt = absolute ? makeFormat(k.deltaFormat === 'number' ? k.format : k.deltaFormat, locale, [Math.abs(delta)]) : null;
+      const dstr = absolute ? dfmt(Math.abs(delta)) : `${formatNumber(Math.abs(delta) * 100, Math.abs(delta) < 0.1 ? 1 : 0, locale, true)}%`;
+      d = `<p class="d" style="color:${c};margin:0">${flat ? '■' : up ? '▲' : '▼'} ${up ? '+' : flat ? '' : '−'}${dstr}${k.period ? `<small>${esc(k.period)}</small>` : ''}</p>`;
+    } else if (k.period || k.note) d = `<p class="d" style="margin:0"><small style="margin:0">${esc(k.period ?? k.note)}</small></p>`;
     let spark = '';
     if (Array.isArray(k.trend) && k.trend.length > 1) {
       const ts = k.trend.map(num), mn = Math.min(...ts), mx = Math.max(...ts);

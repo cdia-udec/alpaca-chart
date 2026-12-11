@@ -1,13 +1,13 @@
 ---
-name: dashboard
+name: alpaca-dashboard
 description: Build a dashboard as a claude.ai Artifact with alpaca-chart, in the Alpaca style (navy and ice-blue, Geist, magenta only for what is highlighted, the Alpaca loader while data loads). Use this skill whenever the user asks for a dashboard, tablero, panel de indicadores, KPI page, scorecard, metrics or monitoring page to view or share, from data in the conversation, a file, a database or a connected source, even if they do not say "artifact" or "skill". It covers the spec, the offline build, live data and publishing. Not for one chart (use the alpaca-chart skill) or a dashboard that belongs in the user's codebase.
 license: MIT
 metadata:
   version: "0.14.0"
-  repository: https://github.com/carlosnavarreteliz/plotagents
+  repository: https://github.com/cdia-udec/plotagents
 ---
 
-# dashboard
+# alpaca-dashboard
 
 A dashboard here is one HTML page, built from one JSON spec by alpaca-chart and published as an
 Artifact. The library works out widths, rows, shared colors, KPIs and filters; the page carries the
@@ -47,8 +47,16 @@ Save a `board.json` in the scratchpad. It is a `safeDashboard` spec:
   goes full width; the rest fill balanced rows. 3–6 charts read best. Pick each type from the
   table in the alpaca-chart guide (`AGENTS.md`), and give each chart one question to answer.
 - **Filters**: fields with a few values become buttons, more become a select.
-- **No `title`, `subtitle` or `source` unless asked**: each adds a line to the page. The Artifact
-  gets its name from `--title` (below), not from the spec.
+- **`title`, `subtitle`, `source`**: a published dashboard goes out alone, so give it a `title`
+  that states the main finding ("One in four young people looking for work can't find it"), a
+  `subtitle` with what, where and when, and a `source` whenever the numbers come from outside
+  the conversation. Each chart's `title` states its own finding, checked against the data. The
+  Artifact's name comes from `--title` (below), not from the spec.
+- **Fixed KPIs** for figures you already have: `{ "label", "value", "delta", "period" }`. `delta`
+  is a fraction (0.12 = +12%); for seats, points or counts add `"deltaFormat": "number"` (or a
+  format like `{ "decimals": 1, "suffix": " pts" }`). `previous` instead of `delta` computes the
+  change; `note` writes a line under a figure with no change; `good: "down"` for rates where
+  up is bad.
 - **Leave colors and fonts alone.** The Alpaca style is the default: navy `#082959` ink on
   `#F4F8F7`, five navy-to-ice blues for series (the 6th on goes gray, so keep 5 or fewer per
   chart, or `highlight` one), ice-to-navy ramps, Geist and Geist Mono. Magenta `#DC008D` is only
@@ -56,8 +64,22 @@ Save a `board.json` in the scratchpad. It is a `safeDashboard` spec:
   same color in every chart.
 - `locale: "en"` for English formats (the default is Spanish, `1.234,5`).
 
+Charts that need a different table each (results by state, a history, a ranking) carry their own
+`data`; then there is no shared `data` and no `filters`.
+
 Large tables: write field names once (`[["mes", "region", "ventas"], ["2025-01", "Biobío", 1240], …]`
 or columns `{ "mes": [...], "ventas": [...] }`). Aggregate first if there are more than ~50,000 rows.
+
+### Examples
+
+`examples/` in this skill has three complete specs with real, sourced data. Read the one closest to
+the request before writing a new spec, and build it to see the result:
+
+| File | Shows |
+|---|---|
+| `us-midterms-2026.json` | English. Fixed KPIs with absolute changes, a history bar with one `highlight`, two US maps colored by a text result with `colors` pinned per party, a `dumbbell`, a paginated `table`. |
+| `chile-desempleo-juvenil.json` | Spanish. A long monthly series with three groups, KPIs with sparklines (`trend`), two `dumbbell`s with `diff`, a Chile `choropleth`, an `area`, one chart with its own `source`. |
+| `neurips-2026.json` | English. A wide table (`y: ["Submissions", "Accepted"]`), `span` to set widths, a ranking with `highlight`, a two-level `treemap`, a text `table`. |
 
 ## 2. Build the page
 
@@ -120,5 +142,6 @@ el.innerHTML = alpacaChart.loader({ kind: 'spinner' });           // six triangl
 
 - The script exited 0 and printed `✓ <file> · N kB` (well under 16 MB; maps add ~185 kB).
 - Every chart answers one question and has 5 series or fewer, or a `highlight`.
+- Every number in a title or KPI matches the data, and the `source` names where it came from.
 - Numbers use the person's locale.
 - If you can, open the page and look at it in light and dark (`<html data-theme="dark">`).

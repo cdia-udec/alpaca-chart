@@ -47,7 +47,7 @@
     "docs",
     "skills",
     "!skills/alpaca-chart/scripts/alpaca-chart*.js",
-    "!skills/dashboard/scripts/alpaca-chart*.js",
+    "!skills/alpaca-dashboard/scripts/alpaca-chart*.js",
     "bin",
     "index.d.ts",
     "views.d.ts",
@@ -96,11 +96,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/carlosnavarreteliz/plotagents.git"
+    "url": "git+https://github.com/cdia-udec/plotagents.git"
   },
-  "homepage": "https://carlosnavarrete.cl/plotagents/",
+  "homepage": "https://cdia-udec.github.io/plotagents/",
   "bugs": {
-    "url": "https://github.com/carlosnavarreteliz/plotagents/issues"
+    "url": "https://github.com/cdia-udec/plotagents/issues"
   },
   "engines": {
     "node": ">=18"

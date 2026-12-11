@@ -92,7 +92,7 @@ function build(entries, { exclude = new Set(), external = {} } = {}) {
   return mods;
 }
 
-const wrap = (mods, tail, meta = '') => `/*! alpaca-chart ${pkg.version} · MIT · https://github.com/carlosnavarreteliz/plotagents */
+const wrap = (mods, tail, meta = '') => `/*! alpaca-chart ${pkg.version} · MIT · https://github.com/cdia-udec/plotagents */
 (function (global) {
 'use strict';
 var __defs = {}, __cache = {};
@@ -127,8 +127,8 @@ writeFileSync(join(root, 'dist/alpaca-chart-geo.js'), geoOut);
 
 // La Agent Skill lleva su propia copia: así funciona donde no se puede instalar de npm
 // ni cargar un CDN (el sandbox de claude.ai). La usa skills/alpaca-chart/scripts/plot.cjs.
-// La skill dashboard (tableros como Artifact) lleva la suya por la misma razón.
-for (const skill of ['alpaca-chart', 'dashboard']) {
+// La skill alpaca-dashboard (tableros como Artifact) lleva la suya por la misma razón.
+for (const skill of ['alpaca-chart', 'alpaca-dashboard']) {
   mkdirSync(join(root, `skills/${skill}/scripts`), { recursive: true });
   writeFileSync(join(root, `skills/${skill}/scripts/alpaca-chart.js`), coreOut);
   writeFileSync(join(root, `skills/${skill}/scripts/alpaca-chart-geo.js`), geoOut);

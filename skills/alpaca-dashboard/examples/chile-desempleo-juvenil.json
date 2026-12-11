@@ -1,0 +1,1654 @@
+{
+ "locale": "es",
+ "title": "Uno de cada cuatro jóvenes que busca trabajo no lo encuentra",
+ "subtitle": "Desocupación en Chile por trimestre móvil, de dic-feb 2021 a ago-oct 2026. Jóvenes: 15 a 24 años.",
+ "source": "INE, Encuesta Nacional de Empleo (series al 27-11-2026). Edad fina por sexo e informalidad juvenil: OIT, ILOSTAT",
+ "updated": "2026-11-27",
+ "kpis": [
+  {
+   "label": "Desocupación 15 a 24 años",
+   "value": 25.4,
+   "format": {
+    "suffix": "%",
+    "decimals": 1
+   },
+   "delta": 5.0,
+   "deltaFormat": {
+    "decimals": 1,
+    "suffix": " pts"
+   },
+   "good": "down",
+   "period": "en un año",
+   "trend": [
+    20.4,
+    21.4,
+    22.4,
+    23.0,
+    22.2,
+    23.3,
+    22.8,
+    24.6,
+    23.6,
+    23.5,
+    22.8,
+    24.4,
+    25.4
+   ]
+  },
+  {
+   "label": "Desocupación nacional",
+   "value": 10.0,
+   "format": {
+    "suffix": "%",
+    "decimals": 1
+   },
+   "delta": 1.6,
+   "deltaFormat": {
+    "decimals": 1,
+    "suffix": " pts"
+   },
+   "good": "down",
+   "period": "en un año",
+   "trend": [
+    8.4,
+    8.4,
+    8.0,
+    8.3,
+    8.3,
+    8.9,
+    9.1,
+    9.4,
+    9.4,
+    9.5,
+    9.6,
+    9.8,
+    10.0
+   ]
+  },
+  {
+   "label": "Jóvenes desocupados",
+   "value": 185800.0,
+   "format": "compact",
+   "note": "de 732 mil jóvenes en la fuerza de trabajo"
+  },
+  {
+   "label": "Ni estudian ni trabajan (15 a 24)",
+   "value": 312000.0,
+   "previous": 304500.0,
+   "format": "compact",
+   "good": "down",
+   "period": "vs hace un año"
+  },
+  {
+   "label": "Informalidad 15 a 24 años",
+   "value": 35.0,
+   "format": {
+    "suffix": "%",
+    "decimals": 1
+   },
+   "note": "vs 26,5% del total · OIT, jul-sep 2026"
+  }
+ ],
+ "charts": [
+  {
+   "type": "line",
+   "data": [
+    {
+     "trimestre": "2021-01",
+     "grupo": "15 a 24 años",
+     "tasa": 24.0
+    },
+    {
+     "trimestre": "2021-01",
+     "grupo": "25 a 34 años",
+     "tasa": 12.3
+    },
+    {
+     "trimestre": "2021-01",
+     "grupo": "Total nacional",
+     "tasa": 10.3
+    },
+    {
+     "trimestre": "2021-02",
+     "grupo": "15 a 24 años",
+     "tasa": 23.5
+    },
+    {
+     "trimestre": "2021-02",
+     "grupo": "25 a 34 años",
+     "tasa": 12.1
+    },
+    {
+     "trimestre": "2021-02",
+     "grupo": "Total nacional",
+     "tasa": 10.4
+    },
+    {
+     "trimestre": "2021-03",
+     "grupo": "15 a 24 años",
+     "tasa": 23.8
+    },
+    {
+     "trimestre": "2021-03",
+     "grupo": "25 a 34 años",
+     "tasa": 12.1
+    },
+    {
+     "trimestre": "2021-03",
+     "grupo": "Total nacional",
+     "tasa": 10.2
+    },
+    {
+     "trimestre": "2021-04",
+     "grupo": "15 a 24 años",
+     "tasa": 23.5
+    },
+    {
+     "trimestre": "2021-04",
+     "grupo": "25 a 34 años",
+     "tasa": 12.3
+    },
+    {
+     "trimestre": "2021-04",
+     "grupo": "Total nacional",
+     "tasa": 10.0
+    },
+    {
+     "trimestre": "2021-05",
+     "grupo": "15 a 24 años",
+     "tasa": 22.7
+    },
+    {
+     "trimestre": "2021-05",
+     "grupo": "25 a 34 años",
+     "tasa": 11.6
+    },
+    {
+     "trimestre": "2021-05",
+     "grupo": "Total nacional",
+     "tasa": 9.5
+    },
+    {
+     "trimestre": "2021-06",
+     "grupo": "15 a 24 años",
+     "tasa": 20.0
+    },
+    {
+     "trimestre": "2021-06",
+     "grupo": "25 a 34 años",
+     "tasa": 10.8
+    },
+    {
+     "trimestre": "2021-06",
+     "grupo": "Total nacional",
+     "tasa": 8.9
+    },
+    {
+     "trimestre": "2021-07",
+     "grupo": "15 a 24 años",
+     "tasa": 18.5
+    },
+    {
+     "trimestre": "2021-07",
+     "grupo": "25 a 34 años",
+     "tasa": 10.7
+    },
+    {
+     "trimestre": "2021-07",
+     "grupo": "Total nacional",
+     "tasa": 8.5
+    },
+    {
+     "trimestre": "2021-08",
+     "grupo": "15 a 24 años",
+     "tasa": 17.0
+    },
+    {
+     "trimestre": "2021-08",
+     "grupo": "25 a 34 años",
+     "tasa": 10.9
+    },
+    {
+     "trimestre": "2021-08",
+     "grupo": "Total nacional",
+     "tasa": 8.4
+    },
+    {
+     "trimestre": "2021-09",
+     "grupo": "15 a 24 años",
+     "tasa": 17.3
+    },
+    {
+     "trimestre": "2021-09",
+     "grupo": "25 a 34 años",
+     "tasa": 10.4
+    },
+    {
+     "trimestre": "2021-09",
+     "grupo": "Total nacional",
+     "tasa": 8.1
+    },
+    {
+     "trimestre": "2021-10",
+     "grupo": "15 a 24 años",
+     "tasa": 16.2
+    },
+    {
+     "trimestre": "2021-10",
+     "grupo": "25 a 34 años",
+     "tasa": 9.3
+    },
+    {
+     "trimestre": "2021-10",
+     "grupo": "Total nacional",
+     "tasa": 7.5
+    },
+    {
+     "trimestre": "2021-11",
+     "grupo": "15 a 24 años",
+     "tasa": 16.7
+    },
+    {
+     "trimestre": "2021-11",
+     "grupo": "25 a 34 años",
+     "tasa": 8.4
+    },
+    {
+     "trimestre": "2021-11",
+     "grupo": "Total nacional",
+     "tasa": 7.2
+    },
+    {
+     "trimestre": "2021-12",
+     "grupo": "15 a 24 años",
+     "tasa": 17.1
+    },
+    {
+     "trimestre": "2021-12",
+     "grupo": "25 a 34 años",
+     "tasa": 8.5
+    },
+    {
+     "trimestre": "2021-12",
+     "grupo": "Total nacional",
+     "tasa": 7.3
+    },
+    {
+     "trimestre": "2022-01",
+     "grupo": "15 a 24 años",
+     "tasa": 16.3
+    },
+    {
+     "trimestre": "2022-01",
+     "grupo": "25 a 34 años",
+     "tasa": 8.9
+    },
+    {
+     "trimestre": "2022-01",
+     "grupo": "Total nacional",
+     "tasa": 7.5
+    },
+    {
+     "trimestre": "2022-02",
+     "grupo": "15 a 24 años",
+     "tasa": 17.0
+    },
+    {
+     "trimestre": "2022-02",
+     "grupo": "25 a 34 años",
+     "tasa": 9.5
+    },
+    {
+     "trimestre": "2022-02",
+     "grupo": "Total nacional",
+     "tasa": 7.8
+    },
+    {
+     "trimestre": "2022-03",
+     "grupo": "15 a 24 años",
+     "tasa": 16.4
+    },
+    {
+     "trimestre": "2022-03",
+     "grupo": "25 a 34 años",
+     "tasa": 9.8
+    },
+    {
+     "trimestre": "2022-03",
+     "grupo": "Total nacional",
+     "tasa": 7.7
+    },
+    {
+     "trimestre": "2022-04",
+     "grupo": "15 a 24 años",
+     "tasa": 17.9
+    },
+    {
+     "trimestre": "2022-04",
+     "grupo": "25 a 34 años",
+     "tasa": 9.1
+    },
+    {
+     "trimestre": "2022-04",
+     "grupo": "Total nacional",
+     "tasa": 7.8
+    },
+    {
+     "trimestre": "2022-05",
+     "grupo": "15 a 24 años",
+     "tasa": 17.1
+    },
+    {
+     "trimestre": "2022-05",
+     "grupo": "25 a 34 años",
+     "tasa": 9.2
+    },
+    {
+     "trimestre": "2022-05",
+     "grupo": "Total nacional",
+     "tasa": 7.8
+    },
+    {
+     "trimestre": "2022-06",
+     "grupo": "15 a 24 años",
+     "tasa": 17.3
+    },
+    {
+     "trimestre": "2022-06",
+     "grupo": "25 a 34 años",
+     "tasa": 9.1
+    },
+    {
+     "trimestre": "2022-06",
+     "grupo": "Total nacional",
+     "tasa": 7.9
+    },
+    {
+     "trimestre": "2022-07",
+     "grupo": "15 a 24 años",
+     "tasa": 17.4
+    },
+    {
+     "trimestre": "2022-07",
+     "grupo": "25 a 34 años",
+     "tasa": 9.4
+    },
+    {
+     "trimestre": "2022-07",
+     "grupo": "Total nacional",
+     "tasa": 7.9
+    },
+    {
+     "trimestre": "2022-08",
+     "grupo": "15 a 24 años",
+     "tasa": 18.6
+    },
+    {
+     "trimestre": "2022-08",
+     "grupo": "25 a 34 años",
+     "tasa": 9.6
+    },
+    {
+     "trimestre": "2022-08",
+     "grupo": "Total nacional",
+     "tasa": 8.0
+    },
+    {
+     "trimestre": "2022-09",
+     "grupo": "15 a 24 años",
+     "tasa": 19.1
+    },
+    {
+     "trimestre": "2022-09",
+     "grupo": "25 a 34 años",
+     "tasa": 9.5
+    },
+    {
+     "trimestre": "2022-09",
+     "grupo": "Total nacional",
+     "tasa": 8.0
+    },
+    {
+     "trimestre": "2022-10",
+     "grupo": "15 a 24 años",
+     "tasa": 18.5
+    },
+    {
+     "trimestre": "2022-10",
+     "grupo": "25 a 34 años",
+     "tasa": 9.3
+    },
+    {
+     "trimestre": "2022-10",
+     "grupo": "Total nacional",
+     "tasa": 7.9
+    },
+    {
+     "trimestre": "2022-11",
+     "grupo": "15 a 24 años",
+     "tasa": 18.2
+    },
+    {
+     "trimestre": "2022-11",
+     "grupo": "25 a 34 años",
+     "tasa": 9.0
+    },
+    {
+     "trimestre": "2022-11",
+     "grupo": "Total nacional",
+     "tasa": 7.9
+    },
+    {
+     "trimestre": "2022-12",
+     "grupo": "15 a 24 años",
+     "tasa": 18.7
+    },
+    {
+     "trimestre": "2022-12",
+     "grupo": "25 a 34 años",
+     "tasa": 9.2
+    },
+    {
+     "trimestre": "2022-12",
+     "grupo": "Total nacional",
+     "tasa": 8.0
+    },
+    {
+     "trimestre": "2023-01",
+     "grupo": "15 a 24 años",
+     "tasa": 20.0
+    },
+    {
+     "trimestre": "2023-01",
+     "grupo": "25 a 34 años",
+     "tasa": 9.7
+    },
+    {
+     "trimestre": "2023-01",
+     "grupo": "Total nacional",
+     "tasa": 8.4
+    },
+    {
+     "trimestre": "2023-02",
+     "grupo": "15 a 24 años",
+     "tasa": 21.3
+    },
+    {
+     "trimestre": "2023-02",
+     "grupo": "25 a 34 años",
+     "tasa": 10.2
+    },
+    {
+     "trimestre": "2023-02",
+     "grupo": "Total nacional",
+     "tasa": 8.8
+    },
+    {
+     "trimestre": "2023-03",
+     "grupo": "15 a 24 años",
+     "tasa": 21.2
+    },
+    {
+     "trimestre": "2023-03",
+     "grupo": "25 a 34 años",
+     "tasa": 10.3
+    },
+    {
+     "trimestre": "2023-03",
+     "grupo": "Total nacional",
+     "tasa": 8.7
+    },
+    {
+     "trimestre": "2023-04",
+     "grupo": "15 a 24 años",
+     "tasa": 20.8
+    },
+    {
+     "trimestre": "2023-04",
+     "grupo": "25 a 34 años",
+     "tasa": 9.9
+    },
+    {
+     "trimestre": "2023-04",
+     "grupo": "Total nacional",
+     "tasa": 8.5
+    },
+    {
+     "trimestre": "2023-05",
+     "grupo": "15 a 24 años",
+     "tasa": 20.4
+    },
+    {
+     "trimestre": "2023-05",
+     "grupo": "25 a 34 años",
+     "tasa": 10.3
+    },
+    {
+     "trimestre": "2023-05",
+     "grupo": "Total nacional",
+     "tasa": 8.5
+    },
+    {
+     "trimestre": "2023-06",
+     "grupo": "15 a 24 años",
+     "tasa": 21.4
+    },
+    {
+     "trimestre": "2023-06",
+     "grupo": "25 a 34 años",
+     "tasa": 10.2
+    },
+    {
+     "trimestre": "2023-06",
+     "grupo": "Total nacional",
+     "tasa": 8.8
+    },
+    {
+     "trimestre": "2023-07",
+     "grupo": "15 a 24 años",
+     "tasa": 22.1
+    },
+    {
+     "trimestre": "2023-07",
+     "grupo": "25 a 34 años",
+     "tasa": 10.7
+    },
+    {
+     "trimestre": "2023-07",
+     "grupo": "Total nacional",
+     "tasa": 9.0
+    },
+    {
+     "trimestre": "2023-08",
+     "grupo": "15 a 24 años",
+     "tasa": 21.9
+    },
+    {
+     "trimestre": "2023-08",
+     "grupo": "25 a 34 años",
+     "tasa": 10.1
+    },
+    {
+     "trimestre": "2023-08",
+     "grupo": "Total nacional",
+     "tasa": 8.9
+    },
+    {
+     "trimestre": "2023-09",
+     "grupo": "15 a 24 años",
+     "tasa": 21.4
+    },
+    {
+     "trimestre": "2023-09",
+     "grupo": "25 a 34 años",
+     "tasa": 10.2
+    },
+    {
+     "trimestre": "2023-09",
+     "grupo": "Total nacional",
+     "tasa": 8.9
+    },
+    {
+     "trimestre": "2023-10",
+     "grupo": "15 a 24 años",
+     "tasa": 22.0
+    },
+    {
+     "trimestre": "2023-10",
+     "grupo": "25 a 34 años",
+     "tasa": 10.0
+    },
+    {
+     "trimestre": "2023-10",
+     "grupo": "Total nacional",
+     "tasa": 8.7
+    },
+    {
+     "trimestre": "2023-11",
+     "grupo": "15 a 24 años",
+     "tasa": 22.1
+    },
+    {
+     "trimestre": "2023-11",
+     "grupo": "25 a 34 años",
+     "tasa": 10.1
+    },
+    {
+     "trimestre": "2023-11",
+     "grupo": "Total nacional",
+     "tasa": 8.5
+    },
+    {
+     "trimestre": "2023-12",
+     "grupo": "15 a 24 años",
+     "tasa": 22.4
+    },
+    {
+     "trimestre": "2023-12",
+     "grupo": "25 a 34 años",
+     "tasa": 9.5
+    },
+    {
+     "trimestre": "2023-12",
+     "grupo": "Total nacional",
+     "tasa": 8.4
+    },
+    {
+     "trimestre": "2024-01",
+     "grupo": "15 a 24 años",
+     "tasa": 21.5
+    },
+    {
+     "trimestre": "2024-01",
+     "grupo": "25 a 34 años",
+     "tasa": 9.7
+    },
+    {
+     "trimestre": "2024-01",
+     "grupo": "Total nacional",
+     "tasa": 8.5
+    },
+    {
+     "trimestre": "2024-02",
+     "grupo": "15 a 24 años",
+     "tasa": 21.7
+    },
+    {
+     "trimestre": "2024-02",
+     "grupo": "25 a 34 años",
+     "tasa": 9.8
+    },
+    {
+     "trimestre": "2024-02",
+     "grupo": "Total nacional",
+     "tasa": 8.7
+    },
+    {
+     "trimestre": "2024-03",
+     "grupo": "15 a 24 años",
+     "tasa": 20.4
+    },
+    {
+     "trimestre": "2024-03",
+     "grupo": "25 a 34 años",
+     "tasa": 9.9
+    },
+    {
+     "trimestre": "2024-03",
+     "grupo": "Total nacional",
+     "tasa": 8.5
+    },
+    {
+     "trimestre": "2024-04",
+     "grupo": "15 a 24 años",
+     "tasa": 20.8
+    },
+    {
+     "trimestre": "2024-04",
+     "grupo": "25 a 34 años",
+     "tasa": 9.3
+    },
+    {
+     "trimestre": "2024-04",
+     "grupo": "Total nacional",
+     "tasa": 8.3
+    },
+    {
+     "trimestre": "2024-05",
+     "grupo": "15 a 24 años",
+     "tasa": 20.1
+    },
+    {
+     "trimestre": "2024-05",
+     "grupo": "25 a 34 años",
+     "tasa": 9.3
+    },
+    {
+     "trimestre": "2024-05",
+     "grupo": "Total nacional",
+     "tasa": 8.3
+    },
+    {
+     "trimestre": "2024-06",
+     "grupo": "15 a 24 años",
+     "tasa": 21.4
+    },
+    {
+     "trimestre": "2024-06",
+     "grupo": "25 a 34 años",
+     "tasa": 9.5
+    },
+    {
+     "trimestre": "2024-06",
+     "grupo": "Total nacional",
+     "tasa": 8.7
+    },
+    {
+     "trimestre": "2024-07",
+     "grupo": "15 a 24 años",
+     "tasa": 21.4
+    },
+    {
+     "trimestre": "2024-07",
+     "grupo": "25 a 34 años",
+     "tasa": 10.1
+    },
+    {
+     "trimestre": "2024-07",
+     "grupo": "Total nacional",
+     "tasa": 8.9
+    },
+    {
+     "trimestre": "2024-08",
+     "grupo": "15 a 24 años",
+     "tasa": 21.2
+    },
+    {
+     "trimestre": "2024-08",
+     "grupo": "25 a 34 años",
+     "tasa": 9.9
+    },
+    {
+     "trimestre": "2024-08",
+     "grupo": "Total nacional",
+     "tasa": 8.7
+    },
+    {
+     "trimestre": "2024-09",
+     "grupo": "15 a 24 años",
+     "tasa": 21.2
+    },
+    {
+     "trimestre": "2024-09",
+     "grupo": "25 a 34 años",
+     "tasa": 10.1
+    },
+    {
+     "trimestre": "2024-09",
+     "grupo": "Total nacional",
+     "tasa": 8.6
+    },
+    {
+     "trimestre": "2024-10",
+     "grupo": "15 a 24 años",
+     "tasa": 19.4
+    },
+    {
+     "trimestre": "2024-10",
+     "grupo": "25 a 34 años",
+     "tasa": 9.5
+    },
+    {
+     "trimestre": "2024-10",
+     "grupo": "Total nacional",
+     "tasa": 8.2
+    },
+    {
+     "trimestre": "2024-11",
+     "grupo": "15 a 24 años",
+     "tasa": 19.7
+    },
+    {
+     "trimestre": "2024-11",
+     "grupo": "25 a 34 años",
+     "tasa": 9.4
+    },
+    {
+     "trimestre": "2024-11",
+     "grupo": "Total nacional",
+     "tasa": 8.1
+    },
+    {
+     "trimestre": "2024-12",
+     "grupo": "15 a 24 años",
+     "tasa": 19.5
+    },
+    {
+     "trimestre": "2024-12",
+     "grupo": "25 a 34 años",
+     "tasa": 9.3
+    },
+    {
+     "trimestre": "2024-12",
+     "grupo": "Total nacional",
+     "tasa": 8.0
+    },
+    {
+     "trimestre": "2025-01",
+     "grupo": "15 a 24 años",
+     "tasa": 21.3
+    },
+    {
+     "trimestre": "2025-01",
+     "grupo": "25 a 34 años",
+     "tasa": 10.0
+    },
+    {
+     "trimestre": "2025-01",
+     "grupo": "Total nacional",
+     "tasa": 8.4
+    },
+    {
+     "trimestre": "2025-02",
+     "grupo": "15 a 24 años",
+     "tasa": 21.9
+    },
+    {
+     "trimestre": "2025-02",
+     "grupo": "25 a 34 años",
+     "tasa": 10.5
+    },
+    {
+     "trimestre": "2025-02",
+     "grupo": "Total nacional",
+     "tasa": 8.7
+    },
+    {
+     "trimestre": "2025-03",
+     "grupo": "15 a 24 años",
+     "tasa": 21.4
+    },
+    {
+     "trimestre": "2025-03",
+     "grupo": "25 a 34 años",
+     "tasa": 10.6
+    },
+    {
+     "trimestre": "2025-03",
+     "grupo": "Total nacional",
+     "tasa": 8.8
+    },
+    {
+     "trimestre": "2025-04",
+     "grupo": "15 a 24 años",
+     "tasa": 21.9
+    },
+    {
+     "trimestre": "2025-04",
+     "grupo": "25 a 34 años",
+     "tasa": 10.7
+    },
+    {
+     "trimestre": "2025-04",
+     "grupo": "Total nacional",
+     "tasa": 8.9
+    },
+    {
+     "trimestre": "2025-05",
+     "grupo": "15 a 24 años",
+     "tasa": 21.6
+    },
+    {
+     "trimestre": "2025-05",
+     "grupo": "25 a 34 años",
+     "tasa": 10.8
+    },
+    {
+     "trimestre": "2025-05",
+     "grupo": "Total nacional",
+     "tasa": 8.9
+    },
+    {
+     "trimestre": "2025-06",
+     "grupo": "15 a 24 años",
+     "tasa": 21.6
+    },
+    {
+     "trimestre": "2025-06",
+     "grupo": "25 a 34 años",
+     "tasa": 10.3
+    },
+    {
+     "trimestre": "2025-06",
+     "grupo": "Total nacional",
+     "tasa": 8.7
+    },
+    {
+     "trimestre": "2025-07",
+     "grupo": "15 a 24 años",
+     "tasa": 20.4
+    },
+    {
+     "trimestre": "2025-07",
+     "grupo": "25 a 34 años",
+     "tasa": 9.9
+    },
+    {
+     "trimestre": "2025-07",
+     "grupo": "Total nacional",
+     "tasa": 8.6
+    },
+    {
+     "trimestre": "2025-08",
+     "grupo": "15 a 24 años",
+     "tasa": 19.7
+    },
+    {
+     "trimestre": "2025-08",
+     "grupo": "25 a 34 años",
+     "tasa": 9.9
+    },
+    {
+     "trimestre": "2025-08",
+     "grupo": "Total nacional",
+     "tasa": 8.5
+    },
+    {
+     "trimestre": "2025-09",
+     "grupo": "15 a 24 años",
+     "tasa": 20.4
+    },
+    {
+     "trimestre": "2025-09",
+     "grupo": "25 a 34 años",
+     "tasa": 9.7
+    },
+    {
+     "trimestre": "2025-09",
+     "grupo": "Total nacional",
+     "tasa": 8.4
+    },
+    {
+     "trimestre": "2025-10",
+     "grupo": "15 a 24 años",
+     "tasa": 21.4
+    },
+    {
+     "trimestre": "2025-10",
+     "grupo": "25 a 34 años",
+     "tasa": 9.9
+    },
+    {
+     "trimestre": "2025-10",
+     "grupo": "Total nacional",
+     "tasa": 8.4
+    },
+    {
+     "trimestre": "2025-11",
+     "grupo": "15 a 24 años",
+     "tasa": 22.4
+    },
+    {
+     "trimestre": "2025-11",
+     "grupo": "25 a 34 años",
+     "tasa": 9.4
+    },
+    {
+     "trimestre": "2025-11",
+     "grupo": "Total nacional",
+     "tasa": 8.0
+    },
+    {
+     "trimestre": "2025-12",
+     "grupo": "15 a 24 años",
+     "tasa": 23.0
+    },
+    {
+     "trimestre": "2025-12",
+     "grupo": "25 a 34 años",
+     "tasa": 9.5
+    },
+    {
+     "trimestre": "2025-12",
+     "grupo": "Total nacional",
+     "tasa": 8.3
+    },
+    {
+     "trimestre": "2026-01",
+     "grupo": "15 a 24 años",
+     "tasa": 22.2
+    },
+    {
+     "trimestre": "2026-01",
+     "grupo": "25 a 34 años",
+     "tasa": 9.8
+    },
+    {
+     "trimestre": "2026-01",
+     "grupo": "Total nacional",
+     "tasa": 8.3
+    },
+    {
+     "trimestre": "2026-02",
+     "grupo": "15 a 24 años",
+     "tasa": 23.3
+    },
+    {
+     "trimestre": "2026-02",
+     "grupo": "25 a 34 años",
+     "tasa": 10.5
+    },
+    {
+     "trimestre": "2026-02",
+     "grupo": "Total nacional",
+     "tasa": 8.9
+    },
+    {
+     "trimestre": "2026-03",
+     "grupo": "15 a 24 años",
+     "tasa": 22.8
+    },
+    {
+     "trimestre": "2026-03",
+     "grupo": "25 a 34 años",
+     "tasa": 11.2
+    },
+    {
+     "trimestre": "2026-03",
+     "grupo": "Total nacional",
+     "tasa": 9.1
+    },
+    {
+     "trimestre": "2026-04",
+     "grupo": "15 a 24 años",
+     "tasa": 24.6
+    },
+    {
+     "trimestre": "2026-04",
+     "grupo": "25 a 34 años",
+     "tasa": 11.8
+    },
+    {
+     "trimestre": "2026-04",
+     "grupo": "Total nacional",
+     "tasa": 9.4
+    },
+    {
+     "trimestre": "2026-05",
+     "grupo": "15 a 24 años",
+     "tasa": 23.6
+    },
+    {
+     "trimestre": "2026-05",
+     "grupo": "25 a 34 años",
+     "tasa": 12.0
+    },
+    {
+     "trimestre": "2026-05",
+     "grupo": "Total nacional",
+     "tasa": 9.4
+    },
+    {
+     "trimestre": "2026-06",
+     "grupo": "15 a 24 años",
+     "tasa": 23.5
+    },
+    {
+     "trimestre": "2026-06",
+     "grupo": "25 a 34 años",
+     "tasa": 12.2
+    },
+    {
+     "trimestre": "2026-06",
+     "grupo": "Total nacional",
+     "tasa": 9.5
+    },
+    {
+     "trimestre": "2026-07",
+     "grupo": "15 a 24 años",
+     "tasa": 22.8
+    },
+    {
+     "trimestre": "2026-07",
+     "grupo": "25 a 34 años",
+     "tasa": 12.2
+    },
+    {
+     "trimestre": "2026-07",
+     "grupo": "Total nacional",
+     "tasa": 9.6
+    },
+    {
+     "trimestre": "2026-08",
+     "grupo": "15 a 24 años",
+     "tasa": 24.4
+    },
+    {
+     "trimestre": "2026-08",
+     "grupo": "25 a 34 años",
+     "tasa": 12.5
+    },
+    {
+     "trimestre": "2026-08",
+     "grupo": "Total nacional",
+     "tasa": 9.8
+    },
+    {
+     "trimestre": "2026-09",
+     "grupo": "15 a 24 años",
+     "tasa": 25.4
+    },
+    {
+     "trimestre": "2026-09",
+     "grupo": "25 a 34 años",
+     "tasa": 12.3
+    },
+    {
+     "trimestre": "2026-09",
+     "grupo": "Total nacional",
+     "tasa": 10.0
+    }
+   ],
+   "x": "trimestre",
+   "y": "tasa",
+   "series": "grupo",
+   "primary": true,
+   "format": {
+    "suffix": "%",
+    "decimals": 1
+   },
+   "zero": true,
+   "title": "La desocupación juvenil subió 5,0 puntos en un año y llegó a 25,4%, su máximo desde 2021",
+   "subtitle": "Tasa de desocupación por trimestre móvil, %"
+  },
+  {
+   "type": "dumbbell",
+   "data": [
+    {
+     "edad": "15–24",
+     "periodo": "ago-oct 2025",
+     "tasa": 20.4
+    },
+    {
+     "edad": "15–24",
+     "periodo": "ago-oct 2026",
+     "tasa": 25.4
+    },
+    {
+     "edad": "25–34",
+     "periodo": "ago-oct 2025",
+     "tasa": 9.7
+    },
+    {
+     "edad": "25–34",
+     "periodo": "ago-oct 2026",
+     "tasa": 12.3
+    },
+    {
+     "edad": "35–44",
+     "periodo": "ago-oct 2025",
+     "tasa": 7.2
+    },
+    {
+     "edad": "35–44",
+     "periodo": "ago-oct 2026",
+     "tasa": 8.0
+    },
+    {
+     "edad": "45–54",
+     "periodo": "ago-oct 2025",
+     "tasa": 6.7
+    },
+    {
+     "edad": "45–54",
+     "periodo": "ago-oct 2026",
+     "tasa": 8.0
+    },
+    {
+     "edad": "55–64",
+     "periodo": "ago-oct 2025",
+     "tasa": 6.7
+    },
+    {
+     "edad": "55–64",
+     "periodo": "ago-oct 2026",
+     "tasa": 7.3
+    },
+    {
+     "edad": "65+",
+     "periodo": "ago-oct 2025",
+     "tasa": 5.6
+    },
+    {
+     "edad": "65+",
+     "periodo": "ago-oct 2026",
+     "tasa": 5.1
+    }
+   ],
+   "x": "edad",
+   "y": "tasa",
+   "series": "periodo",
+   "diff": true,
+   "format": {
+    "suffix": "%",
+    "decimals": 1
+   },
+   "title": "El alza del último año fue mayor entre los más jóvenes",
+   "subtitle": "Tasa de desocupación por tramo de edad, ago-oct 2025 y 2026, %"
+  },
+  {
+   "type": "dumbbell",
+   "data": [
+    {
+     "edad": "15–19",
+     "sexo": "Hombres",
+     "tasa": 31.2
+    },
+    {
+     "edad": "15–19",
+     "sexo": "Mujeres",
+     "tasa": 39.6
+    },
+    {
+     "edad": "20–24",
+     "sexo": "Hombres",
+     "tasa": 19.5
+    },
+    {
+     "edad": "20–24",
+     "sexo": "Mujeres",
+     "tasa": 23.5
+    },
+    {
+     "edad": "25–29",
+     "sexo": "Hombres",
+     "tasa": 15.4
+    },
+    {
+     "edad": "25–29",
+     "sexo": "Mujeres",
+     "tasa": 15.7
+    },
+    {
+     "edad": "30–34",
+     "sexo": "Hombres",
+     "tasa": 9.3
+    },
+    {
+     "edad": "30–34",
+     "sexo": "Mujeres",
+     "tasa": 10.0
+    },
+    {
+     "edad": "35–39",
+     "sexo": "Hombres",
+     "tasa": 7.4
+    },
+    {
+     "edad": "35–39",
+     "sexo": "Mujeres",
+     "tasa": 9.5
+    }
+   ],
+   "x": "edad",
+   "y": "tasa",
+   "series": "sexo",
+   "diff": true,
+   "format": {
+    "suffix": "%",
+    "decimals": 1
+   },
+   "title": "Entre los 15 y 19 años, las mujeres tienen 8,4 puntos más de desocupación",
+   "subtitle": "Tasa de desocupación por edad y sexo, abr-jun 2026, %",
+   "source": "OIT, ILOSTAT (a partir de la ENE)"
+  },
+  {
+   "type": "choropleth",
+   "geo": "chile",
+   "data": [
+    {
+     "region": "Arica y Parinacota",
+     "tasa": 6.7
+    },
+    {
+     "region": "Tarapacá",
+     "tasa": 8.2
+    },
+    {
+     "region": "Antofagasta",
+     "tasa": 7.0
+    },
+    {
+     "region": "Atacama",
+     "tasa": 9.1
+    },
+    {
+     "region": "Coquimbo",
+     "tasa": 9.0
+    },
+    {
+     "region": "Valparaíso",
+     "tasa": 9.8
+    },
+    {
+     "region": "Metropolitana de Santiago",
+     "tasa": 10.5
+    },
+    {
+     "region": "Libertador General Bernardo O'Higgins",
+     "tasa": 11.3
+    },
+    {
+     "region": "Maule",
+     "tasa": 10.9
+    },
+    {
+     "region": "Ñuble",
+     "tasa": 11.6
+    },
+    {
+     "region": "Biobío",
+     "tasa": 10.6
+    },
+    {
+     "region": "La Araucanía",
+     "tasa": 9.4
+    },
+    {
+     "region": "Los Ríos",
+     "tasa": 9.9
+    },
+    {
+     "region": "Los Lagos",
+     "tasa": 7.8
+    },
+    {
+     "region": "Aysén del General Carlos Ibáñez del Campo",
+     "tasa": 4.5
+    },
+    {
+     "region": "Magallanes y de la Antártica Chilena",
+     "tasa": 6.8
+    }
+   ],
+   "key": "region",
+   "value": "tasa",
+   "format": {
+    "suffix": "%",
+    "decimals": 1
+   },
+   "highlight": "Ñuble",
+   "title": "Ñuble tiene la desocupación más alta del país",
+   "subtitle": "Tasa de desocupación total por región, ago-oct 2026, %. El INE no publica la tasa juvenil por región"
+  },
+  {
+   "type": "area",
+   "data": [
+    {
+     "trimestre": "2021-01",
+     "nini": 519.6
+    },
+    {
+     "trimestre": "2021-02",
+     "nini": 478.5
+    },
+    {
+     "trimestre": "2021-03",
+     "nini": 462.1
+    },
+    {
+     "trimestre": "2021-04",
+     "nini": 435.9
+    },
+    {
+     "trimestre": "2021-05",
+     "nini": 425.1
+    },
+    {
+     "trimestre": "2021-06",
+     "nini": 396.6
+    },
+    {
+     "trimestre": "2021-07",
+     "nini": 385.6
+    },
+    {
+     "trimestre": "2021-08",
+     "nini": 362.8
+    },
+    {
+     "trimestre": "2021-09",
+     "nini": 351.6
+    },
+    {
+     "trimestre": "2021-10",
+     "nini": 345.0
+    },
+    {
+     "trimestre": "2021-11",
+     "nini": 359.7
+    },
+    {
+     "trimestre": "2021-12",
+     "nini": 376.4
+    },
+    {
+     "trimestre": "2022-01",
+     "nini": 390.1
+    },
+    {
+     "trimestre": "2022-02",
+     "nini": 389.8
+    },
+    {
+     "trimestre": "2022-03",
+     "nini": 369.7
+    },
+    {
+     "trimestre": "2022-04",
+     "nini": 363.4
+    },
+    {
+     "trimestre": "2022-05",
+     "nini": 351.8
+    },
+    {
+     "trimestre": "2022-06",
+     "nini": 355.7
+    },
+    {
+     "trimestre": "2022-07",
+     "nini": 351.8
+    },
+    {
+     "trimestre": "2022-08",
+     "nini": 368.5
+    },
+    {
+     "trimestre": "2022-09",
+     "nini": 376.3
+    },
+    {
+     "trimestre": "2022-10",
+     "nini": 383.8
+    },
+    {
+     "trimestre": "2022-11",
+     "nini": 396.5
+    },
+    {
+     "trimestre": "2022-12",
+     "nini": 412.6
+    },
+    {
+     "trimestre": "2023-01",
+     "nini": 427.6
+    },
+    {
+     "trimestre": "2023-02",
+     "nini": 425.2
+    },
+    {
+     "trimestre": "2023-03",
+     "nini": 400.1
+    },
+    {
+     "trimestre": "2023-04",
+     "nini": 376.9
+    },
+    {
+     "trimestre": "2023-05",
+     "nini": 361.7
+    },
+    {
+     "trimestre": "2023-06",
+     "nini": 377.2
+    },
+    {
+     "trimestre": "2023-07",
+     "nini": 385.5
+    },
+    {
+     "trimestre": "2023-08",
+     "nini": 394.3
+    },
+    {
+     "trimestre": "2023-09",
+     "nini": 382.4
+    },
+    {
+     "trimestre": "2023-10",
+     "nini": 401.1
+    },
+    {
+     "trimestre": "2023-11",
+     "nini": 397.8
+    },
+    {
+     "trimestre": "2023-12",
+     "nini": 411.4
+    },
+    {
+     "trimestre": "2024-01",
+     "nini": 398.5
+    },
+    {
+     "trimestre": "2024-02",
+     "nini": 383.0
+    },
+    {
+     "trimestre": "2024-03",
+     "nini": 356.5
+    },
+    {
+     "trimestre": "2024-04",
+     "nini": 342.1
+    },
+    {
+     "trimestre": "2024-05",
+     "nini": 331.6
+    },
+    {
+     "trimestre": "2024-06",
+     "nini": 335.2
+    },
+    {
+     "trimestre": "2024-07",
+     "nini": 335.4
+    },
+    {
+     "trimestre": "2024-08",
+     "nini": 327.8
+    },
+    {
+     "trimestre": "2024-09",
+     "nini": 333.9
+    },
+    {
+     "trimestre": "2024-10",
+     "nini": 338.7
+    },
+    {
+     "trimestre": "2024-11",
+     "nini": 367.7
+    },
+    {
+     "trimestre": "2024-12",
+     "nini": 379.7
+    },
+    {
+     "trimestre": "2025-01",
+     "nini": 384.1
+    },
+    {
+     "trimestre": "2025-02",
+     "nini": 376.8
+    },
+    {
+     "trimestre": "2025-03",
+     "nini": 347.8
+    },
+    {
+     "trimestre": "2025-04",
+     "nini": 340.5
+    },
+    {
+     "trimestre": "2025-05",
+     "nini": 336.6
+    },
+    {
+     "trimestre": "2025-06",
+     "nini": 332.4
+    },
+    {
+     "trimestre": "2025-07",
+     "nini": 321.0
+    },
+    {
+     "trimestre": "2025-08",
+     "nini": 305.4
+    },
+    {
+     "trimestre": "2025-09",
+     "nini": 304.5
+    },
+    {
+     "trimestre": "2025-10",
+     "nini": 312.3
+    },
+    {
+     "trimestre": "2025-11",
+     "nini": 351.2
+    },
+    {
+     "trimestre": "2025-12",
+     "nini": 372.5
+    },
+    {
+     "trimestre": "2026-01",
+     "nini": 379.3
+    },
+    {
+     "trimestre": "2026-02",
+     "nini": 359.5
+    },
+    {
+     "trimestre": "2026-03",
+     "nini": 343.1
+    },
+    {
+     "trimestre": "2026-04",
+     "nini": 331.8
+    },
+    {
+     "trimestre": "2026-05",
+     "nini": 321.1
+    },
+    {
+     "trimestre": "2026-06",
+     "nini": 318.6
+    },
+    {
+     "trimestre": "2026-07",
+     "nini": 313.9
+    },
+    {
+     "trimestre": "2026-08",
+     "nini": 308.9
+    },
+    {
+     "trimestre": "2026-09",
+     "nini": 312.0
+    }
+   ],
+   "x": "trimestre",
+   "y": "nini",
+   "format": {
+    "suffix": " mil",
+    "decimals": 0
+   },
+   "title": "312 mil jóvenes no estudian ni trabajan, 208 mil menos que a inicios de 2021",
+   "subtitle": "Personas de 15 a 24 años que no estudian ni trabajan, miles, por trimestre móvil"
+  }
+ ]
+}
