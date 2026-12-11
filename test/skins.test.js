@@ -29,7 +29,7 @@ test('skins: one SVG carries every skin, the first in the attributes', () => {
 test('skins: colors shared by every skin stay literal', () => {
   const svg = plot({ ...base, skins });
   // Text ink is the same in both skins: no variable for it.
-  assert.doesNotMatch(svg, /fill="#4A5070" style="fill:var/);
+  assert.doesNotMatch(svg, /fill="#55657D" style="fill:var/);
 });
 
 test('skins: entity colors and themes per skin', () => {

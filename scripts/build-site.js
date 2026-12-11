@@ -37,8 +37,8 @@ const write = (p, s) => { mkdirSync(dirname(join(OUT, p)), { recursive: true });
 const copy = (from, to) => { mkdirSync(dirname(join(OUT, to)), { recursive: true }); copyFileSync(join(root, from), join(OUT, to)); };
 
 // ── Recursos ───────────────────────────────────────────────────────────────
-copy('dist/plotagents.js', 'assets/plotagents.js');
-copy('dist/plotagents-geo.js', 'assets/plotagents-geo.js');
+copy('dist/alpaca-chart.js', 'assets/alpaca-chart.js');
+copy('dist/alpaca-chart-geo.js', 'assets/alpaca-chart-geo.js');
 for (const f of ['site.css', 'site.js', 'gallery.js', 'playground.js', 'home.js']) copy('site/' + f, 'assets/' + f);
 copy('schema.json', 'schema.json');
 copy('AGENTS.md', 'AGENTS.md');
@@ -47,14 +47,14 @@ write('.nojekyll', '');
 // La Agent Skill: el SKILL.md suelto y un .zip con la carpeta, listo para subir a la app de Claude.
 // El .zip trae la biblioteca empaquetada y un ejecutor para Node: el sandbox de claude.ai no
 // deja instalar paquetes de npm ni cargar scripts desde jsDelivr o unpkg.
-// (npm run build copia dist/ a skills/plotagents/scripts/; se lee de dist/ por si no se corrió.)
-const skillMd = read('skills/plotagents/SKILL.md');
+// (npm run build copia dist/ a skills/alpaca-chart/scripts/; se lee de dist/ por si no se corrió.)
+const skillMd = read('skills/alpaca-chart/SKILL.md');
 write('skill/SKILL.md', skillMd);
-write('skill/plotagents-skill.zip', zip([
-  { name: 'plotagents/SKILL.md', data: skillMd },
-  { name: 'plotagents/scripts/plot.cjs', data: read('skills/plotagents/scripts/plot.cjs') },
-  { name: 'plotagents/scripts/plotagents.js', data: read('dist/plotagents.js') },
-  { name: 'plotagents/scripts/plotagents-geo.js', data: read('dist/plotagents-geo.js') },
+write('skill/alpaca-chart-skill.zip', zip([
+  { name: 'alpaca-chart/SKILL.md', data: skillMd },
+  { name: 'alpaca-chart/scripts/plot.cjs', data: read('skills/alpaca-chart/scripts/plot.cjs') },
+  { name: 'alpaca-chart/scripts/alpaca-chart.js', data: read('dist/alpaca-chart.js') },
+  { name: 'alpaca-chart/scripts/alpaca-chart-geo.js', data: read('dist/alpaca-chart-geo.js') },
 ]));
 
 // ── Ejemplos: SVG estáticos claro y oscuro (miniaturas y primera pintura) ──
@@ -96,9 +96,10 @@ const ICON = {
   mark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5C4.8 3.5 4.5 5 4.5 6.5v3c0 1.2-.6 2.1-2 2.5 1.4.4 2 1.3 2 2.5v3c0 1.5.3 3 2.5 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="9.5" y="12" width="3" height="8" rx="1" fill="#E8A33D"/><rect x="14" y="8" width="3" height="12" rx="1" fill="var(--accent)"/><rect x="18.5" y="4" width="3" height="16" rx="1" fill="#6170E0"/></svg>',
 };
 
-// Favicon = la marca del logo (llave + tres barras), con tinta clara en pestañas oscuras.
-const FAVICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><style>.b{stroke:#141A3F}.m{fill:#D42A5E}@media (prefers-color-scheme:dark){.b{stroke:#F2F3FA}.m{fill:#FF4D7D}}</style><path class="b" d="M7 3.5C4.8 3.5 4.5 5 4.5 6.5v3c0 1.2-.6 2.1-2 2.5 1.4.4 2 1.3 2 2.5v3c0 1.5.3 3 2.5 3" fill="none" stroke-width="2.2" stroke-linecap="round"/><rect x="9.5" y="12" width="3" height="8" rx="1" fill="#E8A33D"/><rect class="m" x="14" y="8" width="3" height="12" rx="1"/><rect x="18.5" y="4" width="3" height="16" rx="1" fill="#6170E0"/></svg>';
-write('favicon.svg', FAVICON);
+// Favicon y logo = el ícono de la alpaca (guía de marca Alpaca, assets/brand).
+const ALPACA_ICON = read('site/alpaca-icon.svg');
+write('favicon.svg', ALPACA_ICON);
+write('assets/alpaca-icon.svg', ALPACA_ICON);
 
 // Primera visita con el navegador en español → la versión en español (una sola vez:
 // elegir un idioma con el botón EN/ES queda guardado y manda desde ahí).
@@ -107,7 +108,7 @@ const THEME_BOOT = `<script>addEventListener('scroll',function(){document.docume
 
 function layout({ p, path = '', active = '', title, description, body, scripts = '', bodyClass = '' }) {
   const nav = [['protocol', t('Protocol', 'Protocolo'), 'docs/agents.html'], ['docs', t('Docs', 'Documentación'), 'docs/'], ['examples', t('Examples', 'Ejemplos'), 'examples/'], ['dashboard', 'Dashboards', 'dashboard/'], ['playground', 'Playground', 'playground/'], ['skill', 'Skill', '#skill']];
-  const fullTitle = title ? `${title} · plotagents` : t('plotagents · the chart protocol for AI agents', 'plotagents · el protocolo de gráficos para agentes de IA');
+  const fullTitle = title ? `${title} · alpaca-chart` : t('alpaca-chart · charts and dashboards for AI artifacts', 'alpaca-chart · gráficos y dashboards para artifacts de IA');
   // La misma página en el otro idioma: el español cuelga de /es/.
   const other = ES ? `${p}../${path}` : `${p}es/${path}`;
   const enUrl = `https://carlosnavarrete.cl${BASE}${path}`, esUrl = `https://carlosnavarrete.cl${BASE}es/${path}`;
@@ -123,13 +124,12 @@ function layout({ p, path = '', active = '', title, description, body, scripts =
 <link rel="alternate" hreflang="en" href="${enUrl}">
 <link rel="alternate" hreflang="es" href="${esUrl}">
 <link rel="alternate" hreflang="x-default" href="${enUrl}">
-<meta name="theme-color" content="#FCFBF9" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0B0F2B" media="(prefers-color-scheme: dark)">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(FAVICON)}">
+<meta name="theme-color" content="#F4F8F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#082959" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="${p}favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="${FONT_CSS}">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fragment+Mono&family=Instrument+Serif:ital@1&display=swap">
 <link rel="stylesheet" href="${p}assets/site.css">
 ${LANG_BOOT}
 ${THEME_BOOT}
@@ -138,7 +138,7 @@ ${THEME_BOOT}
 <body class="${bodyClass}">
 <a class="sr-only" href="#main">${t('Skip to content', 'Ir al contenido')}</a>
 <header class="topbar"><div class="wrap">
-  <a class="logo" href="${p}" aria-label="${t('plotagents home', 'Inicio de plotagents')}">${ICON.mark}<span>plot<b>agents</b></span></a>
+  <a class="logo" href="${p}" aria-label="${t('alpaca-chart home', 'Inicio de alpaca-chart')}"><img src="${p}assets/alpaca-icon.svg" alt="" width="27" height="27"><span>alpaca<b>-chart</b></span></a>
   <button class="icon-btn menu-btn" type="button" aria-label="${t('Menu', 'Menú')}" aria-expanded="false">${ICON.menu}</button>
   <nav class="topnav" aria-label="${t('Main', 'Principal')}">
     ${nav.map(([k, label, href]) => `<a href="${p}${href}"${k === active ? ' aria-current="page"' : ''}${k === 'skill' ? ' class="nav-skill"' : ''}>${label}</a>`).join('\n    ')}
@@ -151,7 +151,7 @@ ${THEME_BOOT}
 ${body}
 </div>
 <footer class="foot"><div class="wrap">
-  <span>plotagents ${esc(pkg.version)} · MIT © Carlos Navarrete · ${t('Example data is illustrative unless a source says otherwise.', 'Los datos de los ejemplos son ilustrativos salvo que la fuente diga otra cosa.')}</span>
+  <span>alpaca-chart ${esc(pkg.version)} · MIT © Carlos Navarrete · ${t('Example data is illustrative unless a source says otherwise.', 'Los datos de los ejemplos son ilustrativos salvo que la fuente diga otra cosa.')}</span>
   <nav><a href="${p}docs/agents.html">${t('Protocol', 'Protocolo')}</a><a href="${p}docs/">${t('Docs', 'Documentación')}</a><a href="${p}examples/">${t('Examples', 'Ejemplos')}</a><a href="${p}playground/">Playground</a><a href="${p}#skill">Skill</a><a href="${p}llms.txt">llms.txt</a><a href="${REPO}" rel="noopener">GitHub</a><a href="${other}" lang="${ES ? 'en' : 'es'}" data-lang="${ES ? 'en' : 'es'}">${ES ? 'English' : 'Español'}</a></nav>
 </div></footer>
 ${scripts}
@@ -161,7 +161,7 @@ ${scripts}
 
 const codeBlock = (code, lang = 'js') => `<div class="code" data-lang="${lang}"><pre><code>${highlight(code, lang)}</code></pre></div>`;
 const jsonScript = (id, data) => `<script type="application/json" id="${id}">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
-const libScripts = (p, geo = true) => `<script src="${p}assets/plotagents.js"></script>${geo ? `\n<script src="${p}assets/plotagents-geo.js"></script>` : ''}`;
+const libScripts = (p, geo = true) => `<script src="${p}assets/alpaca-chart.js"></script>${geo ? `\n<script src="${p}assets/alpaca-chart-geo.js"></script>` : ''}`;
 const inlineChart = (spec) => plot({ ...spec, width: 640, padding: 18 });
 
 // ── Documentación ──────────────────────────────────────────────────────────
@@ -322,10 +322,10 @@ ${examples.filter((e) => e.section === sec).map(card).join('\n')}
 </div>`;
   write('dashboard/index.html', layout({
     p, path: 'dashboard/', active: 'dashboard', title: t('Live dashboard', 'Dashboard en vivo'),
-    description: t('A complete, interactive dashboard built from one spec with plotagents: KPIs, a trend, a map, bars and a treemap, with shared filters.', 'Un dashboard completo e interactivo hecho con un solo spec de plotagents: KPI, una tendencia, un mapa, barras y un treemap, con filtros compartidos.'),
+    description: t('A complete, interactive dashboard built from one spec with alpaca-chart: KPIs, a trend, a map, bars and a treemap, with shared filters.', 'Un dashboard completo e interactivo hecho con un solo spec de alpaca-chart: KPI, una tendencia, un mapa, barras y un treemap, con filtros compartidos.'),
     bodyClass: 'is-dash',
     body: `<style>${DASH_CSS}.dash-page .pa-dash{padding-inline:0;max-width:none;background:transparent}.dash-spec{margin:40px 0 0}.dash-spec summary{cursor:pointer;font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--src)}.is-embed .topbar,.is-embed .foot,.is-embed .g-head,.is-embed .dash-spec{display:none}.is-embed .pa-dfilters{top:0}.pa-dfilters{top:var(--top)}.is-embed .pa-dfilters{top:0}</style>${body}`,
-    scripts: `${libScripts(p)}\n${jsonScript('pa-dash-spec', spec)}\n<script>(function(){if(/embed/.test(location.search))document.body.classList.add('is-embed');var spec=JSON.parse(document.getElementById('pa-dash-spec').textContent),el=document.getElementById('board');function go(){plotagents.renderDashboard(el,Object.assign({},spec,{theme:site.isDark()?'noche':'papel'}));}go();site.onTheme(go);})();</script>`,
+    scripts: `${libScripts(p)}\n${jsonScript('pa-dash-spec', spec)}\n<script>(function(){if(/embed/.test(location.search))document.body.classList.add('is-embed');var spec=JSON.parse(document.getElementById('pa-dash-spec').textContent),el=document.getElementById('board');function go(){alpacaChart.renderDashboard(el,Object.assign({},spec,{theme:site.isDark()?'noche':'papel'}));}go();site.onTheme(go);})();</script>`,
   }));
 }
 
@@ -370,7 +370,7 @@ ${examples.filter((e) => e.section === sec).map(card).join('\n')}
 </div>`;
   write('playground/index.html', layout({
     p, path: 'playground/', active: 'playground', title: 'Playground',
-    description: t('Edit a plotagents spec and see the chart, its alt text and the linter’s suggestions live.', 'Edita un spec de plotagents y mira en vivo el gráfico, su texto alternativo y las sugerencias del linter.'),
+    description: t('Edit an alpaca-chart spec and see the chart, its alt text and the linter’s suggestions live.', 'Edita un spec de alpaca-chart y mira en vivo el gráfico, su texto alternativo y las sugerencias del linter.'),
     body, scripts: `${libScripts(p)}\n${jsonScript('pa-presets', presets)}\n${jsonScript('pa-geo-files', geoFiles)}\n<script src="${p}assets/playground.js"></script>`,
   }));
 }
@@ -487,7 +487,7 @@ ${examples.filter((e) => e.section === sec).map(card).join('\n')}
 
   const integ = {
     claude: `import Anthropic from '@anthropic-ai/sdk';
-import { safePlot, toolDefinition } from 'plotagents';
+import { safePlot, toolDefinition } from 'alpaca-chart';
 
 const client = new Anthropic();
 const res = await client.messages.create({
@@ -501,7 +501,7 @@ const call = res.content.find((b) => b.type === 'tool_use');
 const { ok, svg, description, errors } = safePlot(call.input);
 ${t('// Never throws. If !ok, return `errors` as the tool result:\n// each one carries a `fix`, and the model calls again.', '// Nunca lanza errores. Si !ok, devuelve `errors` como resultado:\n// cada uno trae un `fix` y el modelo vuelve a llamar.')}`,
     openai: `import OpenAI from 'openai';
-import { safePlot, toolDefinition } from 'plotagents';
+import { safePlot, toolDefinition } from 'alpaca-chart';
 
 const client = new OpenAI();
 const res = await client.chat.completions.create({
@@ -512,11 +512,11 @@ const res = await client.chat.completions.create({
 
 const call = res.choices[0].message.tool_calls[0];
 const result = safePlot(JSON.parse(call.function.arguments));`,
-    browser: `<script src="https://unpkg.com/plotagents/dist/plotagents.js"></script>
+    browser: `<script src="https://unpkg.com/alpaca-chart/dist/alpaca-chart.js"></script>
 <div id="chart"></div>
 <script>
   ${t('// Tooltips, time sliders, drill-down and map zoom included.', '// Incluye tooltips, sliders de tiempo, drill-down y zoom en mapas.')}
-  plotagents.render('#chart', {
+  alpacaChart.render('#chart', {
     type: 'choropleth',
     geo: '/maps/comunas.topojson',     ${t('// your own geometry, by URL', '// tu propia geometría, por URL')}
     data, key: 'comuna', value: 'poverty',
@@ -524,9 +524,9 @@ const result = safePlot(JSON.parse(call.function.arguments));`,
   });
 </script>`,
     cli: `${t('# One spec in, one SVG out. Works in any pipeline.', '# Entra un spec, sale un SVG. Funciona en cualquier pipeline.')}
-npx plotagents spec.json -o chart.svg
+npx alpaca-chart spec.json -o chart.svg
 
-${t('# Teach your AI assistant to chart with plotagents:', '# Enséñale a tu asistente de IA a graficar con plotagents:')}
+${t('# Teach your AI assistant to chart with alpaca-chart:', '# Enséñale a tu asistente de IA a graficar con alpaca-chart:')}
 ${SKILL_CMD}
 
 ${t('# The guide an agent needs, in its system prompt:', '# La guía que necesita un agente, para su prompt de sistema:')}
@@ -538,11 +538,11 @@ curl https://carlosnavarrete.cl/plotagents/llms.txt`,
   const skillBlock = `<section class="skill" id="skill" aria-labelledby="skill-h">
   <div class="skill-copy">
     <div class="num mono"><span>${t('Agent Skill', 'Agent Skill')}</span><span>Claude · Cursor · Codex · ${t('any AI', 'cualquier IA')}</span></div>
-    <h2 id="skill-h">${t('Install it once. <em>Your AI charts with plotagents</em> from then on.', 'Instálala una vez. <em>Tu IA grafica con plotagents</em> desde ahí en adelante.')}</h2>
-    <p>${t('The skill tells your assistant to use plotagents for every chart, map, table and dashboard. It carries the essentials of the protocol and checks npm for a newer release before it starts, so it never falls behind.', 'La skill le dice a tu asistente que use plotagents en cada gráfico, mapa, tabla y dashboard. Trae lo esencial del protocolo y revisa en npm si hay una versión nueva antes de empezar, así nunca queda atrás.')}</p>
+    <h2 id="skill-h">${t('Install it once. <em>Your AI charts with alpaca-chart</em> from then on.', 'Instálala una vez. <em>Tu IA grafica con alpaca-chart</em> desde ahí en adelante.')}</h2>
+    <p>${t('The skill tells your assistant to use alpaca-chart for every chart, map, table and dashboard. It carries the essentials of the protocol and checks npm for a newer release before it starts, so it never falls behind.', 'La skill le dice a tu asistente que use alpaca-chart en cada gráfico, mapa, tabla y dashboard. Trae lo esencial del protocolo y revisa en npm si hay una versión nueva antes de empezar, así nunca queda atrás.')}</p>
   </div>
   <div class="skill-act">
-    <a class="btn xl" href="skill/plotagents-skill.zip" download="plotagents-skill.zip">${ICON.download}<span>${t('Install the skill', 'Instalar la skill')}<small>${t('plotagents-skill.zip · for the Claude app', 'plotagents-skill.zip · para la app de Claude')}</small></span></a>
+    <a class="btn xl" href="skill/alpaca-chart-skill.zip" download="alpaca-chart-skill.zip">${ICON.download}<span>${t('Install the skill', 'Instalar la skill')}<small>${t('alpaca-chart-skill.zip · for the Claude app', 'alpaca-chart-skill.zip · para la app de Claude')}</small></span></a>
     <span class="install"><span class="pr">$</span> ${SKILL_CMD} <button class="copy" type="button" data-copy="${SKILL_CMD}">${t('Copy', 'Copiar')}</button></span>
     <ol class="skill-how">
       <li><b>Claude Code, Cursor, Codex…</b> ${t('Run the command above in your terminal.', 'Corre el comando de arriba en tu terminal.')}</li>
@@ -554,12 +554,12 @@ curl https://carlosnavarrete.cl/plotagents/llms.txt`,
 
   const body = `<div class="wrap">
 <section class="hero">
-  <div class="h-top mono"><span>plotagents · ${t('protocol', 'protocolo')} ${esc(pkg.version)}</span><span>MIT · ${t('zero dependencies', 'cero dependencias')} · SVG</span></div>
+  <div class="h-top mono"><span>alpaca-chart · ${t('protocol', 'protocolo')} ${esc(pkg.version)}</span><span>MIT · ${t('zero dependencies', 'cero dependencias')} · SVG</span></div>
   <h1>${t('Charts are a language. Now <em>AI speaks it.</em>', 'Los gráficos son un lenguaje. Ahora <em>la IA lo habla.</em>')}</h1>
   <div class="hero-row">
-    <p class="lede">${t('plotagents is an open protocol between a model and the page. The model says what a chart <b>means</b>: the data, the role of each field, the unit. The library answers with a <b>finished, accessible chart</b>, or with the exact fix it needs.', 'plotagents es un protocolo abierto entre un modelo y la página. El modelo dice lo que un gráfico <b>significa</b>: los datos, el rol de cada campo, la unidad. La biblioteca responde con un <b>gráfico terminado y accesible</b>, o con la corrección exacta que le falta.')}</p>
+    <p class="lede">${t('alpaca-chart is an open protocol between a model and the page. The model says what a chart <b>means</b>: the data, the role of each field, the unit. The library answers with a <b>finished, accessible chart</b>, or with the exact fix it needs.', 'alpaca-chart es un protocolo abierto entre un modelo y la página. El modelo dice lo que un gráfico <b>significa</b>: los datos, el rol de cada campo, la unidad. La biblioteca responde con un <b>gráfico terminado y accesible</b>, o con la corrección exacta que le falta.')}</p>
     <div class="hero-act">
-      <span class="install"><span class="pr">$</span> npm install plotagents <button class="copy" type="button" data-copy="npm install plotagents">${t('Copy', 'Copiar')}</button></span>
+      <span class="install"><span class="pr">$</span> npm install alpaca-chart <button class="copy" type="button" data-copy="npm install alpaca-chart">${t('Copy', 'Copiar')}</button></span>
       <div class="row">
         <a class="btn" href="#skill">${ICON.download}${t('Install the AI skill', 'Instalar la skill para tu IA')}</a>
         <a class="tlink" href="docs/agents.html">${t('Read the protocol', 'Leer el protocolo')}</a>
@@ -569,16 +569,16 @@ curl https://carlosnavarrete.cl/plotagents/llms.txt`,
     </div>
   </div>
 
-  <section class="xc" id="exchange" aria-label="${t('A model calling plotagents', 'Un modelo llamando a plotagents')}">
+  <section class="xc" id="exchange" aria-label="${t('A model calling alpaca-chart', 'Un modelo llamando an alpaca-chart')}">
     <div class="xc-head">
-      <span class="mono">${t('Live · a model draws by calling plotagents', 'En vivo · un modelo dibuja llamando a plotagents')}</span>
+      <span class="mono">${t('Live · a model draws by calling alpaca-chart', 'En vivo · un modelo dibuja llamando an alpaca-chart')}</span>
       <div class="xc-tabs" role="tablist" aria-label="${t('Examples', 'Ejemplos')}">${xcs.map((x, i) => `<button type="button" role="tab" data-i="${i}" aria-selected="${i === 0}"><span class="i">0${i + 1}</span>${esc(x.label)}</button>`).join('')}</div>
     </div>
     <div class="xc-body">
       <div class="xc-log">
         <div class="turn you"><div class="who"><i></i>${t('Person', 'Persona')}</div><p class="ask" id="xc-ask">${esc(first.ask)}</p></div>
         <div class="turn agent"><div class="who"><i></i>${t('Model → tool call', 'Modelo → llamada a la herramienta')}</div><pre id="xc-call"><code>${first.call.join('')}</code></pre></div>
-        <div class="turn lib"><div class="who"><i></i>${t('plotagents → model', 'plotagents → modelo')}</div><pre id="xc-resp"><code>${first.resp.join('')}</code></pre></div>
+        <div class="turn lib"><div class="who"><i></i>${t('alpaca-chart → model', 'alpaca-chart → modelo')}</div><pre id="xc-resp"><code>${first.resp.join('')}</code></pre></div>
       </div>
       <div class="xc-stage"><figure class="pa" id="xc-chart">${inlineChart(first.spec)}</figure></div>
     </div>
@@ -601,7 +601,7 @@ ${skillBlock}
   </div>
   <div class="loop" aria-label="${t('A real repair loop', 'Un ciclo de corrección real')}">
     <div><h4><i style="background:var(--accent)"></i>${t('First call', 'Primera llamada')}</h4><pre><code>${highlight(badCall, 'js').replace('&quot;store_count&quot;', '<span class="bad">&quot;store_count&quot;</span>').replace('"store_count"', '<span class="bad">"store_count"</span>')}</code></pre><p class="note">${t('A wrong field name and an 11-slice donut: two classic mistakes.', 'Un campo mal escrito y una dona de 11 partes: dos errores clásicos.')}</p></div>
-    <div><h4><i style="background:var(--t-s)"></i>${t('plotagents answers', 'plotagents responde')}</h4><pre><code>${highlight(badResp, 'js')}</code></pre></div>
+    <div><h4><i style="background:var(--t-s)"></i>${t('alpaca-chart answers', 'alpaca-chart responde')}</h4><pre><code>${highlight(badResp, 'js')}</code></pre></div>
     <div><h4><i style="background:var(--accent)"></i>${t('Second call → chart', 'Segunda llamada → gráfico')}</h4><figure class="pa" id="fix-chart">${inlineChart(fixedSpec)}</figure></div>
   </div>
 </section>
@@ -610,7 +610,7 @@ ${skillBlock}
   <div class="sec-head">
     <div class="num"><span>02 · ${t('The vocabulary', 'El vocabulario')}</span><span>${TYPES.length} ${t('chart types', 'tipos de gráfico')} · schema.json</span></div>
     <h2>${t('A small grammar for <em>every</em> chart.', 'Una gramática pequeña para <em>todos</em> los gráficos.')}</h2>
-    <p class="sub">${t('Ten words carry most charts. Name a type, or leave it out and plotagents infers it from the data. seaborn names work too.', 'Diez palabras bastan para la mayoría de los gráficos. Nombra un tipo, o déjalo fuera y plotagents lo deduce de los datos. Los nombres de seaborn también sirven.')}</p>
+    <p class="sub">${t('Ten words carry most charts. Name a type, or leave it out and alpaca-chart infers it from the data. seaborn names work too.', 'Diez palabras bastan para la mayoría de los gráficos. Nombra un tipo, o déjalo fuera y alpaca-chart lo deduce de los datos. Los nombres de seaborn también sirven.')}</p>
   </div>
   <div class="vocab">
     <dl class="dict">${VOCAB.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>
@@ -683,12 +683,12 @@ ${skillBlock}
   </div>
   <div class="integ">
     <ul class="ticks">
-      ${t(`<li><b><a href="#skill">The Agent Skill</a></b> makes Claude, Cursor or Codex reach for plotagents on their own.</li>
+      ${t(`<li><b><a href="#skill">The Agent Skill</a></b> makes Claude, Cursor or Codex reach for alpaca-chart on their own.</li>
       <li><b><code>toolDefinition()</code></b> turns the schema into a tool for Claude or OpenAI.</li>
       <li><b><code>safePlot(spec)</code></b> returns the SVG or the errors, each with a <code>fix</code>.</li>
       <li><b><code>describe(spec)</code></b> writes alt text the model can check.</li>
       <li><b><a href="docs/agents.html">The guide for agents</a></b>, also as <a href="AGENTS.md">AGENTS.md</a> and <a href="llms.txt">llms.txt</a>.</li>
-      <li><b><code>render()</code></b> in the browser adds tooltips, drill-down, map zoom, and time controls when the spec asks for them.</li>`, `<li><b><a href="#skill">La Agent Skill</a></b> hace que Claude, Cursor o Codex usen plotagents por su cuenta.</li>
+      <li><b><code>render()</code></b> in the browser adds tooltips, drill-down, map zoom, and time controls when the spec asks for them.</li>`, `<li><b><a href="#skill">La Agent Skill</a></b> hace que Claude, Cursor o Codex usen alpaca-chart por su cuenta.</li>
       <li><b><code>toolDefinition()</code></b> convierte el schema en una herramienta para Claude u OpenAI.</li>
       <li><b><code>safePlot(spec)</code></b> devuelve el SVG o los errores, cada uno con su <code>fix</code>.</li>
       <li><b><code>describe(spec)</code></b> escribe un texto alternativo que el modelo puede revisar.</li>
@@ -730,7 +730,7 @@ ${skillBlock}
   filters: ['region', 'channel'],
 })`)}
     </div>
-    <div class="dash-frame"><iframe src="dashboard/?embed" title="${t('Live dashboard built with plotagents', 'Dashboard en vivo hecho con plotagents')}" loading="lazy"></iframe></div>
+    <div class="dash-frame"><iframe src="dashboard/?embed" title="${t('Live dashboard built with alpaca-chart', 'Dashboard en vivo hecho con alpaca-chart')}" loading="lazy"></iframe></div>
   </div>
 </section>
 
@@ -738,7 +738,7 @@ ${skillBlock}
   <h2>${t('Let your agent <em>show</em>, not just tell.', 'Que tu agente <em>muestre</em>, no solo cuente.')}</h2>
   <div class="row">
     <a class="btn" href="#skill">${ICON.download}${t('Install the AI skill', 'Instalar la skill para tu IA')}</a>
-    <span class="install"><span class="pr">$</span> npm install plotagents <button class="copy" type="button" data-copy="npm install plotagents">${t('Copy', 'Copiar')}</button></span>
+    <span class="install"><span class="pr">$</span> npm install alpaca-chart <button class="copy" type="button" data-copy="npm install alpaca-chart">${t('Copy', 'Copiar')}</button></span>
     <a class="tlink" href="docs/getting-started.html">${t('Get started', 'Primeros pasos')} →</a>
     <a class="tlink" href="${REPO}" rel="noopener">${t('Star on GitHub', 'Dale una estrella en GitHub')}</a>
   </div>
@@ -747,7 +747,7 @@ ${skillBlock}
   const home = { xcs: xcs.map(({ id, call, resp, ask, spec }) => ({ id, call, resp, ask, spec })), fixed: fixedSpec, geo: languageSpec };
   write('index.html', layout({
     p, path: '', active: '', title: '',
-    description: t('An open protocol for AI agents to speak in charts: the model sends one JSON spec, plotagents returns a finished, accessible SVG or the exact fix it needs.', 'Un protocolo abierto para que los agentes de IA hablen en gráficos: el modelo envía un spec JSON y plotagents devuelve un SVG terminado y accesible, o la corrección exacta que le falta.'),
+    description: t('An open protocol for AI agents to speak in charts: the model sends one JSON spec, alpaca-chart returns a finished, accessible SVG or the exact fix it needs.', 'Un protocolo abierto para que los agentes de IA hablen en gráficos: el modelo envía un spec JSON y alpaca-chart devuelve un SVG terminado y accesible, o la corrección exacta que le falta.'),
     body,
     scripts: `${libScripts(p, false)}\n${jsonScript('pa-home', home)}\n<script src="${p}assets/home.js"></script>`,
   }));

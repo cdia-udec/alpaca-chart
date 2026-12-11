@@ -11,8 +11,8 @@
 // y se dibuja aparte; como sólo cambian colores, los dibujos son idénticos
 // salvo en los colores. Donde difieren, el color pasa a una variable CSS:
 //
-//   <path fill="#3A47B8" style="fill:var(--pa-s0)"/>
-//   <style>.pa-skin-x{--pa-s0:#3A47B8} html.classic .pa-skin-x{--pa-s0:#0B3F8C}</style>
+//   <path fill="#2E5297" style="fill:var(--pa-s0)"/>
+//   <style>.pa-skin-x{--pa-s0:#2E5297} html.classic .pa-skin-x{--pa-s0:#0B3F8C}</style>
 //
 // El atributo conserva el color de la primera piel: un SVG dentro de un <img>
 // (sin CSS de la página) se ve con ella, y el runtime sigue comparando
@@ -179,7 +179,7 @@ function rewrite(svg, base, at, bare = false) {
  * se hacía todo de atrás hacia adelante sobre el SVG entero y, si el style
  * venía antes que otro color de la misma etiqueta, el style crecía y las
  * posiciones que faltaban quedaban corridas: el SVG salía roto. Cuando el
- * style va al final, que es como escribe plotagents, el resultado es el mismo.
+ * style va al final, que es como escribe alpaca-chart, el resultado es el mismo.
  */
 function rewriteTag(tag, items, bare) {
   const cuts = []; // [desde, hasta, texto], en orden
@@ -233,7 +233,7 @@ export function cssVars(spec) {
       if (!m || found.has(v)) return;
       const fb = m[2] && m[2].trim();
       if (!fb || !rgbOf(fb)) {
-        throw new PlotError(`El color \`${v}\` necesita un respaldo hex o rgb(): con él se calculan contrastes y tintes.`, `var(${m[1]}, #3A47B8)`);
+        throw new PlotError(`El color \`${v}\` necesita un respaldo hex o rgb(): con él se calculan contrastes y tintes.`, `var(${m[1]}, #2E5297)`);
       }
       found.set(v, { name: m[1], fallback: fb });
     } else if (Array.isArray(v)) v.forEach((x) => walk(x));
@@ -365,7 +365,7 @@ const SELECTOR = /^[\w\s.#:>+~*,()[\]="'|^$-]{1,200}$/;
 
 // ── Paletas alternativas ────────────────────────────────────────────────────
 //
-//   plot({ ...spec, palettes: ['cdia', 'arcilla', 'nordico', 'tinta'] })
+//   plot({ ...spec, palettes: ['alpaca', 'arcilla', 'nordico', 'tinta'] })
 //   <html data-palette="nordico">   ← la página elige; sin atributo, la primera
 //
 // Cada alternativa es una piel con `when: [data-palette="nombre"]`. La primera
@@ -381,7 +381,7 @@ export function paletteAlternatives(spec, all) {
   if (!Array.isArray(list) || !list.length) return null;
   list.forEach((n, i) => {
     if (typeof n !== 'string' || !PALETTE_NAME.test(n)) {
-      throw new PlotError(`palettes[${i}] debe ser el nombre de una paleta (letras, números y guiones).`, 'palettes: ["cdia", "arcilla", "nordico", "tinta"]');
+      throw new PlotError(`palettes[${i}] debe ser el nombre de una paleta (letras, números y guiones).`, 'palettes: ["alpaca", "arcilla", "nordico", "tinta"]');
     }
   });
   const first = typeof spec.palette === 'string' ? spec.palette : list[0];

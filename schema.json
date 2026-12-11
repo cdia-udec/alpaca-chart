@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://unpkg.com/plotagents/schema.json",
-  "title": "plotagents spec",
+  "$id": "https://unpkg.com/alpaca-chart/schema.json",
+  "title": "alpaca-chart spec",
   "description": "Declarative chart spec. Data as rows (tidy) plus the field name for each role. Everything else has well-designed defaults. `data` is required except for kpi (`items`), flowchart (`nodes` + `edges`), chord (`matrix`) and wordcloud with raw `text`.",
   "type": "object",
   "properties": {
@@ -55,6 +55,7 @@
         "rail",
         "ribbon",
         "dumbbell",
+        "alluvial",
         "barplot",
         "countplot",
         "columns",
@@ -155,6 +156,8 @@
         "sparkline",
         "sparklines",
         "microchart",
+        "alluvium",
+        "alluvial-diagram",
         "bumpchart",
         "bump-chart",
         "rank",
@@ -480,10 +483,6 @@
         }
       ]
     },
-    "rowHeight": {
-      "type": "number",
-      "description": "gantt: row height in px. Horizontal box/violin/strip/swarm/point: px per category row, the exact pitch between rows (default 46; with hue and dodge, 22 per group + 12). Sets the chart height when `height` is not given."
-    },
     "collapsed": {
       "description": "gantt: phases (values of `group`) drawn collapsed into one summary row; true collapses all. In the browser a click on a phase header toggles it.",
       "anyOf": [
@@ -658,10 +657,12 @@
     "orientation": {
       "type": "string",
       "enum": [
+        "landscape",
+        "portrait",
         "horizontal",
         "vertical"
       ],
-      "description": "dendrogram: \"horizontal\" (root left, leaves right, default) or \"vertical\" (root on top)."
+      "description": "Maps: \"landscape\" lays a taller-than-wide territory on its side with north on the left (Chile, Norway, Vietnam, a river); \"portrait\" stands a wide one up. bar: \"horizontal\" / \"vertical\". dendrogram: \"horizontal\" (root left, leaves right, default) or \"vertical\" (root on top). alluvial: \"vertical\" runs the periods downward (for a phone)."
     },
     "markers": {
       "description": "Map: points on top, from [{ lon, lat, label, value?, color? }] or { data, lon, lat, label, size, color (a color, or a field with one per row), key, legend, radius (4.5), maxRadius (14), minRadius (3: the smallest dot of a size field), labels, stroke (false, or a color; default the background), strokeWidth (1.5), opacity (fill opacity of every dot; default 0.8 on dots over 6 px), precision (decimals of cx/cy/r; default `pathPrecision`, else 2), inset (px kept at the map edge for a dot and its label, 12), tooltip (like the chart `tooltip`, over the marker row: fields, { title, text, fields, replace }, a function, or false), format (number format of the size in the tooltip; default the map's) }. With a size field, circles are area-proportional. Dots are lean: border and opacity on the group, one class per color with one CSS rule (one color: the group's fill), so a page restyles them without !important and skins change one rule. choropleth with `views`: a view may bring its own `markers` (or `markers: false`).",
@@ -692,9 +693,20 @@
       ],
       "description": "Maps with `highlight`: \"dim\" (default) outlines the highlighted regions and draws the rest at half opacity; \"outline\" only outlines them."
     },
+    "loading": {
+      "description": "Browser, `geo` given as a URL: what shows while the map downloads. Default the Alpaca loader (the icon with light running over its facets); \"spinner\" for the six-triangle spinner, a text for a status line under the icon, or false for nothing.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
     "highlightColor": {
       "type": "string",
-      "description": "Maps: color of the outline around highlighted regions (default the theme ink). A CSS variable with a fallback works, and a skin or a view can set its own."
+      "description": "Maps: color of the outline around highlighted regions (default the theme ink). Other charts: color of the one highlighted series or category (default the theme accent, Alpaca magenta). A CSS variable with a fallback works, and a skin or a view can set its own."
     },
     "highlightWidth": {
       "type": "number",
@@ -717,7 +729,7 @@
     },
     "viewSelector": {
       "type": "string",
-      "description": "choropleth or pyramid with `views`: switch views with CSS from outside the SVG. A selector for an ANCESTOR of the <svg> with \"{id}\" in it, e.g. \"#map-block:has(input[value={id}]:checked)\" or \".show-{id}\"; from JS also a function (id, index) => selector. The emitted rules follow it instead of `data-view`: the first view shows when no selector matches. Tooltips are attributes and still need setView/bindViews (plotagents/views) to swap."
+      "description": "choropleth or pyramid with `views`: switch views with CSS from outside the SVG. A selector for an ANCESTOR of the <svg> with \"{id}\" in it, e.g. \"#map-block:has(input[value={id}]:checked)\" or \".show-{id}\"; from JS also a function (id, index) => selector. The emitted rules follow it instead of `data-view`: the first view shows when no selector matches. Tooltips are attributes and still need setView/bindViews (alpaca-chart/views) to swap."
     },
     "borderColor": {
       "type": "string",
@@ -744,7 +756,7 @@
     },
     "views": {
       "type": "array",
-      "description": "pyramid: several pyramids in one SVG on one frame and one value scale, e.g. one per census: [{ id, label, data, compareData?, ageUnknown?, ageBounds?, tooltip? }]; each view draws its bars, side shares and unknown-age note in its own `.pv<i>` group, the spec-level `compareData` outline stays on top of all. Views cannot change the frame (width, height, title, perYear, percent, xDomain, ageMax, sides, colors, format…). choropleth: several readings (indicators, years) of ONE geometry in one SVG. Each view is a patch of the spec: { id (lowercase, digits, - or _), label?, value?, data?, format?, colorScale?, scale?, classes?, thresholds?, midpoint?, colors?, legendTitle?, tooltip?, highlight? (outlined in that view only), links? (that view's lines), markers? (that view's points, or false for none; hidden views' points cost only their lean markup; a view with no data and the first view's ground adds nothing to the regions) }. The first view is drawn as usual; every other view is baked as one class per region and a <style> keyed by the root's data-view attribute, with its legend, labels, lines and tooltips (data-vtip-<id>). Switching views is setting data-view (plotagents/views: setView), or a selector outside the SVG with `viewSelector`. Views cannot change the shapes, framing or frame (geo, key, fitTo, orientation, width, title…).",
+      "description": "pyramid: several pyramids in one SVG on one frame and one value scale, e.g. one per census: [{ id, label, data, compareData?, ageUnknown?, ageBounds?, tooltip? }]; each view draws its bars, side shares and unknown-age note in its own `.pv<i>` group, the spec-level `compareData` outline stays on top of all. Views cannot change the frame (width, height, title, perYear, percent, xDomain, ageMax, sides, colors, format…). choropleth: several readings (indicators, years) of ONE geometry in one SVG. Each view is a patch of the spec: { id (lowercase, digits, - or _), label?, value?, data?, format?, colorScale?, scale?, classes?, thresholds?, midpoint?, colors?, legendTitle?, tooltip?, highlight? (outlined in that view only), links? (that view's lines), markers? (that view's points, or false for none; hidden views' points cost only their lean markup; a view with no data and the first view's ground adds nothing to the regions) }. The first view is drawn as usual; every other view is baked as one class per region and a <style> keyed by the root's data-view attribute, with its legend, labels, lines and tooltips (data-vtip-<id>). Switching views is setting data-view (alpaca-chart/views: setView), or a selector outside the SVG with `viewSelector`. Views cannot change the shapes, framing or frame (geo, key, fitTo, orientation, width, title…).",
       "items": {
         "type": "object",
         "properties": {
@@ -780,6 +792,10 @@
     "sprite": {
       "type": "string",
       "description": "choropleth: path of an outlines file written once with mapSprite(spec) (e.g. \"/maps/chile.svg\"). Each region becomes a <use href=\"file#id\"> through one transform that frames and turns it, so one cached file serves every page, width and framing; colors, classes, tooltips and links stay on the <use>. Points are still drawn inline. Paths and http(s) only, no #."
+    },
+    "spriteBase": {
+      "type": "boolean",
+      "description": "choropleth with `sprite`: true draws every region that has no data, no tooltip and no link with ONE <use href=\"file#all\"> (the group mapSprite() writes around all areas), and the regions with something of their own on top. For maps where almost nothing has data (a few places on a country of communes): hundreds of <use> fewer per map. Those regions lose their own element (no data-key, no class). Ignored (one <use> each, as without it) with `only`, when the map omits areas of the file, with highlightMode \"dim\" or dashed regions. Needs a sprite file written by this version."
     },
     "only": {
       "description": "Maps: draw only these regions (codes or names, matched like `key`); the rest of `geo` is not drawn and its data rows are not reported as unmatched. With `sprite`, the file's frame stays that of the whole geometry, so a region drawn alone still lands where it belongs.",
@@ -932,7 +948,7 @@
       "description": "choropleth: number of color classes (default 5)."
     },
     "scale": {
-      "description": "choropleth: \"quantile\" (default), \"equal\", \"continuous\", \"categorical\" (text values get one color each; automatic when `value` holds text) or a list of thresholds.",
+      "description": "choropleth: \"quantile\" (default), \"equal\", \"continuous\", \"categorical\" (text values get one color each; automatic when `value` holds text) or a list of thresholds. ribbon/alluvial: \"share\" takes every row or column to 100 %.",
       "anyOf": [
         {
           "type": "string",
@@ -940,7 +956,8 @@
             "quantile",
             "equal",
             "continuous",
-            "categorical"
+            "categorical",
+            "share"
           ]
         },
         {
@@ -1583,6 +1600,21 @@
       "type": "string",
       "description": "dendrogram: field with the height at which a node joins its children (default \"height\"). With rows input, `series` colors each leaf by a field (a swatch at its end, no `cut` needed; legend unless `legend: false`), `size` weighs it, `sub` adds a second line and `xLabel` titles the height axis."
     },
+    "shareFormat": {
+      "description": "alluvial: a function (percent 0–100 → text) for the shares written in labels and tooltips."
+    },
+    "nodeWidth": {
+      "type": "number",
+      "description": "alluvial: thickness of each column, px (8; 6 below 520 px)."
+    },
+    "nodeGap": {
+      "type": "number",
+      "description": "alluvial: px between two series in a column (default 2)."
+    },
+    "rowStep": {
+      "type": "number",
+      "description": "alluvial with orientation \"vertical\": px from one period to the next (default 34)."
+    },
     "bin": {
       "type": "number",
       "description": "dotplot: bin width in units of `x` (or `bins` for a count)."
@@ -1650,7 +1682,7 @@
     },
     "breaks": {
       "type": "array",
-      "description": "ribbon: a dashed line with its text before a row, [{ before: rowId, label }] (an event between two counts).",
+      "description": "ribbon: a dashed line with its text before a row, [{ before: rowId, label }] (an event between two counts). alluvial: [{ before: period, label }] cuts the ribbons before that period (two counts that do not compare).",
       "items": {
         "type": "object",
         "properties": {
@@ -2592,7 +2624,7 @@
       "description": "kde: fill the area. line: false removes the gradient under a single line."
     },
     "order": {
-      "description": "regplot: polynomial degree (number). box/violin/strip/swarm/point: category order (list). corr: variable order (list). sankey: \"given\" keeps the order of `nodes` in every column. waffle: series order (default: largest first).",
+      "description": "regplot: polynomial degree (number). box/violin/strip/swarm/point: category order (list). corr: variable order (list). sankey: \"given\" keeps the order of `nodes` in every column. waffle: series order (default: largest first). alluvial: stacking order of the series, the same in every column (default: largest mean share first).",
       "anyOf": [
         {
           "type": "integer"
@@ -2629,6 +2661,14 @@
           "exclusiveMinimum": 0
         }
       ]
+    },
+    "midLabels": {
+      "type": "string",
+      "enum": [
+        "side",
+        "center"
+      ],
+      "description": "sankey: where the labels of the middle stages go. \"side\" (default) writes them to the right of the node, in half the room up to the next stage. \"center\" centres them on the node with a halo, across the room between the two neighbouring stages, and wraps a long name to two lines (with `relax`): the narrow composition, where a middle stage has some 40 px beside it."
     },
     "linkColor": {
       "description": "sankey: flows take the color of their \"source\" or their \"target\"; a list sets it per stage ([\"source\", \"target\"]). `colors[\"from→to\"]` pins one flow.",
@@ -2906,6 +2946,10 @@
     "fixedRadius": {
       "type": "boolean",
       "description": "swarm: keep `radius` as given. Horizontal without `rowHeight` or `height`, the rows grow until the widest cluster fits; otherwise the dots that do not fit are pressed against the edge of their band and overlap."
+    },
+    "rowHeight": {
+      "type": "number",
+      "description": "gantt: row height in px. Horizontal box/violin/strip/swarm/point: px per category row, the exact pitch between rows (default 46; with hue and dodge, 22 per group + 12). Sets the chart height when `height` is not given."
     },
     "rowLine": {
       "description": "box/violin/strip/swarm/point: a guide line along each category, across the value axis, behind the marks. true: solid; \"dashed\": dashed (2 3). Theme grid color.",
@@ -3408,7 +3452,11 @@
       "additionalProperties": {
         "type": "string"
       },
-      "description": "Pin colors to entities: { \"Biobío\": \"#3A47B8\" }. Any color may be a CSS variable with a fallback, \"var(--accent, #3A47B8)\": the page decides it, the fallback is used for contrast and tints."
+      "description": "Pin colors to entities: { \"Biobío\": \"#2E5297\" }. Any color may be a CSS variable with a fallback, \"var(--accent, #2E5297)\": the page decides it, the fallback is used for contrast and tints."
+    },
+    "baseCSS": {
+      "type": "boolean",
+      "description": "false leaves out of the SVG's <style> the rules every chart repeats (hover dimming, keyboard focus, map zoom: ~430 bytes), for pages with many charts that write them once in their stylesheet from baseCSS({ accent }). What is the chart's own (skins, views, a type's functional CSS) stays; role, aria-label and <desc> stay too (unlike `bare`). For HTML pages: a standalone SVG file needs them inside."
     },
     "bare": {
       "description": "A light SVG for tiny chrome-less marks repeated in an HTML page that already says what they are (rail, spark; any type works): no <style> block (a type's own functional CSS stays), aria-hidden=\"true\" with no role, <title> or <desc>, no empty groups, no background unless `background: true`, no data-pa-* attributes (no runtime), no inline max-width, font-family only when there is text. Colours that are CSS variables are written once, as style=\"fill:var(--x, #fallback)\", without the presentation attribute. With `skins`, a var() of the page in every skin needs no skin rules; colours that change between skins become content-named variables on the class \"pa-skins\", whose rules go in a <style> of each SVG or, with { skinCSS: false }, once in the page from skinCSS(specs). For HTML pages: SVG files and rasterizers that ignore CSS should not use it.",
@@ -3450,7 +3498,7 @@
       }
     },
     "palettes": {
-      "description": "Alternative palettes baked into one SVG: a list of names (e.g. [\"cdia\", \"arcilla\", \"nordico\", \"tinta\"]) or true for every family. The first (or `palette`) is the default; the page switches with data-palette=\"nordico\" on any ancestor (toHTML adds buttons). Geometry is identical, only colors change.",
+      "description": "Alternative palettes baked into one SVG: a list of names (e.g. [\"alpaca\", \"arcilla\", \"nordico\", \"tinta\"]) or true for every family. The first (or `palette`) is the default; the page switches with data-palette=\"nordico\" on any ancestor (toHTML adds buttons). Geometry is identical, only colors change.",
       "anyOf": [
         {
           "type": "boolean"
@@ -3468,7 +3516,7 @@
       ]
     },
     "palette": {
-      "description": "Categorical colors: a palette family that also brings matching ramps and a dark-mode variant (\"cdia\" default with 8 colors; minimal 5-color families \"arcilla\", \"nordico\", \"tinta\"), a name (\"okabe-ito\", \"tableau10\", \"udec\"), a matplotlib qualitative palette (\"tab10\", \"tab20\", \"Set1\", \"Set2\", \"Set3\", \"Pastel1\", \"Pastel2\", \"Paired\", \"Accent\", \"Dark2\"), any colormap name (sampled, e.g. \"viridis\"), or a list of colors in fixed order.",
+      "description": "Categorical colors: a palette family that also brings matching ramps and a dark-mode variant (\"alpaca\" default: 5 navy-to-ice blues, the 6th series on goes gray; \"cdia\" with 8 colors; minimal 5-color families \"arcilla\", \"nordico\", \"tinta\"), a name (\"okabe-ito\", \"tableau10\", \"udec\"), a matplotlib qualitative palette (\"tab10\", \"tab20\", \"Set1\", \"Set2\", \"Set3\", \"Pastel1\", \"Pastel2\", \"Paired\", \"Accent\", \"Dark2\"), any colormap name (sampled, e.g. \"viridis\"), or a list of colors in fixed order.",
       "anyOf": [
         {
           "type": "string"

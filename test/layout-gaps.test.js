@@ -147,7 +147,7 @@ test('bar: with xTicks every N the labels shown use the room of N categories', (
   const M = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const data = [24, 25].flatMap((yy) => M.map((m, i) => ({ m: `${m}. ${yy}`, v: 100 + i })));
   const svg = plot({ type: 'column', data, x: 'm', y: 'v', sort: 'none', width: 358, labels: false, xTicks: { every: 4 } });
-  const shown = [...svg.matchAll(/fill="#4A5070" font-size="12"[^>]*>([^<]+)</g)].map((m) => m[1]);
+  const shown = [...svg.matchAll(/fill="#55657D" font-size="12"[^>]*>([^<]+)</g)].map((m) => m[1]);
   assert.deepEqual(shown, ['ene. 24', 'may. 24', 'sep. 24', 'ene. 25', 'may. 25', 'sep. 25']);
   assert.deepEqual(collisions(svg), []);
   // Wide enough for every label: nothing changes.
@@ -180,7 +180,7 @@ test('time axis at phone width: no colliding labels, thinned to calendar steps',
       assert.deepEqual(collisions(svg), [], `${type} ${width}px ${data[0].d}…`);
     }
     const col = plot({ type: 'column', data, x: 'd', y: 'v', width, sort: 'none', labels: false });
-    const shown = [...col.matchAll(/fill="#4A5070" font-size="12"[^>]*>([^<]+)</g)].map((m) => m[1].split(' ')[0]);
+    const shown = [...col.matchAll(/fill="#55657D" font-size="12"[^>]*>([^<]+)</g)].map((m) => m[1].split(' ')[0]);
     // Months on the calendar: January and July, or January only — never Jan, Sep, May.
     const idx = shown.map((m) => ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'].indexOf(m));
     const gaps = new Set(idx.slice(1).map((v, i) => (v - idx[i] + 12) % 12));

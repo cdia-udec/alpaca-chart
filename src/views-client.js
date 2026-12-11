@@ -1,7 +1,7 @@
-// plotagents/views · cambiar la vista de un mapa dibujado con `views`, en el
+// alpaca-chart/views · cambiar la vista de un mapa dibujado con `views`, en el
 // navegador y sin la biblioteca (menos de 2 kB minificado, sin dependencias).
 //
-//   import { setView, bindViews } from 'plotagents/views';
+//   import { setView, bindViews } from 'alpaca-chart/views';
 //   setView(document.querySelector('#mapa'), 'inmigrantes');
 //   bindViews(document);   // <button data-set-view="inmigrantes"> cambia los mapas de la página
 //   activeTip(e.target);   // el tooltip de la vista que se ve (también con `viewSelector`)

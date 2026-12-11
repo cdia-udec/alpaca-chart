@@ -3,6 +3,7 @@
 // en treemap/sunburst. Todo se vuelve a dibujar con plot(): sin estado oculto.
 import { attach, releaseChart } from './interact.js';
 import { themeFor, FONT_CSS } from './theme.js';
+import { loader } from './loader.js';
 import { ensureData, fieldKind, uniq, num, PlotError } from './data.js';
 import { parseDate, formatDate } from './format.js';
 import { dateUnit } from './scale.js';
@@ -55,7 +56,7 @@ function ensureAssets() {
 .pa-ends{position:absolute;left:0;right:0;top:22px;display:flex;justify-content:space-between;font-size:10.5px;color:var(--pa-muted);pointer-events:none}
 .pa-now{flex:none;font-weight:600;color:var(--pa-ink);font-size:12.5px;min-width:4ch;text-align:right}
 .pa-chart [data-drill],.pa-chart [data-node],.pa-chart [data-group]{cursor:pointer}
-.pa-chart [data-group]:focus-visible,.pa-chart .pa-key:focus-visible{outline:2px solid var(--pa-accent,#3A47B8);outline-offset:1px}
+.pa-chart [data-group]:focus-visible,.pa-chart .pa-key:focus-visible{outline:2px solid var(--pa-accent,#2E5297);outline-offset:1px}
 .pa-live .pa-chev{opacity:1!important}
 .pa-chart .pa-gh:hover .pa-hit{fill:var(--pa-tint,#ECEEF8);fill-opacity:.5}
 .pa-chart [data-node]:focus-visible{outline:none;stroke:var(--pa-accent);stroke-width:3px}
@@ -101,6 +102,8 @@ function renderRemote(host, spec, opts) {
     destroy() { dead = true; inner?.destroy(); },
   };
   host.setAttribute('aria-busy', 'true');
+  // Mientras llega el archivo: el loader de la alpaca (spec.loading: false lo apaga).
+  if (spec.loading !== false) host.innerHTML = loader({ locale: spec.locale, label: typeof spec.loading === 'string' && spec.loading !== 'spinner' ? spec.loading : undefined, kind: spec.loading === 'spinner' ? 'spinner' : 'alpaca' });
   handle.ready = loadGeo(spec.geo).then((geo) => {
     host.removeAttribute('aria-busy');
     if (dead) return handle;

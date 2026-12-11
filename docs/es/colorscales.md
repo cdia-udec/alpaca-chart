@@ -31,7 +31,7 @@ Un valor igual a un corte va a la clase de arriba. `closed: "right"` lo deja en 
 
 ## Paletas categóricas
 
-`palette` acepta una lista de colores, una paleta de plotagents o uno de los mapas cualitativos de matplotlib:
+`palette` acepta una lista de colores, una paleta de alpaca-chart o uno de los mapas cualitativos de matplotlib:
 
 ```js
 plot({ ...spec, palette: 'tab10' });

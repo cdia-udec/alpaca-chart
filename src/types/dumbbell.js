@@ -1,4 +1,4 @@
-// plotagents · dumbbell sobre la base (ver src/base.js).
+// alpaca-chart · dumbbell sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { dumbbell } from '../charts/dumbbell.js';
 

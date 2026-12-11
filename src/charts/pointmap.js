@@ -133,8 +133,8 @@ export function tileUrl(p, z, x, y) {
  */
 function tileFilter(id, theme, provider, box) {
   const dark = theme.mode === 'dark';
-  const surface = isHex(theme.surface) ? theme.surface : dark ? '#0B0F2B' : '#FCFBF9';
-  const ink = isHex(theme.ink) ? theme.ink : dark ? '#F2F3FA' : '#141A3F';
+  const surface = isHex(theme.surface) ? theme.surface : dark ? '#082959' : '#F4F8F7';
+  const ink = isHex(theme.ink) ? theme.ink : dark ? '#E6EEF6' : '#082959';
   const tint = isHex(theme.tint) ? theme.tint : surface;
   // base: lo que toma el fondo de la tesela; mark: lo que toma su trazo más intenso.
   const base = dark ? mix(surface, tint, 0.75) : mix(surface, tint, 0.18);

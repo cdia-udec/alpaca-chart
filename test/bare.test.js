@@ -145,7 +145,7 @@ test('rail: railWidth, colors.bandStroke and halo: false', () => {
   assert.match(svg, /<rect [^>]*stroke="#334455" stroke-width="1"/);
   // No halo: the dot has no stroke; with it (default) a ring of the surface.
   assert.match(svg, /<circle [^>]*fill="[^"]+"\/>/);
-  assert.match(plain, /<circle [^>]*stroke="#FCFBF9" stroke-width="1.5"/);
+  assert.match(plain, /<circle [^>]*stroke="#F4F8F7" stroke-width="1.5"/);
   // Past an end, the value chevron loses its ring too.
   const past = plot({ ...track, data: [{ ...row, v: 40 }], halo: false });
   assert.match(past, /<path d="M[^"]+Z" fill="[^"]+"\/>/);

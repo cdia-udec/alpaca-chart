@@ -1,6 +1,6 @@
 // Empaqueta src/ para el navegador, sin dependencias:
-//   dist/plotagents.js      → <script> que define window.plotagents (sin mapas)
-//   dist/plotagents-geo.js  → registra Chile, EE. UU. y el mundo en window.plotagents
+//   dist/alpaca-chart.js      → <script> que define window.alpacaChart (sin mapas)
+//   dist/alpaca-chart-geo.js  → registra Chile, EE. UU. y el mundo en window.alpacaChart
 // Cada módulo queda en su propio ámbito; los import/export se reescriben.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -92,7 +92,7 @@ function build(entries, { exclude = new Set(), external = {} } = {}) {
   return mods;
 }
 
-const wrap = (mods, tail, meta = '') => `/*! plotagents ${pkg.version} · MIT · https://github.com/carlosnavarreteliz/plotagents */
+const wrap = (mods, tail, meta = '') => `/*! alpaca-chart ${pkg.version} · MIT · https://github.com/carlosnavarreteliz/plotagents */
 (function (global) {
 'use strict';
 var __defs = {}, __cache = {};
@@ -117,19 +117,22 @@ for (const f of GEO) {
 mkdirSync(join(root, 'dist'), { recursive: true });
 const core = build(['src/index.js', 'src/page.js', 'src/page-dashboard.js', ...TYPE_ENTRIES], { exclude: new Set(GEO) });
 await minifyAll(core);
-const coreOut = wrap(core, `global.plotagents = __req("src/index.js");`, `//#pa-types ${JSON.stringify(typeMap)}\n`);
-writeFileSync(join(root, 'dist/plotagents.js'), coreOut);
+const coreOut = wrap(core, `global.alpacaChart = __req("src/index.js");`, `//#pa-types ${JSON.stringify(typeMap)}\n`);
+writeFileSync(join(root, 'dist/alpaca-chart.js'), coreOut);
 
-const geo = build(GEO, { external: { 'src/geo/registry.js': 'global.plotagents' } });
+const geo = build(GEO, { external: { 'src/geo/registry.js': 'global.alpacaChart' } });
 await minifyAll(geo);
 const geoOut = wrap(geo, GEO.map((g) => `__req(${JSON.stringify(g)});`).join('\n'), `//#pa-geo ${JSON.stringify(geoMap)}\n`);
-writeFileSync(join(root, 'dist/plotagents-geo.js'), geoOut);
+writeFileSync(join(root, 'dist/alpaca-chart-geo.js'), geoOut);
 
 // La Agent Skill lleva su propia copia: así funciona donde no se puede instalar de npm
-// ni cargar un CDN (el sandbox de claude.ai). La usa skills/plotagents/scripts/plot.cjs.
-mkdirSync(join(root, 'skills/plotagents/scripts'), { recursive: true });
-writeFileSync(join(root, 'skills/plotagents/scripts/plotagents.js'), coreOut);
-writeFileSync(join(root, 'skills/plotagents/scripts/plotagents-geo.js'), geoOut);
+// ni cargar un CDN (el sandbox de claude.ai). La usa skills/alpaca-chart/scripts/plot.cjs.
+// La skill dashboard (tableros como Artifact) lleva la suya por la misma razón.
+for (const skill of ['alpaca-chart', 'dashboard']) {
+  mkdirSync(join(root, `skills/${skill}/scripts`), { recursive: true });
+  writeFileSync(join(root, `skills/${skill}/scripts/alpaca-chart.js`), coreOut);
+  writeFileSync(join(root, `skills/${skill}/scripts/alpaca-chart-geo.js`), geoOut);
+}
 
-console.log(`dist/plotagents.js · ${core.size} módulos · ${(coreOut.length / 1024).toFixed(0)} kB`);
-console.log(`dist/plotagents-geo.js · ${geo.size} módulos · ${(geoOut.length / 1024).toFixed(0)} kB`);
+console.log(`dist/alpaca-chart.js · ${core.size} módulos · ${(coreOut.length / 1024).toFixed(0)} kB`);
+console.log(`dist/alpaca-chart-geo.js · ${geo.size} módulos · ${(geoOut.length / 1024).toFixed(0)} kB`);

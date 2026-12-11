@@ -1,4 +1,4 @@
-// plotagents · network sobre la base (ver src/base.js).
+// alpaca-chart · network sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { network } from '../charts/network.js';
 

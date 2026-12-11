@@ -1,4 +1,4 @@
-// plotagents · dendrogram sobre la base (ver src/base.js).
+// alpaca-chart · dendrogram sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { dendrogram } from '../charts/dendrogram.js';
 

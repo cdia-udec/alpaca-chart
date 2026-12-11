@@ -5,7 +5,7 @@ import {
   plot, safePlot, lint, describe, render, toHTML, configure,
   dashboard, safeDashboard, renderDashboard, lintDashboard, planDashboard,
   schema, dashboardSchema, toolDefinition, validatePalette, registerGeo, countWords,
-} from 'plotagents';
+} from 'alpaca-chart';
 ```
 
 Full types are in [`index.d.ts`](../index.d.ts) and every spec option in [`schema.json`](../schema.json).
@@ -56,6 +56,15 @@ Returns a text description of the chart, such as "Highest: Biobío with 1,240 (3
 
 The skin rules of `bare` specs drawn with `bare: { skinCSS: false }`, to write once in the page instead of once per SVG: `".pa-skins{--pa-k1:#6e86c8}html.classic .pa-skins{--pa-k1:#0b3f8c}"`. Each variable appears once however many specs share it; empty when only page variables change between skins. See [Light marks](themes.md#light-marks-bare).
 
+### `baseCSS({ accent })`
+
+The rules every chart carries in its `<style>` and that are the same in all of them (hover dimming, keyboard focus, map zoom; about 430 bytes), to write once in the page's stylesheet when the charts are drawn with `baseCSS: false`. Unlike `bare`, the chart keeps its `role`, `aria-label` and `<desc>`, and what is its own (skins, views) stays in its `<style>`. `accent` is the colour of the focus outline: any CSS colour or `var(--x)`; `currentColor` by default.
+
+```js
+const css = baseCSS({ accent: 'var(--accent)' });   // into site.css, once
+plot({ ...spec, baseCSS: false });                    // each chart, without them
+```
+
 ## In the browser
 
 ### `render(target, spec, opts?)`
@@ -63,7 +72,7 @@ The skin rules of `bare` specs drawn with `bare: { skinCSS: false }`, to write o
 Draws into an element (a CSS selector or a DOM node) with tooltips, responsive width, time controls when the spec asks for them (`slider: true`), drill-down for treemaps and sunbursts, click-to-focus for networks, collapsible Gantt phases, and legend clicks (shift + click excludes an entry; in treemaps and sunbursts a click zooms to the category).
 
 ```js
-const chart = plotagents.render('#chart', spec);
+const chart = alpacaChart.render('#chart', spec);
 chart.update({ ...spec, highlight: 'Ñuble' });   // redraw
 chart.destroy();                                // remove listeners and markup
 ```
@@ -76,7 +85,7 @@ The handle exposes `svg` (the current `<svg>` element) and `spec`.
 
 ### `attach(root)`
 
-Adds tooltips to a container that already holds a plotagents SVG, for example one rendered on the server.
+Adds tooltips to a container that already holds an alpaca-chart SVG, for example one rendered on the server.
 
 ### `toHTML(specs, opts?)`
 
@@ -136,7 +145,7 @@ Returns a tool definition built from the JSON Schema: `flavor: "anthropic"` (def
 
 ```js
 import Anthropic from '@anthropic-ai/sdk';
-import { safePlot, toolDefinition } from 'plotagents';
+import { safePlot, toolDefinition } from 'alpaca-chart';
 
 const client = new Anthropic();
 const res = await client.messages.create({
@@ -152,7 +161,7 @@ const { ok, svg, errors } = safePlot(call.input);
 
 ### `schema`
 
-The JSON Schema of a spec, also published as [`schema.json`](../schema.json) and importable as `plotagents/schema.json`.
+The JSON Schema of a spec, also published as [`schema.json`](../schema.json) and importable as `alpaca-chart/schema.json`.
 
 ## Helpers
 
@@ -171,12 +180,12 @@ The JSON Schema of a spec, also published as [`schema.json`](../schema.json) and
 
 | Import | Contents |
 |---|---|
-| `plotagents` | Everything above (ES module). |
-| `plotagents/core` | `plot()`, `configure()`, themes, skins and every chart type except maps and tables. No bundled geometries, lint, schema or dashboards: for bundlers without tree-shaking. |
-| `plotagents/types/<file>` | The base plus one family: `line` (line, area), `bar` (bar, column, count), `scatter`, `treemap`, `sunburst`, `donut`, `dist`, `regplot`, `categorical`, `radar`, `network`, `chord`, `pyramid`, `flowchart`, `gantt`, `wordcloud`, `heatmap`, `corr`, `sankey`, `kpi`. Import several to combine them. |
-| `plotagents/maps` | The base plus `choropleth`, `symbolmap`, `pointmap` and `registerGeo()`, without the bundled geometries: pass your own GeoJSON/TopoJSON. |
-| `plotagents/table` | The base plus `table`. |
-| `plotagents/schema.json` | The JSON Schema. |
-| `plotagents/browser` | `dist/plotagents.js`: a `<script>` that defines `window.plotagents`. |
-| `plotagents/browser/geo` | `dist/plotagents-geo.js`: Chile and world geometries for the browser build. |
-| `plotagents/geo/chile`, `plotagents/geo/world` | The geometries as ES modules. |
+| `alpaca-chart` | Everything above (ES module). |
+| `alpaca-chart/core` | `plot()`, `configure()`, themes, skins and every chart type except maps and tables. No bundled geometries, lint, schema or dashboards: for bundlers without tree-shaking. |
+| `alpaca-chart/types/<file>` | The base plus one family: `line` (line, area), `bar` (bar, column, count), `scatter`, `treemap`, `sunburst`, `donut`, `dist`, `regplot`, `categorical`, `radar`, `network`, `chord`, `pyramid`, `flowchart`, `gantt`, `wordcloud`, `heatmap`, `corr`, `sankey`, `kpi`. Import several to combine them. |
+| `alpaca-chart/maps` | The base plus `choropleth`, `symbolmap`, `pointmap` and `registerGeo()`, without the bundled geometries: pass your own GeoJSON/TopoJSON. |
+| `alpaca-chart/table` | The base plus `table`. |
+| `alpaca-chart/schema.json` | The JSON Schema. |
+| `alpaca-chart/browser` | `dist/alpaca-chart.js`: a `<script>` that defines `window.alpacaChart`. |
+| `alpaca-chart/browser/geo` | `dist/alpaca-chart-geo.js`: Chile and world geometries for the browser build. |
+| `alpaca-chart/geo/chile`, `alpaca-chart/geo/world` | The geometries as ES modules. |

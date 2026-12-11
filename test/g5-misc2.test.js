@@ -160,7 +160,7 @@ test('heatmap rowLabelWidth caps the row-label column; yLabelPosition "above" wr
   assert.ok(lint({ ...base, rowLabelWidth: -1 }).errors.some((e) => e.code === 'enum-rowLabelWidth'));
 });
 
-// ── 5. plotagents/views: activeTip ──────────────────────────────────────────
+// ── 5. alpaca-chart/views: activeTip ──────────────────────────────────────────
 function dom({ style = '', views = 'a b c', view = 'a', active = null }) {
   const mk = (attrs, parent) => {
     const a = new Map(Object.entries(attrs));
@@ -181,7 +181,7 @@ function dom({ style = '', views = 'a b c', view = 'a', active = null }) {
 }
 const selCss = '.pa-m{}.pa-vx .pv1,.pa-vx .pv2{display:none}#blk:has(input[value=b]:checked) .pa-vx .pv0{display:none}#blk:has(input[value=b]:checked) .pa-vx .pv1{display:inline}#blk:has(input[value=c]:checked) .pa-vx .pv0{display:none}';
 
-test('plotagents/views activeTip: the tooltip of the view shown, with viewSelector or data-view', () => {
+test('alpaca-chart/views activeTip: the tooltip of the view shown, with viewSelector or data-view', () => {
   // CSS-only switching: the checked radio decides, data-view stays at the first view.
   assert.equal(activeTip(dom({ style: selCss, active: 'b' }).child), 'Arica\nB: 2');
   assert.equal(currentView(dom({ style: selCss, active: 'b' }).svg), 'b');
@@ -194,7 +194,7 @@ test('plotagents/views activeTip: the tooltip of the view shown, with viewSelect
   assert.equal(activeTip(null), null);
 });
 
-test('plotagents/views activeTip on a real map with viewSelector: the selectors come from its <style>', () => {
+test('alpaca-chart/views activeTip on a real map with viewSelector: the selectors come from its <style>', () => {
   const geo = { paths: { a: 'M0,0L9,0L9,9Z', b: 'M10,0L19,0L19,9Z' } };
   const svg = plot({ type: 'choropleth', geo, data: [{ id: 'a', p: 1, q: 5 }, { id: 'b', p: 2, q: 6 }], key: 'id', value: 'p', views: [{ id: 'p' }, { id: 'q', value: 'q' }], viewSelector: '#m:has(input[value={id}]:checked)', labels: false, locale: 'en' });
   const style = /<style>(.*?)<\/style>/s.exec(svg)[1];

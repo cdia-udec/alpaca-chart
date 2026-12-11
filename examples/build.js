@@ -30,26 +30,26 @@ for (const ex of gallery) {
 </article>` });
 }
 
-const head = `<title>plotagents</title>
+const head = `<title>alpaca-chart</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="${FONT_CSS}">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fragment+Mono&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <style>
-/* Papel claro, tinta petróleo, acento magenta. Galería en dos columnas que se apilan en el teléfono. */
+/* Estilo Alpaca: suelo pálido, tinta navy, facetas hielo; el magenta sólo en lo destacado. Dos columnas que se apilan en el teléfono. */
 :root{
-  --page:#F4F3EF; --card:#FCFBF9; --ink:#141A3F; --lede:#4A5070; --src:#6E7390;
-  --tint:#ECEEF8; --chip:#FFFFFF; --accent:#D42A5E;
-  --dark-card:#0B0F2B; --dark-ink:#F2F3FA; --dark-lede:#B4BAE0; --dark-tint:#151A3D; --dark-accent:#FF4D7D;
+  --page:#EAF1F4; --card:#F4F8F7; --ink:#082959; --lede:#55657D; --src:#6B7A90;
+  --tint:#E6EFF4; --chip:#FFFFFF; --accent:#2E5297;
+  --dark-card:#082959; --dark-ink:#E6EEF6; --dark-lede:#9FB4CC; --dark-tint:#0F3366; --dark-accent:#7BB7DA;
   --show-l:block; --show-d:none;
-  --sans:'Mozilla Text',system-ui,-apple-system,'Segoe UI',sans-serif;
-  --mono:'Fragment Mono',ui-monospace,'SFMono-Regular',Menlo,monospace;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,'SFMono-Regular',Menlo,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --page:#070A1F; --card:#0B0F2B; --ink:#F2F3FA; --lede:#B4BAE0; --src:#8A90B4;
-  --tint:#151A3D; --chip:#151A3D; --accent:#FF4D7D; --show-l:none; --show-d:block; color-scheme:dark}}
+  --page:#051D4A; --card:#082959; --ink:#E6EEF6; --lede:#9FB4CC; --src:#7F97B3;
+  --tint:#0F3366; --chip:#0F3366; --accent:#7BB7DA; --show-l:none; --show-d:block; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --page:#070A1F; --card:#0B0F2B; --ink:#F2F3FA; --lede:#B4BAE0; --src:#8A90B4;
-  --tint:#151A3D; --chip:#151A3D; --accent:#FF4D7D; --show-l:none; --show-d:block; color-scheme:dark}
+  --page:#051D4A; --card:#082959; --ink:#E6EEF6; --lede:#9FB4CC; --src:#7F97B3;
+  --tint:#0F3366; --chip:#0F3366; --accent:#7BB7DA; --show-l:none; --show-d:block; color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
 .wrap{max-width:1440px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -83,9 +83,9 @@ footer{padding-block:0 48px;color:var(--src);font-size:13px}
 
 const content = `<div class="wrap">
 <section class="top">
-  <h1>plot<b>agents</b></h1>
+  <h1>alpaca<b>-chart</b></h1>
   <p>Beautiful charts from one JSON spec. Data and field names go in; an accessible SVG comes out, with careful typography, colorblind-safe colors and tooltips. Built so an AI agent can chart anything without thinking about design: 26 chart types, seaborn's included, time sliders, small multiples and JSON themes.</p>
-  <span class="install">npm install plotagents</span>
+  <span class="install">npm install alpaca-chart</span>
   <nav>${ORDER.filter((sec) => cards.some((c) => c.section === sec)).map((sec) => `<a href="#sec-${slug(sec)}">${esc(SECTIONS_EN[sec] || sec)}</a>`).join('')}</nav>
 </section>
 ${ORDER.filter((sec) => cards.some((c) => c.section === sec)).map((sec) => `<section class="sec" id="sec-${slug(sec)}"><h2 class="sec-t">${esc(SECTIONS_EN[sec] || sec)} <span>${cards.filter((c) => c.section === sec).length}</span></h2>
@@ -94,7 +94,7 @@ ${cards.filter((c) => c.section === sec).map((c) => c.html).join('\n')}
 </main></section>`).join('\n')}
 <footer>All data in this gallery is illustrative. Chart text uses the default Spanish (Chile) locale; set <code>locale: "en"</code> for English formats. Hover for values, drag the time sliders, and click a treemap or sunburst group to drill down. The page follows your system's light or dark mode.</footer>
 </div>
-<script>${(bundleSource() + '\n' + bundleSource('plotagents-geo.js')).replace(/<\/(script)/gi, '<\\/$1')}</script>
+<script>${(bundleSource() + '\n' + bundleSource('alpaca-chart-geo.js')).replace(/<\/(script)/gi, '<\\/$1')}</script>
 <script type="application/json" id="pa-specs">${JSON.stringify(specsJSON).replace(/</g, '\\u003c')}</script>
 <script>
 (function () {
@@ -117,7 +117,7 @@ ${cards.filter((c) => c.section === sec).map((c) => c.html).join('\n')}
       // El margen del gráfico es el mismo de la tarjeta: texto alineado y todo el ancho para los datos.
       if (s.padding === undefined) s.padding = window.innerWidth <= 520 ? 12 : 18;
       if (handles[e.id]) handles[e.id].destroy();
-      handles[e.id] = plotagents.render(fig, s);
+      handles[e.id] = alpacaChart.render(fig, s);
     });
   }
   drawAll();

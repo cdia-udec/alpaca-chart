@@ -29,7 +29,7 @@ export function attach(root) {
   // Tooltip como tarjeta: fondo del tema (o `theme.tooltip`), cabecera del color de la marca.
   const custom = (svg.getAttribute('data-pa-tip') || '').split(',');
   const tipBg = custom[0] || (dark ? '#151A3D' : '#FFFFFF');
-  const tipInk = custom[1] || (dark ? '#F2F3FA' : '#141A3F');
+  const tipInk = custom[1] || (dark ? '#E6EEF6' : '#082959');
   tipEl.style.cssText = [
     'position:absolute', 'pointer-events:none', 'z-index:10', 'opacity:0', 'transition:opacity .12s',
     'padding:8px 10px', 'border-radius:8px', 'font:12.5px/1.45 ' + (svg.getAttribute('font-family') || 'system-ui'),
@@ -139,7 +139,7 @@ export function attach(root) {
   const headerInk = (c) => {
     let bg = toHex(c);
     if (!bg) return null;
-    const DARK = '#141A3F', LIGHT = '#FFFFFF';
+    const DARK = '#082959', LIGHT = '#FFFFFF';
     const fg = ratio(LIGHT, bg) >= ratio(DARK, bg) ? LIGHT : DARK;
     const to = fg === LIGHT ? [0, 0, 0] : [255, 255, 255];
     const A = rgb(bg);
@@ -212,8 +212,8 @@ export function attach(root) {
       for (const d of data) if (Math.abs(d.x - p.x) < Math.abs(best.x - p.x)) best = d;
       const y0 = +t.getAttribute('data-y0'), y1 = +t.getAttribute('data-y1');
       overlay.innerHTML =
-        `<line x1="${+best.x}" x2="${+best.x}" y1="${y0}" y2="${y1}" stroke="${dark ? '#8A90B4' : '#7C819C'}" stroke-width="1"/>` +
-        best.v.map((v) => `<circle cx="${+best.x}" cy="${+v[2]}" r="4.5" fill="${col(v[1])}" stroke="${dark ? '#0B0F2B' : '#FCFBF9'}" stroke-width="2"/>`).join('');
+        `<line x1="${+best.x}" x2="${+best.x}" y1="${y0}" y2="${y1}" stroke="${dark ? '#7F97B3' : '#6B7A90'}" stroke-width="1"/>` +
+        best.v.map((v) => `<circle cx="${+best.x}" cy="${+v[2]}" r="4.5" fill="${col(v[1])}" stroke="${dark ? '#082959' : '#F4F8F7'}" stroke-width="2"/>`).join('');
       const rows = [...best.v].sort((a, b) => a[2] - b[2]).map((v) => `<div style="display:flex;gap:8px;align-items:center"><span style="width:8px;height:8px;border-radius:50%;background:${col(v[1])}"></span><span style="opacity:.86;flex:1">${esc(v[0])}</span><b style="font-weight:600;margin-left:12px">${esc(v[3])}</b></div>`).join('');
       const m = svg.getScreenCTM(), rr = root.getBoundingClientRect();
       const lx = m ? best.x * m.a + m.e - rr.left : ev.clientX - rr.left, ly = ev.clientY - rr.top;
@@ -227,7 +227,7 @@ export function attach(root) {
       let best = null, bd = 196;
       for (const q of pts) { const d = (q[0] - p.x) ** 2 + (q[1] - p.y) ** 2; if (d < bd) { bd = d; best = q; } }
       if (!best) { hide(); return; }
-      overlay.innerHTML = `<circle cx="${+best[0]}" cy="${+best[1]}" r="6" fill="${col(best[3])}" stroke="${dark ? '#0B0F2B' : '#FCFBF9'}" stroke-width="2"/>`;
+      overlay.innerHTML = `<circle cx="${+best[0]}" cy="${+best[1]}" r="6" fill="${col(best[3])}" stroke="${dark ? '#082959' : '#F4F8F7'}" stroke-width="2"/>`;
       if (best[2]) { const m = svg.getScreenCTM(), rr = root.getBoundingClientRect(); const px = best[0] * m.a + m.e - rr.left, py = best[1] * m.d + m.f - rr.top; show(linesHtml(best[2], best[3]), ev, { l: px - 6, r: px + 6, t: py - 6, b: py + 6 }); } else tipEl.style.opacity = '0';
       return;
     }
@@ -240,8 +240,8 @@ export function attach(root) {
       if (isMap) {
         // Mapas: sin atenuar el resto; un contorno marcado sobre la región (o su círculo).
         mapOverlay.innerHTML = '';
-        if (on && on.tagName === 'path') mapOverlay.innerHTML = `<path d="${esc(on.getAttribute('d'))}" fill="none" stroke="${dark ? '#F2F3FA' : '#141A3F'}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
-        else if (on && on.tagName === 'circle') mapOverlay.innerHTML = `<circle cx="${+on.getAttribute('cx') || 0}" cy="${+on.getAttribute('cy') || 0}" r="${+on.getAttribute('r') || 0}" fill="none" stroke="${dark ? '#F2F3FA' : '#141A3F'}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+        if (on && on.tagName === 'path') mapOverlay.innerHTML = `<path d="${esc(on.getAttribute('d'))}" fill="none" stroke="${dark ? '#E6EEF6' : '#082959'}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+        else if (on && on.tagName === 'circle') mapOverlay.innerHTML = `<circle cx="${+on.getAttribute('cx') || 0}" cy="${+on.getAttribute('cy') || 0}" r="${+on.getAttribute('r') || 0}" fill="none" stroke="${dark ? '#E6EEF6' : '#082959'}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
       } else if (on) { on.classList.add('pa-on'); svg.classList.add('pa-focus'); adjacency(on); } else svg.classList.remove('pa-focus');
     }
     show(linesHtml(tg.getAttribute('data-tip'), markColor(mark || tg)), ev, mark || tg);
@@ -401,7 +401,7 @@ function mapZoom(root, svg, z, { dark, hide }) {
   // Controles: + / − / restablecer, arriba a la derecha del mapa.
   const box = document.createElement('div');
   box.className = 'pa-zoomctl';
-  const fg = dark ? '#F2F3FA' : '#141A3F', bg = dark ? 'rgba(20,26,63,.92)' : 'rgba(252,251,249,.94)', bd = dark ? 'rgba(242,243,250,.22)' : 'rgba(20,26,63,.16)';
+  const fg = dark ? '#E6EEF6' : '#082959', bg = dark ? 'rgba(5,29,74,.94)' : 'rgba(255,255,255,.96)', bd = dark ? 'rgba(230,238,246,.22)' : 'rgba(8,41,89,.14)';
   box.style.cssText = `position:absolute;display:flex;gap:4px;z-index:5;opacity:.0;transition:opacity .15s`;
   const mk = (label, svgIcon) => {
     const b = document.createElement('button');
@@ -416,7 +416,7 @@ function mapZoom(root, svg, z, { dark, hide }) {
   const btnOut = mk(L.out, '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>');
   const btnReset = mk(L.reset, '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 6a3.5 3.5 0 1 0 1.1-2.55M2.5 1.8v2.2h2.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>');
   const hint = document.createElement('div');
-  hint.style.cssText = `position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:8px 12px;border-radius:8px;background:${dark ? '#F2F3FA' : '#141A3F'};color:${dark ? '#141A3F' : '#FCFBF9'};font:12.5px/1.4 ${svg.getAttribute('font-family') || 'system-ui'};pointer-events:none;opacity:0;transition:opacity .2s;z-index:6`;
+  hint.style.cssText = `position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:8px 12px;border-radius:8px;background:${dark ? '#E6EEF6' : '#082959'};color:${dark ? '#082959' : '#F4F8F7'};font:12.5px/1.4 ${svg.getAttribute('font-family') || 'system-ui'};pointer-events:none;opacity:0;transition:opacity .2s;z-index:6`;
   hint.textContent = L.hint;
   root.appendChild(box); root.appendChild(hint);
   svg.style.userSelect = 'none';

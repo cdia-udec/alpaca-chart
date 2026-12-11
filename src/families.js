@@ -3,7 +3,7 @@
 // con su versión para fondo claro y para fondo oscuro, y rampas a juego.
 //
 //   plot({ ...spec, palette: 'nordico' })                     // una familia
-//   plot({ ...spec, palettes: ['cdia', 'arcilla', 'tinta'] })  // alternativas en un SVG
+//   plot({ ...spec, palettes: ['alpaca', 'arcilla', 'tinta'] })  // alternativas en un SVG
 //
 // Validadas con validatePalette() en su orden, con un piso de croma de 0,04
 // (son apagadas a propósito; la de fábrica usa 0,10): banda de luminosidad,

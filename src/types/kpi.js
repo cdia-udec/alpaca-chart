@@ -1,4 +1,4 @@
-// plotagents · kpi sobre la base (ver src/base.js).
+// alpaca-chart · kpi sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { kpi } from '../charts/kpi.js';
 

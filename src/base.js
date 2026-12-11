@@ -1,6 +1,6 @@
-// plotagents · base: plot(), configure() y pieles, sin ningún tipo de gráfico.
+// alpaca-chart · base: plot(), configure() y pieles, sin ningún tipo de gráfico.
 //
-//   import { plot } from 'plotagents/types/line';   // base + líneas y áreas
+//   import { plot } from 'alpaca-chart/types/line';   // base + líneas y áreas
 //
 // Cada archivo de src/types/ registra sus tipos sobre esta base. Es la entrada
 // para un empaquetador sin tree-shaking: una isla del navegador que dibuja
@@ -75,8 +75,8 @@ export function resolve(spec = {}) {
   if (!RENDERERS[type]) {
     // Un tipo que existe pero no se importó (entrada liviana): se dice cuál importar.
     if (TYPES.includes(type)) {
-      const where = ['choropleth', 'symbolmap', 'pointmap'].includes(type) ? 'plotagents/maps' : type === 'table' ? 'plotagents/table' : 'plotagents/core';
-      throw new PlotError(`El tipo "${type}" no está cargado en esta entrada.`, `Importa '${where}' (o 'plotagents', que trae todo).`);
+      const where = ['choropleth', 'symbolmap', 'pointmap'].includes(type) ? 'alpaca-chart/maps' : type === 'table' ? 'alpaca-chart/table' : 'alpaca-chart/core';
+      throw new PlotError(`El tipo "${type}" no está cargado en esta entrada.`, `Importa '${where}' (o 'alpaca-chart', que trae todo).`);
     }
     throw new PlotError(`Tipo de gráfico "${s.type}" no soportado.`, `Usa uno de: ${TYPES.join(', ')} o "auto".`);
   }
@@ -137,6 +137,7 @@ export function plot(spec) {
   s = applyTime(s);
   s = applyExclude(s);
   const theme = themeFor(s);
+  s = spotlight(s, theme);
   const textScale = Math.max(0.5, Math.min(4, +(s.textScale ?? s.fontScale ?? s.labelScale ?? 1) || 1));
   const out = withContext({ textScale }, () => {
     // Cada dibujo (y cada panel) resuelve sus ids internos por su contenido.
@@ -144,6 +145,27 @@ export function plot(spec) {
     return resolveIds(RENDERERS[s.type](s, theme));
   });
   return s.inlineSize === false ? dropInlineSize(out) : out;
+}
+
+// Tipos donde `highlight` no es un color de serie: en los mapas es un anillo
+// (`highlightColor`), en tablas y KPI no hay series que teñir.
+const NO_SPOT = new Set(['choropleth', 'symbolmap', 'pointmap', 'table', 'kpi', 'heatmap', 'corr', 'clustermap']);
+
+/**
+ * El destacado de la marca: cuando `highlight` nombra una sola cosa, esa
+ * cosa va en el acento del tema (magenta en Alpaca) y el resto se atenúa.
+ * Entra por `colors`, así lo respetan marcas, leyendas y etiquetas de todos
+ * los tipos. Un color fijado en `colors` manda; `highlightColor` lo cambia.
+ */
+function spotlight(s, theme) {
+  if (s.highlight == null || NO_SPOT.has(s.type)) return s;
+  const keys = [].concat(s.highlight);
+  if (keys.length !== 1 || keys[0] == null) return s;
+  const accent = s.highlightColor !== undefined ? s.highlightColor : theme.accent;
+  if (!accent || !isColor(accent)) return s;
+  const k = String(keys[0]);
+  if (s.colors && s.colors[k]) return s;
+  return { ...s, colors: { ...(s.colors || {}), [k]: accent } };
 }
 
 /**
@@ -168,6 +190,8 @@ function dropInlineSize(svg) {
  * vez. Vacío si ningún color literal cambia entre pieles (los `var(--x)` de
  * la página no necesitan reglas).
  */
+export { baseCSS } from './frame.js';
+
 export function skinCSS(specs) {
   const list = collectSkins(() => {
     for (const s of [].concat(specs ?? [])) {
@@ -300,7 +324,7 @@ function stableColors(s, all) {
 }
 
 
-/** Suma un tipo de gráfico (lo usan 'plotagents/maps' y 'plotagents/table'). */
+/** Suma un tipo de gráfico (lo usan 'alpaca-chart/maps' y 'alpaca-chart/table'). */
 export function registerRenderer(type, fn) {
   RENDERERS[type] = fn;
 }

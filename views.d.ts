@@ -1,4 +1,4 @@
-// plotagents/views: switch the view of a map drawn with `views`, in the browser, without the library.
+// alpaca-chart/views: switch the view of a map drawn with `views`, in the browser, without the library.
 
 /** Show view `id` in every multi-view map in `target` (an <svg> or a container). Returns how many changed. */
 export function setView(target: Element | Document, id: string): number;

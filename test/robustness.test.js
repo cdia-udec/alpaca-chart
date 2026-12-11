@@ -12,7 +12,7 @@ import { plot, lint, schema, PlotError } from '../src/index.js';
 import { didYouMean, editDistance } from '../src/lint.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const CLI = join(ROOT, 'bin', 'plotagents.js');
+const CLI = join(ROOT, 'bin', 'alpaca-chart.js');
 
 const clean = (svg) => {
   assert.ok(svg.startsWith('<svg'), 'returns an SVG');

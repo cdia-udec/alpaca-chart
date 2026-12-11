@@ -31,7 +31,7 @@ A value equal to a break goes to the class above it. `closed: "right"` puts it i
 
 ## Categorical palettes
 
-`palette` takes a list of colors, a plotagents palette, or one of matplotlib's qualitative maps:
+`palette` takes a list of colors, an alpaca-chart palette, or one of matplotlib's qualitative maps:
 
 ```js
 plot({ ...spec, palette: 'tab10' });

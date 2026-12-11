@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 64" width="320" height="64" role="img" aria-label="Ventas mensuales, sucursal centro" aria-describedby="pa16fpv1r-d" font-family="&#39;Geist&#39;, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif" class="pa-chart" data-pa-type="spark" data-pa-mode="light" data-pa-lang="es" data-pa-top="4" style="max-width:100%;height:auto;font-variant-numeric:lining-nums"><desc id="pa16fpv1r-d">Sparkline de ventas: de 118 (2025-01) a 158 (2025-12); rango 118–158.</desc><style>.pa-m{transition:opacity .15s ease}.pa-focus .pa-m{opacity:.28}.pa-focus .pa-m.pa-on{opacity:1}@media (prefers-reduced-motion:reduce){.pa-m{transition:none}}.pa-chart:focus-visible{outline:2px solid #2E5297;outline-offset:2px}</style><rect width="320" height="64" fill="#F4F8F7"/><g class="pa-header"></g><g class="pa-body"><path d="M4,60L4,60L32.96,46L59.11,36.2L88.07,32L116.1,33.4L145.05,39L173.08,44.6L202.04,46L230.99,43.2L259.02,32L287.98,18L316,4L316,60Z" fill="#2E5297" fill-opacity="0.12" stroke="none"/><path d="M4,60L32.96,46L59.11,36.2L88.07,32L116.1,33.4L145.05,39L173.08,44.6L202.04,46L230.99,43.2L259.02,32L287.98,18L316,4" fill="none" stroke="#2E5297" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/><circle cx="316" cy="4" r="2.65" fill="#2E5297"/><g class="pa-m" data-tip="2025-01
+118"><rect x="0" y="0" width="18.18" height="64" fill="transparent"/></g><g class="pa-m" data-tip="2025-02
+128"><rect x="18.78" y="0" width="28.36" height="64" fill="transparent"/></g><g class="pa-m" data-tip="2025-03
+135"><rect x="44.93" y="0" width="28.36" height="64" fill="transparent"/></g><g class="pa-m" data-tip="2025-04
+138"><rect x="73.89" y="0" width="28.36" height="64" fill="transparent"/></g><g class="pa-m" data-tip="2025-05
+137"><rect x="101.91" y="0" width="28.36" height="64" fill="transparent"/></g><g class="pa-m" data-tip="2025-06
+133"><rect x="130.87" y="0" width="28.36" height="64" fill="transparent"/></g><g class="pa-m" data-tip="2025-07
+129"><rect x="158.9" y="0" width="28.36" height="64" fill="transparent"/></g><g class="pa-m" data-tip="2025-08
+128"><rect x="187.85" y="0" width="28.36" height="64" fill="transparent"/></g><g class="pa-m" data-tip="2025-09
+130"><rect x="216.81" y="0" width="28.36" height="64" fill="transparent"/></g><g class="pa-m" data-tip="2025-10
+138"><rect x="244.84" y="0" width="28.36" height="64" fill="transparent"/></g><g class="pa-m" data-tip="2025-11
+148"><rect x="273.79" y="0" width="28.36" height="64" fill="transparent"/></g><g class="pa-m" data-tip="2025-12
+158"><rect x="301.82" y="0" width="18.18" height="64" fill="transparent"/></g></g></svg>

@@ -1,4 +1,4 @@
-// plotagents type declarations.
+// alpaca-chart type declarations.
 
 export type ChartType =
   | 'auto' | 'bar' | 'column' | 'count' | 'line' | 'area' | 'scatter' | 'bubble'
@@ -6,7 +6,7 @@ export type ChartType =
   | 'box' | 'violin' | 'strip' | 'swarm' | 'point' | 'radar'
   | 'treemap' | 'sunburst' | 'donut' | 'pie' | 'heatmap' | 'sankey' | 'kpi'
   | 'network' | 'chord' | 'pyramid' | 'flowchart' | 'gantt' | 'wordcloud' | 'choropleth' | 'symbolmap' | 'pointmap' | 'table' | 'corr' | 'pairplot'
-  | 'spark' | 'bump' | 'waffle' | 'dendrogram' | 'dotplot' | 'rail' | 'ribbon' | 'dumbbell'
+  | 'spark' | 'bump' | 'waffle' | 'dendrogram' | 'dotplot' | 'rail' | 'ribbon' | 'dumbbell' | 'alluvial'
   // Aliases (seaborn and others)
   | 'barplot' | 'countplot' | 'lineplot' | 'scatterplot' | 'histplot' | 'kdeplot' | 'ecdfplot'
   | 'lmplot' | 'boxplot' | 'violinplot' | 'stripplot' | 'swarmplot' | 'beeswarm' | 'pointplot' | 'spider'
@@ -430,6 +430,8 @@ export interface Spec {
   stages?: string[];
   /** sankey: separate crowded node labels (true = 31 px between centers, or a number of px), with leader lines to moved ones; grows the height when it is not set. */
   relax?: boolean | number;
+  /** sankey: labels of the middle stages beside the node ("side", default) or centred on it across the room between the neighbouring stages, wrapped to two lines ("center": the narrow composition). */
+  midLabels?: 'side' | 'center';
   /** sankey: flows take the source's or the target's color, or one per stage. */
   linkColor?: 'source' | 'target' | Array<'source' | 'target'>;
   /** facet: a field written under each panel name; every panel reserves room for it. */
@@ -449,6 +451,8 @@ export interface Spec {
    * live in content-named variables on `.pa-skins`; `{ skinCSS: false }` leaves their rules to skinCSS(specs), once per page.
    */
   bare?: boolean | { skinCSS?: boolean };
+  /** false: the <style> of the SVG leaves out the rules every chart repeats; the page writes them once from baseCSS(). Skins, views and the accessible name stay. */
+  baseCSS?: boolean;
   /** wordcloud: extra words to ignore when counting raw text. */
   stopwords?: string[];
   /** wordcloud: smallest font size (default 11). */
@@ -565,8 +569,10 @@ export interface Spec {
   fitPadding?: number | `${number}px`;
   /** Maps with `highlight`: "dim" (default) outlines it and draws the rest at half opacity; "outline" only outlines it. */
   highlightMode?: 'dim' | 'outline';
-  /** Maps: outline color of highlighted regions (default the theme ink; CSS var with fallback, skins and views welcome). */
+  /** Maps: outline color of highlighted regions (default the theme ink; CSS var with fallback, skins and views welcome). Other charts: color of the one highlighted series or category (default the theme accent, Alpaca magenta #DC008D). */
   highlightColor?: string;
+  /** Browser, `geo` as a URL: what shows while the map downloads. Default the Alpaca loader; "spinner", a status text, or false. */
+  loading?: boolean | 'spinner' | string;
   /** Maps: outline width of highlighted regions, in px (default 1.5). */
   highlightWidth?: number;
   /** Maps: turn the projected map clockwise (labels stay upright). -90 puts north on the left. */
@@ -585,7 +591,7 @@ export interface Spec {
   /**
    * choropleth: several readings of one geometry in one SVG. pyramid: several pyramids (one per census) on one frame and value scale,
    * each in its own `.pv<i>` group; the spec-level `compareData` outline stays on top. Switch with `data-view` on the root
-   * (plotagents/views) or `viewSelector`.
+   * (alpaca-chart/views) or `viewSelector`.
    */
   views?: MapView[] | PyramidView[];
   /**
@@ -600,6 +606,8 @@ export interface Spec {
   simplify?: number;
   /** choropleth: path of an outlines file from mapSprite(spec); regions become <use href="file#id">. */
   sprite?: string;
+  /** choropleth with `sprite`: regions with no data, tooltip or link are drawn by one <use href="file#all"> instead of one each (they lose data-key and class). Ignored with `only`, omitted areas, highlightMode "dim" or dashed regions. */
+  spriteBase?: boolean;
   /** World maps: draw states too small for an outline (Singapore, Malta…) as dots; true = with data, "all" = every one. */
   microstates?: boolean | 'all';
   /** network: node rows (id, group, size). flowchart: steps (id, label, type, lane). */
@@ -914,6 +922,8 @@ export declare function plot(spec: Spec): string;
  * ".pa-skins{--pa-k:#a}html.x .pa-skins{--pa-k:#b}". Empty when only page var() colours change between skins.
  */
 export declare function skinCSS(specs: Spec | Spec[]): string;
+/** The rules every chart carries in its <style>, to write once in the page's stylesheet when charts are drawn with `baseCSS: false`. `accent`: the colour of the keyboard-focus outline (any CSS colour or var(); default currentColor). */
+export declare function baseCSS(options?: { accent?: string }): string;
 /** Never throws: returns the SVG plus errors, warnings and design suggestions. */
 export declare function safePlot(spec: Spec): SafeResult;
 /** Reviews a spec and suggests improvements without drawing. */
@@ -923,8 +933,25 @@ export declare function describe(spec: Spec): string;
 /** Browser: draws into an element with tooltips, responsive width, time sliders and drill-down. */
 export declare function render(target: string | Element, spec: Spec, opts?: { controls?: boolean }): { readonly svg: SVGSVGElement | null; readonly spec: Spec; update(spec: Spec): unknown; destroy(): void };
 /** Self-contained HTML page with one or more interactive charts. */
+export interface LoaderOptions {
+  /** "alpaca" (default): the icon with light running over its facets. "spinner": six triangles in the text color. */
+  kind?: 'alpaca' | 'spinner';
+  /** Side in px (default 96 for the icon, 16 for the spinner). */
+  size?: number;
+  /** Status line under the icon (Geist Mono). Without it, "Cargando…" / "Loading…" goes to screen readers only. */
+  label?: string;
+  locale?: string;
+  /** Tint of the spinner and the status line. */
+  color?: string;
+}
+/** The Alpaca loader as HTML (a `<div role="status">`), for any wait. */
+export declare function loader(opts?: LoaderOptions): string;
+/** Just the loader's SVG. */
+export declare function loaderSVG(opts?: Pick<LoaderOptions, 'kind' | 'size'>): string;
+/** Google Fonts stylesheet for Geist and Geist Mono, the Alpaca typefaces. */
+export declare const FONT_CSS: string;
 export declare function toHTML(specs: Spec | Spec[], opts?: { title?: string; lang?: string; columns?: number }): string;
-/** Adds tooltips to a container that already holds a plotagents SVG. */
+/** Adds tooltips to a container that already holds an alpaca-chart SVG. */
 export declare function attach(root: Element): void;
 export declare function resolve(spec: Spec): Spec;
 
@@ -932,7 +959,7 @@ export declare const schema: Record<string, unknown>;
 /** Library-wide defaults (font, textScale, locale, theme, palette…). The spec always wins. `configure(null)` resets. */
 /** Defaults for every chart. `fontHosts` adds hosts allowed for `font.import` (Google Fonts, Bunny, Typekit and cdnfonts always are). */
 export declare function configure(options?: (Partial<Spec> & { fontHosts?: string | string[] }) | null): Partial<Spec>;
-/** Add a chart type (the light entries 'plotagents/maps', 'plotagents/table' and 'plotagents/types/*' use it). */
+/** Add a chart type (the light entries 'alpaca-chart/maps', 'alpaca-chart/table' and 'alpaca-chart/types/*' use it). */
 export declare function registerRenderer(type: string, render: (spec: Spec, theme: Theme) => string): void;
 export interface DashboardSpec {
   title?: string; subtitle?: string; source?: string; updated?: string; note?: string;
@@ -981,7 +1008,7 @@ export declare function mapSprite(spec: Spec): string;
 export declare function loadGeo(url: string): Promise<object>;
 export declare const palettes: Record<string, string[]>;
 /** Built-in palette families. */
-export type PaletteFamily = 'cdia' | 'arcilla' | 'nordico' | 'tinta';
+export type PaletteFamily = 'alpaca' | 'cdia' | 'arcilla' | 'nordico' | 'tinta';
 /** A palette family: validated categorical colors for light and dark surfaces, plus matching ramps. */
 export interface PaletteFamilyDef { label: { es: string; en: string }; minChroma?: number; colors: string[]; dark: string[]; sequential: string[]; sequentialDark: string[]; diverging: string[]; divergingDark: string[] }
 export declare const paletteFamilies: Record<PaletteFamily, PaletteFamilyDef> & Record<string, PaletteFamilyDef>;
@@ -993,7 +1020,7 @@ export declare function timeValues(spec: Spec): (string | number)[];
 export declare function validatePalette(colors: string[], opts?: { mode?: 'light' | 'dark'; surface?: string; pairs?: 'adjacent' | 'all'; locale?: string; minChroma?: number }): { ok: boolean; checks: { name: string; status: 'pass' | 'warn' | 'fail'; detail: string }[] };
 export declare function bundleSource(file?: string): string | null;
 export declare function toolDefinition(opts?: { name?: string; flavor?: 'anthropic' | 'openai'; kind?: 'chart' | 'dashboard' }): Record<string, unknown>;
-export declare const themes: Record<'papel' | 'noche' | 'light' | 'dark', Theme> & Record<string, Theme>;
+export declare const themes: Record<'papel' | 'noche' | 'light' | 'dark' | 'alpaca' | 'alpaca-noche', Theme> & Record<string, Theme>;
 export declare function getTheme(t?: Spec['theme']): Theme;
 /** Registers a named theme (merged over `extends`, default papel); use it as theme: "name" or configure({ theme: "name" }). */
 export declare function registerTheme(name: string, theme: ThemeInput): Theme;

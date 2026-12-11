@@ -1,7 +1,7 @@
 {
-  "name": "plotagents",
-  "version": "0.13.0",
-  "description": "The chart protocol for AI agents: one JSON spec in, a finished accessible SVG out. Bars, lines, Gantt charts, treemaps, sankeys, maps from any GeoJSON/TopoJSON, networks and seaborn-style plots. Zero dependencies.",
+  "name": "alpaca-chart",
+  "version": "0.14.0",
+  "description": "The chart library for AI artifacts, in the Alpaca style: one JSON spec in, a finished accessible SVG, page or dashboard out. Bars, lines, Gantt charts, treemaps, sankeys, alluvials, maps from any GeoJSON/TopoJSON, networks and seaborn-style plots. Zero dependencies.",
   "type": "module",
   "main": "./src/index.js",
   "module": "./src/index.js",
@@ -32,21 +32,22 @@
       "default": "./src/types/*.js"
     },
     "./schema.json": "./schema.json",
-    "./browser": "./dist/plotagents.js",
-    "./browser/geo": "./dist/plotagents-geo.js",
+    "./browser": "./dist/alpaca-chart.js",
+    "./browser/geo": "./dist/alpaca-chart-geo.js",
     "./geo/chile": "./src/geo/chile.js",
     "./geo/world": "./src/geo/world.js",
     "./geo/usa": "./src/geo/usa.js"
   },
   "bin": {
-    "plotagents": "bin/plotagents.js"
+    "alpaca-chart": "bin/alpaca-chart.js"
   },
   "files": [
     "src",
     "dist",
     "docs",
     "skills",
-    "!skills/plotagents/scripts/plotagents*.js",
+    "!skills/alpaca-chart/scripts/alpaca-chart*.js",
+    "!skills/dashboard/scripts/alpaca-chart*.js",
     "bin",
     "index.d.ts",
     "views.d.ts",
@@ -65,6 +66,9 @@
     "schema": "node -e \"import('./src/index.js').then(m=>process.stdout.write(JSON.stringify(m.schema,null,2)))\" > schema.json"
   },
   "keywords": [
+    "artifacts",
+    "alpaca",
+    "dashboard",
     "chart",
     "plot",
     "svg",

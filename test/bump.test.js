@@ -35,7 +35,7 @@ test('bump: slope chart with ends, given ranks, narrow layout', () => {
 test('bump: needs series; highlight; skins; deterministic', () => {
   assert.equal(safePlot({ type: 'bump', data, x: 'y', y: 'v' }).ok, false);
   const hl = plot({ ...spec, highlight: 'Turismo' });
-  assert.match(hl, /#CDD1E3/i); // the others take theme.dim
+  assert.match(hl, /#D2DDE6/i); // the others take theme.dim
   const sk = plot({ ...spec, skins: [{ colors: { Turismo: '#d69a2e' } }, { when: 'html.classic', colors: { Turismo: '#7a6420' } }] });
   assert.match(sk, /html\.classic \.pa-skin-[a-z0-9]+\{[^}]*#7a6420/);
   assert.equal(plot(spec), plot(spec));

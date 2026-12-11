@@ -1,6 +1,6 @@
 import { isColor, isHex, isRgbFn, parseRgb, gam, unit, toOklab, rgbToHex } from './rgb.js';
 // Escalas de color (colormaps) con nombre: todas las de matplotlib, más las
-// propias de plotagents y escalas a medida.
+// propias de alpaca-chart y escalas a medida.
 //
 //   plot({ type: 'heatmap', …, colorScale: 'viridis' })      // secuencial
 //   plot({ type: 'choropleth', …, colorScale: 'RdBu_r' })    // divergente, invertida

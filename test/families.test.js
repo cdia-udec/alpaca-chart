@@ -91,7 +91,9 @@ test('palettes: nombres inválidos y lint', () => {
   assert.ok(plot({ type: 'bar', data: six, x: 'r', y: 'v', series: 'r', palette: 'tinta' }).includes(t.other));
   const max = lint({ type: 'bar', data: six, x: 'r', y: 'v', series: 'r', palette: 'tinta', locale: 'en' }).warnings.find((i) => i.code === 'series-max');
   assert.ok(max && /only 5 distinguishable/.test(max.message), JSON.stringify(max));
-  assert.ok(!lint({ type: 'bar', data: six, x: 'r', y: 'v', series: 'r' }).warnings.some((i) => i.code === 'series-max'));
+  // Alpaca (la de fábrica) también trae 5; CDIA trae 8.
+  assert.ok(lint({ type: 'bar', data: six, x: 'r', y: 'v', series: 'r' }).warnings.some((i) => i.code === 'series-max'));
+  assert.ok(!lint({ type: 'bar', data: six, x: 'r', y: 'v', series: 'r', palette: 'cdia' }).warnings.some((i) => i.code === 'series-max'));
 });
 
 test('configure({ palettes }) y toHTML con botones', () => {

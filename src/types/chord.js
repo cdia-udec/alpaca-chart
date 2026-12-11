@@ -1,4 +1,4 @@
-// plotagents · chord sobre la base (ver src/base.js).
+// alpaca-chart · chord sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { chord } from '../charts/chord.js';
 

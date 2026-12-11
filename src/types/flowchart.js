@@ -1,4 +1,4 @@
-// plotagents · flowchart sobre la base (ver src/base.js).
+// alpaca-chart · flowchart sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { flowchart } from '../charts/flowchart.js';
 

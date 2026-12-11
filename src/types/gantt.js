@@ -1,4 +1,4 @@
-// plotagents · gantt sobre la base (ver src/base.js).
+// alpaca-chart · gantt sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { gantt } from '../charts/gantt.js';
 

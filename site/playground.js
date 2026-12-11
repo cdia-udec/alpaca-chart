@@ -70,7 +70,7 @@
       msgs.innerHTML = '<div class="msg error"><b>' + t('Missing file', 'Falta un archivo') + '</b>' + esc(spec.__missing) + '<span class="fix">' + t('Drop the file on the editor (or use “Insert GeoJSON…”) to load it again.', 'Suelta el archivo sobre el editor (o usa “Insertar GeoJSON…”) para cargarlo de nuevo.') + '</span></div>';
       return;
     }
-    var r = plotagents.safePlot(spec);
+    var r = alpacaChart.safePlot(spec);
     var html = list('error', 'Error', r.errors) + list('warning', t('Warning', 'Advertencia'), r.warnings) + list('suggestion', t('Suggestion', 'Sugerencia'), r.suggestions);
     if (r.ok && !r.errors.length && !r.warnings.length && !r.suggestions.length) html = '<div class="msg ok"><b>' + t('Looks good', 'Todo bien') + '</b>' + t('No errors, warnings or suggestions.', 'Sin errores, advertencias ni sugerencias.') + '</div>';
     msgs.innerHTML = html;
@@ -96,7 +96,7 @@
   var NAME_KEYS = ['name', 'NAME', 'nombre', 'NOMBRE', 'Nombre', 'NOM_COM', 'NOM_COMUNA', 'NOM_REG', 'NOM_REGION', 'NAME_1', 'NAME_2', 'ADMIN', 'admin', 'name_en', 'region', 'Region', 'REGION', 'comuna', 'COMUNA', 'label', 'title', 'id', 'ID', 'code', 'CODE'];
   function insertGeo(obj, filename) {
     var fc;
-    try { fc = plotagents.toFeatureCollection(obj); } catch (e) { msgs.innerHTML = '<div class="msg error"><b>' + t('Not a map', 'No es un mapa') + '</b>' + esc(e.message) + '</div>'; return; }
+    try { fc = alpacaChart.toFeatureCollection(obj); } catch (e) { msgs.innerHTML = '<div class="msg error"><b>' + t('Not a map', 'No es un mapa') + '</b>' + esc(e.message) + '</div>'; return; }
     var feats = fc.features.filter(function (f) { return f && f.geometry; });
     if (!feats.length) { msgs.innerHTML = '<div class="msg error"><b>' + t('Empty map', 'Mapa vacío') + '</b>' + t('The file has no features with geometry.', 'El archivo no tiene features con geometría.') + '</div>'; return; }
     var props = feats[0].properties || {};
@@ -180,7 +180,7 @@
     if (!lastSpec) return;
     var s = Object.assign({}, lastSpec);
     if (!s.theme) s.theme = site.isDark() ? 'noche' : 'papel';
-    var blob = new Blob([plotagents.plot(s)], { type: 'image/svg+xml' });
+    var blob = new Blob([alpacaChart.plot(s)], { type: 'image/svg+xml' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = (sel.value || 'chart') + '.svg';

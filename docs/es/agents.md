@@ -1,9 +1,11 @@
-# plotagents · guía para agentes de IA
+# alpaca-chart · guía para agentes de IA
 
-Una biblioteca de visualización de datos: una función, un objeto JSON. Tú das los datos y dices qué campo va dónde; la biblioteca lo dibuja (disposición, colores, rótulos, formato de cifras, accesibilidad).
+La biblioteca básica de visualización de datos para crear artifacts: una función, un objeto JSON. Tú das los datos y dices qué campo va dónde; la biblioteca lo dibuja (disposición, colores, rótulos, formato de cifras, accesibilidad).
+
+Todos los gráficos salen con el estilo **Alpaca**: tinta navy `#082959` sobre el suelo pálido `#F4F8F7`, facetas azul hielo para las rampas, Geist y Geist Mono, y magenta `#DC008D` sólo para lo que destacas con `highlight`. No configuras nada de eso; no toques colores ni fuentes salvo que la persona lo pida.
 
 ```js
-import { plot, safePlot } from 'plotagents';
+import { plot, safePlot } from 'alpaca-chart';
 const svg = plot({ type: 'bar', data, x: 'region', y: 'ventas' });
 ```
 
@@ -54,6 +56,7 @@ Un punto de partida, no una regla: sirve cualquier tipo que calce con los datos 
 | Estructura por edad | `pyramid` | `age`, `sex`, `value` |
 | Un proceso con decisiones | `flowchart` | `nodes` (`type`, `lane`), `edges` (`label`) |
 | Flujos entre etapas | `sankey` | `from`, `to`, `value` |
+| Cómo cambia una composición de un periodo al siguiente | `alluvial` | `x` periodo, `y` valor, `series`; `scale: "share"`, `breaks: [{ before, label }]` donde dos conteos no se comparan, `orientation: "vertical"` para el teléfono. Las cintas nunca cambian de serie: `sankey` sólo para flujos medidos |
 | Una o más cifras | `kpi` | `items: [{ label, value, delta, period, trend, target, good }]` |
 | Valores exactos para consultar | `table` | `columns?: [field \| { field, type, label, format, good, target }]`, `sortBy?`, `total?`, `group?`; los tipos `bar`, `delta`, `heat`, `sparkline`, `progress`, `badge` y `check` se infieren cuando se omiten |
 | Lo que más aparece en un texto | `wordcloud` | `text` (campo o texto sin procesar), `value?`, `series?`; para comparar con exactitud, prefiere `bar` + `top` |
@@ -62,10 +65,10 @@ Los nombres de seaborn funcionan (`histplot`, `kdeplot`, `boxplot`, `violinplot`
 
 ## Opciones más útiles
 
-- `highlight: "Ñuble"`: destaca una categoría o serie y atenúa el resto. `exclude: ["Maule"]` quita entradas y recalcula el gráfico; los colores no cambian.
+- `highlight: "Ñuble"`: destaca una categoría o serie y atenúa el resto. Un solo nombre va en magenta (el acento de Alpaca); varios conservan sus colores. `highlightColor` lo cambia. `exclude: ["Maule"]` quita entradas y recalcula el gráfico; los colores no cambian.
 - `legend: "top" | "bottom" | "left" | "right" | false`: dónde va la leyenda (arriba por defecto).
 - `colorScale: "viridis"`: cualquier mapa de colores de matplotlib para mapas de calor, mapas y treemaps por variación (`"RdBu"` diverge en torno a 0; `_r` lo invierte; también sirve una lista de colores). `palette: "tab10"` para categorías.
-- `palette: "nordico"`: una familia de paletas minimalista (`arcilla`, `nordico`, `tinta`: cinco colores apagados, desde la 6ª serie va gris; `cdia` es la de fábrica): colores validados y rampas a juego, con variante oscura bajo `theme: "noche"`. `palettes: ["cdia", "arcilla", "nordico", "tinta"]` (o `true`) escribe las alternativas en un mismo SVG; `data-palette="nordico"` en cualquier ancestro cambia la que se ve, y `toHTML` agrega los botones.
+- `palette: "nordico"`: una familia de paletas (`alpaca` es la de fábrica: cinco azules de navy a hielo, desde la 6ª serie va gris; `cdia` es la de 8 colores de antes; `arcilla`, `nordico`, `tinta` traen cinco colores apagados cada una): colores validados y rampas a juego, con variante oscura bajo `theme: "noche"` (la ventana navy de Alpaca). `palettes: ["alpaca", "arcilla", "nordico", "tinta"]` (o `true`) escribe las alternativas en un mismo SVG; `data-palette="nordico"` en cualquier ancestro cambia la que se ve, y `toHTML` agrega los botones.
 - `dashed` para lo que no es una cifra firme (estimaciones, proyecciones, cifras provisionales): un nombre, una lista o un campo de los datos (`dashed: "provisional"`). Las formas mantienen su color, con relleno achurado y contorno discontinuo. En un eje de tiempo, `dashedFrom: 2025` dibuja con trazo discontinuo las líneas, áreas y columnas desde ese año. Pon `dashedLabel` ("Proyección", "Preliminar") para que la leyenda diga qué significa el achurado.
 - `facet: "region"` (+ `columns`): un panel por valor, con una escala compartida.
 - `time: "year"`: un período a la vez (el más reciente) con la variación % respecto del anterior. Los controles de tiempo están **desactivados por defecto**: agrega `slider: true` solo cuando la persona pida recorrer los períodos (botones para ≤ 8 períodos y un deslizador mínimo en los demás casos; `"buttons"` / `"slider"` fuerzan uno de los dos, `play: false` oculta el botón de reproducir). Los treemaps se pueden colorear por variación con `colorBy: "change"`.
@@ -77,7 +80,7 @@ Los nombres de seaborn funcionan (`histplot`, `kdeplot`, `boxplot`, `violinplot`
 - `font: "Poppins"` y `textScale: 1.5` (modo presentación); `configure({ font, textScale })` los define para todos los gráficos.
 - `network` + `focus: "node id"`: centra un nodo y destaca sus vecinos.
 - Tu propio mapa: `geo: <GeoJSON or TopoJSON>`; la propiedad que coincide se busca sola (`featureKey` para forzarla). Agrega `markers: [{ lon, lat, label }]`, `layers: [{ geo, label }]` para ríos o rutas, y `fitTo: ["Biobío"]` o una caja `[lonMin, latMin, lonMax, latMax]` para hacer zoom.
-- Mapas para un sitio estático: `geo: { paths: { id: "M…Z" } }` recibe contornos ya proyectados (no corre proyección); `views: [{ id, label, value }, …]` mete varias lecturas de una geometría en un SVG (se cambia con `data-view`, `plotagents/views`); `pathPrecision: 1, simplify: 0.5` achican los trazos; `fitTo: "mainland"` deja fuera islas lejanas; `microstates: true` dibuja Singapur o Malta como puntos; los países calzan también por ISO-2.
+- Mapas para un sitio estático: `geo: { paths: { id: "M…Z" } }` recibe contornos ya proyectados (no corre proyección); `views: [{ id, label, value }, …]` mete varias lecturas de una geometría en un SVG (se cambia con `data-view`, `alpaca-chart/views`); `pathPrecision: 1, simplify: 0.5` achican los trazos; `fitTo: "mainland"` deja fuera islas lejanas; `microstates: true` dibuja Singapur o Malta como puntos; los países calzan también por ISO-2.
 - Miles de puntos en un mapa: los `markers` son livianos (borde, opacidad y color en el grupo o una clase por color); `stroke: false`, `opacity`, `minRadius`, `precision: 1` y un `tooltip` propio los achican más. `views[].markers` le da a cada vista sus puntos (el CSS los cambia con la vista); `only: [ids]` dibuja algunas regiones de un `sprite` en el encuadre del archivo entero; `links.ends: { radius: [mín, máx], skip }` da tamaño a los puntos de los extremos o los quita; `edgeLabels: [{ at, label }]` escribe nombres a lo largo de un borde, fuera de la tierra; `inlineSize: false` deja que el CSS de la página fije el tamaño del SVG.
 - `gantt`: las fechas `end` por día son inclusivas; una fila sin `end` es un hito. `today` dibuja la línea de hoy en un plan en curso. `collapsed: ["Phase 2"]` (o `true`) pliega las fases en una barra resumen; en el navegador, un clic en una fase la abre o la cierra.
 - `network` + `layout: "force" | "circular" | "radial" | "concentric" | "clusters" | "tree" | "grid"` elige la disposición; `curveness: 0` endereza las aristas.
@@ -87,7 +90,7 @@ Los nombres de seaborn funcionan (`histplot`, `kdeplot`, `boxplot`, `violinplot`
 
 ## Errores que la biblioteca ya resuelve
 
-- Más de 8 series → de la 9.ª en adelante se pintan en gris; `lint` sugiere `highlight` o `facet`.
+- Más de 5 series → de la 6.ª en adelante se pintan en gris; `lint` sugiere `highlight` o `facet` (`palette: "cdia"` trae 8 colores si de verdad hacen falta todas).
 - Etiquetas de líneas que chocan → se separan con líneas guía.
 - Dona con más de 6 partes → el resto se agrupa en "Otros".
 - Etiquetas de categoría largas → el gráfico pasa a horizontal.
@@ -109,5 +112,6 @@ Cuando alguien pida un dashboard, llama a `safeDashboard({ data, kpis, charts, f
 - `plot(spec)` → cadena SVG. Insértala en HTML, Markdown, un archivo `.svg` o un PDF.
 - `toHTML([spec1, spec2])` → página autocontenida con tooltips, deslizadores y drill-down.
 - `describe(spec)` → texto alternativo del gráfico.
+- `loader({ label?, kind?: "alpaca" | "spinner", size?, locale? })` → HTML del loader de Alpaca (el ícono con la luz recorriendo sus facetas, o el spinner de seis triángulos) para cualquier espera: datos que todavía cargan, un gráfico por dibujarse. Nunca un spinner genérico. `render()` lo muestra solo mientras descarga un mapa (`loading: false` lo apaga).
 - `schema` / `toolDefinition()` → JSON Schema y definición de herramienta (Anthropic u OpenAI).
-- CLI: `npx plotagents spec.json -o chart.svg`.
+- CLI: `npx alpaca-chart spec.json -o chart.svg`.

@@ -130,10 +130,9 @@ export function createFrame(spec, theme, defaults = {}) {
       const id = idBase(spec) ?? 'pa' + ID_MARK;
       const fontImport = spec.fontImport ? `@import url('${theme.font?.import || FONT_CSS}');` : '';
       if (spec.bare) return resolveIds(bareSvg({ spec, theme, width, height, header, body, parts, defs, css: fontImport + css, root }));
-      const style = `${fontImport}.pa-m{transition:opacity .15s ease}.pa-focus .pa-m{opacity:.28}.pa-focus .pa-m.pa-on{opacity:1}@media (prefers-reduced-motion:reduce){.pa-m{transition:none}}.pa-chart:focus-visible{outline:2px solid ${theme.categorical[0]};outline-offset:2px}`
-        + (type === 'network' ? '.pa-focus .pa-net .pa-m{opacity:.12}.pa-focus .pa-net .pa-m.pa-on{opacity:1}' : '')
-        + (/^(choropleth|symbolmap|pointmap)$/.test(type) ? '.pa-zoom path,.pa-zoom circle,.pa-zoom rect{vector-effect:non-scaling-stroke}.pa-zoom-hide{transition:opacity .2s ease}.pa-zoomed .pa-zoom-hide{opacity:0}' : '')
-        + css;
+      // `baseCSS: false`: las reglas que todo gráfico repite las pone la página
+      // una vez (baseCSS()); aquí queda sólo lo propio de este dibujo.
+      const style = fontImport + (spec.baseCSS === false ? '' : BASE_CSS(theme.categorical[0], type)) + css;
       return resolveIds(el(
         'svg',
         {
@@ -157,7 +156,7 @@ export function createFrame(spec, theme, defaults = {}) {
         },
         [
           el('desc', { id: `${id}-d` }, esc(desc)),
-          el('style', {}, style.replace(/<\/(style)/gi, '<\\/$1')),
+          style ? el('style', {}, style.replace(/<\/(style)/gi, '<\\/$1')) : '',
           defs ? el('defs', {}, defs) : '',
           spec.background === false ? '' : el('rect', { width, height: r2(height), fill: theme.surface }),
           g({ class: 'pa-header' }, header),
@@ -168,6 +167,25 @@ export function createFrame(spec, theme, defaults = {}) {
     },
   };
   return frame;
+}
+
+// Las reglas comunes a todo gráfico (atenuado al enfocar una marca, foco de
+// teclado) y las de dos familias (red, mapas con zoom).
+const CSS_NET = '.pa-focus .pa-net .pa-m{opacity:.12}.pa-focus .pa-net .pa-m.pa-on{opacity:1}';
+const CSS_MAP = '.pa-zoom path,.pa-zoom circle,.pa-zoom rect{vector-effect:non-scaling-stroke}.pa-zoom-hide{transition:opacity .2s ease}.pa-zoomed .pa-zoom-hide{opacity:0}';
+const BASE_CSS = (accent, type) => `.pa-m{transition:opacity .15s ease}.pa-focus .pa-m{opacity:.28}.pa-focus .pa-m.pa-on{opacity:1}@media (prefers-reduced-motion:reduce){.pa-m{transition:none}}.pa-chart:focus-visible{outline:2px solid ${accent};outline-offset:2px}`
+  + (type === 'network' || type === '*' ? CSS_NET : '')
+  + (type === '*' || /^(choropleth|symbolmap|pointmap)$/.test(type) ? CSS_MAP : '');
+
+/**
+ * Las reglas que cada SVG lleva en su <style> y son iguales en todos, para
+ * escribirlas una vez en la hoja de la página cuando los gráficos se dibujan
+ * con `baseCSS: false` (cientos por página, miles de páginas). `accent` es el
+ * color del contorno de foco (cualquier color CSS, también `var(--x)`); por
+ * omisión, `currentColor`.
+ */
+export function baseCSS({ accent = 'currentColor' } = {}) {
+  return BASE_CSS(String(accent).replace(/[{}<>;]/g, ''), '*');
 }
 
 /** Margen por lado. Por defecto: 8 px arriba y abajo, nada a los lados. */

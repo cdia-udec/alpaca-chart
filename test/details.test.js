@@ -84,7 +84,7 @@ test('scatter: hollow dots are a second encoding without a second color', () => 
   const svg = plot({ type: 'scatter', data: [{ x: 1, y: 1, f: true }, { x: 2, y: 3, f: false }], x: 'x', y: 'y', filled: 'f' });
   const circles = svg.match(/<circle[^>]*class="pa-m"[^>]*>|<circle class="pa-m"[^>]*>/g);
   assert.equal(circles.length, 2);
-  assert.ok(circles.some((c) => /fill="#FCFBF9"/.test(c) && /stroke="#3A47B8"/.test(c)));
+  assert.ok(circles.some((c) => /fill="#F4F8F7"/.test(c) && /stroke="#2E5297"/.test(c)));
 });
 
 test('sankey: node ids apart from labels, fixed columns, given order, stage headings, link colors', () => {

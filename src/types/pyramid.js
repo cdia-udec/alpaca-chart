@@ -1,4 +1,4 @@
-// plotagents · pyramid sobre la base (ver src/base.js).
+// alpaca-chart · pyramid sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { pyramid } from '../charts/pyramid.js';
 

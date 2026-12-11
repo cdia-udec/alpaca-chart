@@ -47,9 +47,11 @@ test('dashboard: plan con KPIs, principal ancho y filas completas', () => {
   const byRow = {};
   for (const p of plan.panels) byRow[p.row] = (byRow[p.row] || 0) + p.span;
   assert.ok(Object.values(byRow).every((v) => v === 12), JSON.stringify(byRow));
-  // Misma entidad, mismo color en todos los gráficos.
-  const c = plan.panels.map((p) => p.spec.colors['Ñuble']);
-  assert.ok(c.every((x) => x === c[0]));
+  // Misma entidad, mismo color en todos los gráficos; donde se destaca, va en el acento (plot() lo pinta).
+  const lit = plan.panels.filter((p) => p.spec.highlight === 'Ñuble');
+  const c = plan.panels.filter((p) => !lit.includes(p)).map((p) => p.spec.colors['Ñuble']);
+  assert.ok(c.length && c[0] && c.every((x) => x === c[0]));
+  for (const p of lit) assert.equal(p.spec.colors['Ñuble'], undefined);
   assert.deepEqual(plan.filters.map((f) => f.control), ['buttons', 'buttons']);
   // La fuente común no se repite en cada gráfico.
   assert.ok(plan.panels.every((p) => p.spec.source === undefined));

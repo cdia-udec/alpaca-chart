@@ -1,4 +1,4 @@
-// plotagents · hist, kde, ecdf sobre la base (ver src/base.js).
+// alpaca-chart · hist, kde, ecdf sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { hist, kde, ecdf } from '../charts/dist.js';
 

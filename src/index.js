@@ -1,6 +1,6 @@
-// plotagents · gráficos bellos con una sola llamada, pensados para agentes.
+// alpaca-chart · gráficos bellos con una sola llamada, pensados para agentes.
 //
-//   import { plot } from 'plotagents';
+//   import { plot } from 'alpaca-chart';
 //   const svg = plot({ data, x: 'region', y: 'ventas', title: 'Biobío lidera las ventas' });
 //
 import { getTheme, themeFor, themes, palettes, ramps, paletteFamilies, familyColors, familyNames, familyOf, registerTheme, FONT_CSS } from './theme.js';
@@ -11,7 +11,7 @@ import { choropleth, symbolMap, mapSprite } from './charts/choropleth.js';
 import { pointmap, embedTiles, TILE_PROVIDERS } from './charts/pointmap.js';
 import { registerGeo, getGeo, registeredGeo, toFeatureCollection } from './geo/registry.js';
 // Mapas incluidos (Chile por regiones, estados de EE. UU. y países del mundo): listos sin importar nada más.
-// El bundle del navegador los separa en dist/plotagents-geo.js.
+// El bundle del navegador los separa en dist/alpaca-chart-geo.js.
 import './geo/chile.js';
 import './geo/world.js';
 import './geo/usa.js';
@@ -29,18 +29,19 @@ import { dashboard, lintDashboard, safeDashboard } from './dashboard-node.js';
 import { makeFormat, formatNumber, formatCompact } from './format.js';
 import { esc } from './svg.js';
 import { pageBundle } from './page-bundle.js';
+import { loader, loaderSVG } from './loader.js';
 import { paletteAlternatives } from './skins.js';
 import { resolveColorScale, colorScaleNames, interpolate as interpolateColor, COLORMAPS, QUALITATIVE } from './colorscales.js';
 
 import './core.js';
-import { RENDERERS, resolve, plot, configure, timeValues, withDefaults, registerRenderer, skinCSS } from './base.js';
+import { RENDERERS, resolve, plot, configure, timeValues, withDefaults, registerRenderer, skinCSS, baseCSS } from './base.js';
 
 // La entrada completa: el núcleo más mapas (con sus geometrías) y tablas.
 registerRenderer('table', (s, t) => table(s, t));
 registerRenderer('choropleth', (s, t) => choropleth(s, t));
 registerRenderer('symbolmap', (s, t) => symbolMap(s, t));
 registerRenderer('pointmap', (s, t) => pointmap(s, t));
-export { resolve, plot, configure, timeValues, registerRenderer, skinCSS };
+export { resolve, plot, configure, timeValues, registerRenderer, skinCSS, baseCSS };
 
 /**
  * Versión que nunca lanza: ideal como herramienta de un agente.
@@ -71,14 +72,14 @@ function describeSvg(svg) {
 /**
  * Página HTML autónoma (un archivo) con uno o varios gráficos interactivos:
  * tooltips, slider temporal y navegación por niveles. Incluye la biblioteca
- * en línea (dist/plotagents.js) cuando está disponible; si no, solo tooltips.
+ * en línea (dist/alpaca-chart.js) cuando está disponible; si no, solo tooltips.
  */
 export function toHTML(specs, { title = 'Gráficos', lang = 'es', columns = 1 } = {}) {
   const list = Array.isArray(specs) ? specs : [specs];
   const themesOf = list.map((s) => themeFor(withDefaults(s)));
   const dark = themesOf.every((t) => t.mode === 'dark');
   // Fondo de la página = fondo del tema (también uno global de configure()).
-  const bg = themesOf.every((t) => t.surface === themesOf[0].surface) ? themesOf[0].surface : dark ? '#0B0F2B' : '#FCFBF9';
+  const bg = themesOf.every((t) => t.surface === themesOf[0].surface) ? themesOf[0].surface : dark ? '#082959' : '#F4F8F7';
   const bundle = pageScript(list);
   const safeJSON = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
   // Datos incrustados una sola vez por tabla (varios gráficos de la misma tabla
@@ -107,7 +108,7 @@ export function toHTML(specs, { title = 'Gráficos', lang = 'es', columns = 1 } 
     : '';
   const charts = list.map((s, i) => `<figure class="pa" id="pa-${i}">${plot(s)}</figure>` + (bundle ? `<script type="application/json" id="pa-spec-${i}">${safeJSON(embed(s))}</script>` : '')).join('\n');
   const boot = bundle
-    ? `<script>${bundle.replace(/<\/(script)/gi, '<\\/$1')}</script>\n<script type="application/json" id="pa-data">${safeJSON(tables)}</script>\n<script>(function(){var D=JSON.parse(document.getElementById('pa-data').textContent);document.querySelectorAll('figure.pa').forEach(function(f,i){var s=JSON.parse(document.getElementById('pa-spec-'+i).textContent);if(s._paData!=null){s.data=D[s._paData];delete s._paData;}plotagents.render(f,s);});})();</script>`
+    ? `<script>${bundle.replace(/<\/(script)/gi, '<\\/$1')}</script>\n<script type="application/json" id="pa-data">${safeJSON(tables)}</script>\n<script>(function(){var D=JSON.parse(document.getElementById('pa-data').textContent);document.querySelectorAll('figure.pa').forEach(function(f,i){var s=JSON.parse(document.getElementById('pa-spec-'+i).textContent);if(s._paData!=null){s.data=D[s._paData];delete s._paData;}alpacaChart.render(f,s);});})();</script>`
     : `<script>document.querySelectorAll('figure.pa').forEach(function(f){(${attachSource})(f)});</script>`;
   return `<!doctype html>
 <html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -115,7 +116,7 @@ export function toHTML(specs, { title = 'Gráficos', lang = 'es', columns = 1 } 
 ${[...new Set([FONT_CSS, ...list.map((s) => themeFor(withDefaults(s)).font?.import).filter(Boolean)])].map((u) => `<link rel="stylesheet" href="${esc(u)}">`).join('\n')}
 <style>
 :root{color-scheme:${dark ? 'dark' : 'light'}}
-body{margin:0;background:${cssText(bg)};font-family:${cssText(themeFor(withDefaults(list[0])).font?.family || "'Mozilla Text',system-ui,sans-serif")}}
+body{margin:0;background:${cssText(bg)};font-family:${cssText(themeFor(withDefaults(list[0])).font?.family || "'Geist',system-ui,sans-serif")}}
 main{max-width:${columns > 1 ? 1500 : 820}px;margin:0 auto;padding:24px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,${columns > 1 ? 560 : 320}px),1fr));gap:24px}
 figure.pa{margin:0;min-width:0}
 figure.pa svg{width:100%;height:auto;display:block}${switcher ? `
@@ -125,7 +126,7 @@ figure.pa svg{width:100%;height:auto;display:block}${switcher ? `
 .pa-palettes i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:-3px}
 .pa-palettes span{margin-left:5px}` : ''}
 </style></head>
-<body${switcher ? ` style="color:${dark ? '#F2F3FA' : '#141A3F'}"` : ''}><main>
+<body${switcher ? ` style="color:${dark ? '#E6EEF6' : '#082959'}"` : ''}><main>
 ${switcher}
 ${charts}
 </main>
@@ -147,15 +148,15 @@ function pageScript(specs, { dashboard = false } = {}) {
   if (!lib) return null;
   try {
     const resolved = specs.map((s) => resolve(s));
-    const light = pageBundle(resolved, (f) => (f === 'plotagents.js' ? lib : bundleSource(f)), { dashboard });
+    const light = pageBundle(resolved, (f) => (f === 'alpaca-chart.js' ? lib : bundleSource(f)), { dashboard });
     if (light) return light;
   } catch { /* abajo: la biblioteca entera */ }
   const needsGeo = specs.some((s) => { try { return ['choropleth', 'symbolmap', 'pointmap'].includes(resolve(s).type); } catch { return false; } });
-  return needsGeo ? lib + '\n' + (bundleSource('plotagents-geo.js') || '') : lib;
+  return needsGeo ? lib + '\n' + (bundleSource('alpaca-chart-geo.js') || '') : lib;
 }
 
 /** Código de la biblioteca en un archivo (para incrustar en HTML). */
-export function bundleSource(file = 'plotagents.js') {
+export function bundleSource(file = 'alpaca-chart.js') {
   try {
     const fs = globalThis.process?.getBuiltinModule?.('node:fs');
     if (!fs) return null;
@@ -168,7 +169,7 @@ export function bundleSource(file = 'plotagents.js') {
 _bind(plot, resolve);
 _bindDashboard({ plot, resolve, lint, bundleSource, pageScript, resolveDefaults: withDefaults });
 _setProbe((s) => plot(s));
-export { render };
+export { render, loader, loaderSVG, FONT_CSS };
 
 export { countWords, dashboardSchema, detectLocale, correlations, toRows, packTable };
 export { resolveColorScale, colorScaleNames, interpolateColor, COLORMAPS, QUALITATIVE };

@@ -1,6 +1,6 @@
 // Dashboards con buenas prácticas por defecto.
 //
-//   import { dashboard } from 'plotagents';
+//   import { dashboard } from 'alpaca-chart';
 //   const html = dashboard({
 //     title: 'Ventas del sur, 2025', source: 'ERP comercial', locale: 'es',
 //     data: ventas,                                   // filas compartidas (opcional)
@@ -139,7 +139,7 @@ const colorField = (s) => s.series ?? s.hue ?? (Array.isArray(s.path) ? s.path[0
  * Es puro (sin DOM): dashboard() y renderDashboard() lo dibujan.
  */
 export function planDashboard(spec = {}) {
-  if (!core) throw new PlotError('plotagents no está inicializado.');
+  if (!core) throw new PlotError('alpaca-chart no está inicializado.');
   if (!spec || typeof spec !== 'object') throw new PlotError('El dashboard debe ser un objeto.', 'dashboard({ title, kpis, charts: [...] })');
   spec = tidy(spec);
   const locale = spec.locale || 'es';
@@ -160,15 +160,23 @@ export function planDashboard(spec = {}) {
   if (primary && spec.order !== 'given') charts = [primary, ...charts.filter((c) => c !== primary)];
   // Colores comunes: misma entidad, mismo color en todos los gráficos.
   const theme = themeFor(core.resolveDefaults ? core.resolveDefaults({ ...base }) : { ...base });
-  const tot = new Map();
+  // Por campo: cada dimensión (región, canal…) parte del primer color de la
+  // paleta, así cinco colores alcanzan para cinco regiones aunque haya canales.
+  const byField = new Map();
   for (const c of charts) {
     const f = colorField(c.spec);
     if (!f || !Array.isArray(c.spec.data)) continue;
+    if (!byField.has(f)) byField.set(f, new Map());
+    const tot = byField.get(f);
     const vf = c.spec.value ?? (typeof c.spec.y === 'string' ? c.spec.y : null);
     for (const r of c.spec.data) { const k = r[f]; if (k === undefined || k === null) continue; tot.set(String(k), (tot.get(String(k)) || 0) + (vf && Number.isFinite(num(r[vf])) ? Math.abs(num(r[vf])) : 1)); }
   }
-  const keys = [...tot.keys()].sort((a, b) => tot.get(b) - tot.get(a));
-  const colors = { ...Object.fromEntries(colorMap(keys, theme, spec.colors || {})), ...(spec.colors || {}) };
+  const colors = {};
+  for (const tot of byField.values()) {
+    const keys = [...tot.keys()].sort((a, b) => tot.get(b) - tot.get(a));
+    for (const [k, col] of colorMap(keys, theme, spec.colors || {})) if (!(k in colors)) colors[k] = col;
+  }
+  Object.assign(colors, spec.colors || {});
   // Fuente común: una vez al pie; se quita de los gráficos que la repiten.
   const source = spec.source;
   // Anchos y filas.
@@ -188,7 +196,12 @@ export function planDashboard(spec = {}) {
   const panels = [];
   rows.forEach((row, r) => row.forEach(({ i, span }) => {
     const c = charts[i];
-    const s = { ...c.spec, colors: { ...colors, ...(c.spec.colors || {}) } };
+    // Un solo destacado va en el acento del tema (plot() lo pinta): el color
+    // compartido no lo tapa, salvo que el dashboard lo haya fijado a mano.
+    const hl = c.spec.highlight == null ? [] : [].concat(c.spec.highlight);
+    const spot = hl.length === 1 && !(spec.colors && spec.colors[hl[0]]) ? String(hl[0]) : null;
+    const common = spot ? Object.fromEntries(Object.entries(colors).filter(([k]) => k !== spot)) : colors;
+    const s = { ...c.spec, colors: { ...common, ...(c.spec.colors || {}) } };
     if (source && s.source === source) delete s.source;
     // Alto común por fila (los que se dimensionan solos, se respetan).
     if (s.height === undefined && !AUTO_HEIGHT.has(s.type)) s.height = span >= 12 ? 380 : row.length >= 3 ? 340 : 360;
@@ -308,7 +321,7 @@ export function dashboardMarkup(plan, svgs = {}) {
 ${filters ? `<nav class="pa-dfilters" aria-label="${T(locale, 'Filtros', 'Filters')}">${filters}</nav>` : ''}
 <div class="pa-kslot">${kpiMarkup(plan, plan.data)}</div>
 <div class="pa-grid">${panels}</div>
-<footer class="pa-dfoot"><span>${plan.source ? `${T(locale, 'Fuente', 'Source')}: ${esc(plan.source)}` : ''}${plan.note ? ` · ${esc(plan.note)}` : ''}</span><span>plotagents</span></footer>
+<footer class="pa-dfoot"><span>${plan.source ? `${T(locale, 'Fuente', 'Source')}: ${esc(plan.source)}` : ''}${plan.note ? ` · ${esc(plan.note)}` : ''}</span><span>alpaca-chart</span></footer>
 </div>`;
 }
 

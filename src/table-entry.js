@@ -1,4 +1,4 @@
-// plotagents · tablas sobre la base: `import 'plotagents/table'` suma type: "table".
+// alpaca-chart · tablas sobre la base: `import 'alpaca-chart/table'` suma type: "table".
 import { registerRenderer } from './base.js';
 import { table } from './charts/table.js';
 

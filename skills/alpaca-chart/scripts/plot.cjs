@@ -1,31 +1,31 @@
 #!/usr/bin/env node
-// Offline runner for the plotagents skill. Needs only Node: no npm install, no network.
+// Offline runner for the alpaca-chart skill. Needs only Node: no npm install, no network.
 //   node plot.cjs spec.json -o chart.svg     SVG (a spec)
 //   node plot.cjs spec.json -o page.html     self-contained interactive page (a spec or an array)
 //   node plot.cjs board.json -o board.html   dashboard (a spec with `charts: [...]`)
 //   node plot.cjs spec.json --lint           errors, warnings and suggestions as JSON
 //   node plot.cjs --schema [dashboard]       JSON Schema of every option
 //   cat spec.json | node plot.cjs > chart.svg
-// It loads plotagents.js (and plotagents-geo.js for maps) from this folder; when they are
-// missing it falls back to an installed `plotagents` package.
+// It loads alpaca-chart.js (and alpaca-chart-geo.js for maps) from this folder; when they are
+// missing it falls back to an installed `alpaca-chart` package.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 
 function load() {
   const here = (f) => path.join(__dirname, f);
-  if (fs.existsSync(here('plotagents.js'))) {
-    require(here('plotagents.js'));
-    if (fs.existsSync(here('plotagents-geo.js'))) require(here('plotagents-geo.js'));
-    return globalThis.plotagents;
+  if (fs.existsSync(here('alpaca-chart.js'))) {
+    require(here('alpaca-chart.js'));
+    if (fs.existsSync(here('alpaca-chart-geo.js'))) require(here('alpaca-chart-geo.js'));
+    return globalThis.alpacaChart;
   }
   try {
-    require('plotagents/browser');
-    try { require('plotagents/browser/geo'); } catch {}
-    return globalThis.plotagents;
+    require('alpaca-chart/browser');
+    try { require('alpaca-chart/browser/geo'); } catch {}
+    return globalThis.alpacaChart;
   } catch {}
-  console.error('plotagents.js is not next to plot.cjs and the plotagents package is not installed.\n' +
-    'Use `npx -y plotagents spec.json -o chart.svg` instead, or reinstall the skill from https://carlosnavarrete.cl/plotagents/#skill');
+  console.error('alpaca-chart.js is not next to plot.cjs and the alpaca-chart package is not installed.\n' +
+    'Use `npx -y alpaca-chart spec.json -o chart.svg` instead, or reinstall the skill from https://carlosnavarrete.cl/plotagents/#skill');
   process.exit(2);
 }
 
@@ -71,7 +71,7 @@ for (const r of reports) {
 try {
   let result;
   if (isDashboard(spec)) result = pa.dashboard(spec);
-  else if ((out && out.endsWith('.html')) || flag('--html') || Array.isArray(spec)) result = pa.toHTML(spec, { title: list[0].title || 'plotagents' });
+  else if ((out && out.endsWith('.html')) || flag('--html') || Array.isArray(spec)) result = pa.toHTML(spec, { title: list[0].title || 'alpaca-chart' });
   else result = pa.plot(spec);
   if (out) { fs.writeFileSync(out, result); console.error(`✓ ${out}`); } else process.stdout.write(result);
 } catch (e) {

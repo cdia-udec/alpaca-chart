@@ -1,9 +1,11 @@
-# plotagents · guide for AI agents
+# alpaca-chart · guide for AI agents
 
-A data visualization library: one function, one JSON object. You give the data and say which field goes where; the library draws it (layout, colors, labels, number formats, accessibility).
+The basic data visualization library for building artifacts: one function, one JSON object. You give the data and say which field goes where; the library draws it (layout, colors, labels, number formats, accessibility).
+
+Every chart comes out in the **Alpaca** style: navy `#082959` ink on the pale ground `#F4F8F7`, ice-blue facets for ramps, Geist and Geist Mono, and magenta `#DC008D` only for the one thing you `highlight`. You don't set any of it; leave colors and fonts alone unless the person asks.
 
 ```js
-import { plot, safePlot } from 'plotagents';
+import { plot, safePlot } from 'alpaca-chart';
 const svg = plot({ type: 'bar', data, x: 'region', y: 'sales' });
 ```
 
@@ -56,6 +58,7 @@ A starting point, not a rule: any type that fits the data and the request is fin
 | Age structure census by census | `pyramid` + `views` + `perYear: true` | one view per census (`{ id, label, data }`), irregular brackets per year of age (`ageBounds: "touching" | "auto"` or `ageEnd` for books whose brackets touch; `overflow: "mark"` so month brackets do not set the scale), `compareData` outline on top, `viewSelector` for CSS-only switching |
 | A process with decisions | `flowchart` | `nodes` (`type`, `lane`), `edges` (`label`) |
 | Flows between stages | `sankey` | `from`, `to`, `value` |
+| How a composition shifts from one period to the next | `alluvial` | `x` period, `y` value, `series`; `scale: "share"`, `breaks: [{ before, label }]` where two counts do not compare, `orientation: "vertical"` for a phone. Ribbons never switch series: use `sankey` only for measured flows |
 | One or more numbers | `kpi` | `items: [{ label, value, delta, period, trend, target, good }]` |
 | Exact values to look up | `table` | `columns?: [field \| { field, type, label, format, good, target }]`, `sortBy?`, `total?`, `group?`; types `bar`, `delta`, `heat`, `sparkline`, `progress`, `badge`, `check` are inferred when omitted |
 | What comes up most in text | `wordcloud` | `text` (field or raw text), `value?`, `series?`; prefer `bar` + `top` to compare exactly |
@@ -64,10 +67,10 @@ seaborn names work (`histplot`, `kdeplot`, `boxplot`, `violinplot`, `lmplot`, `s
 
 ## Most useful options
 
-- `highlight: "Ñuble"`: emphasize one category or series and mute the rest. `exclude: ["Maule"]` drops entries and recomputes the chart; colors stay put.
+- `highlight: "Ñuble"`: emphasize one category or series and mute the rest. One name goes magenta (the Alpaca accent); several keep their own colors. `highlightColor` changes it. `exclude: ["Maule"]` drops entries and recomputes the chart; colors stay put.
 - `legend: "top" | "bottom" | "left" | "right" | false`: where the legend goes (top by default).
 - `colorScale: "viridis"`: any matplotlib colormap for heatmaps, maps and treemaps by change (`"RdBu"` diverges around 0; `_r` reverses; or a list of colors). `palette: "tab10"` for categories.
-- `palette: "nordico"`: a minimal palette family (`arcilla`, `nordico`, `tinta`: five muted colors, the 6th series on goes gray; `cdia` is the default): validated colors plus matching ramps, with a dark variant under `theme: "noche"`. `palettes: ["cdia", "arcilla", "nordico", "tinta"]` (or `true`) bakes the alternatives into one SVG; `data-palette="nordico"` on any ancestor switches, and `toHTML` adds the buttons.
+- `palette: "nordico"`: a palette family (`alpaca` is the default: five navy-to-ice blues, the 6th series on goes gray; `cdia` is the old 8-color CDIA set; `arcilla`, `nordico`, `tinta` are five muted colors each): validated colors plus matching ramps, with a dark variant under `theme: "noche"` (the Alpaca navy window). `palettes: ["alpaca", "arcilla", "nordico", "tinta"]` (or `true`) bakes the alternatives into one SVG; `data-palette="nordico"` on any ancestor switches, and `toHTML` adds the buttons.
 - `dashed` for what is not a firm number (estimates, projections, provisional figures): a name, a list, or a data field (`dashed: "provisional"`). Shapes keep their color, with a hatched fill and a dashed outline. On a time axis, `dashedFrom: 2025` dashes lines, areas and columns from that year on. Set `dashedLabel` ("Projection", "Preliminary") so the legend says what the hatching means.
 - `facet: "region"` (+ `columns`): one panel per value, on a shared scale.
 - `time: "year"`: one period at a time (the latest) with % change vs the previous one. Time controls are **off by default**: add `slider: true` only when the person asks to move through periods (buttons for ≤ 8 periods, a minimal slider otherwise; `"buttons"` / `"slider"` force one, `play: false` hides play). Treemaps can be colored by change with `colorBy: "change"`.
@@ -79,7 +82,7 @@ seaborn names work (`histplot`, `kdeplot`, `boxplot`, `violinplot`, `lmplot`, `s
 - `font: "Poppins"` and `textScale: 1.5` (presentation mode); `configure({ font, textScale })` sets them for every chart.
 - `network` + `focus: "node id"`: center a node and highlight its neighbors.
 - Your own map: `geo: <GeoJSON or TopoJSON>`; the matching property is found for you (`featureKey` to force it). Add `markers: [{ lon, lat, label }]`, `layers: [{ geo, label }]` for rivers or routes, and `fitTo: ["Biobío"]` or a `[lonMin, latMin, lonMax, latMax]` box to zoom.
-- Maps for a static site: `geo: { paths: { id: "M…Z" } }` takes outlines already projected (no projection runs); `views: [{ id, label, value }, …]` bakes several readings of one geometry into one SVG (switch with `data-view`, `plotagents/views`, or with CSS alone: `viewSelector: "#block:has(input[value={id}]:checked)"`); `highlight` + `highlightMode: "outline"` outlines without dimming, `highlightColor`/`highlightWidth` style the ring; `fitPadding: 0.01` tightens `fitTo`; `ariaLabel` names an untitled map for screen readers; `pathPrecision: 1, simplify: 0.5` shrink the paths; `fitTo: "mainland"` drops far islands; `microstates: true` draws Singapore or Malta as dots; world countries match by ISO-2 too.
+- Maps for a static site: `geo: { paths: { id: "M…Z" } }` takes outlines already projected (no projection runs); `views: [{ id, label, value }, …]` bakes several readings of one geometry into one SVG (switch with `data-view`, `alpaca-chart/views`, or with CSS alone: `viewSelector: "#block:has(input[value={id}]:checked)"`); `highlight` + `highlightMode: "outline"` outlines without dimming, `highlightColor`/`highlightWidth` style the ring; `fitPadding: 0.01` tightens `fitTo`; `ariaLabel` names an untitled map for screen readers; `pathPrecision: 1, simplify: 0.5` shrink the paths; `fitTo: "mainland"` drops far islands; `microstates: true` draws Singapore or Malta as dots; world countries match by ISO-2 too.
 - Thousands of map dots: `markers` are lean (border, opacity and color on the group or one class per color); `stroke: false`, `opacity`, `minRadius`, `precision: 1` and a `tooltip` of their own shrink them further. `views[].markers` gives each view its own points (CSS switches them with the view); `only: [ids]` draws some regions of a `sprite` in the whole file's frame; `links.ends: { radius: [min, max], skip }` sizes or drops end dots; `edgeLabels: [{ at, label }]` writes names along an edge, outside the land; `inlineSize: false` lets page CSS size the SVG.
 - `gantt`: day `end` dates are inclusive; a row without `end` is a milestone. `today` draws today's line on a live plan. `collapsed: ["Phase 2"]` (or `true`) folds phases into one summary bar; in the browser a click on a phase toggles it.
 - `network` + `layout: "force" | "circular" | "radial" | "concentric" | "clusters" | "tree" | "grid"` picks the placement; `curveness: 0` straightens edges.
@@ -89,7 +92,7 @@ seaborn names work (`histplot`, `kdeplot`, `boxplot`, `violinplot`, `lmplot`, `s
 
 ## Mistakes the library already handles
 
-- More than 8 series → the 9th onward turn gray; `lint` suggests `highlight` or `facet`.
+- More than 5 series → the 6th onward turn gray; `lint` suggests `highlight` or `facet` (`palette: "cdia"` has 8 colors if the person really needs them all).
 - Colliding line labels → spread apart with leader lines.
 - Donut with more than 6 parts → folds into "Other".
 - Long category labels → switches to horizontal.
@@ -111,5 +114,6 @@ When someone asks for a dashboard, call `safeDashboard({ data, kpis, charts, fil
 - `plot(spec)` → SVG string. Drop it into HTML, Markdown, an `.svg` file or a PDF.
 - `toHTML([spec1, spec2])` → self-contained page with tooltips, sliders and drill-down.
 - `describe(spec)` → alt text for the chart.
+- `loader({ label?, kind?: "alpaca" | "spinner", size?, locale? })` → HTML of the Alpaca loader (the icon with light running over its facets, or the six-triangle spinner) for any wait: data that is still loading, a chart about to render. Never a generic spinner. `render()` shows it on its own while a map downloads (`loading: false` turns it off).
 - `schema` / `toolDefinition()` → JSON Schema and tool definition (Anthropic or OpenAI).
-- CLI: `npx plotagents spec.json -o chart.svg`.
+- CLI: `npx alpaca-chart spec.json -o chart.svg`.

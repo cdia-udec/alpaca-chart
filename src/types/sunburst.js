@@ -1,4 +1,4 @@
-// plotagents · sunburst sobre la base (ver src/base.js).
+// alpaca-chart · sunburst sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { sunburst } from '../charts/sunburst.js';
 
