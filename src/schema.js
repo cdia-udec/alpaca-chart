@@ -394,6 +394,7 @@ export const schema = {
     points: { description: 'box: overlay the observations. line: markers on every point; a list of series names (or { series: true }) puts them only on those series.', anyOf: [{ type: 'boolean' }, { type: 'array', items: { type: 'string' } }, { type: 'object', additionalProperties: { type: 'boolean' } }] },
     lineWidths: { type: 'object', additionalProperties: { type: 'number' }, description: 'line: stroke width per series in px, e.g. { "1991–2020 mean": 3.5 }. Series not named keep the default; legend and end labels are unchanged.' },
     tileLabels: { type: 'string', enum: ['auto', 'wrap'], description: 'treemap: "auto" (default) writes a name only when it fits whole with its share; "wrap" also writes it on two or three lines without the share, and as a last resort truncated with "…".' },
+    groupTitles: { description: 'treemap: a title band (name and share) on top of each group: true for the first visible level, or a list of depths (1 = first level). The band is added to the group\'s area, so tiles stay exact.', anyOf: [{ type: 'boolean' }, { type: 'array', items: { type: 'integer', minimum: 1 } }] },
     shareOf: { type: 'string', enum: ['group', 'total', 'both'], description: 'treemap with `focus`: what share each tile prints: of the group (default), of the whole, or both ("53% · 11% of total").' },
     normalize: { type: 'boolean', description: 'radar: scale each axis 0–1 by its own maximum.' },
 
