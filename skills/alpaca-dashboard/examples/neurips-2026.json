@@ -1,0 +1,619 @@
+{
+ "locale": "en",
+ "title": "NeurIPS 2026 took 30,709 papers and accepted one in four",
+ "subtitle": "Main track of the 40th NeurIPS, held in Sydney (Dec 6–12) with satellite sites in Atlanta and Paris (Dec 9–13).",
+ "source": "NeurIPS blog and fact sheets 2017–2026; Paper Copilot and Synced Review for 2016, 2018, 2019 and 2022. Topics and institutions counted from the NeurIPS virtual-site paper data (7,896 main-track papers)",
+ "updated": "2026-12-11",
+ "kpis": [
+  {
+   "label": "Submissions",
+   "value": 30709,
+   "previous": 21575,
+   "format": "integer",
+   "period": "vs 2025"
+  },
+  {
+   "label": "Accepted papers",
+   "value": 7899,
+   "previous": 5290,
+   "format": "integer",
+   "period": "vs 2025"
+  },
+  {
+   "label": "Acceptance rate",
+   "value": 0.257,
+   "delta": 1.2,
+   "deltaFormat": {
+    "decimals": 1,
+    "suffix": " pts"
+   },
+   "format": "percent",
+   "period": "vs 2025"
+  },
+  {
+   "label": "Orals and spotlights",
+   "value": 404,
+   "format": "integer",
+   "note": "112 orals · 292 spotlights"
+  },
+  {
+   "label": "Reviewers",
+   "value": 30851,
+   "format": "integer",
+   "note": "3,257 area chairs · 239 senior ACs"
+  }
+ ],
+ "charts": [
+  {
+   "type": "line",
+   "data": [
+    {
+     "year": 2016,
+     "Submissions": 2425,
+     "Accepted": 568
+    },
+    {
+     "year": 2017,
+     "Submissions": 3240,
+     "Accepted": 679
+    },
+    {
+     "year": 2018,
+     "Submissions": 4856,
+     "Accepted": 1009
+    },
+    {
+     "year": 2019,
+     "Submissions": 6743,
+     "Accepted": 1428
+    },
+    {
+     "year": 2020,
+     "Submissions": 9467,
+     "Accepted": 1898
+    },
+    {
+     "year": 2021,
+     "Submissions": 9122,
+     "Accepted": 2334
+    },
+    {
+     "year": 2022,
+     "Submissions": 10411,
+     "Accepted": 2671
+    },
+    {
+     "year": 2023,
+     "Submissions": 12343,
+     "Accepted": 3218
+    },
+    {
+     "year": 2024,
+     "Submissions": 15671,
+     "Accepted": 4037
+    },
+    {
+     "year": 2025,
+     "Submissions": 21575,
+     "Accepted": 5290
+    },
+    {
+     "year": 2026,
+     "Submissions": 30709,
+     "Accepted": 7899
+    }
+   ],
+   "x": "year",
+   "y": [
+    "Submissions",
+    "Accepted"
+   ],
+   "primary": true,
+   "xFormat": "year",
+   "title": "Submissions grew 13-fold in ten years, 42% in the last one alone",
+   "subtitle": "Main-track papers submitted and accepted per year",
+   "span": 12
+  },
+  {
+   "type": "line",
+   "data": [
+    {
+     "year": 2016,
+     "rate": 0.2342
+    },
+    {
+     "year": 2017,
+     "rate": 0.2096
+    },
+    {
+     "year": 2018,
+     "rate": 0.2078
+    },
+    {
+     "year": 2019,
+     "rate": 0.2118
+    },
+    {
+     "year": 2020,
+     "rate": 0.2005
+    },
+    {
+     "year": 2021,
+     "rate": 0.2559
+    },
+    {
+     "year": 2022,
+     "rate": 0.2566
+    },
+    {
+     "year": 2023,
+     "rate": 0.2607
+    },
+    {
+     "year": 2024,
+     "rate": 0.2576
+    },
+    {
+     "year": 2025,
+     "rate": 0.2452
+    },
+    {
+     "year": 2026,
+     "rate": 0.2572
+    }
+   ],
+   "x": "year",
+   "y": "rate",
+   "format": "percent",
+   "xFormat": "year",
+   "yDomain": [
+    0,
+    0.3
+   ],
+   "span": 5,
+   "title": "The acceptance rate has stayed near a quarter",
+   "subtitle": "Accepted ÷ submitted, main track"
+  },
+  {
+   "type": "bar",
+   "data": [
+    {
+     "institution": "Tsinghua University",
+     "papers": 439
+    },
+    {
+     "institution": "Google (incl. DeepMind)",
+     "papers": 351
+    },
+    {
+     "institution": "Shanghai Jiao Tong University",
+     "papers": 287
+    },
+    {
+     "institution": "Hong Kong University of Science and Technology",
+     "papers": 284
+    },
+    {
+     "institution": "Massachusetts Institute of Technology",
+     "papers": 263
+    },
+    {
+     "institution": "Peking University",
+     "papers": 259
+    },
+    {
+     "institution": "Chinese Academy of Sciences",
+     "papers": 248
+    },
+    {
+     "institution": "National University of Singapore",
+     "papers": 241
+    },
+    {
+     "institution": "The Chinese University of Hong Kong",
+     "papers": 235
+    },
+    {
+     "institution": "Nanyang Technological University",
+     "papers": 229
+    },
+    {
+     "institution": "Stanford University",
+     "papers": 223
+    },
+    {
+     "institution": "Zhejiang University",
+     "papers": 216
+    },
+    {
+     "institution": "KAIST",
+     "papers": 213
+    },
+    {
+     "institution": "Carnegie Mellon University",
+     "papers": 190
+    },
+    {
+     "institution": "Alibaba Group",
+     "papers": 184
+    }
+   ],
+   "x": "institution",
+   "y": "papers",
+   "highlight": "Tsinghua University",
+   "span": 7,
+   "title": "Tsinghua University placed the most papers, ahead of Google",
+   "subtitle": "Accepted papers with at least one author from the institution, by self-reported affiliation; within a few papers"
+  },
+  {
+   "type": "treemap",
+   "data": [
+    {
+     "area": "Computer Vision",
+     "topic": "Vision Models & Multimodal",
+     "papers": 518
+    },
+    {
+     "area": "Computer Vision",
+     "topic": "Image and Video Generation",
+     "papers": 405
+    },
+    {
+     "area": "Deep Learning",
+     "topic": "Generative Models and Autoencoders",
+     "papers": 326
+    },
+    {
+     "area": "Applications",
+     "topic": "Language, Speech and Dialog",
+     "papers": 283
+    },
+    {
+     "area": "Theory",
+     "topic": "Learning Theory",
+     "papers": 268
+    },
+    {
+     "area": "Applications",
+     "topic": "Robotics",
+     "papers": 258
+    },
+    {
+     "area": "Deep Learning",
+     "topic": "Algorithms",
+     "papers": 239
+    },
+    {
+     "area": "General Machine Learning",
+     "topic": "Representation Learning",
+     "papers": 229
+    },
+    {
+     "area": "Social Aspects",
+     "topic": "Trustworthy Machine Learning",
+     "papers": 225
+    },
+    {
+     "area": "Computer Vision",
+     "topic": "3D Rendering & Reconstruction",
+     "papers": 218
+    },
+    {
+     "area": "Reinforcement Learning",
+     "topic": "Deep RL",
+     "papers": 213
+    },
+    {
+     "area": "Reinforcement Learning",
+     "topic": "Everything Else",
+     "papers": 194
+    },
+    {
+     "area": "Social Aspects",
+     "topic": "Accountability, Transparency and Interpretability",
+     "papers": 189
+    },
+    {
+     "area": "Applications",
+     "topic": "Neuroscience, Cognitive Science",
+     "papers": 188
+    },
+    {
+     "area": "General Machine Learning",
+     "topic": "Everything Else",
+     "papers": 167
+    },
+    {
+     "area": "Social Aspects",
+     "topic": "Fairness, Equity, Justice and Safety",
+     "papers": 154
+    },
+    {
+     "area": "Deep Learning",
+     "topic": "Theory",
+     "papers": 143
+    },
+    {
+     "area": "General Machine Learning",
+     "topic": "Transfer, Multitask and Meta-learning",
+     "papers": 138
+    },
+    {
+     "area": "Applications",
+     "topic": "Physics",
+     "papers": 137
+    },
+    {
+     "area": "Deep Learning",
+     "topic": "Attention Mechanisms",
+     "papers": 137
+    },
+    {
+     "area": "Deep Learning",
+     "topic": "Everything Else",
+     "papers": 137
+    },
+    {
+     "area": "Deep Learning",
+     "topic": "Graph Neural Networks",
+     "papers": 136
+    },
+    {
+     "area": "Applications",
+     "topic": "Time Series",
+     "papers": 132
+    },
+    {
+     "area": "Reinforcement Learning",
+     "topic": "Multi-agent",
+     "papers": 132
+    },
+    {
+     "area": "Computer Vision",
+     "topic": "Everything Else",
+     "papers": 124
+    },
+    {
+     "area": "Applications",
+     "topic": "Chemistry and Drug Discovery",
+     "papers": 114
+    },
+    {
+     "area": "Data-centric AI",
+     "topic": "Data-centric AI methods and tools",
+     "papers": 114
+    },
+    {
+     "area": "Applications",
+     "topic": "Health",
+     "papers": 112
+    },
+    {
+     "area": "Computer Vision",
+     "topic": "Classification and Understanding",
+     "papers": 108
+    },
+    {
+     "area": "Optimization",
+     "topic": "Unspecified",
+     "papers": 99
+    },
+    {
+     "area": "Theory",
+     "topic": "Reinforcement Learning and Planning",
+     "papers": 96
+    },
+    {
+     "area": "Optimization",
+     "topic": "Large Scale, Parallel and Distributed",
+     "papers": 94
+    },
+    {
+     "area": "Theory",
+     "topic": "Everything Else",
+     "papers": 92
+    },
+    {
+     "area": "Social Aspects",
+     "topic": "Privacy-preserving Statistics and Machine Learning",
+     "papers": 89
+    },
+    {
+     "area": "General Machine Learning",
+     "topic": "Causality",
+     "papers": 87
+    },
+    {
+     "area": "Optimization",
+     "topic": "Neural Network Optimization",
+     "papers": 84
+    },
+    {
+     "area": "Applications",
+     "topic": "Everything Else",
+     "papers": 81
+    },
+    {
+     "area": "Probabilistic Methods",
+     "topic": "Unspecified",
+     "papers": 79
+    },
+    {
+     "area": "Applications",
+     "topic": "Genetics, Cell Biology, etc",
+     "papers": 79
+    },
+    {
+     "area": "Deep Learning",
+     "topic": "Robustness",
+     "papers": 76
+    },
+    {
+     "area": "Theory",
+     "topic": "Game Theory",
+     "papers": 73
+    },
+    {
+     "area": "Computer Vision",
+     "topic": "Segmentation",
+     "papers": 64
+    },
+    {
+     "area": "Optimization",
+     "topic": "Stochastic & Convex Optimization",
+     "papers": 60
+    },
+    {
+     "area": "Probabilistic Methods",
+     "topic": "Bayesian Models and Methods",
+     "papers": 53
+    },
+    {
+     "area": "Reinforcement Learning",
+     "topic": "Batch Offline",
+     "papers": 52
+    },
+    {
+     "area": "Optimization",
+     "topic": "Discrete Optimization",
+     "papers": 50
+    },
+    {
+     "area": "Applications",
+     "topic": "Unspecified",
+     "papers": 49
+    },
+    {
+     "area": "Optimization",
+     "topic": "Optimization and Learning under Uncertainty",
+     "papers": 45
+    },
+    {
+     "area": "Probabilistic Methods",
+     "topic": "Monte Carlo and Sampling Methods",
+     "papers": 42
+    },
+    {
+     "area": "Optimization",
+     "topic": "Bayesian & Black-box Optimization",
+     "papers": 36
+    },
+    {
+     "area": "Theory",
+     "topic": "Domain Adaptation and Transfer Learning",
+     "papers": 28
+    },
+    {
+     "area": "Probabilistic Methods",
+     "topic": "Everything Else",
+     "papers": 28
+    },
+    {
+     "area": "Social Aspects",
+     "topic": "Unspecified",
+     "papers": 27
+    },
+    {
+     "area": "Optimization",
+     "topic": "Everything Else",
+     "papers": 22
+    },
+    {
+     "area": "Data-centric AI",
+     "topic": "Everything Else",
+     "papers": 21
+    },
+    {
+     "area": "Applications",
+     "topic": "Climate",
+     "papers": 15
+    },
+    {
+     "area": "Probabilistic Methods",
+     "topic": "Gaussian Processes",
+     "papers": 14
+    },
+    {
+     "area": "Social Aspects",
+     "topic": "Everything Else",
+     "papers": 9
+    },
+    {
+     "area": "Data-centric AI",
+     "topic": "Data augmentation",
+     "papers": 8
+    }
+   ],
+   "path": [
+    "area",
+    "topic"
+   ],
+   "value": "papers",
+   "title": "Vision models and image generation are the largest single topics",
+   "subtitle": "Accepted papers by topic and subtopic; 506 papers list no topic",
+   "span": 12
+  },
+  {
+   "type": "table",
+   "data": [
+    {
+     "Award": "Best Paper",
+     "Track": "Main",
+     "Paper": "Geometry-Aware Similarity Metrics for Neural Representations on Riemannian and Statistical Manifolds",
+     "Institutions": "École Normale Supérieure (PSL), Paris"
+    },
+    {
+     "Award": "Best Paper",
+     "Track": "Main",
+     "Paper": "Nemotron-Cascade: Scaling Cascaded Reinforcement Learning for General-Purpose Reasoning Models",
+     "Institutions": "NVIDIA, University of Waterloo, Huazhong University of Science and Technology"
+    },
+    {
+     "Award": "Best Paper",
+     "Track": "Main",
+     "Paper": "Scale-Sensitive Shattering: Learnability and Evaluability at Optimal Scale",
+     "Institutions": "University of Maryland, Tel Aviv University / Google, Technion / Google Research"
+    },
+    {
+     "Award": "Best Paper",
+     "Track": "Main",
+     "Paper": "Targeted Review for AI-Assisted Biodiversity Surveys: Active Continuous-Score Occupancy Modeling",
+     "Institutions": "MIT, Google, The Institute for Bird Populations"
+    },
+    {
+     "Award": "Best Paper Runner-Up",
+     "Track": "Main",
+     "Paper": "Prediction Under Imperfect Compression: A Theory of Approximate MDL",
+     "Institutions": "Shenzhen International Center for Industrial and Applied Mathematics / Shenzhen Research Institute of Big Data, University of Southern California"
+    },
+    {
+     "Award": "Best Paper Runner-Up",
+     "Track": "Main",
+     "Paper": "Uniform-in-Time Weak Propagation of Chaos in Shallow Neural Networks",
+     "Institutions": "MIT, NYU"
+    },
+    {
+     "Award": "Best Paper",
+     "Track": "Evaluations & Datasets",
+     "Paper": "MOVEBENCH: A Benchmark for Global-Scale Wildlife Movement Forecasting",
+     "Institutions": "MIT, Harvard University, Yale University, UC Santa Barbara, UC San Diego, Smithsonian Institution, Max Planck Institute of Animal Behavior, University of St Andrews, Nanyang Technological University and others"
+    },
+    {
+     "Award": "Best Paper Runner-Up",
+     "Track": "Evaluations & Datasets",
+     "Paper": "Are Evaluation Outcomes Artifacts of Design Choices? Evidence from 1,134 Counterfactual Resume Screening Studies",
+     "Institutions": "Stanford University, Microsoft Research, Apple & University of Washington, Cornell University"
+    },
+    {
+     "Award": "Best Paper Runner-Up",
+     "Track": "Evaluations & Datasets",
+     "Paper": "HABIT: Human-Aware Behavior and Interaction Training Dataset for Robot Manipulation",
+     "Institutions": "KAIST, Config Intelligence"
+    }
+   ],
+   "span": 12,
+   "title": "Best paper awards",
+   "subtitle": "Main track and Evaluations & Datasets track (formerly Datasets & Benchmarks)"
+  }
+ ]
+}

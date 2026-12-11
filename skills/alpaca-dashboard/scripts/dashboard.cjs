@@ -24,7 +24,7 @@ function load() {
       return { ac: globalThis.alpacaChart, core, geo };
     }
   }
-  console.error('alpaca-chart.js is not next to dashboard.cjs. Reinstall the dashboard skill, or run `npm run build` in the alpaca-chart repo.');
+  console.error('alpaca-chart.js is not next to dashboard.cjs. Reinstall the alpaca-dashboard skill, or run `npm run build` in the alpaca-chart repo.');
   process.exit(2);
 }
 
@@ -129,5 +129,5 @@ ${live}<script>
 </body></html>
 `;
 
-if (out) { fs.writeFileSync(out, html); console.error(`✓ ${out} · ${(html.length / 1024).toFixed(0)} kB`); }
+if (out) { fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true }); fs.writeFileSync(out, html); console.error(`✓ ${out} · ${(html.length / 1024).toFixed(0)} kB`); }
 else process.stdout.write(html);

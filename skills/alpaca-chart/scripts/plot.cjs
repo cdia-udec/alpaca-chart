@@ -25,7 +25,7 @@ function load() {
     return globalThis.alpacaChart;
   } catch {}
   console.error('alpaca-chart.js is not next to plot.cjs and the alpaca-chart package is not installed.\n' +
-    'Use `npx -y alpaca-chart spec.json -o chart.svg` instead, or reinstall the skill from https://carlosnavarrete.cl/plotagents/#skill');
+    'Use `npx -y alpaca-chart spec.json -o chart.svg` instead, or reinstall the skill from https://cdia-udec.github.io/alpaca-chart/#skill');
   process.exit(2);
 }
 

@@ -1,0 +1,937 @@
+{
+ "locale": "en",
+ "title": "Democrats took the House, the Senate and most governorships",
+ "subtitle": "United States midterm elections, November 3, 2026. The House count is provisional: two Louisiana seats go to runoffs on December 12.",
+ "source": "Wikipedia election pages (as of Dec 10, 2026), checked against AP; turnout: UF Election Lab initial estimate (Dec 6)",
+ "updated": "2026-12-11",
+ "colors": {
+  "Democratic gain": "#1C4380",
+  "Democratic hold": "#97BAD9",
+  "Republican hold": "#D9A08C",
+  "Republican gain": "#A3402A",
+  "Democratic": "#2E5297",
+  "Republican": "#B8563D"
+ },
+ "kpis": [
+  {
+   "label": "House seats, Democrats",
+   "value": 260,
+   "delta": 46,
+   "deltaFormat": "number",
+   "format": "integer",
+   "period": "from 214 · 218 for a majority"
+  },
+  {
+   "label": "Senate seats, Democrats",
+   "value": 54,
+   "delta": 9,
+   "deltaFormat": "number",
+   "format": "integer",
+   "period": "from 45 · 56 with independents"
+  },
+  {
+   "label": "Governors, Democrats",
+   "value": 30,
+   "delta": 6,
+   "deltaFormat": "number",
+   "format": "integer",
+   "period": "from 24 of 50"
+  },
+  {
+   "label": "House popular vote, Democrats",
+   "value": 0.5632,
+   "format": "percent",
+   "note": "Republicans 42.1% · provisional"
+  },
+  {
+   "label": "Turnout of eligible voters",
+   "value": 0.4882,
+   "delta": 2.7,
+   "deltaFormat": {
+    "decimals": 1,
+    "suffix": " pts"
+   },
+   "format": "percent",
+   "period": "vs 2022"
+  }
+ ],
+ "charts": [
+  {
+   "type": "bar",
+   "data": [
+    {
+     "year": "1946",
+     "party": "Democratic",
+     "change": -54
+    },
+    {
+     "year": "1950",
+     "party": "Democratic",
+     "change": -28
+    },
+    {
+     "year": "1954",
+     "party": "Republican",
+     "change": -18
+    },
+    {
+     "year": "1958",
+     "party": "Republican",
+     "change": -48
+    },
+    {
+     "year": "1962",
+     "party": "Democratic",
+     "change": -4
+    },
+    {
+     "year": "1966",
+     "party": "Democratic",
+     "change": -47
+    },
+    {
+     "year": "1970",
+     "party": "Republican",
+     "change": -12
+    },
+    {
+     "year": "1974",
+     "party": "Republican",
+     "change": -48
+    },
+    {
+     "year": "1978",
+     "party": "Democratic",
+     "change": -15
+    },
+    {
+     "year": "1982",
+     "party": "Republican",
+     "change": -26
+    },
+    {
+     "year": "1986",
+     "party": "Republican",
+     "change": -5
+    },
+    {
+     "year": "1990",
+     "party": "Republican",
+     "change": -8
+    },
+    {
+     "year": "1994",
+     "party": "Democratic",
+     "change": -54
+    },
+    {
+     "year": "1998",
+     "party": "Democratic",
+     "change": 4
+    },
+    {
+     "year": "2002",
+     "party": "Republican",
+     "change": 8
+    },
+    {
+     "year": "2006",
+     "party": "Republican",
+     "change": -32
+    },
+    {
+     "year": "2010",
+     "party": "Democratic",
+     "change": -63
+    },
+    {
+     "year": "2014",
+     "party": "Democratic",
+     "change": -13
+    },
+    {
+     "year": "2018",
+     "party": "Republican",
+     "change": -41
+    },
+    {
+     "year": "2022",
+     "party": "Democratic",
+     "change": -9
+    },
+    {
+     "year": "2026",
+     "party": "Republican",
+     "change": -45
+    }
+   ],
+   "x": "year",
+   "y": "change",
+   "highlight": "2026",
+   "primary": true,
+   "title": "Republicans lost 45 House seats, the president's party's worst midterm since 2010",
+   "subtitle": "House seats gained or lost by the president's party in each midterm since 1946 (2026 counts called races)"
+  },
+  {
+   "type": "choropleth",
+   "geo": "usa",
+   "data": [
+    {
+     "state": "Alabama",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Alaska",
+     "result": "Democratic gain"
+    },
+    {
+     "state": "Arkansas",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Colorado",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Delaware",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Florida",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Georgia",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Idaho",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Illinois",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Iowa",
+     "result": "Democratic gain"
+    },
+    {
+     "state": "Kansas",
+     "result": "Democratic gain"
+    },
+    {
+     "state": "Kentucky",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Louisiana",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Maine",
+     "result": "Democratic gain"
+    },
+    {
+     "state": "Massachusetts",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Michigan",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Minnesota",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Mississippi",
+     "result": "Democratic gain"
+    },
+    {
+     "state": "Montana",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Nebraska",
+     "result": "Republican hold"
+    },
+    {
+     "state": "New Hampshire",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "New Jersey",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "New Mexico",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "North Carolina",
+     "result": "Democratic gain"
+    },
+    {
+     "state": "Ohio",
+     "result": "Democratic gain"
+    },
+    {
+     "state": "Oklahoma",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Oregon",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Rhode Island",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "South Carolina",
+     "result": "Democratic gain"
+    },
+    {
+     "state": "South Dakota",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Tennessee",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Texas",
+     "result": "Democratic gain"
+    },
+    {
+     "state": "Virginia",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "West Virginia",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Wyoming",
+     "result": "Republican hold"
+    }
+   ],
+   "key": "state",
+   "value": "result",
+   "title": "Democrats flipped nine Senate seats and lost none",
+   "subtitle": "35 Senate races; gray states had no race"
+  },
+  {
+   "type": "choropleth",
+   "geo": "usa",
+   "data": [
+    {
+     "state": "Alabama",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Alaska",
+     "result": "Democratic gain"
+    },
+    {
+     "state": "Arizona",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Arkansas",
+     "result": "Republican hold"
+    },
+    {
+     "state": "California",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Colorado",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Connecticut",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Florida",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Georgia",
+     "result": "Democratic gain"
+    },
+    {
+     "state": "Hawaii",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Idaho",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Illinois",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Iowa",
+     "result": "Democratic gain"
+    },
+    {
+     "state": "Kansas",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Maine",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Maryland",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Massachusetts",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Michigan",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Minnesota",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Nebraska",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Nevada",
+     "result": "Democratic gain"
+    },
+    {
+     "state": "New Hampshire",
+     "result": "Republican hold"
+    },
+    {
+     "state": "New Mexico",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "New York",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Ohio",
+     "result": "Democratic gain"
+    },
+    {
+     "state": "Oklahoma",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Oregon",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Pennsylvania",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Rhode Island",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "South Carolina",
+     "result": "Republican hold"
+    },
+    {
+     "state": "South Dakota",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Tennessee",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Texas",
+     "result": "Democratic gain"
+    },
+    {
+     "state": "Vermont",
+     "result": "Republican hold"
+    },
+    {
+     "state": "Wisconsin",
+     "result": "Democratic hold"
+    },
+    {
+     "state": "Wyoming",
+     "result": "Republican hold"
+    }
+   ],
+   "key": "state",
+   "value": "result",
+   "title": "Six governorships changed hands, all to Democrats",
+   "subtitle": "36 governor races; gray states had no race"
+  },
+  {
+   "type": "dumbbell",
+   "data": [
+    {
+     "state": "Alaska",
+     "party": "Republican",
+     "share": 45.78
+    },
+    {
+     "state": "Alaska",
+     "party": "Democratic",
+     "share": 50.14
+    },
+    {
+     "state": "Iowa",
+     "party": "Republican",
+     "share": 46.3
+    },
+    {
+     "state": "Iowa",
+     "party": "Democratic",
+     "share": 50.5
+    },
+    {
+     "state": "Kansas",
+     "party": "Republican",
+     "share": 45.8
+    },
+    {
+     "state": "Kansas",
+     "party": "Democratic",
+     "share": 51.2
+    },
+    {
+     "state": "Maine",
+     "party": "Republican",
+     "share": 47.1
+    },
+    {
+     "state": "Maine",
+     "party": "Democratic",
+     "share": 52.8
+    },
+    {
+     "state": "Mississippi",
+     "party": "Republican",
+     "share": 48.5
+    },
+    {
+     "state": "Mississippi",
+     "party": "Democratic",
+     "share": 49.4
+    },
+    {
+     "state": "North Carolina",
+     "party": "Republican",
+     "share": 39.1
+    },
+    {
+     "state": "North Carolina",
+     "party": "Democratic",
+     "share": 58.8
+    },
+    {
+     "state": "Ohio",
+     "party": "Republican",
+     "share": 44.9
+    },
+    {
+     "state": "Ohio",
+     "party": "Democratic",
+     "share": 50.2
+    },
+    {
+     "state": "South Carolina",
+     "party": "Republican",
+     "share": 46.6
+    },
+    {
+     "state": "South Carolina",
+     "party": "Democratic",
+     "share": 51.1
+    },
+    {
+     "state": "Texas",
+     "party": "Republican",
+     "share": 42.9
+    },
+    {
+     "state": "Texas",
+     "party": "Democratic",
+     "share": 55.1
+    }
+   ],
+   "x": "state",
+   "y": "share",
+   "series": "party",
+   "sort": "gap",
+   "format": {
+    "suffix": "%",
+    "decimals": 1
+   },
+   "title": "Most Senate flips were close; North Carolina and Texas were not",
+   "subtitle": "Vote share in the nine seats that changed party, %"
+  },
+  {
+   "type": "bar",
+   "data": [
+    {
+     "state": "North Carolina",
+     "seats": 7
+    },
+    {
+     "state": "California",
+     "seats": 4
+    },
+    {
+     "state": "Pennsylvania",
+     "seats": 4
+    },
+    {
+     "state": "Iowa",
+     "seats": 3
+    },
+    {
+     "state": "Michigan",
+     "seats": 3
+    },
+    {
+     "state": "Texas",
+     "seats": 3
+    },
+    {
+     "state": "Colorado",
+     "seats": 3
+    },
+    {
+     "state": "Ohio",
+     "seats": 3
+    },
+    {
+     "state": "Arizona",
+     "seats": 2
+    },
+    {
+     "state": "New Jersey",
+     "seats": 2
+    },
+    {
+     "state": "Tennessee",
+     "seats": 2
+    },
+    {
+     "state": "Virginia",
+     "seats": 2
+    },
+    {
+     "state": "Wisconsin",
+     "seats": 2
+    }
+   ],
+   "x": "state",
+   "y": "seats",
+   "highlight": "North Carolina",
+   "title": "North Carolina alone flipped 7 House seats",
+   "subtitle": "House seats that changed party, states with two or more"
+  },
+  {
+   "type": "table",
+   "data": [
+    {
+     "State": "Alabama",
+     "Winner": "Barry Moore",
+     "Party": "Republican",
+     "Democratic %": 45.2,
+     "Republican %": 54.68,
+     "Flipped": false
+    },
+    {
+     "State": "Alaska",
+     "Winner": "Mary Peltola",
+     "Party": "Democratic",
+     "Democratic %": 50.14,
+     "Republican %": 45.78,
+     "Flipped": true
+    },
+    {
+     "State": "Arkansas",
+     "Winner": "Tom Cotton",
+     "Party": "Republican",
+     "Democratic %": 42.46,
+     "Republican %": 54.21,
+     "Flipped": false
+    },
+    {
+     "State": "Colorado",
+     "Winner": "John Hickenlooper",
+     "Party": "Democratic",
+     "Democratic %": 60.5,
+     "Republican %": 34.98,
+     "Flipped": false
+    },
+    {
+     "State": "Delaware",
+     "Winner": "Chris Coons",
+     "Party": "Democratic",
+     "Democratic %": 63.35,
+     "Republican %": 36.3,
+     "Flipped": false
+    },
+    {
+     "State": "Florida",
+     "Winner": "Ashley Moody",
+     "Party": "Republican",
+     "Democratic %": 48.0,
+     "Republican %": 50.9,
+     "Flipped": false
+    },
+    {
+     "State": "Georgia",
+     "Winner": "Jon Ossoff",
+     "Party": "Democratic",
+     "Democratic %": 59.0,
+     "Republican %": 41.0,
+     "Flipped": false
+    },
+    {
+     "State": "Idaho",
+     "Winner": "Jim Risch",
+     "Party": "Republican",
+     "Democratic %": null,
+     "Republican %": 56.5,
+     "Flipped": false
+    },
+    {
+     "State": "Illinois",
+     "Winner": "Juliana Stratton",
+     "Party": "Democratic",
+     "Democratic %": 62.1,
+     "Republican %": 36.3,
+     "Flipped": false
+    },
+    {
+     "State": "Iowa",
+     "Winner": "Josh Turek",
+     "Party": "Democratic",
+     "Democratic %": 50.5,
+     "Republican %": 46.3,
+     "Flipped": true
+    },
+    {
+     "State": "Kansas",
+     "Winner": "Adam Hamilton",
+     "Party": "Democratic",
+     "Democratic %": 51.2,
+     "Republican %": 45.8,
+     "Flipped": true
+    },
+    {
+     "State": "Kentucky",
+     "Winner": "Andy Barr",
+     "Party": "Republican",
+     "Democratic %": 42.9,
+     "Republican %": 55.0,
+     "Flipped": false
+    },
+    {
+     "State": "Louisiana",
+     "Winner": "Julia Letlow",
+     "Party": "Republican",
+     "Democratic %": 49.1,
+     "Republican %": 50.9,
+     "Flipped": false
+    },
+    {
+     "State": "Maine",
+     "Winner": "Troy Jackson",
+     "Party": "Democratic",
+     "Democratic %": 52.8,
+     "Republican %": 47.1,
+     "Flipped": true
+    },
+    {
+     "State": "Massachusetts",
+     "Winner": "Ed Markey",
+     "Party": "Democratic",
+     "Democratic %": 63.7,
+     "Republican %": 31.7,
+     "Flipped": false
+    },
+    {
+     "State": "Michigan",
+     "Winner": "Abdul El-Sayed",
+     "Party": "Democratic",
+     "Democratic %": 52.6,
+     "Republican %": 45.4,
+     "Flipped": false
+    },
+    {
+     "State": "Minnesota",
+     "Winner": "Peggy Flanagan",
+     "Party": "Democratic",
+     "Democratic %": 53.7,
+     "Republican %": 43.6,
+     "Flipped": false
+    },
+    {
+     "State": "Mississippi",
+     "Winner": "Scott Colom",
+     "Party": "Democratic",
+     "Democratic %": 49.4,
+     "Republican %": 48.5,
+     "Flipped": true
+    },
+    {
+     "State": "Montana",
+     "Winner": "Kurt Alme",
+     "Party": "Republican",
+     "Democratic %": 12.3,
+     "Republican %": 48.2,
+     "Flipped": false
+    },
+    {
+     "State": "Nebraska",
+     "Winner": "Pete Ricketts",
+     "Party": "Republican",
+     "Democratic %": null,
+     "Republican %": 49.8,
+     "Flipped": false
+    },
+    {
+     "State": "New Hampshire",
+     "Winner": "Chris Pappas",
+     "Party": "Democratic",
+     "Democratic %": 55.9,
+     "Republican %": 42.1,
+     "Flipped": false
+    },
+    {
+     "State": "New Jersey",
+     "Winner": "Cory Booker",
+     "Party": "Democratic",
+     "Democratic %": 62.6,
+     "Republican %": 34.7,
+     "Flipped": false
+    },
+    {
+     "State": "New Mexico",
+     "Winner": "Ben Ray Luján",
+     "Party": "Democratic",
+     "Democratic %": 63.3,
+     "Republican %": 36.7,
+     "Flipped": false
+    },
+    {
+     "State": "North Carolina",
+     "Winner": "Roy Cooper",
+     "Party": "Democratic",
+     "Democratic %": 58.8,
+     "Republican %": 39.1,
+     "Flipped": true
+    },
+    {
+     "State": "Ohio",
+     "Winner": "Sherrod Brown",
+     "Party": "Democratic",
+     "Democratic %": 50.2,
+     "Republican %": 44.9,
+     "Flipped": true
+    },
+    {
+     "State": "Oklahoma",
+     "Winner": "Kevin Hern",
+     "Party": "Republican",
+     "Democratic %": 39.3,
+     "Republican %": 57.2,
+     "Flipped": false
+    },
+    {
+     "State": "Oregon",
+     "Winner": "Jeff Merkley",
+     "Party": "Democratic",
+     "Democratic %": 58.1,
+     "Republican %": 38.5,
+     "Flipped": false
+    },
+    {
+     "State": "Rhode Island",
+     "Winner": "Jack Reed",
+     "Party": "Democratic",
+     "Democratic %": 66.8,
+     "Republican %": 29.3,
+     "Flipped": false
+    },
+    {
+     "State": "South Carolina",
+     "Winner": "Annie Andrews",
+     "Party": "Democratic",
+     "Democratic %": 51.1,
+     "Republican %": 46.6,
+     "Flipped": true
+    },
+    {
+     "State": "South Dakota",
+     "Winner": "Mike Rounds",
+     "Party": "Republican",
+     "Democratic %": null,
+     "Republican %": 60.5,
+     "Flipped": false
+    },
+    {
+     "State": "Tennessee",
+     "Winner": "Bill Hagerty",
+     "Party": "Republican",
+     "Democratic %": 42.9,
+     "Republican %": 55.1,
+     "Flipped": false
+    },
+    {
+     "State": "Texas",
+     "Winner": "James Talarico",
+     "Party": "Democratic",
+     "Democratic %": 55.1,
+     "Republican %": 42.9,
+     "Flipped": true
+    },
+    {
+     "State": "Virginia",
+     "Winner": "Mark Warner",
+     "Party": "Democratic",
+     "Democratic %": 61.6,
+     "Republican %": 38.1,
+     "Flipped": false
+    },
+    {
+     "State": "West Virginia",
+     "Winner": "Shelley Moore Capito",
+     "Party": "Republican",
+     "Democratic %": 38.0,
+     "Republican %": 58.3,
+     "Flipped": false
+    },
+    {
+     "State": "Wyoming",
+     "Winner": "Harriet Hageman",
+     "Party": "Republican",
+     "Democratic %": 34.6,
+     "Republican %": 64.9,
+     "Flipped": false
+    }
+   ],
+   "sortBy": "State",
+   "span": 12,
+   "pageSize": 12,
+   "title": "Every Senate race",
+   "subtitle": "Vote share of the two major parties, %; independents in Idaho, Nebraska and South Dakota not shown"
+  }
+ ]
+}

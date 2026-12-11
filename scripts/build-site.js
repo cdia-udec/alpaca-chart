@@ -2,7 +2,7 @@
 // y AGENTS.md), galería de ejemplos en vivo y playground.
 //   node scripts/build-site.js            → _site/        (inglés)
 //   node scripts/build-site.js --lang es  → _site/es/     (español; correr después del inglés)
-//   SITE_BASE=/plotagents/ node scripts/build-site.js
+//   SITE_BASE=/alpaca-chart/ node scripts/build-site.js
 import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +14,7 @@ import { planDashboard, dashboardMarkup, DASH_CSS } from '../src/dashboard.js';
 import { salesDashboard } from '../examples/dashboard.js';
 import { homeSpecs } from '../site/home-specs.js';
 import { zip } from '../site/zip.js';
+import { execFileSync } from 'node:child_process';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Idioma: el inglés vive en la raíz del sitio y el español en /es/, con la misma estructura.
@@ -24,11 +25,11 @@ const ES = LANG === 'es';
 const t = (en, es) => (ES ? es : en);
 const SITE_ROOT = join(root, process.env.SITE_OUT || '_site');
 const OUT = ES ? join(SITE_ROOT, 'es') : SITE_ROOT;
-const BASE = process.env.SITE_BASE || '/plotagents/';
+const BASE = process.env.SITE_BASE || '/alpaca-chart/';
 const { heroSpec, quickSpec, ganttSpec, trendSpec, exchanges, badSpec, fixedSpec, languageSpec } = homeSpecs(LANG);
-const SKILL_CMD = 'npx skills add carlosnavarreteliz/plotagents';
+const SKILL_CMD = 'npx skills add cdia-udec/alpaca-chart';
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-const REPO = 'https://github.com/carlosnavarreteliz/plotagents';
+const REPO = 'https://github.com/cdia-udec/alpaca-chart';
 const BRANCH = 'master';
 const read = (p) => readFileSync(join(root, p), 'utf8');
 
@@ -56,6 +57,36 @@ write('skill/alpaca-chart-skill.zip', zip([
   { name: 'alpaca-chart/scripts/alpaca-chart.js', data: read('dist/alpaca-chart.js') },
   { name: 'alpaca-chart/scripts/alpaca-chart-geo.js', data: read('dist/alpaca-chart-geo.js') },
 ]));
+
+// La skill alpaca-dashboard: su .zip trae el script que arma la página, la biblioteca y tres
+// ejemplos con datos reales. Los ejemplos del sitio se construyen con ese mismo script, así que
+// son exactamente lo que alguien obtiene al instalarla.
+const DASH_SKILL = 'skills/alpaca-dashboard';
+const DASH_EXAMPLES = [
+  { id: 'us-midterms-2026', title: 'US midterms 2026', name: t('US midterm elections 2026', 'Elecciones de mitad de período en EE. UU., 2026'),
+    note: t('House, Senate and governors after November 3: KPIs, the president\'s party since 1946, two maps, the closest flips and every Senate race.', 'Cámara, Senado y gobernaciones tras el 3 de noviembre: KPI, el partido del presidente desde 1946, dos mapas, los cambios más ajustados y cada carrera al Senado.') },
+  { id: 'chile-desempleo-juvenil', title: 'Desempleo juvenil en Chile', name: t('Youth unemployment in Chile, 2021–2026', 'Desempleo juvenil en Chile, 2021–2026'),
+    note: t('INE rolling quarters for ages 15–24 against 25–34 and the national rate, by age, sex and region, and young people neither studying nor working.', 'Trimestres móviles del INE de 15 a 24 años frente a 25 a 34 y el total nacional, por edad, sexo y región, y jóvenes que ni estudian ni trabajan.') },
+  { id: 'neurips-2026', title: 'NeurIPS 2026', name: 'NeurIPS 2026',
+    note: t('Submissions and acceptance since 2016, the topics and institutions of the 7,899 accepted papers, and the best paper awards.', 'Envíos y aceptación desde 2016, los temas e instituciones de los 7.899 trabajos aceptados y los premios a mejor trabajo.') },
+];
+{
+  const files = [
+    { name: 'alpaca-dashboard/SKILL.md', data: read(`${DASH_SKILL}/SKILL.md`) },
+    { name: 'alpaca-dashboard/scripts/dashboard.cjs', data: read(`${DASH_SKILL}/scripts/dashboard.cjs`) },
+    { name: 'alpaca-dashboard/scripts/alpaca-chart.js', data: read('dist/alpaca-chart.js') },
+    { name: 'alpaca-dashboard/scripts/alpaca-chart-geo.js', data: read('dist/alpaca-chart-geo.js') },
+    ...DASH_EXAMPLES.map((d) => ({ name: `alpaca-dashboard/examples/${d.id}.json`, data: read(`${DASH_SKILL}/examples/${d.id}.json`) })),
+  ];
+  write('skill/alpaca-dashboard-skill.zip', zip(files));
+  write('skill/alpaca-dashboard/SKILL.md', files[0].data);
+  if (!ES) for (const d of DASH_EXAMPLES) {
+    write(`dashboard/examples/${d.id}.json`, read(`${DASH_SKILL}/examples/${d.id}.json`));
+    execFileSync(process.execPath, [join(root, DASH_SKILL, 'scripts/dashboard.cjs'), join(root, DASH_SKILL, 'examples', `${d.id}.json`),
+      '-o', join(OUT, 'dashboard/examples', `${d.id}.html`), '--title', d.title], { stdio: ['ignore', 'ignore', 'pipe'] });
+  }
+}
+const DASH_SKILL_CMD = `curl -sL https://cdia-udec.github.io${BASE}skill/alpaca-dashboard-skill.zip -o /tmp/alpaca-dashboard.zip && unzip -oq /tmp/alpaca-dashboard.zip -d ~/.claude/skills`;
 
 // ── Ejemplos: SVG estáticos claro y oscuro (miniaturas y primera pintura) ──
 const isFixed = (spec) => spec.theme === 'noche' || spec.theme === 'dark' || (spec.theme && typeof spec.theme === 'object');
@@ -111,7 +142,7 @@ function layout({ p, path = '', active = '', title, description, body, scripts =
   const fullTitle = title ? `${title} · alpaca-chart` : t('alpaca-chart · charts and dashboards for AI artifacts', 'alpaca-chart · gráficos y dashboards para artifacts de IA');
   // La misma página en el otro idioma: el español cuelga de /es/.
   const other = ES ? `${p}../${path}` : `${p}es/${path}`;
-  const enUrl = `https://carlosnavarrete.cl${BASE}${path}`, esUrl = `https://carlosnavarrete.cl${BASE}es/${path}`;
+  const enUrl = `https://cdia-udec.github.io${BASE}${path}`, esUrl = `https://cdia-udec.github.io${BASE}es/${path}`;
   return `<!doctype html>
 <html lang="${LANG}" data-pref="auto" data-alt="${other}"><head>
 <meta charset="utf-8">
@@ -319,6 +350,24 @@ ${examples.filter((e) => e.section === sec).map(card).join('\n')}
 </section>
 <div id="board">${dashboardMarkup(plan, svgs)}</div>
 <details class="dash-spec"><summary>${t('Show spec', 'Ver spec')}</summary>${codeBlock(`dashboard(${JSON.stringify({ ...spec, data: '__DATA__' }, null, 2).replace(/"(\w+)":/g, '$1:').replace('"__DATA__"', `[ /* ${spec.data.length} ${t('rows', 'filas')}: ${Object.keys(spec.data[0]).join(', ')} */ ]`)})`)}</details>
+<section class="dx" id="alpaca-dashboard">
+  <h2>${t('Three dashboards made with the <em>alpaca-dashboard</em> skill', 'Tres dashboards hechos con la skill <em>alpaca-dashboard</em>')}</h2>
+  <p class="dx-lede">${t('Each one is a single HTML page that the skill built from one JSON spec with real, sourced data. Install the skill, ask your assistant for a dashboard, and it writes the spec, builds the same kind of page and publishes it as a claude.ai Artifact.', 'Cada uno es una sola página HTML que la skill armó a partir de un spec JSON con datos reales y su fuente. Instala la skill, pídele un dashboard a tu asistente y escribe el spec, arma la misma clase de página y la publica como Artifact de claude.ai.')}</p>
+  <div class="dx-act">
+    <a class="btn" href="${p}skill/alpaca-dashboard-skill.zip" download="alpaca-dashboard-skill.zip">${ICON.download}${t('Download the skill', 'Descargar la skill')}</a>
+    <span class="install"><span class="pr">$</span> ${esc(DASH_SKILL_CMD)} <button class="copy" type="button" data-copy="${esc(DASH_SKILL_CMD)}">${t('Copy', 'Copiar')}</button></span>
+  </div>
+  <ol class="dx-how">
+    <li><b>Claude Code</b> ${t('Run the command above: it unzips the skill into <code>~/.claude/skills/alpaca-dashboard</code>.', 'Corre el comando de arriba: descomprime la skill en <code>~/.claude/skills/alpaca-dashboard</code>.')}</li>
+    <li><b>${t('Claude app', 'App de Claude')}</b> ${t('Upload the .zip in Settings → Capabilities → Skills.', 'Sube el .zip en Configuración → Capacidades → Skills.')}</li>
+    <li><b>${t('Then', 'Luego')}</b> ${t('Ask for a dashboard in your own words: “a dashboard of youth unemployment in Chile”.', 'Pide un dashboard con tus palabras: “un dashboard del desempleo juvenil en Chile”.')}</li>
+  </ol>
+  ${DASH_EXAMPLES.map((d) => `<article class="dx-ex">
+    <div class="dx-head"><h3><a href="${BASE}dashboard/examples/${d.id}.html">${esc(d.name)}</a></h3><p>${esc(d.note)}</p>
+      <p class="dx-links"><a href="${BASE}dashboard/examples/${d.id}.html">${t('Open the page', 'Abrir la página')} →</a> <a href="${BASE}dashboard/examples/${d.id}.json">${t('Spec (JSON)', 'Spec (JSON)')}</a></p></div>
+    <div class="dx-frame"><iframe src="${BASE}dashboard/examples/${d.id}.html" title="${esc(d.name)}" loading="lazy"></iframe></div>
+  </article>`).join('\n  ')}
+</section>
 </div>`;
   write('dashboard/index.html', layout({
     p, path: 'dashboard/', active: 'dashboard', title: t('Live dashboard', 'Dashboard en vivo'),
@@ -530,7 +579,7 @@ ${t('# Teach your AI assistant to chart with alpaca-chart:', '# Enséñale a tu 
 ${SKILL_CMD}
 
 ${t('# The guide an agent needs, in its system prompt:', '# La guía que necesita un agente, para su prompt de sistema:')}
-curl https://carlosnavarrete.cl/plotagents/llms.txt`,
+curl https://cdia-udec.github.io/alpaca-chart/llms.txt`,
   };
   const INTEG_TABS = [['claude', 'Claude'], ['openai', 'OpenAI'], ['browser', t('Browser', 'Navegador')], ['cli', 'CLI']];
 
@@ -548,6 +597,7 @@ curl https://carlosnavarrete.cl/plotagents/llms.txt`,
       <li><b>Claude Code, Cursor, Codex…</b> ${t('Run the command above in your terminal.', 'Corre el comando de arriba en tu terminal.')}</li>
       <li><b>${t('Claude app', 'App de Claude')}</b> ${t('Download the .zip and upload it in Settings → Capabilities → Skills.', 'Descarga el .zip y súbelo en Configuración → Capacidades → Skills.')}</li>
       <li><b>${t('Any other AI', 'Cualquier otra IA')}</b> ${t('Paste <a href="skill/SKILL.md">SKILL.md</a> into its instructions.', 'Pega <a href="skill/SKILL.md">SKILL.md</a> en sus instrucciones.')}</li>
+      <li><b>Dashboards</b> ${t('The <a href="dashboard/#alpaca-dashboard">alpaca-dashboard</a> skill builds a whole dashboard as a claude.ai Artifact. See three examples.', 'La skill <a href="dashboard/#alpaca-dashboard">alpaca-dashboard</a> arma un dashboard completo como Artifact de claude.ai. Mira tres ejemplos.')}</li>
     </ol>
   </div>
 </section>`;

@@ -511,7 +511,7 @@ export const dashboardSchema = {
     kpis: {
       type: 'array', description: 'Up to 5 key figures. Fixed ({ label, value, delta, period }) or computed from `data` ({ label, field, agg, compare, trendBy }).',
       items: { type: 'object', properties: {
-        label: { type: 'string' }, value: { type: 'number' }, delta: { type: 'number', description: 'Change as a fraction (0.12 = +12%).' }, period: { type: 'string' },
+        label: { type: 'string' }, value: { type: 'number' }, delta: { type: 'number', description: 'Change as a fraction (0.12 = +12%), or an absolute change with `deltaFormat`.' }, deltaFormat: { description: '"percent" (default: `delta` is a fraction) or an absolute change: "number" (in the KPI\'s own `format`, e.g. +46 seats) or any format ("integer", { suffix: " pts" }).' }, period: { type: 'string' }, note: { type: 'string', description: 'A short line under the figure when there is no change to show.' },
         field: { type: 'string' }, agg: { type: 'string', enum: ['sum', 'mean', 'median', 'min', 'max', 'count', 'distinct', 'ratio'] }, over: { type: 'string', description: 'agg "ratio": denominator field.' },
         scale: { type: 'number', description: 'Multiply the computed value (e.g. 1000 to show thousands).' },
         compare: { type: 'object', description: 'Current vs previous period: { field: "year", current: 2025, previous: 2024 }.', properties: { field: { type: 'string' }, current: {}, previous: {} } },

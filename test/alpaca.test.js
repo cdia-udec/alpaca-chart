@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plot, themes, palettes, paletteFamilies, themeFor, loader, loaderSVG, FONT_CSS } from '../src/index.js';
+import { plot, themes, palettes, paletteFamilies, themeFor, loader, loaderSVG, FONT_CSS, dashboard, safeDashboard } from '../src/index.js';
+import { planDashboard } from '../src/dashboard.js';
+import { readFileSync } from 'node:fs';
 import { ALPACA } from '../src/theme.js';
 
 const data = [{ r: 'Biobío', v: 3 }, { r: 'Ñuble', v: 5 }, { r: 'Maule', v: 2 }];
@@ -84,4 +86,35 @@ test('dashboard: colores comunes por campo y el magenta del highlight', async ()
   const svg = plot(hl.spec);
   assert.ok(svg.includes(ALPACA.accent));
   assert.ok(svg.includes(themes.papel.dim));
+});
+
+test('dashboard KPI: absolute change with deltaFormat, and a note', () => {
+  const html = dashboard({ locale: 'en', kpis: [
+    { label: 'Seats', value: 260, delta: 46, deltaFormat: 'number', format: 'integer', period: 'from 214' },
+    { label: 'Turnout', value: 0.488, delta: 2.7, deltaFormat: { decimals: 1, suffix: ' pts' }, format: 'percent' },
+    { label: 'Share', value: 0.563, format: 'percent', note: 'provisional' },
+  ], charts: [{ type: 'bar', data: [{ a: 'x', v: 1 }, { a: 'y', v: 2 }], x: 'a', y: 'v' }] });
+  assert.match(html, /\+46<small>from 214/);
+  assert.match(html, /\+2\.7 pts/);
+  assert.ok(!html.includes('+4,600%') && !html.includes('+4600%'));
+  assert.match(html, /provisional/);
+});
+
+test('dashboard colors: a color pinned for one chart does not gray out another chart’s series', () => {
+  const plan = planDashboard({ colors: { A: '#2E5297', B: '#7BB7DA', C: '#1D777B', D: '#9D99C2', E: '#435A73' }, charts: [
+    { type: 'bar', data: ['A', 'B', 'C', 'D', 'E'].map((k, i) => ({ k, v: i + 1 })), x: 'k', y: 'v' },
+    { type: 'line', data: [{ t: 2020, s: 1, a: 2 }, { t: 2021, s: 2, a: 3 }], x: 't', y: ['s', 'a'] },
+  ] });
+  const line = plan.panels.find((p) => p.spec.type === 'line');
+  assert.deepEqual(Object.keys(line.spec.colors), []);
+  const svg = plot(line.spec);
+  assert.ok(svg.includes('#2E5297') && svg.includes('#7BB7DA'));
+});
+
+test('alpaca-dashboard examples pass the dashboard checks', () => {
+  for (const f of ['us-midterms-2026', 'chile-desempleo-juvenil', 'neurips-2026']) {
+    const spec = JSON.parse(readFileSync(new URL(`../skills/alpaca-dashboard/examples/${f}.json`, import.meta.url), 'utf8'));
+    const r = safeDashboard(spec);
+    assert.ok(r.ok, `${f}: ${JSON.stringify(r.errors)}`);
+  }
 });
