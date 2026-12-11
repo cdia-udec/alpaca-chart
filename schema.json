@@ -3004,6 +3004,21 @@
       ],
       "description": "treemap: \"auto\" (default) writes a name only when it fits whole with its share; \"wrap\" also writes it on two or three lines without the share, and as a last resort truncated with \"…\"."
     },
+    "groupTitles": {
+      "description": "treemap: a title band (name and share) on top of each group: true for the first visible level, or a list of depths (1 = first level). The band is added to the group's area, so tiles stay exact.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ]
+    },
     "shareOf": {
       "type": "string",
       "enum": [
