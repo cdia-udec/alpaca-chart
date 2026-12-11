@@ -92,7 +92,7 @@ function build(entries, { exclude = new Set(), external = {} } = {}) {
   return mods;
 }
 
-const wrap = (mods, tail, meta = '') => `/*! alpaca-chart ${pkg.version} · MIT · https://github.com/cdia-udec/plotagents */
+const wrap = (mods, tail, meta = '') => `/*! alpaca-chart ${pkg.version} · MIT · https://github.com/cdia-udec/alpaca-chart */
 (function (global) {
 'use strict';
 var __defs = {}, __cache = {};

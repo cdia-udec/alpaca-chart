@@ -1,4 +1,4 @@
-/*! alpaca-chart 0.14.0 · MIT · https://github.com/cdia-udec/plotagents */
+/*! alpaca-chart 0.14.0 · MIT · https://github.com/cdia-udec/alpaca-chart */
 (function (global) {
 'use strict';
 var __defs = {}, __cache = {};

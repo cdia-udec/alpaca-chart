@@ -11,7 +11,7 @@ npm install alpaca-chart
 O directo desde GitHub, para tener los últimos cambios aún no publicados:
 
 ```bash
-npm install github:cdia-udec/plotagents
+npm install github:cdia-udec/alpaca-chart
 ```
 
 Funciona tal cual en Node 18 o superior, Deno y Bun. El paquete no tiene dependencias.
@@ -74,7 +74,7 @@ Sin un bundler, carga la versión para navegador y llama a `render()`. Dibuja de
 
 ```html
 <div id="chart"></div>
-<script src="https://cdn.jsdelivr.net/gh/cdia-udec/plotagents@master/dist/alpaca-chart.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/cdia-udec/alpaca-chart@master/dist/alpaca-chart.js"></script>
 <script>
   alpacaChart.render('#chart', {
     type: 'line',

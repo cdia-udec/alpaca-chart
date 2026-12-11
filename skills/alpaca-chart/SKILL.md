@@ -4,8 +4,8 @@ description: Make every chart, graph, plot, map, table or dashboard with the alp
 license: MIT
 metadata:
   version: "0.14.0"
-  homepage: https://cdia-udec.github.io/plotagents/
-  repository: https://github.com/cdia-udec/plotagents
+  homepage: https://cdia-udec.github.io/alpaca-chart/
+  repository: https://github.com/cdia-udec/alpaca-chart
 ---
 
 # alpaca-chart
@@ -31,7 +31,7 @@ curl -s https://registry.npmjs.org/alpaca-chart/latest | grep -o '"version":"[^"
 
 - **Newer than 0.14.0** → read the current guide before charting, it lists any new chart types and
   options: `curl -sL https://unpkg.com/alpaca-chart@latest/AGENTS.md`. Tell the user once, in one line, that
-  the skill can be updated with `npx skills add cdia-udec/plotagents`.
+  the skill can be updated with `npx skills add cdia-udec/alpaca-chart`.
 - **The project already depends on an older alpaca-chart** (`package.json` / `node_modules`) →
   suggest `npm install alpaca-chart@latest`; do not upgrade it without asking.
 - **No network** → carry on with what is below. Never block a chart on this check.
@@ -131,4 +131,4 @@ Do not guess option names. Look them up (with `curl -sL` or your web fetch tool)
 - Full guide for agents: `https://unpkg.com/alpaca-chart@latest/AGENTS.md`
 - Every chart and its fields: `https://unpkg.com/alpaca-chart@latest/docs/charts.md`
 - JSON Schema of the spec: `node <skill>/scripts/plot.cjs --schema` (offline), `npx alpaca-chart --schema` or `https://unpkg.com/alpaca-chart@latest/schema.json`
-- Gallery and playground: https://cdia-udec.github.io/plotagents/
+- Gallery and playground: https://cdia-udec.github.io/alpaca-chart/

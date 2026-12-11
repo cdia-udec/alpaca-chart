@@ -2,7 +2,7 @@
 // y AGENTS.md), galería de ejemplos en vivo y playground.
 //   node scripts/build-site.js            → _site/        (inglés)
 //   node scripts/build-site.js --lang es  → _site/es/     (español; correr después del inglés)
-//   SITE_BASE=/plotagents/ node scripts/build-site.js
+//   SITE_BASE=/alpaca-chart/ node scripts/build-site.js
 import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,11 +25,11 @@ const ES = LANG === 'es';
 const t = (en, es) => (ES ? es : en);
 const SITE_ROOT = join(root, process.env.SITE_OUT || '_site');
 const OUT = ES ? join(SITE_ROOT, 'es') : SITE_ROOT;
-const BASE = process.env.SITE_BASE || '/plotagents/';
+const BASE = process.env.SITE_BASE || '/alpaca-chart/';
 const { heroSpec, quickSpec, ganttSpec, trendSpec, exchanges, badSpec, fixedSpec, languageSpec } = homeSpecs(LANG);
-const SKILL_CMD = 'npx skills add cdia-udec/plotagents';
+const SKILL_CMD = 'npx skills add cdia-udec/alpaca-chart';
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-const REPO = 'https://github.com/cdia-udec/plotagents';
+const REPO = 'https://github.com/cdia-udec/alpaca-chart';
 const BRANCH = 'master';
 const read = (p) => readFileSync(join(root, p), 'utf8');
 
@@ -579,7 +579,7 @@ ${t('# Teach your AI assistant to chart with alpaca-chart:', '# Enséñale a tu 
 ${SKILL_CMD}
 
 ${t('# The guide an agent needs, in its system prompt:', '# La guía que necesita un agente, para su prompt de sistema:')}
-curl https://cdia-udec.github.io/plotagents/llms.txt`,
+curl https://cdia-udec.github.io/alpaca-chart/llms.txt`,
   };
   const INTEG_TABS = [['claude', 'Claude'], ['openai', 'OpenAI'], ['browser', t('Browser', 'Navegador')], ['cli', 'CLI']];
 

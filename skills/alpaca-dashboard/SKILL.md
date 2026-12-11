@@ -4,7 +4,7 @@ description: Build a dashboard as a claude.ai Artifact with alpaca-chart, in the
 license: MIT
 metadata:
   version: "0.14.0"
-  repository: https://github.com/cdia-udec/plotagents
+  repository: https://github.com/cdia-udec/alpaca-chart
 ---
 
 # alpaca-dashboard

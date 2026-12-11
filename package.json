@@ -96,11 +96,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cdia-udec/plotagents.git"
+    "url": "git+https://github.com/cdia-udec/alpaca-chart.git"
   },
-  "homepage": "https://cdia-udec.github.io/plotagents/",
+  "homepage": "https://cdia-udec.github.io/alpaca-chart/",
   "bugs": {
-    "url": "https://github.com/cdia-udec/plotagents/issues"
+    "url": "https://github.com/cdia-udec/alpaca-chart/issues"
   },
   "engines": {
     "node": ">=18"
