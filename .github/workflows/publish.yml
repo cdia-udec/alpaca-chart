@@ -1,6 +1,6 @@
 # Publica el paquete en npm con trusted publishing (OIDC): sin tokens ni 2FA.
 # Requiere una vez, en npmjs.com → alpaca-chart → Settings → Trusted Publisher:
-# GitHub Actions, carlosnavarreteliz/plotagents, workflow publish.yml, «Allow npm publish».
+# GitHub Actions, cdia-udec/plotagents, workflow publish.yml, «Allow npm publish».
 # Se ejecuta al publicar un release en GitHub, o a mano desde la pestaña Actions.
 name: Publish to npm
 
