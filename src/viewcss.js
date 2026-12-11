@@ -2,7 +2,7 @@
 // pirámide. Cada vista dibuja sus marcas en un grupo `.pv<i>`; un <style>
 // dentro del SVG muestra la que diga `data-view` en la raíz o, con
 // `viewSelector`, la que diga un ancestro (un radio :checked). Sin código de
-// la biblioteca en el navegador; `plotagents/views` (currentView, activeTip)
+// la biblioteca en el navegador; `alpaca-chart/views` (currentView, activeTip)
 // lee estas mismas reglas.
 import { PlotError } from './data.js';
 import { esEn as T } from './i18n.js';

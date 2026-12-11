@@ -1,4 +1,4 @@
-// plotagents · entrada mínima para las páginas de toHTML(): la base, el
+// alpaca-chart · entrada mínima para las páginas de toHTML(): la base, el
 // dibujo en el navegador (tooltips, sliders, búsqueda) y nada más. Cada página
 // suma solo los tipos de gráfico y las geometrías que usa (src/page-bundle.js).
 import { plot, resolve } from './base.js';

@@ -1,11 +1,11 @@
 # Getting started
 
-plotagents turns one JSON object into a finished, accessible SVG chart. You pass rows of data and name the fields; the library makes every design decision: chart layout, colors, labels, number formats and spacing.
+alpaca-chart turns one JSON object into a finished, accessible SVG chart. You pass rows of data and name the fields; the library makes every design decision: chart layout, colors, labels, number formats and spacing.
 
 ## Install
 
 ```bash
-npm install plotagents
+npm install alpaca-chart
 ```
 
 Or straight from GitHub, for the latest unreleased changes:
@@ -19,7 +19,7 @@ Node 18 or later, Deno and Bun work out of the box. The package has no dependenc
 ## Your first chart
 
 ```js
-import { plot } from 'plotagents';
+import { plot } from 'alpaca-chart';
 
 const svg = plot({
   type: 'bar',
@@ -74,9 +74,9 @@ Without a bundler, load the browser build and call `render()`. It draws into an 
 
 ```html
 <div id="chart"></div>
-<script src="https://cdn.jsdelivr.net/gh/carlosnavarreteliz/plotagents@master/dist/plotagents.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/carlosnavarreteliz/plotagents@master/dist/alpaca-chart.js"></script>
 <script>
-  plotagents.render('#chart', {
+  alpacaChart.render('#chart', {
     type: 'line',
     data: [
       { month: '2025-01', sales: 120 },
@@ -91,7 +91,7 @@ Without a bundler, load the browser build and call `render()`. It draws into an 
 </script>
 ```
 
-The same file ships in the package as `dist/plotagents.js`. Maps need the geometries too: add `dist/plotagents-geo.js` after `plotagents.js`.
+The same file ships in the package as `dist/alpaca-chart.js`. Maps need the geometries too: add `dist/alpaca-chart-geo.js` after `alpaca-chart.js`.
 
 `render()` returns a handle with `update(spec)` to redraw with a new spec and `destroy()` to remove the chart and its listeners.
 
@@ -101,7 +101,7 @@ The same file ships in the package as `dist/plotagents.js`. Maps need the geomet
 
 ```js
 import { writeFileSync } from 'node:fs';
-import { toHTML } from 'plotagents';
+import { toHTML } from 'alpaca-chart';
 
 writeFileSync('report.html', toHTML([spec1, spec2], { title: 'Monthly report', lang: 'en', columns: 2 }));
 ```
@@ -109,21 +109,21 @@ writeFileSync('report.html', toHTML([spec1, spec2], { title: 'Monthly report', l
 ## From the command line
 
 ```bash
-npx plotagents spec.json -o chart.svg       # SVG
-npx plotagents specs.json -o report.html    # several interactive charts on one page
-npx plotagents spec.json --lint             # review and suggestions
-npx plotagents spec.json --describe         # alt text
-npx plotagents --tool                       # tool definition for an agent
+npx alpaca-chart spec.json -o chart.svg       # SVG
+npx alpaca-chart specs.json -o report.html    # several interactive charts on one page
+npx alpaca-chart spec.json --lint             # review and suggestions
+npx alpaca-chart spec.json --describe         # alt text
+npx alpaca-chart --tool                       # tool definition for an agent
 ```
 
-The CLI also reads a spec from standard input: `cat spec.json | npx plotagents > chart.svg`.
+The CLI also reads a spec from standard input: `cat spec.json | npx alpaca-chart > chart.svg`.
 
 ## Catching mistakes
 
 `plot()` throws a `PlotError` with a hint when a spec cannot be drawn. `safePlot()` never throws, and `lint()` reviews a spec without drawing it:
 
 ```js
-import { safePlot } from 'plotagents';
+import { safePlot } from 'alpaca-chart';
 
 const { ok, svg, errors, warnings, suggestions } = safePlot(spec);
 if (!ok) console.log(errors.map((e) => `${e.message} → ${e.fix}`));

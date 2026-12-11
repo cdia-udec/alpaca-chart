@@ -36,6 +36,7 @@ Every chart takes a spec with `data` (rows) plus field names for each role. The 
 | `tooltip` | What each mark says on hover beyond its value: a list of fields (`"Field: value"` lines from the mark's rows), or `{ title, fields: [field \| { field, label, format }], text, replace }` where `text` is a field with pre-written lines, `replace: true` drops the default lines and `omit: ["Name"]` drops only the default lines with that name (the text before the colon: `"Scale"` drops "Scale: 0–40"; a `RegExp` from JS), or `false`. From JavaScript, also `(d) => text \| { title, lines }` with `d.rows`, `d.lines`. A mark made of several rows (a treemap group, a year with several series) shows a field only when its rows agree. |
 | `href` | Treemap tiles, horizontal bar names and scatter dots link to the URL in this field (paths and http(s) only). |
 | `sprite` | Path of an outlines file written once with `mapSprite(spec)`: regions become `<use>`, the page carries no geometry. |
+| `spriteBase` | With `sprite`: regions with no data, tooltip or link are drawn by one `<use href="file#all">` instead of one each. |
 | `xBands` | Shaded ranges of the x axis behind columns, lines and areas: `[{ from, to, label, color }]`. |
 
 ### In the browser
@@ -380,7 +381,7 @@ Age groups (`age` or `y`), two sides (`sex`, `series` or `hue`) and a value. Bac
 
 **Bars beyond the scale.** Month brackets per year of age are very long (a month's births times twelve) and would shrink every other census to fit them. `overflow: "mark"` keeps them out of the common scale: brackets under one year do not set it, and a bar that goes beyond is cut at the frame edge with an outward tip and its value written above it (contiguous ones share one tip and the largest value; each tooltip says it is off the scale). A bar beyond a fixed `xDomain` is always cut and marked the same way. The scale of the views does not change.
 
-`views: [{ id, label, data, compareData? }, …]` puts several pyramids in one SVG with one frame and one value scale. Each view draws its bars, side shares and unknown-age note in its own `.pv<i>` group. A spec-level `compareData` outline (say, the latest census) is drawn once, on top of every view; a `compareData` inside a view shows only in that view. Switching works as with maps: `data-view` on the root (`plotagents/views`), or `viewSelector` with a radio and no script. Each mark carries its own `data-tip`, and only the visible view can be hovered. Views cannot change the frame (`width`, `height`, `perYear`, `percent`, `xDomain`, `ageMax`, `sides`, `colors`, `format`…). Without `perYear`, every view must have the same brackets. In a `facet`, pyramids share their value scale (and with `perYear`, their age axis).
+`views: [{ id, label, data, compareData? }, …]` puts several pyramids in one SVG with one frame and one value scale. Each view draws its bars, side shares and unknown-age note in its own `.pv<i>` group. A spec-level `compareData` outline (say, the latest census) is drawn once, on top of every view; a `compareData` inside a view shows only in that view. Switching works as with maps: `data-view` on the root (`alpaca-chart/views`), or `viewSelector` with a radio and no script. Each mark carries its own `data-tip`, and only the visible view can be hovered. Views cannot change the frame (`width`, `height`, `perYear`, `percent`, `xDomain`, `ageMax`, `sides`, `colors`, `format`…). Without `perYear`, every view must have the same brackets. In a `facet`, pyramids share their value scale (and with `perYear`, their age axis).
 
 ```js
 plot({ type: 'pyramid', age: 'edad', sex: 'sexo', value: 'personas', percent: true, perYear: true,
@@ -488,7 +489,7 @@ plot({
 });
 ```
 
-- **Matching without configuration.** Rows are matched against the usual keys (code, id, ISO-2, ISO-3, name, aliases); if some rows don't match, plotagents finds the feature property whose values do (`NOM_COM`, `CUT_REG`, `GEOID`, `ADMIN`…). `featureKey` forces one. Display names come from `nameKey`, or the first of `name`, `NOMBRE`, `NAME_1`, `ADMIN` and similar.
+- **Matching without configuration.** Rows are matched against the usual keys (code, id, ISO-2, ISO-3, name, aliases); if some rows don't match, alpaca-chart finds the feature property whose values do (`NOM_COM`, `CUT_REG`, `GEOID`, `ADMIN`…). `featureKey` forces one. Display names come from `nameKey`, or the first of `name`, `NOMBRE`, `NAME_1`, `ADMIN` and similar.
 - **Projections.** Picked from the geometry: Mercator for a country or region, Equal Earth for the world, and a plain cartesian plane when coordinates are not longitudes and latitudes (UTM metres, for instance). Set `projection` to `"equirectangular"`, `"conic"` (or `{ type: "conic", parallels: [-30, -45], rotate: 72 }`), `"identity"` (coordinates used as they are, y down, for pre-projected or hand-drawn maps; `flipY: true` for y up) or `"planar"` (y up).
 - **Framing.** `fitTo` zooms to some regions, a box `[lonMin, latMin, lonMax, latMax]` or `"markers"`; the rest of the map stays as clipped context. `fitTo: "mainland"` leaves out far islands and claims (Rapa Nui, Juan Fernández, Antarctica), found by the sea gap that separates them rather than by a list. `tall: false` turns off the side column for elongated shapes.
 - **Markers.** `markers: [{ lon, lat, label, value }]` or `{ data, lon, lat, label, size, color, legend, maxRadius }`: dots on top, area-proportional when there is a `size`, labels placed where they don't collide. `minRadius` (default 3) is the smallest dot of a size field, `radius` (4.5) the dot without one. A dot carries only its position, radius, tooltip and key: the border sits on the `.pa-markers` group (`stroke: false` or a color, `strokeWidth`, default the background at 1.5 px), `opacity` sets every dot's fill opacity there (default 0.8 on dots over 6 px), and the color is the group's `fill` when there is one, or one class per color (`pk0`, `pk1`…) with one rule in the map's `<style>`. A page restyles them without `!important`, a skin changes one rule instead of every dot, and a `var(--x, fallback)` color works. `precision` rounds `cx`, `cy` and `r` (default `pathPrecision`, else 2 decimals); `inset` is the margin kept at the map edge for a dot and its label (12 px). `tooltip` writes each dot's card like the chart `tooltip` does, over the marker's row (`{ fields, text, title, replace }`, a function `(d) => …` with `d.row`, or `false`), and `format` sets the number format of its size apart from the map's. Nine thousand dots weigh about 57 bytes each plus their tooltip.
@@ -502,13 +503,13 @@ plot({
 
 #### Maps for a static site: projected paths, views and no library in the browser
 
-A site that builds its pages ahead of time can draw every map on the server and ship finished SVG, with nothing of plotagents in the browser.
+A site that builds its pages ahead of time can draw every map on the server and ship finished SVG, with nothing of alpaca-chart in the browser.
 
 **Paths projected at build time.** `geo: { paths: { id: "M…Z" }, points?: { id: [x, y] }, names?: { id: name } }` takes SVG path strings already projected and simplified (a `map.json` with one outline per comuna), in pixels with y down. No TopoJSON and no projection run: each path is read to points (`M L H V Z C S Q T A`, absolute or relative) and framed, turned (`orientation: "landscape"`), keyed and colored like any map. A value may be `{ d, at: [x, y] }`, where `at` anchors lines; `points` are places too small for an outline, drawn as dots of `pointRadius`.
 
 **Compact paths.** A detailed map weighs what its coordinates weigh. `pathPrecision: 1` (decimals, in pixels) writes relative commands rounded to that grid, and `simplify: 0.5` drops points within half a pixel of the line (Douglas–Peucker on screen). On the 345 comunas of Chile at 1,180 px, the paths go from 516 KB to 176 KB (39 KB gzipped) with no visible change. Without these options paths are written as always.
 
-**Outlines in a file of their own.** A site that shows the same map on hundreds of pages need not repeat its outlines on each. `mapSprite(spec)` writes an SVG with one `<path id>` per region, projected but not framed (its longer side measures 1000); publish it once (`/maps/chile.svg`) and the browser caches it. With `sprite: "/maps/chile.svg"`, each region is a `<use href="/maps/chile.svg#id">` inside a group whose transform frames and turns the file, so one file serves the wide map, the phone map and every framing (`fitTo` a region). Colors, view classes, tooltips and links stay on the `<use>`; dots are still drawn inline. `only: [ids]` draws a subset (one region's comunas) with the transform of the whole file: give the full geometry and the ids to draw, never a geometry cut down to them (its frame would be another, and every `<use>` would land off). Chile's 345 comunas: the file is 90 KB (26 KB gzipped); each map on a page is 62 KB (10 KB gzipped) with one view, 26 KB gzipped with six. A file loaded from another origin needs CORS, and an SVG opened on its own (in an `<img>`) does not load it.
+**Outlines in a file of their own.** A site that shows the same map on hundreds of pages need not repeat its outlines on each. `mapSprite(spec)` writes an SVG with one `<path id>` per region, projected but not framed (its longer side measures 1000); publish it once (`/maps/chile.svg`) and the browser caches it. With `sprite: "/maps/chile.svg"`, each region is a `<use href="/maps/chile.svg#id">` inside a group whose transform frames and turns the file, so one file serves the wide map, the phone map and every framing (`fitTo` a region). Colors, view classes, tooltips and links stay on the `<use>`; dots are still drawn inline. `only: [ids]` draws a subset (one region's comunas) with the transform of the whole file: give the full geometry and the ids to draw, never a geometry cut down to them (its frame would be another, and every `<use>` would land off). Chile's 345 comunas: the file is 90 KB (26 KB gzipped); each map on a page is 62 KB (10 KB gzipped) with one view, 26 KB gzipped with six. A file loaded from another origin needs CORS, and an SVG opened on its own (in an `<img>`) does not load it. When almost nothing on the map has data (twelve places on a country of 345 communes), `spriteBase: true` draws the rest with a single `<use>` to the group `mapSprite()` writes around all areas (`#all`), and the regions with data, a tooltip or a link on top: hundreds of elements fewer per map. Those background regions have no element of their own (no `data-key`, no class), so leave it off if the page styles or looks them up one by one. It is ignored, and every region keeps its `<use>`, with `only`, when the map omits areas of the file, with `highlightMode: "dim"` or with dashed regions; the file must be written by a version that has the group.
 
 **Views.** `views: [{ id, label, value, … }, …]` draws several readings of one geometry in one SVG. Each view is a patch of the spec (`value`, `data`, `format`, `colorScale`, `scale`, `classes`, `thresholds`, `colors`, `legendTitle`, `tooltip`, plus `highlight`, `links` and `markers` for that view only; `markers: false` leaves a view without points). The first view is drawn as usual. Every other view travels as data: one class per region and view (`pv2-3`: view 2, color class 3), its tooltip in `data-vtip-<id>`, and a `<style>` inside the SVG that paints the view named by `data-view` on the root and hides the other views' legends, labels and lines. Skins and `var(--x, fallback)` colors work as in any chart. Views cannot change the shapes or the frame (`geo`, `key`, `fitTo`, `only`, `orientation`, `width`, `title`, `viewSelector`, `highlightMode`…). A view may bring its own `highlightColor` and `highlightWidth`. With `markers` in a view, every view draws its own batch (a view without them takes the spec's) inside its `pv<i>` group, so switching a view switches its points with the same rule; the dots of all views share one class per color. A view with no data and the first view's ground (one that only switches `markers` or `links`) does not repaint regions: no view classes or rules, and when every view is like that a region whose card is the same in all of them carries only `data-tip`.
 
@@ -523,10 +524,10 @@ plot({
 });
 ```
 
-Switching is one attribute. `plotagents/views` (1.9 KB minified, 0.85 KB gzipped, no dependencies) does it and moves each view's tooltip to `data-tip`, which is what any hover layer reads:
+Switching is one attribute. `alpaca-chart/views` (1.9 KB minified, 0.85 KB gzipped, no dependencies) does it and moves each view's tooltip to `data-tip`, which is what any hover layer reads:
 
 ```js
-import { setView, bindViews } from 'plotagents/views';
+import { setView, bindViews } from 'alpaca-chart/views';
 setView(document.querySelector('#map'), 'mayores');
 bindViews(document);   // <button data-set-view="mayores"> switches the maps on the page
 ```
@@ -543,7 +544,7 @@ The first view shows when no selector matches. The function form composes a view
 The colors, legends, labels and lines follow the selector; **tooltips do not**: they are attributes, which CSS cannot change, so a page's own hover layer asks `activeTip(element)` for the text: it climbs to the mark, reads which view the CSS is showing (the selectors are in the map's own `<style>`, tested with `matches()`) and returns that view's tooltip, or `null`. No binding, no attribute changes:
 
 ```js
-import { activeTip } from 'plotagents/views';
+import { activeTip } from 'alpaca-chart/views';
 document.addEventListener('pointerover', (e) => { const t = activeTip(e.target); if (t) showCard(t, e); });
 ```
 
@@ -553,7 +554,7 @@ document.addEventListener('pointerover', (e) => { const t = activeTip(e.target);
 
 In the browser (`render()` or `toHTML()`), maps are interactive: hovering outlines the shape; clicking a region zooms to fit it (click again, double-click, Esc or the reset button to go back); Ctrl/⌘ + scroll zooms around the pointer (plain scroll keeps scrolling the page, as `chartjs-plugin-zoom` recommends with its `modifierKey`); pinch zooms on touch screens; drag pans when zoomed; +/− buttons work from the keyboard. Each color class in the legend is a key: hover it to light up its regions, click to pin. With `time`, every region's color transitions into the next period's instead of jumping, and the zoom is kept while the slider plays.
 
-`lint` warns about rows that match no region or country. Sources: Natural Earth 1:110m (public domain) for the world; Biblioteca del Congreso Nacional for Chilean regions (attribution in `src/geo/data/chile-regiones.js`); U.S. Census Bureau cartographic boundaries 1:10m (public domain) via us-atlas 3.0.1 for US states. In the browser, `dist/plotagents-geo.js` adds the geometries; `toHTML()` includes it only when a page has a map.
+`lint` warns about rows that match no region or country. Sources: Natural Earth 1:110m (public domain) for the world; Biblioteca del Congreso Nacional for Chilean regions (attribution in `src/geo/data/chile-regiones.js`); U.S. Census Bureau cartographic boundaries 1:10m (public domain) via us-atlas 3.0.1 for US states. In the browser, `dist/alpaca-chart-geo.js` adds the geometries; `toHTML()` includes it only when a page has a map.
 
 ### `pointmap` (`dotmap`, `tilemap`)
 
@@ -576,7 +577,7 @@ The attribution is always drawn. Tiles are external images: they show in inline 
 
 ## Dashed shapes: estimates, projections, provisional figures
 
-Some numbers are not firm yet. Instead of a new color (which reads as a new category), plotagents keeps the shape's color and changes its texture: a hatched fill (stripes of the color over a light tint of it) and a dashed outline at 3:1 contrast. Lines get a dashed stroke with hollow points. It works in `bar`, `line`, `area`, `donut`/`pie`, `choropleth` and `symbolmap`.
+Some numbers are not firm yet. Instead of a new color (which reads as a new category), alpaca-chart keeps the shape's color and changes its texture: a hatched fill (stripes of the color over a light tint of it) and a dashed outline at 3:1 contrast. Lines get a dashed stroke with hollow points. It works in `bar`, `line`, `area`, `donut`/`pie`, `choropleth` and `symbolmap`.
 
 | Option | Meaning |
 |---|---|
@@ -672,7 +673,29 @@ plot({ type: 'heatmap', data, x: 'livesIn', y: 'bornIn', value: 'people',
 
 Many small nodes stack within a few pixels of each other and their names overprint. `relax: true` separates the labels of each column: every node gets its name and second line, each label moves as little as possible to keep 31 px from its neighbors (a number sets another distance; below 28 px labels are one line), and a label that ended up away from its node gets a thin leader line back to it. Without `height`, the chart grows until the labels fit; with `height`, labels that do not fit drop to one line, then squeeze.
 
+On a phone a middle stage has some 40 px beside it and its names are cut to a few letters. `midLabels: "center"` centres the labels of the middle stages on their node, with a halo over the flows: each one has the room between the two neighbouring stages, and with `relax` a long name wraps to two lines above its second line (the column takes 13 px more between labels; with a fixed `height` too small for that, names stay on one line). Centred labels have no leader line: they never leave their column.
+
 The first and last columns of labels take at most 22% of the width each. `labelWidth` sets that cap: px (`240`) or a fraction of the width (`0.3`), one number for both sides, `[left, right]` or `{ left, right }`.
+
+### `alluvial` (`alluvium`)
+
+How a composition shifts from one period to the next. One column per period (`x`), split into its `series`; between two neighbouring columns each series is a ribbon that goes from its size in one to its size in the other. A ribbon never switches series: an alluvial does not claim that anyone moved from one category to another (that is a `sankey`, with measured flows), only that the same category grew or shrank. The stacking order is one for every column, so ribbons never cross.
+
+```js
+plot({ type: 'alluvial', data, x: 'census', y: 'people', series: 'continent', scale: 'share',
+       breaks: [{ before: '1970', label: 'from here, born abroad' }] });
+```
+
+| Option | Meaning |
+|---|---|
+| `scale: "share"` | Every column to 100 % (default: one scale for all). |
+| `order` | Stacking order of the series (default: largest mean share first). |
+| `breaks: [{ before, label }]` | Cuts the ribbons before a period, with a dashed line and its text: two counts that do not compare are not joined. |
+| `orientation: "vertical"` | Periods run downward: the phone layout. `rowStep` sets the px between periods (34). |
+| `shareFormat` | A function (0–100 → text) for the shares in labels and tooltips. |
+| `nodeWidth`, `nodeGap`, `labelWidth` | Column thickness (8; 6 when narrow), px between series in a column (2), cap of the end labels (30 % of the width). |
+
+A missing value or 0 leaves the series at zero in that column: its ribbon arrives or leaves in a point, nothing is drawn in between.
 
 ### `wordcloud` (`words`, `tagcloud`, `nube`)
 

@@ -119,7 +119,7 @@ test('sin teselas: agua del tema y, si el mundo está registrado, el contorno ve
 test('color: hue con leyenda, value con rampa, hue numérico → rampa, highlight atenúa', () => {
   const t = getTheme();
   const hue = render({ type: 'pointmap', data: ciudadesChile, hue: 'macrozona' });
-  assert.match(hue, /class="pa-key"[^>]*data-color="#3A47B8"/);
+  assert.match(hue, /class="pa-key"[^>]*data-color="#2E5297"/);
   for (const z of ['Norte', 'Sur', 'Centro', 'Austral']) assert.match(hue, new RegExp(`>${z}</text>`));
   const val = render({ type: 'pointmap', data: ciudadesChile, value: 'variacion' });
   assert.match(val, /<linearGradient id="pa-ramp-/);
@@ -192,9 +192,9 @@ test('embedTiles: incrusta teselas como data: URI y respeta la política de OSM'
     seen.push([url, init]);
     return { ok: true, headers: { get: (h) => (h === 'content-type' ? 'image/jpeg' : null) }, arrayBuffer: async () => new Uint8Array([255, 216, 255]).buffer };
   };
-  const out = await embedTiles(esri, { fetch: fakeFetch, userAgent: 'plotagents-test' });
+  const out = await embedTiles(esri, { fetch: fakeFetch, userAgent: 'alpaca-chart-test' });
   assert.equal(seen.length, n);
-  assert.equal(seen[0][1].headers['User-Agent'], 'plotagents-test');
+  assert.equal(seen[0][1].headers['User-Agent'], 'alpaca-chart-test');
   assert.equal((out.match(/href="data:image\/jpeg;base64,\/9j\/"/g) || []).length, n);
   assert.ok(!/server\.arcgisonline\.com/.test(out.replace(/<a href="[^"]*"/g, '')));
   // OSM: no se descarga en lote; el SVG vuelve igual.

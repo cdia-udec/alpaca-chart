@@ -1,11 +1,11 @@
-// plotagents · núcleo: la base más todos los tipos que no necesitan mapas ni tablas.
+// alpaca-chart · núcleo: la base más todos los tipos que no necesitan mapas ni tablas.
 //
-//   import { plot } from 'plotagents/core';
+//   import { plot } from 'alpaca-chart/core';
 //
 // No importa las geometrías incluidas (Chile, EE. UU., mundo), ni las tablas, ni
-// el lint, el esquema o los tableros. Los mapas se suman con 'plotagents/maps',
-// las tablas con 'plotagents/table'; un solo tipo, con 'plotagents/types/<tipo>'.
-// `plotagents` (la entrada de siempre) lo trae todo.
+// el lint, el esquema o los tableros. Los mapas se suman con 'alpaca-chart/maps',
+// las tablas con 'alpaca-chart/table'; un solo tipo, con 'alpaca-chart/types/<tipo>'.
+// `alpaca-chart` (la entrada de siempre) lo trae todo.
 import './types/bar.js';
 import './types/line.js';
 import './types/scatter.js';
@@ -34,6 +34,7 @@ import './types/dotplot.js';
 import './types/rail.js';
 import './types/ribbon.js';
 import './types/dumbbell.js';
+import './types/alluvial.js';
 
 export * from './base.js';
 export { default } from './base.js';

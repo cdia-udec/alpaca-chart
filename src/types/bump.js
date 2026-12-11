@@ -1,4 +1,4 @@
-// plotagents · bump sobre la base (ver src/base.js).
+// alpaca-chart · bump sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { bump } from '../charts/bump.js';
 

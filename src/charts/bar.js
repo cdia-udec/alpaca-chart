@@ -172,8 +172,10 @@ export function bar(spec, theme) {
       if (hl && (hlSeries ? !hl.has(seriesKeys[si]) : !hl.has(c))) return theme.dim;
       return cmap.get(seriesKeys[si]);
     }
+    // highlight atenúa aunque la categoría traiga color fijo (p. ej. los comunes de un dashboard).
+    if (hl && !hl.has(c)) return theme.dim;
     if (spec.colors && spec.colors[c]) return spec.colors[c];
-    if (hl) return hl.has(c) ? theme.categorical[0] : theme.dim;
+    if (hl) return theme.categorical[0];
     return c === 'Otros' || c === 'Other' ? theme.other : theme.categorical[0];
   };
   const legend = multi && spec.legend !== false ? seriesKeys.map((s) => ({ label: s, color: hlSeries && !hl.has(s) ? theme.dim : cmap.get(s), shape: 'square' })) : [];
@@ -439,7 +441,7 @@ function textColor(fill, theme) {
   // Blanco sobre colores oscuros; tinta sobre ámbar/cielo/oliva.
   const [r, gg, b] = parseRgb(fill);
   const l = 0.299 * r + 0.587 * gg + 0.114 * b;
-  return l > 150 ? (theme.mode === 'dark' ? '#0B0F2B' : theme.ink) : '#FFFFFF';
+  return l > 150 ? (theme.mode === 'dark' ? '#082959' : theme.ink) : '#FFFFFF';
 }
 
 export function describeBar(m, fmt, locale = 'es') {

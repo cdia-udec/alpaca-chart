@@ -1,4 +1,4 @@
-// Genera las geometrías simplificadas que trae plotagents (sin dependencias).
+// Genera las geometrías simplificadas que trae alpaca-chart (sin dependencias).
 //   node scripts/build-geo.js --world countries-110m.json --chile Regional.geojson
 // - Mundo: world-atlas 2.0.2 (Natural Earth 1:110m, dominio público), TopoJSON.
 // - Chile: regiones de la Biblioteca del Congreso Nacional (BCN, mapas

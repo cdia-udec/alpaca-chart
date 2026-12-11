@@ -1,6 +1,6 @@
 // Páginas livianas: en vez de incrustar la biblioteca entera (~1 MB) en cada
 // HTML de toHTML() o dashboard(), se arma un script con solo los módulos que la
-// página usa. dist/plotagents.js y dist/plotagents-geo.js traen cada módulo
+// página usa. dist/alpaca-chart.js y dist/alpaca-chart-geo.js traen cada módulo
 // marcado con su id y sus dependencias (scripts/bundle.js); aquí se toman los
 // que piden la entrada de la página, sus tipos de gráfico y sus geometrías.
 import { isGeoUrl } from './geo/registry.js';
@@ -29,12 +29,12 @@ function parse(text) {
  * archivos no traen marcas (una dist vieja): entonces se usa la biblioteca entera.
  */
 export function pageBundle(specs, read, { dashboard = false } = {}) {
-  const core = read('plotagents.js');
+  const core = read('alpaca-chart.js');
   if (!core) return null;
   if (!parsed || parsed.src !== core) {
     const a = parse(core);
     if (!a || !a.types) return null;
-    const geo = read('plotagents-geo.js');
+    const geo = read('alpaca-chart-geo.js');
     const b = geo && parse(geo);
     parsed = { ...a, src: core, geoMods: b ? b.mods : new Map(), geo: (b && b.geo) || {} };
   }
@@ -68,6 +68,6 @@ export function pageBundle(specs, read, { dashboard = false } = {}) {
   add(P.mods, entry);
   for (const t of typeEntries) add(P.mods, t);
   for (const g of geoEntries) add(P.geoMods, g);
-  const tail = [`global.plotagents = __req(${JSON.stringify(entry)});`, ...[...typeEntries, ...geoEntries].map((id) => `__req(${JSON.stringify(id)});`)];
+  const tail = [`global.alpacaChart = __req(${JSON.stringify(entry)});`, ...[...typeEntries, ...geoEntries].map((id) => `__req(${JSON.stringify(id)});`)];
   return `${P.prelude}${out.join('\n')}\n${tail.join('\n')}\n})(typeof window !== 'undefined' ? window : globalThis);\n`;
 }

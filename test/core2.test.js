@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plot, lint, safePlot, toHTML, validatePalette, themes, getTheme, palettes, timeValues } from '../src/index.js';
+import { plot, lint, safePlot, toHTML, validatePalette, themes, getTheme, palettes, paletteFamilies, timeValues } from '../src/index.js';
 import { logDomain, log } from '../src/scale.js';
 import { statsGallery } from '../examples/specs-stats.js';
 import { catGallery } from '../examples/specs-cat.js';
@@ -55,16 +55,22 @@ test('tema JSON: fusión profunda y paletas con nombre', () => {
   assert.equal(t.surface, themes.noche.surface);
   assert.equal(t.categorical[0], palettes['okabe-ito'][0]);
   assert.equal(t.marks.lineWidth, 3);
-  assert.equal(t.marks.barRadius, 4);
+  assert.equal(t.marks.barRadius, 3);
   const svg = plot({ data: [{ a: 'x', b: 1 }, { a: 'y', b: 2 }], title: 'Hola', theme: { type: { title: 30 } }, palette: ['#123456'] });
   assert.match(svg, /font-size="30"/);
   assert.match(svg, /#123456/);
 });
 
 test('las paletas de fábrica pasan el validador', () => {
-  assert.ok(validatePalette(themes.papel.categorical, { mode: 'light', surface: themes.papel.surface }).ok);
-  assert.ok(validatePalette(themes.noche.categorical, { mode: 'dark', surface: themes.noche.surface }).ok);
-  assert.equal(validatePalette(['#3A47B8', '#3B48B9']).ok, false);
+  // Alpaca es sobria a propósito: se valida con el piso de croma de las familias (0,04).
+  const minChroma = paletteFamilies.alpaca.minChroma;
+  for (const [t, mode] of [[themes.papel, 'light'], [themes.noche, 'dark']]) {
+    const r = validatePalette(t.categorical, { mode, surface: t.surface, minChroma });
+    assert.ok(r.ok, JSON.stringify(r.checks));
+    assert.equal(r.checks.find((c) => c.name === 'cvd').status, 'pass');
+    assert.equal(validatePalette(t.categorical.slice(0, 3), { mode, surface: t.surface, minChroma, pairs: 'all' }).checks.find((c) => c.name === 'cvd').status, 'pass');
+  }
+  assert.equal(validatePalette(['#2E5297', '#3B48B9']).ok, false);
 });
 
 test('escala log: dominio 1-2-5 sin décadas vacías', () => {
@@ -75,7 +81,7 @@ test('escala log: dominio 1-2-5 sin décadas vacías', () => {
 
 test('toHTML incluye la biblioteca para sliders y navegación', () => {
   const html = toHTML({ type: 'treemap', data: regiones, path: ['region'], value: 'pib', time: 'año' });
-  assert.match(html, /plotagents\.render/);
+  assert.match(html, /alpacaChart\.render/);
   assert.ok(!/<\/script>(?![\s\S]*<\/body>)/.test(html.slice(0, 50)));
 });
 

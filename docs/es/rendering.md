@@ -6,7 +6,7 @@
 
 Gráfico de dispersión, dos colores, 720 × 420 px, Chromium (Playwright), tiempo desde que se inserta el marcado hasta el segundo cuadro de animación. Misma máquina, mismos datos.
 
-| Puntos | SVG, un `<circle>` por punto | Canvas 2D (`arc` + `fill`) | SVG, un `<path>` por color | plotagents (SVG agrupado, gráfico completo) |
+| Puntos | SVG, un `<circle>` por punto | Canvas 2D (`arc` + `fill`) | SVG, un `<path>` por color | alpaca-chart (SVG agrupado, gráfico completo) |
 |---|---|---|---|---|
 | 1.000 | 32 ms | 29 ms | 22 ms | 26 ms |
 | 5.000 | 62 ms | 30 ms | 13 ms | 12 ms |

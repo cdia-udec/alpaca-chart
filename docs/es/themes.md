@@ -7,7 +7,7 @@ plot({ ...spec, theme: 'noche' });                         // built-in dark them
 plot({ ...spec, theme: { extends: 'noche', marks: { lineWidth: 3 } } });
 plot({ ...spec, palette: 'okabe-ito' });                    // shortcut for theme.categorical
 plot({ ...spec, palette: 'nordico' });                      // una familia: rampas a juego, claro y oscuro
-plot({ ...spec, palettes: ['cdia', 'arcilla', 'tinta'] });  // alternativas en un SVG
+plot({ ...spec, palettes: ['alpaca', 'arcilla', 'tinta'] });  // alternativas en un SVG
 plot({ ...spec, ramp: 'teal' });                            // shortcut for theme.sequential
 ```
 
@@ -24,7 +24,7 @@ Cada `plot()`, `render()`, `toHTML()` y dashboard posterior parte de estos valor
 El tema por defecto (`papel`) nunca cambia a menos que lo pidas. Para cambiar el estilo de todos los gráficos, registra un tema una vez y déjalo como predeterminado:
 
 ```js
-import { registerTheme, configure } from 'plotagents';
+import { registerTheme, configure } from 'alpaca-chart';
 
 registerTheme('acme', {
   extends: 'papel',              // or 'noche', or another registered theme
@@ -50,8 +50,8 @@ configure({ theme: 'acme' });
 
 | Nombre | Modo | Superficie | Uso |
 |---|---|---|---|
-| `papel` (alias `light`) | claro | `#FCFBF9` papel | por defecto |
-| `noche` (alias `dark`) | oscuro | `#0B0F2B` azul marino profundo | páginas oscuras, presentaciones |
+| `papel` (alias `light`, `alpaca`) | claro | `#F4F8F7` suelo Alpaca, tinta navy | por defecto |
+| `noche` (alias `dark`, `alpaca-noche`) | oscuro | `#082959` navy Alpaca, texto hielo | páginas oscuras, presentaciones |
 
 Ambos comparten los mismos ocho tonos, escalonados por separado para cada superficie y validados sobre ella.
 
@@ -82,7 +82,7 @@ Ambos comparten los mismos ocho tonos, escalonados por separado para cada superf
 
 ## Familias de paletas minimalistas
 
-Además de la paleta de fábrica (`cdia`) hay tres familias minimalistas: cinco colores apagados cada una, una versión para fondo claro y otra para fondo oscuro, y una rampa secuencial y una divergente a juego. Desde la 6ª serie, las marcas van en gris ("Otros") y `lint` sugiere `highlight` o `facet`.
+Además de la paleta de fábrica (`alpaca`, cinco azules de navy a hielo) y la `cdia` de 8 colores de antes, hay tres familias minimalistas: cinco colores apagados cada una, una versión para fondo claro y otra para fondo oscuro, y una rampa secuencial y una divergente a juego. Desde la 6ª serie, las marcas van en gris ("Otros") y `lint` sugiere `highlight` o `facet`.
 
 ```js
 plot({ ...spec, palette: 'nordico' });                    // categórica + rampas a juego
@@ -92,6 +92,7 @@ configure({ palette: 'arcilla' });                        // todos los gráficos
 
 | Nombre | Familia | Claro (orden fijo) |
 |---|---|---|
+| `alpaca` | Alpaca | `#2E5297` `#7BB7DA` `#1D777B` `#9D99C2` `#435A73` |
 | `cdia` | CDIA | `#3A47B8` `#D42A5E` `#E8A33D` `#1E9C89` `#7B5CD6` `#B5562E` `#5BA3E0` `#8E9A2F` |
 | `arcilla` | Arcilla | `#A45A40` `#979873` `#6E4C4C` `#699DB6` `#CEAD87` |
 | `nordico` | Nórdico | `#345785` `#B98A8D` `#386E57` `#97B7D9` `#D1AB69` |
@@ -106,7 +107,7 @@ Las rampas de la familia sólo reemplazan a las de fábrica: `ramp`, `colorScale
 `palettes` escribe las alternativas en el mismo archivo, para que el lector (o tu página) cambie el aspecto sin un SVG nuevo:
 
 ```js
-plot({ ...spec, palettes: ['cdia', 'arcilla', 'nordico', 'tinta'] });   // o palettes: true para todas las familias
+plot({ ...spec, palettes: ['alpaca', 'arcilla', 'nordico', 'tinta'] });   // o palettes: true para todas las familias
 ```
 
 ```html
@@ -119,12 +120,12 @@ El primer nombre (o `palette`, si viene) es la de por defecto y va en los atribu
 
 | Paletas (`categorical`) | Rampas (`sequential` / `diverging`) |
 |---|---|
-| `cdia` (por defecto), `cdia-noche`, las familias de arriba (`arcilla`, `nordico`, `tinta`, y cada `-noche`), `okabe-ito`, `tableau10`, `udec`, más las de matplotlib `tab10`, `tab20`, `tab20b`, `tab20c`, `Set1`, `Set2`, `Set3`, `Pastel1`, `Pastel2`, `Paired`, `Accent`, `Dark2` | `indigo`, `magenta`, `teal`, `amber`, `indigo-magenta`, `teal-rust`, cada familia y `<familia>-diverging`, más todos los mapas de colores de matplotlib (consulta [Escalas de color](colorscales.md)) |
+| `alpaca` (por defecto), `alpaca-noche`, `cdia`, `cdia-noche`, las familias de arriba (`arcilla`, `nordico`, `tinta`, y cada `-noche`), `okabe-ito`, `tableau10`, `udec`, más las de matplotlib `tab10`, `tab20`, `tab20b`, `tab20c`, `Set1`, `Set2`, `Set3`, `Pastel1`, `Pastel2`, `Paired`, `Accent`, `Dark2` | `indigo`, `magenta`, `teal`, `amber`, `indigo-magenta`, `teal-rust`, cada familia y `<familia>-diverging`, más todos los mapas de colores de matplotlib (consulta [Escalas de color](colorscales.md)) |
 
 ## Validar una paleta
 
 ```js
-import { validatePalette } from 'plotagents';
+import { validatePalette } from 'alpaca-chart';
 
 validatePalette(['#223C6A', '#E69B0A', '#D21428'], { mode: 'light', surface: '#FFFFFF', locale: 'en' });
 // { ok: false, checks: [
@@ -185,7 +186,7 @@ Un color `var(--x, #respaldo)` se escribe una vez, en el style, sin el atributo 
 - un color que cambia entre pieles (dos literales, o `--azul` en una y `--accent` en otra) pasa a una variable con nombre por sus colores, `--pa-<hash>`, sobre la clase `pa-skins`. Sus reglas van en un `<style>` de cada SVG; con `bare: { skinCSS: false }` no van, y `skinCSS(specs)` las devuelve para escribirlas una vez en la página. Todos los SVG con los mismos colores comparten la variable, así que una hoja sirve a todos.
 
 ```js
-import { plot, skinCSS } from 'plotagents';
+import { plot, skinCSS } from 'alpaca-chart';
 const rieles = filas.map((f) => ({ type: 'rail', data: [f], value: 'v', domain: ['lo', 'hi'], bare: { skinCSS: false }, skins }));
 const css = skinCSS(rieles);   // ".pa-skins{--pa-k1:#6e86c8}html.classic .pa-skins{--pa-k1:#0b3f8c}", o "" si sólo cambian variables de la página
 const celdas = rieles.map(plot);

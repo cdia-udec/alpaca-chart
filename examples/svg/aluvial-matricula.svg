@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 380" width="720" height="380" role="img" aria-label="Tecnología pasó de la menor a la mayor matrícula" aria-describedby="pawo0r9h-d" font-family="&#39;Geist&#39;, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif" class="pa-chart" data-pa-type="alluvial" data-pa-mode="light" data-pa-lang="es" data-pa-top="72" style="max-width:100%;height:auto;font-variant-numeric:lining-nums"><desc id="pawo0r9h-d">Aluvial de 5 series en 4 periodos, de 2010 a 2025. Mayor en 2010: Salud (24,0%); en 2025: Tecnología (31,0%).</desc><style>.pa-m{transition:opacity .15s ease}.pa-focus .pa-m{opacity:.28}.pa-focus .pa-m.pa-on{opacity:1}@media (prefers-reduced-motion:reduce){.pa-m{transition:none}}.pa-chart:focus-visible{outline:2px solid #2E5297;outline-offset:2px}</style><rect width="720" height="380" fill="#F4F8F7"/><g class="pa-header"><text x="0" y="27.8" fill="#082959" font-size="22" font-weight="600" letter-spacing="-0.01em">Tecnología pasó de la menor a la mayor matrícula</text><text x="0" y="53.5" fill="#55657D" font-size="14.5">Matrícula por área, % del total</text></g><g class="pa-body"><g><text x="0" y="348" fill="#6B7A90" font-size="12" text-anchor="start">2010</text><text x="205.1" y="348" fill="#6B7A90" font-size="12" text-anchor="middle">2015</text><text x="406.19" y="348" fill="#6B7A90" font-size="12" text-anchor="middle">2020</text><text x="611.29" y="348" fill="#6B7A90" font-size="12" text-anchor="end">2025</text></g><g class="pa-links"><path class="pa-m" d="M8,76C104.55,76 104.55,76 201.1,76L201.1,139.44C104.55,139.44 104.55,134.56 8,134.56Z" fill="#2E5297" fill-opacity="0.32" data-key="Salud:2010→2015" data-tip="Salud
+2010 → 2015: 24,0% → 26,0%
+24 → 26"/><path class="pa-m" d="M209.1,76C305.64,76 305.64,76 402.19,76L402.19,141.88C305.64,141.88 305.64,139.44 209.1,139.44Z" fill="#2E5297" fill-opacity="0.32" data-key="Salud:2015→2020" data-tip="Salud
+2015 → 2020: 26,0% → 27,0%
+26 → 27"/><path class="pa-m" d="M410.19,76C506.74,76 506.74,76 603.29,76L603.29,141.88C506.74,141.88 506.74,141.88 410.19,141.88Z" fill="#2E5297" fill-opacity="0.32" data-key="Salud:2020→2025" data-tip="Salud
+2020 → 2025: 27,0% → 27,0%
+27 → 27"/><path class="pa-m" d="M8,136.56C104.55,136.56 104.55,141.44 201.1,141.44L201.1,190.24C104.55,190.24 104.55,170.72 8,170.72Z" fill="#7BB7DA" fill-opacity="0.32" data-key="Tecnología:2010→2015" data-tip="Tecnología
+2010 → 2015: 14,0% → 20,0%
+14 → 20"/><path class="pa-m" d="M209.1,141.44C305.64,141.44 305.64,143.88 402.19,143.88L402.19,207.32C305.64,207.32 305.64,190.24 209.1,190.24Z" fill="#7BB7DA" fill-opacity="0.32" data-key="Tecnología:2015→2020" data-tip="Tecnología
+2015 → 2020: 20,0% → 26,0%
+20 → 26"/><path class="pa-m" d="M410.19,143.88C506.74,143.88 506.74,143.88 603.29,143.88L603.29,219.52C506.74,219.52 506.74,207.32 410.19,207.32Z" fill="#7BB7DA" fill-opacity="0.32" data-key="Tecnología:2020→2025" data-tip="Tecnología
+2020 → 2025: 26,0% → 31,0%
+26 → 31"/><path class="pa-m" d="M8,172.72C104.55,172.72 104.55,192.24 201.1,192.24L201.1,243.48C104.55,243.48 104.55,226.4 8,226.4Z" fill="#1D777B" fill-opacity="0.32" data-key="Administración:2010→2015" data-tip="Administración
+2010 → 2015: 22,0% → 21,0%
+22 → 21"/><path class="pa-m" d="M209.1,192.24C305.64,192.24 305.64,209.32 402.19,209.32L402.19,255.68C305.64,255.68 305.64,243.48 209.1,243.48Z" fill="#1D777B" fill-opacity="0.32" data-key="Administración:2015→2020" data-tip="Administración
+2015 → 2020: 21,0% → 19,0%
+21 → 19"/><path class="pa-m" d="M410.19,209.32C506.74,209.32 506.74,221.52 603.29,221.52L603.29,265.44C506.74,265.44 506.74,255.68 410.19,255.68Z" fill="#1D777B" fill-opacity="0.32" data-key="Administración:2020→2025" data-tip="Administración
+2020 → 2025: 19,0% → 18,0%
+19 → 18"/><path class="pa-m" d="M8,228.4C104.55,228.4 104.55,245.48 201.1,245.48L201.1,289.4C104.55,289.4 104.55,282.08 8,282.08Z" fill="#9D99C2" fill-opacity="0.32" data-key="Educación:2010→2015" data-tip="Educación
+2010 → 2015: 22,0% → 18,0%
+22 → 18"/><path class="pa-m" d="M209.1,245.48C305.64,245.48 305.64,257.68 402.19,257.68L402.19,296.72C305.64,296.72 305.64,289.4 209.1,289.4Z" fill="#9D99C2" fill-opacity="0.32" data-key="Educación:2015→2020" data-tip="Educación
+2015 → 2020: 18,0% → 16,0%
+18 → 16"/><path class="pa-m" d="M410.19,257.68C506.74,257.68 506.74,267.44 603.29,267.44L603.29,301.6C506.74,301.6 506.74,296.72 410.19,296.72Z" fill="#9D99C2" fill-opacity="0.32" data-key="Educación:2020→2025" data-tip="Educación
+2020 → 2025: 16,0% → 14,0%
+16 → 14"/><path class="pa-m" d="M8,284.08C104.55,284.08 104.55,291.4 201.1,291.4L201.1,328C104.55,328 104.55,328 8,328Z" fill="#435A73" fill-opacity="0.32" data-key="Humanidades:2010→2015" data-tip="Humanidades
+2010 → 2015: 18,0% → 15,0%
+18 → 15"/><path class="pa-m" d="M209.1,291.4C305.64,291.4 305.64,298.72 402.19,298.72L402.19,328C305.64,328 305.64,328 209.1,328Z" fill="#435A73" fill-opacity="0.32" data-key="Humanidades:2015→2020" data-tip="Humanidades
+2015 → 2020: 15,0% → 12,0%
+15 → 12"/><path class="pa-m" d="M410.19,298.72C506.74,298.72 506.74,303.6 603.29,303.6L603.29,328C506.74,328 506.74,328 410.19,328Z" fill="#435A73" fill-opacity="0.32" data-key="Humanidades:2020→2025" data-tip="Humanidades
+2020 → 2025: 12,0% → 10,0%
+12 → 10"/></g><g class="pa-alluvial-s" data-color="#2E5297"><rect x="0" y="76" width="8" height="58.56" class="pa-m" fill="#2E5297" data-key="Salud:2010" data-tip="Salud
+2010: 24,0%
+24"/><rect x="201.1" y="76" width="8" height="63.44" class="pa-m" fill="#2E5297" data-key="Salud:2015" data-tip="Salud
+2015: 26,0%
+26"/><rect x="402.19" y="76" width="8" height="65.88" class="pa-m" fill="#2E5297" data-key="Salud:2020" data-tip="Salud
+2020: 27,0%
+27"/><rect x="603.29" y="76" width="8" height="65.88" class="pa-m" fill="#2E5297" data-key="Salud:2025" data-tip="Salud
+2025: 27,0%
+27"/></g><g class="pa-alluvial-s" data-color="#7BB7DA"><rect x="0" y="136.56" width="8" height="34.16" class="pa-m" fill="#7BB7DA" data-key="Tecnología:2010" data-tip="Tecnología
+2010: 14,0%
+14"/><rect x="201.1" y="141.44" width="8" height="48.8" class="pa-m" fill="#7BB7DA" data-key="Tecnología:2015" data-tip="Tecnología
+2015: 20,0%
+20"/><rect x="402.19" y="143.88" width="8" height="63.44" class="pa-m" fill="#7BB7DA" data-key="Tecnología:2020" data-tip="Tecnología
+2020: 26,0%
+26"/><rect x="603.29" y="143.88" width="8" height="75.64" class="pa-m" fill="#7BB7DA" data-key="Tecnología:2025" data-tip="Tecnología
+2025: 31,0%
+31"/></g><g class="pa-alluvial-s" data-color="#1D777B"><rect x="0" y="172.72" width="8" height="53.68" class="pa-m" fill="#1D777B" data-key="Administración:2010" data-tip="Administración
+2010: 22,0%
+22"/><rect x="201.1" y="192.24" width="8" height="51.24" class="pa-m" fill="#1D777B" data-key="Administración:2015" data-tip="Administración
+2015: 21,0%
+21"/><rect x="402.19" y="209.32" width="8" height="46.36" class="pa-m" fill="#1D777B" data-key="Administración:2020" data-tip="Administración
+2020: 19,0%
+19"/><rect x="603.29" y="221.52" width="8" height="43.92" class="pa-m" fill="#1D777B" data-key="Administración:2025" data-tip="Administración
+2025: 18,0%
+18"/></g><g class="pa-alluvial-s" data-color="#9D99C2"><rect x="0" y="228.4" width="8" height="53.68" class="pa-m" fill="#9D99C2" data-key="Educación:2010" data-tip="Educación
+2010: 22,0%
+22"/><rect x="201.1" y="245.48" width="8" height="43.92" class="pa-m" fill="#9D99C2" data-key="Educación:2015" data-tip="Educación
+2015: 18,0%
+18"/><rect x="402.19" y="257.68" width="8" height="39.04" class="pa-m" fill="#9D99C2" data-key="Educación:2020" data-tip="Educación
+2020: 16,0%
+16"/><rect x="603.29" y="267.44" width="8" height="34.16" class="pa-m" fill="#9D99C2" data-key="Educación:2025" data-tip="Educación
+2025: 14,0%
+14"/></g><g class="pa-alluvial-s" data-color="#435A73"><rect x="0" y="284.08" width="8" height="43.92" class="pa-m" fill="#435A73" data-key="Humanidades:2010" data-tip="Humanidades
+2010: 18,0%
+18"/><rect x="201.1" y="291.4" width="8" height="36.6" class="pa-m" fill="#435A73" data-key="Humanidades:2015" data-tip="Humanidades
+2015: 15,0%
+15"/><rect x="402.19" y="298.72" width="8" height="29.28" class="pa-m" fill="#435A73" data-key="Humanidades:2020" data-tip="Humanidades
+2020: 12,0%
+12"/><rect x="603.29" y="303.6" width="8" height="24.4" class="pa-m" fill="#435A73" data-key="Humanidades:2025" data-tip="Humanidades
+2025: 10,0%
+10"/></g><g><text x="621.29" y="106.94" fill="#082959" font-size="12.5" font-weight="500">Salud</text><text x="621.29" y="121.94" fill="#55657D" font-size="12">27,0%</text></g><g><text x="621.29" y="179.7" fill="#082959" font-size="12.5" font-weight="500">Tecnología</text><text x="621.29" y="194.7" fill="#55657D" font-size="12">31,0%</text></g><g><text x="621.29" y="241.48" fill="#082959" font-size="12.5" font-weight="500">Administración</text><text x="621.29" y="256.48" fill="#55657D" font-size="12">18,0%</text></g><g><text x="621.29" y="281.16" fill="#082959" font-size="12.5" font-weight="500">Educación</text><text x="621.29" y="296.16" fill="#55657D" font-size="12">14,0%</text></g><g><text x="621.29" y="315.16" fill="#082959" font-size="12.5" font-weight="500">Humanidades</text><text x="621.29" y="330.16" fill="#55657D" font-size="12">10,0%</text></g></g><text x="720" y="370" fill="#6B7A90" font-size="11" text-anchor="end">Fuente: datos ilustrativos</text></svg>

@@ -30,7 +30,7 @@ function dE(a, b, kind) {
 export function validatePalette(colors, { mode = 'light', surface, pairs = 'adjacent', locale = 'es', minChroma = CHROMA_FLOOR } = {}) {
   const en = isEn(locale);
   const pal = colors.map(String);
-  surface = surface || (mode === 'dark' ? '#0B0F2B' : '#FCFBF9');
+  surface = surface || (mode === 'dark' ? '#082959' : '#F4F8F7');
   const checks = [];
   const [lo, hi] = BAND[mode] || BAND.light;
   const Ls = pal.map(toOklab);

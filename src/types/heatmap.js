@@ -1,4 +1,4 @@
-// plotagents · heatmap sobre la base (ver src/base.js).
+// alpaca-chart · heatmap sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { heatmap } from '../charts/heatmap.js';
 

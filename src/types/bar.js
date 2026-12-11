@@ -1,4 +1,4 @@
-// plotagents · bar, column, count sobre la base (ver src/base.js).
+// alpaca-chart · bar, column, count sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { bar } from '../charts/bar.js';
 

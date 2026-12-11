@@ -1,4 +1,4 @@
-// plotagents · line, area sobre la base (ver src/base.js).
+// alpaca-chart · line, area sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { line } from '../charts/line.js';
 

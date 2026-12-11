@@ -1,4 +1,4 @@
-// plotagents · regplot, residplot, jointplot sobre la base (ver src/base.js).
+// alpaca-chart · regplot, residplot, jointplot sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { regplot, residplot, jointplot } from '../charts/regplot.js';
 

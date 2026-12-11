@@ -13,10 +13,15 @@
 // cuadrado que deja `gap` px entre centros, dentro del área), todos llevan
 // nombre y segunda línea, y el que se movió lleva una guía hasta su nodo. Sin
 // `height`, el gráfico crece hasta que caben.
+//
+// `midLabels: "center"` es la composición angosta: en 358 px una etapa del
+// medio tiene ~40 px a su derecha y «Productos minerales» quedaba en «Produ…».
+// Centrado sobre su nodo, el rótulo dispone del espacio entre las dos etapas
+// vecinas, parte un nombre largo en dos líneas y lleva halo sobre los flujos.
 import { el, g, text, tip, f1 } from '../svg.js';
 import { halo } from '../theme.js';
 import { tipper } from '../tooltip.js';
-import { measure, truncate } from '../text.js';
+import { measure, truncate, wrap } from '../text.js';
 import { makeFormat } from '../format.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError } from '../data.js';
 import { createFrame } from '../frame.js';
@@ -94,10 +99,6 @@ export function sankey(spec, theme) {
   // `relax`: distancia mínima entre centros de rótulo (31 px: dos líneas).
   const relaxGap = spec.relax === true ? 31 : typeof spec.relax === 'number' && spec.relax > 0 ? spec.relax : 0;
   const LAB_TOP = 11, LAB_BOTTOM = 15;
-  if (relaxGap && (spec.height === undefined || spec.height === null)) {
-    const need = (Math.max(...cols.map((c) => c.length)) - 1) * relaxGap + LAB_TOP + LAB_BOTTOM;
-    if (need > area.h) { frame.setHeight(frame.height + (need - area.h)); area.h = need; }
-  }
   // Con guías, el rótulo se aparta 6 px más del nodo.
   const leadW = relaxGap ? 6 : 0;
   const label = (n) => n.name;
@@ -115,6 +116,18 @@ export function sankey(spec, theme) {
   const last = cols[cols.length - 1];
   const rightW = Math.min(lwOf('right'), Math.max(...last.map((n) => Math.max(measure(label(n), 12.5, 500), measure(second(n), 12))))) + 10 + leadW;
   const NW = 10;
+  // `midLabels: "center"`: las etapas del medio llevan su rótulo centrado sobre
+  // el nodo, hasta 6 px de las barras vecinas, en una o dos líneas.
+  const isMid = (ci) => ci > 0 && ci < cols.length - 1;
+  const midCenter = spec.midLabels === 'center' && cols.length > 2;
+  const midW = Math.max(40, (2 * (area.w - leftW - rightW - NW)) / Math.max(1, cols.length - 1) - NW - 12);
+  const midLines = (n) => wrap(label(n), midW, 12, 500, 2);
+  // Un nombre en dos líneas más su segunda línea pide 13 px más entre centros.
+  const colGap = (ci, c) => relaxGap + (midCenter && isMid(ci) && c.some((n) => midLines(n).length > 1) ? 13 : 0);
+  if (relaxGap && (spec.height === undefined || spec.height === null)) {
+    const need = Math.max(...cols.map((c, ci) => (c.length - 1) * colGap(ci, c))) + LAB_TOP + LAB_BOTTOM;
+    if (need > area.h) { frame.setHeight(frame.height + (need - area.h)); area.h = need; }
+  }
   const inner = { x: area.x + leftW, y: area.y + 4, w: area.w - leftW - rightW, h: area.h - 8 };
   const pad = Math.max(6, Math.min(18, inner.h / Math.max(...cols.map((c) => c.length)) / 4));
   const ky = Math.min(...cols.map((c) => (inner.h - (c.length - 1) * pad) / (sum(c.map((n) => ({ v: n.value }))) || 1)));
@@ -197,9 +210,12 @@ export function sankey(spec, theme) {
   const lab = new Map();
   if (relaxGap) {
     const top = area.y + LAB_TOP, bottom = area.y + area.h - LAB_BOTTOM;
-    for (const c of cols) {
+    for (const [ci, c] of cols.entries()) {
       const want = c.map(center);
-      let gap = relaxGap;
+      // Dos líneas de nombre sólo si la columna las aguanta; si no, una y recortada.
+      let gap = colGap(ci, c);
+      let wrapped = gap > relaxGap;
+      if (wrapped && (c.length - 1) * gap > bottom - top) { wrapped = false; gap = relaxGap; }
       if ((c.length - 1) * gap > bottom - top) gap = Math.min(gap, 16);
       if ((c.length - 1) * gap > bottom - top) gap = (bottom - top) / Math.max(1, c.length - 1);
       const at = spreadLabels(want, gap, top, bottom);
@@ -209,7 +225,7 @@ export function sankey(spec, theme) {
       const info = c.map((n, i) => {
         const ny = two ? at[i] - 6 : at[i];
         const from = Math.max(n.y + Math.min(1, n.h / 2), Math.min(n.y + n.h - Math.min(1, n.h / 2), ny));
-        return { ly: at[i], ny, from, two, moved: Math.abs(ny - from) > 2 };
+        return { ly: at[i], ny, from, two, wrapped, moved: Math.abs(ny - from) > 2 };
       });
       const any = info.some((x) => x.moved);
       c.forEach((n, i) => lab.set(n, { ...info[i], any }));
@@ -218,13 +234,25 @@ export function sankey(spec, theme) {
   for (const [ci, c] of cols.entries()) for (const n of c) {
     const parts = [el('rect', { x: n.x, y: n.y, width: NW, height: n.h, rx: 2, fill: n.color })];
     const isLeft = ci === 0 && cols.length > 1;
-    const lx = isLeft ? n.x - 8 : n.x + NW + 8;
-    const anchor = isLeft ? 'end' : 'start';
-    const maxW = isLeft ? leftW - 10 - leadW : ci === cols.length - 1 ? rightW - 10 - leadW : (inner.w / Math.max(1, cols.length - 1)) * 0.55;
+    const centered = midCenter && isMid(ci);
+    const lx = centered ? n.x + NW / 2 : isLeft ? n.x - 8 : n.x + NW + 8;
+    const anchor = centered ? 'middle' : isLeft ? 'end' : 'start';
+    const maxW = centered ? midW : isLeft ? leftW - 10 - leadW : ci === cols.length - 1 ? rightW - 10 - leadW : (inner.w / Math.max(1, cols.length - 1)) * 0.55;
     const hl = ci > 0 && ci < cols.length - 1 ? halo(theme) : {};
     const cy = n.y + n.h / 2;
     const L = lab.get(n);
-    if (L) {
+    if (L && centered) {
+      // Centrado sobre el nodo: sin guía (el rótulo no sale de su columna) y,
+      // si la columna lo aguanta, el nombre en dos líneas.
+      if (L.two) {
+        const lines = L.wrapped ? midLines(n) : [truncate(label(n), maxW, 12, 500)];
+        const y0 = lines.length > 1 ? L.ly - 9 : L.ly - 2;
+        lines.forEach((s, i) => parts.push(text(lx, y0 + i * 13, s, { fill: theme.ink, fontSize: 12, fontWeight: 500, textAnchor: anchor, ...hl })));
+        parts.push(text(lx, y0 + lines.length * 13 + 1, truncate(second(n), maxW, 11.5), { fill: theme.lede, fontSize: 11.5, textAnchor: anchor, ...hl }));
+      } else {
+        parts.push(text(lx, L.ly + 4, truncate(label(n), maxW, 12, 500), { fill: theme.ink, fontSize: 12, fontWeight: 500, textAnchor: anchor, ...hl }));
+      }
+    } else if (L) {
       // Guía: del borde del nodo al centro del nombre, sólo si el rótulo se movió.
       const sgn = isLeft ? -1 : 1, edge = isLeft ? n.x : n.x + NW, off = L.any ? 8 + leadW : 8;
       const tx = edge + sgn * off;

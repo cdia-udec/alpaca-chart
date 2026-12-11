@@ -1,4 +1,4 @@
-// plotagents · portada: la conversación en vivo (persona → modelo → plotagents
+// alpaca-chart · portada: la conversación en vivo (persona → modelo → alpaca-chart
 // → gráfico) y las pestañas de integración. Sin dependencias.
 (function () {
   var home = JSON.parse(document.getElementById('pa-home').textContent);

@@ -36,6 +36,7 @@ Cada gráfico recibe una especificación con `data` (filas) y los nombres de cam
 | `tooltip` | Lo que dice cada marca al pasar el cursor, además de su valor: una lista de campos (líneas «Campo: valor» de las filas de la marca), o `{ title, fields: [campo \| { field, label, format }], text, replace }`, donde `text` es un campo con líneas ya escritas, `replace: true` quita las líneas de siempre y `omit: ["Nombre"]` quita sólo las de ese nombre (lo que va antes de los dos puntos: `"Escala"` quita «Escala: 0–40»; desde JS, también una `RegExp`), o `false`. Desde JavaScript, también `(d) => texto \| { title, lines }` con `d.rows`, `d.lines`. Una marca hecha de varias filas (un grupo del treemap, un año con varias series) muestra un campo sólo si sus filas coinciden. |
 | `href` | Las teselas del treemap, los nombres de las barras horizontales y los puntos de dispersión enlazan a la URL de este campo (sólo rutas y http(s)). |
 | `sprite` | Ruta de un archivo de contornos escrito una vez con `mapSprite(spec)`: las regiones son `<use>` y la página no lleva geometría. |
+| `spriteBase` | Con `sprite`: las regiones sin dato, tooltip ni enlace las dibuja un solo `<use href="archivo#all">`, no uno cada una. |
 | `xBands` | Tramos del eje x sombreados detrás de columnas, líneas y áreas: `[{ from, to, label, color }]`. |
 
 ### En el navegador
@@ -380,7 +381,7 @@ Grupos de edad (`age` o `y`), dos lados (`sex`, `series` o `hue`) y un valor. Ba
 
 **Barras que se pasan de la escala.** Los tramos en meses, por año de edad, son muy largos (los nacidos de un mes por doce) y achicarían a todos los demás censos para caber. `overflow: "mark"` los deja fuera de la escala común: los tramos de menos de un año no la fijan, y la barra que se pasa se corta en el borde del marco con una punta hacia afuera y su valor escrito encima (las contiguas comparten una punta y la mayor cifra; cada tooltip dice que se sale de la escala). Una barra que pasa un `xDomain` fijo se corta y marca siempre igual. La escala de las vistas no cambia.
 
-`views: [{ id, label, data, compareData? }, …]` pone varias pirámides en un SVG con un mismo marco y una misma escala. Cada vista dibuja sus barras, la participación de cada lado y la nota de edad ignorada en su grupo `.pv<i>`. El contorno de `compareData` en el spec (por ejemplo, el último censo) va una sola vez, encima de todas las vistas; un `compareData` dentro de una vista se ve sólo en ella. Se cambia como en los mapas: `data-view` en la raíz (`plotagents/views`), o `viewSelector` con un radio y sin script. Cada marca lleva su propio `data-tip`, y sólo la vista visible recibe el hover. Las vistas no cambian el marco (`width`, `height`, `perYear`, `percent`, `xDomain`, `ageMax`, `sides`, `colors`, `format`…). Sin `perYear`, todas las vistas deben traer los mismos tramos. En un `facet`, las pirámides comparten la escala del valor (y con `perYear`, el eje de edad).
+`views: [{ id, label, data, compareData? }, …]` pone varias pirámides en un SVG con un mismo marco y una misma escala. Cada vista dibuja sus barras, la participación de cada lado y la nota de edad ignorada en su grupo `.pv<i>`. El contorno de `compareData` en el spec (por ejemplo, el último censo) va una sola vez, encima de todas las vistas; un `compareData` dentro de una vista se ve sólo en ella. Se cambia como en los mapas: `data-view` en la raíz (`alpaca-chart/views`), o `viewSelector` con un radio y sin script. Cada marca lleva su propio `data-tip`, y sólo la vista visible recibe el hover. Las vistas no cambian el marco (`width`, `height`, `perYear`, `percent`, `xDomain`, `ageMax`, `sides`, `colors`, `format`…). Sin `perYear`, todas las vistas deben traer los mismos tramos. En un `facet`, las pirámides comparten la escala del valor (y con `perYear`, el eje de edad).
 
 ```js
 plot({ type: 'pyramid', age: 'edad', sex: 'sexo', value: 'personas', percent: true, perYear: true,
@@ -488,7 +489,7 @@ plot({
 });
 ```
 
-- **Emparejamiento sin configuración.** Las filas se emparejan con las claves habituales (código, id, ISO-2, ISO-3, nombre, alias); si algunas filas no calzan, plotagents encuentra la propiedad de la geometría cuyos valores sí calzan (`NOM_COM`, `CUT_REG`, `GEOID`, `ADMIN`…). `featureKey` fuerza una. Los nombres para mostrar salen de `nameKey`, o de la primera de `name`, `NOMBRE`, `NAME_1`, `ADMIN` y similares.
+- **Emparejamiento sin configuración.** Las filas se emparejan con las claves habituales (código, id, ISO-2, ISO-3, nombre, alias); si algunas filas no calzan, alpaca-chart encuentra la propiedad de la geometría cuyos valores sí calzan (`NOM_COM`, `CUT_REG`, `GEOID`, `ADMIN`…). `featureKey` fuerza una. Los nombres para mostrar salen de `nameKey`, o de la primera de `name`, `NOMBRE`, `NAME_1`, `ADMIN` y similares.
 - **Proyecciones.** Se eligen según la geometría: Mercator para un país o una región, Equal Earth para el mundo y un plano cartesiano simple cuando las coordenadas no son longitudes y latitudes (metros UTM, por ejemplo). Fija `projection` en `"equirectangular"`, `"conic"` (o `{ type: "conic", parallels: [-30, -45], rotate: 72 }`), `"identity"` (coordenadas tal como vienen, y hacia abajo, para mapas ya proyectados o dibujados a mano; `flipY: true` si y crece hacia arriba) o `"planar"` (y hacia arriba).
 - **Encuadre.** `fitTo` amplía a algunas regiones, a una caja `[lonMin, latMin, lonMax, latMax]` o a `"markers"`; el resto del mapa queda recortado como contexto. `fitTo: "mainland"` deja fuera las islas lejanas y los reclamos (Rapa Nui, Juan Fernández, la Antártica), que se hallan por el mar que los separa y no por una lista. `tall: false` desactiva la columna lateral para formas alargadas.
 - **Marcadores.** `markers: [{ lon, lat, label, value }]` o `{ data, lon, lat, label, size, color, legend, maxRadius }`: puntos encima, proporcionales al área cuando hay un `size`, con etiquetas ubicadas donde no chocan. `minRadius` (3 por omisión) es el punto más chico de un campo de tamaño, y `radius` (4,5) el punto sin él. Un punto lleva sólo su posición, su radio, su tarjeta y su clave: el borde va en el grupo `.pa-markers` (`stroke: false` o un color, `strokeWidth`; por omisión el fondo a 1,5 px), `opacity` fija ahí la opacidad del relleno de todos (por omisión 0,8 en los de más de 6 px) y el color es el `fill` del grupo cuando hay uno solo, o una clase por color (`pk0`, `pk1`…) con una regla en el `<style>` del mapa. La página los cambia sin `!important`, una piel cambia una regla en vez de cada punto y un color `var(--x, respaldo)` funciona. `precision` redondea `cx`, `cy` y `r` (por omisión `pathPrecision`, si no 2 decimales); `inset` es el margen que se deja en el borde del mapa para un punto y su rótulo (12 px). `tooltip` escribe la tarjeta de cada punto como el `tooltip` del gráfico, sobre la fila del marcador (`{ fields, text, title, replace }`, una función `(d) => …` con `d.row`, o `false`), y `format` fija el formato de su tamaño aparte del del mapa. Nueve mil puntos pesan unos 57 bytes cada uno más su tarjeta.
@@ -502,13 +503,13 @@ plot({
 
 #### Mapas para un sitio estático: trazos proyectados, vistas y nada de la biblioteca en el navegador
 
-Un sitio que arma sus páginas de antemano puede dibujar cada mapa en el servidor y entregar el SVG terminado, sin nada de plotagents en el navegador.
+Un sitio que arma sus páginas de antemano puede dibujar cada mapa en el servidor y entregar el SVG terminado, sin nada de alpaca-chart en el navegador.
 
 **Trazos proyectados al construir.** `geo: { paths: { id: "M…Z" }, points?: { id: [x, y] }, names?: { id: nombre } }` recibe trazos SVG ya proyectados y simplificados (un `map.json` con un contorno por comuna), en píxeles y con y hacia abajo. No corre TopoJSON ni proyección: cada trazo se lee a puntos (`M L H V Z C S Q T A`, absolutos o relativos) y se encuadra, se gira (`orientation: "landscape"`), se empareja y se colorea como cualquier mapa. Un valor puede ser `{ d, at: [x, y] }`, donde `at` ancla las líneas; `points` son lugares demasiado chicos para un contorno, dibujados como puntos de `pointRadius`.
 
 **Trazos compactos.** Un mapa detallado pesa lo que pesan sus coordenadas. `pathPrecision: 1` (decimales, en píxeles) escribe comandos relativos redondeados a esa grilla, y `simplify: 0.5` quita los puntos a menos de medio píxel de la línea (Douglas–Peucker en la pantalla). En las 345 comunas de Chile a 1.180 px, los trazos bajan de 516 KB a 176 KB (39 KB con gzip) sin cambio visible. Sin estas opciones los trazos se escriben como siempre.
 
-**Los contornos en un archivo aparte.** Un sitio que muestra el mismo mapa en cientos de páginas no tiene por qué repetir sus contornos en cada una. `mapSprite(spec)` escribe un SVG con un `<path id>` por región, proyectado pero sin encuadre (su lado mayor mide 1000); se publica una vez (`/maps/chile.svg`) y el navegador lo guarda. Con `sprite: "/maps/chile.svg"`, cada región es un `<use href="/maps/chile.svg#id">` dentro de un grupo cuya transformación encuadra y gira el archivo, así que un solo archivo sirve al mapa ancho, al de teléfono y a cada encuadre (`fitTo` una región). Colores, clases de las vistas, tooltips y enlaces quedan en el `<use>`; los puntos se siguen dibujando en la página. `only: [ids]` dibuja un subconjunto (las comunas de una región) con la transformación del archivo entero: se pasa la geometría completa y los ids que se dibujan, nunca una geometría recortada a ellos (su encuadre sería otro y cada `<use>` caería corrido). Las 345 comunas de Chile: el archivo pesa 90 KB (26 KB con gzip); cada mapa de una página, 62 KB (10 KB con gzip) con una vista y 26 KB con gzip con seis. Un archivo de otro origen necesita CORS, y un SVG abierto solo (en un `<img>`) no lo carga.
+**Los contornos en un archivo aparte.** Un sitio que muestra el mismo mapa en cientos de páginas no tiene por qué repetir sus contornos en cada una. `mapSprite(spec)` escribe un SVG con un `<path id>` por región, proyectado pero sin encuadre (su lado mayor mide 1000); se publica una vez (`/maps/chile.svg`) y el navegador lo guarda. Con `sprite: "/maps/chile.svg"`, cada región es un `<use href="/maps/chile.svg#id">` dentro de un grupo cuya transformación encuadra y gira el archivo, así que un solo archivo sirve al mapa ancho, al de teléfono y a cada encuadre (`fitTo` una región). Colores, clases de las vistas, tooltips y enlaces quedan en el `<use>`; los puntos se siguen dibujando en la página. `only: [ids]` dibuja un subconjunto (las comunas de una región) con la transformación del archivo entero: se pasa la geometría completa y los ids que se dibujan, nunca una geometría recortada a ellos (su encuadre sería otro y cada `<use>` caería corrido). Las 345 comunas de Chile: el archivo pesa 90 KB (26 KB con gzip); cada mapa de una página, 62 KB (10 KB con gzip) con una vista y 26 KB con gzip con seis. Un archivo de otro origen necesita CORS, y un SVG abierto solo (en un `<img>`) no lo carga. Cuando casi nada del mapa tiene dato (doce lugares sobre un país de 345 comunas), `spriteBase: true` dibuja el resto con un solo `<use>` al grupo que `mapSprite()` escribe alrededor de todas las áreas (`#all`), y encima las regiones con dato, tooltip o enlace: cientos de elementos menos por mapa. Esas regiones de fondo no tienen elemento propio (ni `data-key` ni clase): no lo actives si la página las pinta o las busca una por una. Se ignora, y cada región conserva su `<use>`, con `only`, cuando el mapa omite áreas del archivo, con `highlightMode: "dim"` o con regiones rayadas; el archivo debe estar escrito por una versión que traiga el grupo.
 
 **Vistas.** `views: [{ id, label, value, … }, …]` dibuja varias lecturas de una sola geometría en un SVG. Cada vista es un parche del spec (`value`, `data`, `format`, `colorScale`, `scale`, `classes`, `thresholds`, `colors`, `legendTitle`, `tooltip`, y `highlight`, `links` y `markers` sólo para esa vista; `markers: false` deja una vista sin puntos). La primera vista se dibuja como siempre. Las demás viajan como datos: una clase por región y vista (`pv2-3`: vista 2, clase de color 3), su tooltip en `data-vtip-<id>`, y un `<style>` dentro del SVG que pinta la vista que nombra `data-view` en la raíz y esconde las leyendas, rótulos y líneas de las otras. Las pieles y los colores `var(--x, respaldo)` funcionan como en cualquier gráfico. Una vista no puede cambiar las formas ni el marco (`geo`, `key`, `fitTo`, `only`, `orientation`, `width`, `title`, `viewSelector`, `highlightMode`…). Una vista puede traer su propio `highlightColor` y `highlightWidth`. Con `markers` en una vista, cada vista dibuja su tanda (la que no trae los suyos toma los del spec) dentro de su grupo `pv<i>`, así que cambiar de vista cambia sus puntos con la misma regla; los puntos de todas las vistas comparten una clase por color. Una vista sin datos y con el fondo de la primera (una que sólo cambia `markers` o `links`) no repinta regiones: sin clases ni reglas de vista, y si todas son así, una región cuya tarjeta es la misma en todas lleva sólo `data-tip`.
 
@@ -523,10 +524,10 @@ plot({
 });
 ```
 
-Cambiar de vista es cambiar un atributo. `plotagents/views` (1,9 KB minificado, 0,85 KB con gzip, sin dependencias) lo hace y pasa el tooltip de la vista a `data-tip`, que es lo que lee cualquier capa de hover:
+Cambiar de vista es cambiar un atributo. `alpaca-chart/views` (1,9 KB minificado, 0,85 KB con gzip, sin dependencias) lo hace y pasa el tooltip de la vista a `data-tip`, que es lo que lee cualquier capa de hover:
 
 ```js
-import { setView, bindViews } from 'plotagents/views';
+import { setView, bindViews } from 'alpaca-chart/views';
 setView(document.querySelector('#mapa'), 'mayores');
 bindViews(document);   // <button data-set-view="mayores"> cambia los mapas de la página
 ```
@@ -543,7 +544,7 @@ Si ningún selector calza, se ve la primera vista. La forma de función arma una
 Los colores, leyendas, rótulos y líneas siguen al selector; **los tooltips no**: son atributos y el CSS no los cambia, así que la capa de hover propia de la página le pide el texto a `activeTip(elemento)`: sube hasta la marca, lee qué vista está mostrando el CSS (los selectores están en el `<style>` del mapa y se prueban con `matches()`) y devuelve el tooltip de esa vista, o `null`. Sin enlazar nada ni cambiar atributos:
 
 ```js
-import { activeTip } from 'plotagents/views';
+import { activeTip } from 'alpaca-chart/views';
 document.addEventListener('pointerover', (e) => { const t = activeTip(e.target); if (t) showCard(t, e); });
 ```
 
@@ -553,7 +554,7 @@ document.addEventListener('pointerover', (e) => { const t = activeTip(e.target);
 
 En el navegador (`render()` o `toHTML()`), los mapas son interactivos: al pasar el puntero se remarca la forma; un clic en una región la amplía hasta encuadrarla (vuelve con otro clic, doble clic, Esc o el botón de reinicio); Ctrl/⌘ + rueda amplía en torno al puntero (la rueda sola sigue desplazando la página, como recomienda `chartjs-plugin-zoom` con su `modifierKey`); el gesto de pellizcar amplía en pantallas táctiles; arrastrar desplaza el mapa ampliado; los botones +/− funcionan desde el teclado. Cada clase de color de la leyenda es una clave: pasa el puntero para iluminar sus regiones y haz clic para fijarlas. Con `time`, el color de cada región transita hacia el del período siguiente en vez de saltar, y la ampliación se mantiene mientras se reproduce el deslizador.
 
-`lint` advierte sobre filas que no calzan con ninguna región o país. Fuentes: Natural Earth 1:110m (dominio público) para el mundo; Biblioteca del Congreso Nacional para las regiones de Chile (atribución en `src/geo/data/chile-regiones.js`); límites cartográficos 1:10m de la Oficina del Censo de EE. UU. (dominio público) vía us-atlas 3.0.1 para los estados de EE. UU. En el navegador, `dist/plotagents-geo.js` agrega las geometrías; `toHTML()` lo incluye solo cuando una página tiene un mapa.
+`lint` advierte sobre filas que no calzan con ninguna región o país. Fuentes: Natural Earth 1:110m (dominio público) para el mundo; Biblioteca del Congreso Nacional para las regiones de Chile (atribución en `src/geo/data/chile-regiones.js`); límites cartográficos 1:10m de la Oficina del Censo de EE. UU. (dominio público) vía us-atlas 3.0.1 para los estados de EE. UU. En el navegador, `dist/alpaca-chart-geo.js` agrega las geometrías; `toHTML()` lo incluye solo cuando una página tiene un mapa.
 
 ### `pointmap` (`dotmap`, `tilemap`)
 
@@ -576,7 +577,7 @@ La atribución siempre se dibuja. Las teselas son imágenes externas: se ven en 
 
 ## Formas discontinuas: estimaciones, proyecciones, cifras provisionales
 
-Algunas cifras todavía no son firmes. En vez de un color nuevo (que se lee como una categoría nueva), plotagents mantiene el color de la forma y cambia su textura: un relleno achurado (franjas del color sobre un tono claro del mismo) y un contorno discontinuo con contraste 3:1. Las líneas reciben un trazo discontinuo con puntos huecos. Funciona en `bar`, `line`, `area`, `donut`/`pie`, `choropleth` y `symbolmap`.
+Algunas cifras todavía no son firmes. En vez de un color nuevo (que se lee como una categoría nueva), alpaca-chart mantiene el color de la forma y cambia su textura: un relleno achurado (franjas del color sobre un tono claro del mismo) y un contorno discontinuo con contraste 3:1. Las líneas reciben un trazo discontinuo con puntos huecos. Funciona en `bar`, `line`, `area`, `donut`/`pie`, `choropleth` y `symbolmap`.
 
 | Opción | Significado |
 |---|---|
@@ -672,7 +673,29 @@ plot({ type: 'heatmap', data, x: 'vive', y: 'nacio', value: 'personas',
 
 Muchos nodos chicos quedan a pocos píxeles unos de otros y sus nombres se enciman. `relax: true` separa los rótulos de cada columna: todo nodo lleva su nombre y su segunda línea, cada rótulo se corre lo mínimo para quedar a 31 px de sus vecinos (un número fija otra distancia; bajo 28 px el rótulo es de una línea) y el que quedó lejos de su nodo lleva una guía fina hasta él. Sin `height`, el gráfico crece hasta que caben; con `height`, los que no caben pasan a una línea y luego se aprietan.
 
+En un teléfono una etapa del medio tiene unos 40 px a su lado y sus nombres quedan en unas pocas letras. `midLabels: "center"` centra los rótulos de las etapas del medio sobre su nodo, con halo sobre los flujos: cada uno dispone del espacio entre las dos etapas vecinas y, con `relax`, un nombre largo se parte en dos líneas sobre su segunda línea (la columna pide 13 px más entre rótulos; con un `height` fijo que no alcance, los nombres quedan en una línea). Un rótulo centrado no lleva guía: nunca sale de su columna.
+
 Las columnas de rótulos de los extremos ocupan a lo más el 22 % del ancho cada una. `labelWidth` fija ese tope: px (`240`) o fracción del ancho (`0.3`), un número para ambos lados, `[izquierda, derecha]` o `{ left, right }`.
+
+### `alluvial` (`alluvium`)
+
+Cómo cambia una composición de un periodo al siguiente. Una columna por periodo (`x`), partida en sus `series`; entre dos columnas vecinas cada serie es una cinta que va de su tamaño en una a su tamaño en la otra. Una cinta nunca cambia de serie: el aluvial no afirma que alguien pasó de una categoría a otra (eso es un `sankey`, con flujos medidos), sólo que la misma categoría creció o se achicó. El orden de apilado es uno solo para todas las columnas, así que las cintas no se cruzan.
+
+```js
+plot({ type: 'alluvial', data, x: 'censo', y: 'personas', series: 'continente', scale: 'share',
+       breaks: [{ before: '1970', label: 'desde aquí, nacidos en el extranjero' }] });
+```
+
+| Opción | Qué hace |
+|---|---|
+| `scale: "share"` | Cada columna al 100 % (por defecto, una escala común). |
+| `order` | Orden de apilado de las series (por defecto, mayor parte media primero). |
+| `breaks: [{ before, label }]` | Corta las cintas antes de un periodo, con una línea punteada y su texto: dos conteos que no se comparan no se unen. |
+| `orientation: "vertical"` | Los periodos van hacia abajo: el dibujo del teléfono. `rowStep` fija los px entre periodos (34). |
+| `shareFormat` | Una función (0–100 → texto) para las partes en rótulos y tooltips. |
+| `nodeWidth`, `nodeGap`, `labelWidth` | Grosor de cada columna (8; 6 en angosto), px entre series de una columna (2), tope de los rótulos del final (30 % del ancho). |
+
+Un valor ausente o 0 deja la serie en cero en esa columna: su cinta llega o sale en punta, sin dibujar nada entre medio.
 
 ### `wordcloud` (`words`, `tagcloud`, `nube`)
 

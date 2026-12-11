@@ -29,7 +29,7 @@ test('waffle: columns, order, facet, highlight', () => {
   assert.ok(ord.indexOf('data-tip="B') < ord.indexOf('data-tip="A'));
   const fac = plot({ type: 'waffle', data: rows, series: 'k', facet: 'g' });
   assert.equal((fac.match(/data-pa-type="waffle"/g) || []).length >= 2, true);
-  assert.match(plot({ ...spec, highlight: 'Exact' }), /#CDD1E3/i);
+  assert.match(plot({ ...spec, highlight: 'Exact' }), /#D2DDE6/i);
 });
 
 test('waffle: errors, skins, deterministic', () => {

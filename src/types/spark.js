@@ -1,4 +1,4 @@
-// plotagents · spark sobre la base (ver src/base.js).
+// alpaca-chart · spark sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { spark } from '../charts/spark.js';
 

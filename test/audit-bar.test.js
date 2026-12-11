@@ -20,5 +20,5 @@ test('bar: etiqueta de barra negativa no pisa la etiqueta de categoría', () => 
 test('bar: highlight sobre una serie atenúa las demás en barras agrupadas', () => {
   const data = [{ a: 'x', s: 'p', v: 3 }, { a: 'y', s: 'p', v: 2 }, { a: 'x', s: 'q', v: 3 }];
   const svg = plot({ ...base, type: 'bar', data, x: 'a', y: 'v', series: 's', highlight: 'q' });
-  assert.ok(svg.includes('#CDD1E3'));
+  assert.ok(svg.includes('#D2DDE6'));
 });

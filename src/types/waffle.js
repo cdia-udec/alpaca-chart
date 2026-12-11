@@ -1,4 +1,4 @@
-// plotagents · waffle sobre la base (ver src/base.js).
+// alpaca-chart · waffle sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { waffle } from '../charts/waffle.js';
 

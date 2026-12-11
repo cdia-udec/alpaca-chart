@@ -5,20 +5,20 @@ import { plot, toHTML, dashboard, bundleSource, resolve } from '../src/index.js'
 import { pageBundle } from '../src/page-bundle.js';
 
 const lib = bundleSource();
-const read = (f) => (f === 'plotagents.js' ? lib : bundleSource(f));
+const read = (f) => (f === 'alpaca-chart.js' ? lib : bundleSource(f));
 const marked = lib && lib.includes('\n//#pa-mod ');
 const skip = !marked && 'dist sin marcas de módulo (npm run build)';
 
 const rows = [{ region: 'Biobío', sales: 1240 }, { region: 'Ñuble', sales: 830 }, { region: 'Maule', sales: 610 }];
 const ts = Array.from({ length: 24 }, (_, i) => ({ m: `2024-${String((i % 12) + 1).padStart(2, '0')}`, s: i < 12 ? 'A' : 'B', v: 100 + i * 3 }));
 
-/** Ejecuta un script de página y devuelve su window.plotagents. */
+/** Ejecuta un script de página y devuelve su window.alpacaChart. */
 function run(src) {
   const sandbox = { console };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(src, sandbox);
-  return sandbox.plotagents;
+  return sandbox.alpacaChart;
 }
 
 test('page bundle: only the modules of the page types, and the same SVG as the full library', { skip }, () => {
@@ -50,7 +50,7 @@ test('page bundle: dashboards carry the mount code; toHTML and dashboard() embed
   assert.ok(page.length < lib.length / 2, `toHTML ${page.length}`);
   const dash = dashboard({ title: 'q', data: rows, charts: [{ type: 'bar', x: 'region', y: 'sales' }, { type: 'donut', label: 'region', value: 'sales' }] });
   assert.ok(dash.length < lib.length / 2, `dashboard ${dash.length}`);
-  assert.ok(dash.includes('plotagents.mountDashboard('));
+  assert.ok(dash.includes('alpacaChart.mountDashboard('));
 });
 
 test('page bundle: an unknown type or an old dist falls back to the whole library', { skip }, () => {

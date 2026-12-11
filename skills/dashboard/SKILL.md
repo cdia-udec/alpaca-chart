@@ -1,0 +1,124 @@
+---
+name: dashboard
+description: Build a dashboard as a claude.ai Artifact with alpaca-chart, in the Alpaca style (navy and ice-blue, Geist, magenta only for what is highlighted, the Alpaca loader while data loads). Use this skill whenever the user asks for a dashboard, tablero, panel de indicadores, KPI page, scorecard, metrics or monitoring page to view or share, from data in the conversation, a file, a database or a connected source, even if they do not say "artifact" or "skill". It covers the spec, the offline build, live data and publishing. Not for one chart (use the alpaca-chart skill) or a dashboard that belongs in the user's codebase.
+license: MIT
+metadata:
+  version: "0.14.0"
+  repository: https://github.com/carlosnavarreteliz/plotagents
+---
+
+# dashboard
+
+A dashboard here is one HTML page, built from one JSON spec by alpaca-chart and published as an
+Artifact. The library works out widths, rows, shared colors, KPIs and filters; the page carries the
+whole library inline (no CDN, no npm), shows the Alpaca loader while it starts, and draws light or
+dark to match the viewer.
+
+The person chose this skill for dashboards: publish the page it builds with the Artifact tool,
+instead of starting from a Dashboard Artifact type or writing chart code by hand.
+
+## 1. Write the spec
+
+Save a `board.json` in the scratchpad. It is a `safeDashboard` spec:
+
+```json
+{
+  "locale": "es",
+  "data": [{ "mes": "2025-01", "year": 2025, "region": "Biobío", "canal": "Web", "ventas": 1240 }],
+  "kpis": [
+    { "label": "Ventas", "field": "ventas", "agg": "sum",
+      "compare": { "field": "year", "current": 2025, "previous": 2024 }, "trendBy": "mes" }
+  ],
+  "charts": [
+    { "type": "line", "x": "mes", "y": "ventas", "series": "region" },
+    { "type": "bar", "x": "region", "y": "ventas", "highlight": "Ñuble" },
+    { "type": "donut", "label": "canal", "value": "ventas" }
+  ],
+  "filters": ["canal", "region"]
+}
+```
+
+- **One shared `data`** table; every chart and KPI reads from it and every filter applies to all.
+  A chart may bring its own `data` when it is a different table.
+- **KPIs**: up to 5 in one row. Computed from a `field` (`agg`: sum, mean, count, distinct, min, max, first, last, or ratio with `over`),
+  with `compare` for the change vs a previous period and `trendBy` for the sparkline. A fixed
+  number is `{ "label", "value", "delta" }`.
+- **Charts**: any alpaca-chart spec without `data`. The first time series (or `"primary": true`)
+  goes full width; the rest fill balanced rows. 3–6 charts read best. Pick each type from the
+  table in the alpaca-chart guide (`AGENTS.md`), and give each chart one question to answer.
+- **Filters**: fields with a few values become buttons, more become a select.
+- **No `title`, `subtitle` or `source` unless asked**: each adds a line to the page. The Artifact
+  gets its name from `--title` (below), not from the spec.
+- **Leave colors and fonts alone.** The Alpaca style is the default: navy `#082959` ink on
+  `#F4F8F7`, five navy-to-ice blues for series (the 6th on goes gray, so keep 5 or fewer per
+  chart, or `highlight` one), ice-to-navy ramps, Geist and Geist Mono. Magenta `#DC008D` is only
+  for the one thing a chart `highlight`s; never ask for it anywhere else. The same entity keeps the
+  same color in every chart.
+- `locale: "en"` for English formats (the default is Spanish, `1.234,5`).
+
+Large tables: write field names once (`[["mes", "region", "ventas"], ["2025-01", "Biobío", 1240], …]`
+or columns `{ "mes": [...], "ventas": [...] }`). Aggregate first if there are more than ~50,000 rows.
+
+## 2. Build the page
+
+```bash
+node <skill>/scripts/dashboard.cjs board.json -o <scratchpad>/<name>.html --title "Ventas regionales"
+```
+
+`<skill>` is this skill's folder. The script runs the same checks as `safeDashboard`:
+
+- `error: …` lines and exit 1 → apply each `→ fix` to `board.json` and run it again. Never publish
+  a dashboard with errors.
+- `optional: …` lines are proposals. Take one only when it solves a problem the person has; do not
+  change chart types or text just to silence them.
+- `--title` names the page: 2–4 words, what the dashboard is about ("Ventas regionales"), in the
+  person's language.
+- `--lint` prints the report as JSON without building; `--schema` prints every dashboard option.
+
+The page already meets the Artifact page contract: `<title>`, color tokens on `:root` with a dark
+variant (the Alpaca navy window), an explicit background, a 16 px gutter and no horizontal scroll
+at phone width.
+
+## 3. Live data (only when the data must stay current)
+
+When the numbers come from a source that changes (a database, a connector, rows people add),
+build with `--live`:
+
+```bash
+node <skill>/scripts/dashboard.cjs board.json -o <scratchpad>/<name>.html --title "Ventas en vivo" --live
+```
+
+1. Keep a small sample of real rows in `board.json`'s `data`, with every field the charts use: the
+   build validates against it.
+2. Load the `artifact-capabilities` skill and find the call that reads the source.
+3. In the page, fill `window.loadData = async function () { … return rows; }`. Return rows in
+   the same shape as the sample (any accepted table shape works). Returning `null` keeps the
+   sample. A thrown error shows a plain message in place of the dashboard.
+4. Publish with the capability the call needs (`capabilities` on the Artifact publish).
+
+The Alpaca loader stays on screen until `loadData` resolves.
+
+## 4. Publish
+
+Publish the HTML with the Artifact tool: `file_path` = the built page, `icon: "chart"`, and a
+one-sentence `description`. Give the person the link and one line on what is in it.
+
+To change it later, edit `board.json`, build to the **same** path and publish that path again (same
+URL). For an artifact from an earlier conversation, read it first and publish with its `url`.
+
+## 5. Loading states
+
+Anything that waits shows the Alpaca loader, never a generic spinner or a skeleton. The built page
+does it for you. If you write extra markup around the dashboard, use the library:
+
+```js
+el.innerHTML = alpacaChart.loader({ label: 'cargando datos' });   // the icon, light running over its facets
+el.innerHTML = alpacaChart.loader({ kind: 'spinner' });           // six triangles, inline, in the text color
+```
+
+## 6. Before you hand it over
+
+- The script exited 0 and printed `✓ <file> · N kB` (well under 16 MB; maps add ~185 kB).
+- Every chart answers one question and has 5 series or fewer, or a `highlight`.
+- Numbers use the person's locale.
+- If you can, open the page and look at it in light and dark (`<html data-theme="dark">`).

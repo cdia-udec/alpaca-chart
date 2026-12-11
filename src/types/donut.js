@@ -1,4 +1,4 @@
-// plotagents · donut, pie sobre la base (ver src/base.js).
+// alpaca-chart · donut, pie sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { donut, pie } from '../charts/donut.js';
 

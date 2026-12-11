@@ -1,4 +1,4 @@
-// plotagents · treemap sobre la base (ver src/base.js).
+// alpaca-chart · treemap sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { treemap } from '../charts/treemap.js';
 

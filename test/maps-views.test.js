@@ -181,7 +181,7 @@ function fakeDom(svg) {
   return { root, marks };
 }
 
-test('plotagents/views: setView flips data-view and the tooltips, and back', () => {
+test('alpaca-chart/views: setView flips data-view and the tooltips, and back', () => {
   const svg = plot({ ...base, views });
   const { root, marks } = fakeDom(svg);
   assert.equal(currentView(root), 'a');

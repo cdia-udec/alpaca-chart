@@ -1,4 +1,4 @@
-// plotagents · wordcloud sobre la base (ver src/base.js).
+// alpaca-chart · wordcloud sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { wordcloud } from '../charts/wordcloud.js';
 

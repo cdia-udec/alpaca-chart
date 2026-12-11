@@ -6,7 +6,7 @@
 
 Scatter plot, two colors, 720 × 420 px, Chromium (Playwright), time from inserting the markup to the second animation frame. Same machine, same data.
 
-| Points | SVG, one `<circle>` per point | Canvas 2D (`arc` + `fill`) | SVG, one `<path>` per color | plotagents (batched SVG, full chart) |
+| Points | SVG, one `<circle>` per point | Canvas 2D (`arc` + `fill`) | SVG, one `<path>` per color | alpaca-chart (batched SVG, full chart) |
 |---|---|---|---|---|
 | 1,000 | 32 ms | 29 ms | 22 ms | 26 ms |
 | 5,000 | 62 ms | 30 ms | 13 ms | 12 ms |

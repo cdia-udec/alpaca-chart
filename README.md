@@ -1,17 +1,17 @@
-# plotagents
+# alpaca-chart
 
-**Beautiful charts from a single JSON spec, built for AI agents.**
+**The basic building block for charts and dashboards in AI artifacts.** One JSON spec in, a finished, accessible chart out, in the Alpaca style: navy ink, ice-blue facets, Geist, and magenta only for what you highlight.
 
 **[Documentation, live examples and playground →](https://carlosnavarrete.cl/plotagents/)**
 
-Data and field names go in; an accessible SVG comes out, with careful typography, colorblind-safe colors and tooltips. 39 chart types: the ones people reach for in seaborn, sparklines, bump and slope charts, waffles, dot plots and dendrograms, multi-level treemaps and sunbursts, choropleth maps of Chile, the United States and the world, networks, chord diagrams, population pyramids, flow charts and Gantt charts, plus word clouds, a dashboard builder with best-practice layouts, opt-in time controls, small multiples and fully JSON-configurable themes. Zero dependencies. Runs in Node, Deno, Bun and the browser.
+Data and field names go in; an accessible SVG comes out, with careful typography, colorblind-safe colors and tooltips. Over 40 chart types: the ones people reach for in seaborn, sparklines, bump and slope charts, waffles, dot plots and dendrograms, multi-level treemaps and sunbursts, choropleth maps of Chile, the United States and the world, networks, chord diagrams, population pyramids, flow charts and Gantt charts, plus word clouds, a dashboard builder with best-practice layouts, opt-in time controls, small multiples and fully JSON-configurable themes. Zero dependencies. Runs in Node, Deno, Bun and the browser.
 
 ```bash
-npm install plotagents
+npm install alpaca-chart
 ```
 
 ```js
-import { plot } from 'plotagents';
+import { plot } from 'alpaca-chart';
 
 const svg = plot({
   data: [
@@ -27,11 +27,18 @@ const svg = plot({
 
 ![Columns](examples/svg/barras.svg)
 
-The [interactive gallery](https://carlosnavarrete.cl/plotagents/examples/), 61 charts with the code for each one, is also in [`examples/index.html`](examples/index.html). Try any spec live in the [playground](https://carlosnavarrete.cl/plotagents/playground/).
+## Artifacts
+
+alpaca-chart is made to be the base of an artifact: every chart is a self-contained SVG, `toHTML()` and `dashboard()` return one page with the library inline (no CDN, no build), and anything that waits shows the Alpaca loader (`loader()`), never a generic spinner. Two Agent Skills ship with it:
+
+- [`skills/alpaca-chart`](skills/alpaca-chart/SKILL.md): any chart, in any output.
+- [`skills/dashboard`](skills/dashboard/SKILL.md): a dashboard published as a claude.ai Artifact, from one spec. `node skills/dashboard/scripts/dashboard.cjs board.json -o board.html --title "Ventas regionales"` builds a page that shows the loader, then draws the dashboard light or dark to match the viewer; `--live` adds a `loadData()` hook for data that must stay current.
+
+The [interactive gallery](https://carlosnavarrete.cl/plotagents/examples/), 97 charts with the code for each one, is also in [`examples/index.html`](examples/index.html). Try any spec live in the [playground](https://carlosnavarrete.cl/plotagents/playground/).
 
 ## Why
 
-Agents are good at data and bad at charts: dual axes, 12-slice pies, overlapping labels. plotagents takes drawing decisions out of the agent's hands. The rules come from data-visualization teaching for management (Wilke's *Fundamentals of Data Visualization*, the Data Viz Catalogue, the Atlas of Economic Complexity) and are written into the code:
+Agents are good at data and bad at charts: dual axes, 12-slice pies, overlapping labels. alpaca-chart takes drawing decisions out of the agent's hands. The rules come from data-visualization teaching for management (Wilke's *Fundamentals of Data Visualization*, the Data Viz Catalogue, the Atlas of Economic Complexity) and are written into the code:
 
 - **Only what you ask for.** `data` and the fields are a whole chart; title, subtitle and source are optional, and `describe` writes the alt text either way.
 - **One axis.** There is no dual axis; `index: true` rebases series to 100 and `facet` draws panels on a shared scale.
@@ -98,7 +105,7 @@ plot({ type: 'line', data, x: 'month', y: 'users', series: 'platform', yScale: '
 ## One switch for fonts and text size
 
 ```js
-import { configure } from 'plotagents';
+import { configure } from 'alpaca-chart';
 
 configure({ font: 'Poppins', textScale: 1.5 });   // every chart from now on
 plot({ ...spec, textScale: 2 });                  // or per chart: presentation mode
@@ -139,9 +146,9 @@ Every matplotlib colormap works by name for heatmaps, maps and treemaps by chang
 
 ## SVG, not Canvas
 
-plotagents renders SVG. Dense charts (more than 1,500 points) are drawn automatically as one path per color, with a nearest-point tooltip layer, which paints faster than Canvas while keeping vector output, server-side rendering and accessible text. The benchmark and the reasoning are in [`docs/rendering.md`](docs/rendering.md).
+alpaca-chart renders SVG. Dense charts (more than 1,500 points) are drawn automatically as one path per color, with a nearest-point tooltip layer, which paints faster than Canvas while keeping vector output, server-side rendering and accessible text. The benchmark and the reasoning are in [`docs/rendering.md`](docs/rendering.md).
 
-| Points | SVG, one node per point | Canvas | plotagents (batched SVG) |
+| Points | SVG, one node per point | Canvas | alpaca-chart (batched SVG) |
 |---|---|---|---|
 | 5,000 | 62 ms | 30 ms | 12 ms |
 | 20,000 | 671 ms | 100 ms | 38 ms |
@@ -150,7 +157,7 @@ plotagents renders SVG. Dense charts (more than 1,500 points) are drawn automati
 ## API
 
 ```js
-import { plot, safePlot, lint, describe, render, toHTML, schema, toolDefinition, validatePalette } from 'plotagents';
+import { plot, safePlot, lint, describe, render, toHTML, schema, toolDefinition, validatePalette } from 'alpaca-chart';
 ```
 
 | Function | Returns |
@@ -164,11 +171,11 @@ import { plot, safePlot, lint, describe, render, toHTML, schema, toolDefinition,
 | `schema` / `toolDefinition({ flavor })` | JSON Schema of the spec and a tool definition for Claude (`anthropic`) or OpenAI (`openai`). |
 | `validatePalette(colors, opts)` | `{ ok, checks }`. |
 
-In the browser without a bundler, `<script src="dist/plotagents.js"></script>` defines `window.plotagents`. Full types are in [`index.d.ts`](index.d.ts) and every option in [`schema.json`](schema.json).
+In the browser without a bundler, `<script src="dist/alpaca-chart.js"></script>` defines `window.alpacaChart`. Full types are in [`index.d.ts`](index.d.ts) and every option in [`schema.json`](schema.json).
 
 ## Teach your AI to use it (Agent Skill)
 
-[`skills/plotagents/SKILL.md`](skills/plotagents/SKILL.md) tells any AI assistant to make its charts with plotagents, with the essentials built in. It also checks npm for a newer release and reads the latest guide when there is one.
+[`skills/alpaca-chart/SKILL.md`](skills/alpaca-chart/SKILL.md) tells any AI assistant to make its charts with alpaca-chart, with the essentials built in. It also checks npm for a newer release and reads the latest guide when there is one.
 
 ```bash
 npx skills add carlosnavarreteliz/plotagents
@@ -177,16 +184,16 @@ npx skills add carlosnavarreteliz/plotagents
 That works for Claude Code, Cursor, Codex and other agents that read skills. By hand, for Claude Code:
 
 ```bash
-mkdir -p ~/.claude/skills/plotagents && curl -sL https://raw.githubusercontent.com/carlosnavarreteliz/plotagents/master/skills/plotagents/SKILL.md -o ~/.claude/skills/plotagents/SKILL.md
+mkdir -p ~/.claude/skills/alpaca-chart && curl -sL https://raw.githubusercontent.com/carlosnavarreteliz/plotagents/master/skills/alpaca-chart/SKILL.md -o ~/.claude/skills/alpaca-chart/SKILL.md
 ```
 
-In the Claude app, zip the `skills/plotagents` folder and upload it under Settings → Capabilities → Skills.
+In the Claude app, zip the `skills/alpaca-chart` folder and upload it under Settings → Capabilities → Skills.
 
 ## As an agent tool
 
 ```js
 import Anthropic from '@anthropic-ai/sdk';
-import { safePlot, toolDefinition } from 'plotagents';
+import { safePlot, toolDefinition } from 'alpaca-chart';
 
 const client = new Anthropic();
 const res = await client.messages.create({
@@ -205,20 +212,22 @@ const { ok, svg, errors, suggestions } = safePlot(call.input);
 ## CLI
 
 ```bash
-npx plotagents spec.json -o chart.svg       # SVG
-npx plotagents specs.json -o report.html    # several interactive charts on one page
-npx plotagents spec.json --lint             # review and suggestions
-npx plotagents --tool                       # tool definition
+npx alpaca-chart spec.json -o chart.svg       # SVG
+npx alpaca-chart specs.json -o report.html    # several interactive charts on one page
+npx alpaca-chart spec.json --lint             # review and suggestions
+npx alpaca-chart --tool                       # tool definition
 ```
 
 ## Built-in palette
 
 | Theme | Surface | Categorical (fixed order) |
 |---|---|---|
-| `papel` | `#FCFBF9` | `#3A47B8` `#D42A5E` `#E8A33D` `#1E9C89` `#7B5CD6` `#B5562E` `#5BA3E0` `#8E9A2F` |
-| `noche` | `#0B0F2B` | `#6170E0` `#E63369` `#C4851C` `#22A892` `#9780E8` `#D06A3E` `#499BDA` `#909D2D` |
+| `papel` (alias `alpaca`) | `#F4F8F7` | `#2E5297` `#7BB7DA` `#1D777B` `#9D99C2` `#435A73` |
+| `noche` (alias `alpaca-noche`) | `#082959` | `#3E64B9` `#599EB9` `#17726D` `#9B89BE` `#446579` |
 
-Both pass the lightness, chroma, colorblind (adjacent ΔE OKLab ≥ 8) and normal-vision (≥ 15) checks. The order is part of the validation. Typeface: Mozilla Text, falling back to `system-ui`.
+The Alpaca style: navy `#082959` ink, ice-blue facets (`#DFECF3` `#BAD3E7` `#97BAD9`) for the sequential ramp, and magenta `#DC008D` only for the one series or category you `highlight`, never in axes, text or controls. Both palettes pass the lightness, colorblind (adjacent ΔE OKLab ≥ 8) and normal-vision (≥ 15) checks with the 0.04 chroma floor of the muted families; from the 6th series on, marks go gray. The order is part of the validation. The previous 8-color set stays as `palette: "cdia"`. Typefaces: Geist and Geist Mono, falling back to `system-ui`.
+
+While something loads, show the Alpaca loader, never a generic spinner: `loader()` (the icon with light running over its facets) or `loader({ kind: 'spinner' })` (six triangles, in the text color).
 
 ### Minimal palette families
 
@@ -226,7 +235,7 @@ Three minimal families, five muted colors each, with a dark variant and matching
 
 ```js
 plot({ ...spec, palette: 'nordico' });                               // one family (dark variant under theme: 'noche')
-plot({ ...spec, palettes: ['cdia', 'arcilla', 'nordico', 'tinta'] }); // alternatives in one SVG
+plot({ ...spec, palettes: ['alpaca', 'arcilla', 'nordico', 'tinta'] }); // alternatives in one SVG
 // <html data-palette="tinta"> switches them; toHTML() adds the buttons
 ```
 
@@ -236,7 +245,7 @@ See [Themes](docs/themes.md#palette-families-minimal-alternatives).
 
 ```bash
 npm test                 # tests (node:test)
-npm run build            # dist/plotagents.js for the browser
+npm run build            # dist/alpaca-chart.js for the browser
 npm run examples         # regenerates examples/svg and examples/index.html
 npm run site             # builds the GitHub Pages site into _site/ (docs, gallery, playground)
 ```

@@ -3,7 +3,7 @@
 `dashboard(spec)` convierte un puñado de especificaciones de gráficos en un dashboard HTML terminado y autocontenido. Igual que en un gráfico individual, las decisiones de diseño vienen incluidas: tú dices qué va en la página y la biblioteca decide dónde y cómo.
 
 ```js
-import { dashboard } from 'plotagents';
+import { dashboard } from 'alpaca-chart';
 import { writeFileSync } from 'node:fs';
 
 writeFileSync('sales.html', dashboard({
@@ -40,7 +40,7 @@ La página funciona sin JavaScript: cada gráfico se dibuja en el servidor, así
 
 Estos valores por defecto vienen de la práctica del diseño de dashboards: *Information Dashboard Design* de Stephen Few, el patrón de lectura en Z y lo que hace difíciles de leer los dashboards de negocio.
 
-| Regla | Lo que hace plotagents |
+| Regla | Lo que hace alpaca-chart |
 |---|---|
 | **Tamaño** | Cabe cualquier número de gráficos; sobre 6 gráficos o 5 KPI, `lintDashboard` sugiere (sin bloquear) dividir en páginas. |
 | **Primero los números** | Los KPI van en una fila arriba, como máximo 5 (advertencia sobre eso). Cada uno tiene una etiqueta, la cifra, su cambio con una flecha **y** un signo (nunca solo color), el período de comparación y una minilínea opcional. |
@@ -70,7 +70,7 @@ Estos valores por defecto vienen de la práctica del diseño de dashboards: *Inf
 ## Para agentes
 
 ```js
-import { safeDashboard, toolDefinition } from 'plotagents';
+import { safeDashboard, toolDefinition } from 'alpaca-chart';
 
 const tool = toolDefinition({ kind: 'dashboard' });   // JSON Schema of the dashboard spec
 const { ok, html, errors, warnings, suggestions } = safeDashboard(input);

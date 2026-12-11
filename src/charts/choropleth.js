@@ -1157,6 +1157,8 @@ export function mainlandBox(features) {
 // puntos (microestados) se siguen dibujando en la página.
 
 const SPRITE_SIDE = 1000;
+/** El id del grupo con todas las áreas del sprite (los de región empiezan con "g" + código). */
+const SPRITE_ALL = 'all';
 
 /** El id de una región en el sprite: su código (o ISO, id, nombre), sin tildes ni signos. */
 export const spriteId = (f) => { const p = f.properties || {}; return 'g' + normKey(p.code ?? p.iso3 ?? p.iso_a3 ?? f.id ?? p.id ?? p.name ?? p.nameEn ?? ''); };
@@ -1205,14 +1207,17 @@ export function mapSprite(spec0) {
   const F = spriteFrame(spriteModel(spec));
   const seen = new Set();
   const compact = compactOf(spec);
-  const out = [];
+  const out = [], lines = [];
   for (const f of F.feats) {
     const id = spriteId(f);
     if (seen.has(id)) throw new PlotError(T(spec.locale, `Dos regiones darían el mismo id en el sprite: "${id}".`, `Two regions would get the same id in the sprite: "${id}".`), T(spec.locale, 'Cada región necesita un código propio (code, iso3 o id).', 'Each region needs its own code (code, iso3 or id).'));
     seen.add(id);
-    out.push(el('path', { id, d: pathD(f.geometry, F.N, { compact }), 'vector-effect': 'non-scaling-stroke' }));
+    (isLineGeom(f.geometry) ? lines : out).push(el('path', { id, d: pathD(f.geometry, F.N, { compact }), 'vector-effect': 'non-scaling-stroke' }));
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SPRITE_SIDE} ${SPRITE_SIDE}"><defs>${out.join('')}</defs></svg>`;
+  // Las áreas van dentro de un grupo con id: `spriteBase` lo dibuja entero con
+  // un solo <use> (el fondo de un mapa donde casi nada tiene dato). Un <use> a
+  // una región sigue encontrando su <path id> ahí dentro.
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SPRITE_SIDE} ${SPRITE_SIDE}"><defs><g id="${SPRITE_ALL}">${out.join('')}</g>${lines.join('')}</defs></svg>`;
 }
 
 const rankText = (r, n, locale) => (isEn(locale) ? `#${r} of ${n}` : `${r}.º de ${n}`);
@@ -1269,7 +1274,20 @@ export function choropleth(spec0, theme0) {
   const valueLine = (V, fm, v) => (V?.label ? `${V.label}: ${fm(v)}` : fm(v));
   // `sprite`: los contornos viven en un archivo aparte; aquí, un <use> por región.
   const sprite = spec.sprite !== undefined && spec.sprite !== null && spec.sprite !== false ? { href: spriteHref(spec, locale) } : null;
-  if (sprite) sprite.matrix = spriteMatrix(m, proj, spriteFrame(spriteModel(spec)));
+  const spriteF = sprite ? spriteFrame(spriteModel(spec)) : null;
+  if (sprite) sprite.matrix = spriteMatrix(m, proj, spriteF);
+  // `spriteBase`: las áreas sin dato, sin tooltip y sin enlace no llevan un <use>
+  // cada una: un solo <use> al grupo del archivo las dibuja todas, y las que
+  // tienen algo propio van encima. Sólo si el mapa dibuja todas las áreas del
+  // archivo (sin `only` ni territorios omitidos) y nada de lo que va encima deja
+  // ver lo de abajo (atenuado de `highlight`, rayado de lo provisional).
+  let baseOn = false, baseFill = null, baseN = 0;
+  if (sprite && spec.spriteBase) {
+    const isArea = (f) => !isPointGeom(f.geometry) && !isLineGeom(f.geometry);
+    const mine = new Set(m.features.filter(isArea).map(spriteId));
+    const theirs = spriteF.feats.filter(isArea);
+    baseOn = theirs.length > 0 && theirs.length === mine.size && theirs.every((f) => mine.has(spriteId(f))) && !(hl && hlMode === 'dim') && !m.dashed.size;
+  }
   const viaSprite = (f) => sprite && !isPointGeom(f.geometry);
   const shape = (f, attrs) => (viaSprite(f) ? el('use', { ...attrs, d: undefined, href: `${sprite.href}#${spriteId(f)}` }) : el('path', attrs));
   const spriteRegions = [], spriteDashed = [], spriteOutlines = [];
@@ -1329,6 +1347,7 @@ export function choropleth(spec0, theme0) {
       RD.push(wrap(shape(f, { ...common, fill, stroke, strokeWidth: 1.1, strokeDasharray: DASH.outline, 'data-dashed': '1' })));
     } else if (isLine) R.push(wrap(shape(f, { ...common, fill: 'none', stroke: has ? base : theme.muted, strokeWidth: spec.lineWidth ?? 2.5, strokeLinecap: 'round', 'data-color': has ? base : fill })));
     else if (isPointGeom(f.geometry)) R.push(wrap(shape(f, { ...common, fill, stroke: theme.surface, strokeWidth: 1.2 })));
+    else if (baseOn && !has && !hrefOf(f) && (common['data-tip'] ?? '') === '' && common.class === 'pa-m' && !Object.keys(common).some((k) => k.startsWith('data-vtip-')) && (baseFill === null || baseFill === fill)) { baseFill = fill; baseN++; }
     else R.push(wrap(shape(f, { ...common, fill })));
     // El anillo de lo destacado: color, ancho y demás en su grupo (.pa-outlines).
     const ring = () => shape(f, { d });
@@ -1344,6 +1363,7 @@ export function choropleth(spec0, theme0) {
   }
   // Con sprite, los <use> van en un grupo con la transformación que encuadra y gira el archivo.
   const viaT = (list) => (list.length ? g({ transform: sprite.matrix }, list) : '');
+  if (baseN) spriteRegions.unshift(el('use', { class: 'pa-base', fill: baseFill, href: `${sprite.href}#${SPRITE_ALL}` }));
   if (sprite) { regions.unshift(viaT(spriteRegions)); dashedRegions.unshift(viaT(spriteDashed)); outlines.unshift(viaT(spriteOutlines)); }
   const shared = { stroke: borderC, strokeWidth: borderW, strokeLinejoin: 'round' };
   const ringG = (R0) => ({ fill: 'none', stroke: R0.stroke, strokeWidth: R0.width, strokeLinejoin: 'round', 'pointer-events': 'none' });
@@ -1428,7 +1448,7 @@ export function choropleth(spec0, theme0) {
 // cambiar un atributo: no hay código de la biblioteca en el navegador.
 
 // Lo que una vista no puede cambiar: las formas, el encuadre y el marco son de todas.
-const VIEW_FIXED = ['type', 'sprite', 'geo', 'geoObject', 'key', 'region', 'featureKey', 'nameKey', 'width', 'height', 'projection', 'rotate', 'orientation', 'flipY', 'fitTo', 'views', 'skins', 'facet', 'col', 'layers', 'time', 'only', 'padding', 'title', 'subtitle', 'source', 'dashed', 'href', 'microstates', 'pathPrecision', 'simplify', 'pointRadius', 'antarctica', 'territories', 'viewSelector', 'highlightMode', 'fitPadding', 'idPrefix', 'ariaLabel'];
+const VIEW_FIXED = ['type', 'sprite', 'spriteBase', 'geo', 'geoObject', 'key', 'region', 'featureKey', 'nameKey', 'width', 'height', 'projection', 'rotate', 'orientation', 'flipY', 'fitTo', 'views', 'skins', 'facet', 'col', 'layers', 'time', 'only', 'padding', 'title', 'subtitle', 'source', 'dashed', 'href', 'microstates', 'pathPrecision', 'simplify', 'pointRadius', 'antarctica', 'territories', 'viewSelector', 'highlightMode', 'fitPadding', 'idPrefix', 'ariaLabel'];
 
 /** `views` → [{ id, label, spec, theme, hl, links, hasLinks }]; la vista 0 sin su highlight/links (van aparte). */
 export function viewStates(spec) {

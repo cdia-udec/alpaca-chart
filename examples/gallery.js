@@ -15,6 +15,7 @@ import { customGeoGallery } from './specs-geo-custom.js';
 import { wordsGallery } from './specs-words.js';
 import { pointmapGallery } from './specs-pointmap.js';
 import { tableGallery } from './specs-table.js';
+import { newGallery } from './specs-new.js';
 
 export { NOTES_EN, SECTIONS_EN };
 
@@ -42,6 +43,7 @@ const all = [
   ...tag(networkGallery, 'Redes y flujos'),
   ...flowGallery.map((e) => ({ ...e, section: e.spec.type === 'pyramid' ? 'Distribuciones' : 'Redes y flujos' })),
   ...dashedGallery,
+  ...newGallery,
 ];
 
 export const gallery = ORDER.flatMap((sec) => all.filter((e) => e.section === sec && !drop.has(e.id)));

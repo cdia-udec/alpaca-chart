@@ -498,7 +498,9 @@ function mirrorGrid(ticks, len, cx0, cx1, top, h, tf, fontSize, theme) {
 function sideHeaders(sides, colorOf, shareOf, cx0, cx1, y, halfW, theme) {
   const out = [];
   sides.forEach((s, k) => {
-    const lab = truncate(s, Math.max(30, halfW - 70), 13, 600);
+    //: se reserva lo que mide la participación de ese lado, no un ancho fijo:
+    //: con 70 px, en un teléfono «Hombres» salía «Hombr…» junto a un «48%» de 25 px
+    const lab = truncate(s, Math.max(30, halfW - measure(shareOf(s), 12) - 10), 13, 600);
     const hx = k === 0 ? cx0 - 2 : cx1 + 2;
     const anchor = k === 0 ? 'end' : 'start';
     const tw = measure(lab, 13, 600);

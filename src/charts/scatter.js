@@ -52,7 +52,8 @@ export function scatter(spec, theme) {
   const cmap = colorMap(keys, theme, spec.colors);
   const hl = highlightSet(spec);
   const focus = (p) => !hl || hl.has(p.name) || hl.has(p.k);
-  const colorOf = (p) => (!focus(p) ? theme.dim : series ? cmap.get(p.k) : theme.categorical[0]);
+  // Un punto nombrado en `colors` (p. ej. el destacado, en el acento) lleva ese color.
+  const colorOf = (p) => (!focus(p) ? theme.dim : (p.name && spec.colors?.[p.name]) || (series ? cmap.get(p.k) : theme.categorical[0]));
 
   const fx = makeFormat(spec.xFormat, locale, pts.map((p) => p.x));
   const fy = makeFormat(spec.yFormat ?? spec.format, locale, pts.map((p) => p.y));

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// CLI: plotagents spec.json [-o salida.svg|.html] [--lint] [--schema] [--tool [openai] [dashboard]]
-//   cat spec.json | plotagents > grafico.svg
+// CLI: alpaca-chart spec.json [-o salida.svg|.html] [--lint] [--schema] [--tool [openai] [dashboard]]
+//   cat spec.json | alpaca-chart > grafico.svg
 // A spec with a `charts` list is a dashboard: it renders to a self-contained HTML page.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { plot, toHTML, lint, schema, toolDefinition, describe, dashboard, lintDashboard, dashboardSchema } from '../src/index.js';
 
-// `plotagents … | head` closes the pipe early: exit quietly instead of crashing.
+// `alpaca-chart … | head` closes the pipe early: exit quietly instead of crashing.
 for (const stream of [process.stdout, process.stderr]) {
   stream.on('error', (e) => { if (e && e.code === 'EPIPE') process.exit(0); throw e; });
   // Escritura bloqueante: process.exit() no corta una salida larga (> 64 KB) en un pipe.
@@ -21,18 +21,18 @@ const input = args.find((a, i) => !a.startsWith('-') && !VALUE_FLAGS.has(args[i 
 const print = (s) => process.stdout.write(s.endsWith('\n') ? s : s + '\n');
 
 if (flag('-h') || flag('--help')) {
-  print(`plotagents — gráficos bellos desde un spec JSON
+  print(`alpaca-chart — gráficos bellos desde un spec JSON
 
 Uso:
-  plotagents spec.json                 SVG a la salida estándar
-  plotagents spec.json -o grafico.svg  guarda SVG
-  plotagents spec.json -o reporte.html página HTML interactiva (acepta un arreglo de specs)
-  plotagents tablero.json -o tablero.html  dashboard (un spec con \`charts: [...]\`)
-  plotagents spec.json --lint          revisa el spec y sugiere mejoras (JSON)
-  plotagents spec.json --describe      descripción en texto del gráfico
-  plotagents --schema [dashboard]      JSON Schema del spec (o del dashboard)
-  plotagents --tool [openai] [dashboard]  definición de herramienta para agentes
-  cat spec.json | plotagents           también lee de stdin`);
+  alpaca-chart spec.json                 SVG a la salida estándar
+  alpaca-chart spec.json -o grafico.svg  guarda SVG
+  alpaca-chart spec.json -o reporte.html página HTML interactiva (acepta un arreglo de specs)
+  alpaca-chart tablero.json -o tablero.html  dashboard (un spec con \`charts: [...]\`)
+  alpaca-chart spec.json --lint          revisa el spec y sugiere mejoras (JSON)
+  alpaca-chart spec.json --describe      descripción en texto del gráfico
+  alpaca-chart --schema [dashboard]      JSON Schema del spec (o del dashboard)
+  alpaca-chart --tool [openai] [dashboard]  definición de herramienta para agentes
+  cat spec.json | alpaca-chart           también lee de stdin`);
   process.exit(0);
 }
 // Tool and schema flags accept "openai" and/or "dashboard" in any order after the flag.
@@ -66,7 +66,7 @@ try {
   } else {
     if (flag('--describe')) { print((Array.isArray(spec) ? spec : [spec]).map(describe).join('\n')); process.exit(0); }
     const html = (outFile && outFile.endsWith('.html')) || flag('--html') || Array.isArray(spec);
-    const result = html ? toHTML(spec, { title: (Array.isArray(spec) ? spec[0] : spec).title || 'plotagents' }) : plot(spec);
+    const result = html ? toHTML(spec, { title: (Array.isArray(spec) ? spec[0] : spec).title || 'alpaca-chart' }) : plot(spec);
     if (outFile) { writeFileSync(outFile, result); console.error(`✓ ${outFile}`); } else process.stdout.write(result);
   }
 } catch (e) {

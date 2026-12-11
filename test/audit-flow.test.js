@@ -16,7 +16,7 @@ test('network tree/radial: cadena larga no desborda la pila', () => {
 
 test('network: highlight inexistente se ignora (no atenúa todo)', () => {
   const svg = plot({ ...base, type: 'network', data: E([['a', 'b', 1], ['b', 'c', 1]]), highlight: 'zzz' });
-  assert.ok(!svg.includes('"#CDD1E3"') || svg.match(/<circle/g).length === 3);
+  assert.ok(!svg.includes('"#D2DDE6"') || svg.match(/<circle/g).length === 3);
   const dim = plot({ ...base, type: 'network', data: E([['a', 'b', 1], ['b', 'c', 1]]) });
   assert.equal(svg, dim);
 });

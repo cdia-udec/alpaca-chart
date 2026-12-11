@@ -1,10 +1,11 @@
-// plotagents · tableros, lado servidor: revisión (lint), página HTML autónoma
+// alpaca-chart · tableros, lado servidor: revisión (lint), página HTML autónoma
 // y el plan empacado que va dentro. Vive aparte de src/dashboard.js para que
 // las páginas (src/page-dashboard.js) no carguen código que nunca corre en el navegador.
 import { _core as core, tidy, hasField, planDashboard, dashboardMarkup, DASH_CSS } from './dashboard.js';
 import { packTable } from './data.js';
 import { esc } from './svg.js';
 import { esEn as T } from './i18n.js';
+import { FONT_CSS } from './theme.js';
 
 // ── Revisión (lint) ────────────────────────────────────────────────────────
 export function lintDashboard(spec = {}) {
@@ -74,11 +75,11 @@ export function dashboard(spec) {
   if (!bundle && core().bundleSource) {
     const lib = core().bundleSource();
     const needsGeo = plan.panels.some((p) => ['choropleth', 'symbolmap', 'pointmap'].includes(p.spec.type) && typeof p.spec.geo !== 'object');
-    bundle = lib && (needsGeo ? lib + '\n' + (core().bundleSource('plotagents-geo.js') || '') : lib);
+    bundle = lib && (needsGeo ? lib + '\n' + (core().bundleSource('alpaca-chart-geo.js') || '') : lib);
   }
   const json = JSON.stringify(packPlan(plan)).replace(/</g, '\\u003c');
   const lang = String(plan.locale).slice(0, 2);
-  const fonts = [...new Set([plan.theme.fontImport, 'https://fonts.googleapis.com/css2?family=Mozilla+Text:wght@400;500;600;700&display=swap'].filter(Boolean))];
+  const fonts = [...new Set([plan.theme.fontImport, FONT_CSS].filter(Boolean))];
   return `<!doctype html>
 <html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(plan.title || 'Dashboard')}</title>
@@ -88,7 +89,7 @@ ${fonts.map((u) => `<link rel="stylesheet" href="${esc(u)}">`).join('\n')}
 ${dashboardMarkup(plan, svgs)}
 ${bundle ? `<script>${bundle.replace(/<\/(script)/gi, '<\\/$1')}</script>
 <script type="application/json" id="pa-dash-plan">${json}</script>
-<script>plotagents.mountDashboard(document.querySelector('.pa-dash'),JSON.parse(document.getElementById('pa-dash-plan').textContent));</script>` : ''}
+<script>alpacaChart.mountDashboard(document.querySelector('.pa-dash'),JSON.parse(document.getElementById('pa-dash-plan').textContent));</script>` : ''}
 </body></html>`;
 }
 

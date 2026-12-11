@@ -443,7 +443,7 @@ function checkOptions(spec, { type, data, fields, err, warn, sug, L }) {
     if (known.has(k) || k.startsWith('_')) continue;
     const near = didYouMean(k, known);
     warn('unknown-option', L(`Opción desconocida \`${k}\`: se ignora.`, `Unknown option \`${k}\`: it is ignored.`),
-      near ? L(`¿Quisiste decir \`${near}\`?`, `Did you mean \`${near}\`?`) : L('Revisa el nombre en el schema (`plotagents --schema`).', 'Check the name in the schema (`plotagents --schema`).'));
+      near ? L(`¿Quisiste decir \`${near}\`?`, `Did you mean \`${near}\`?`) : L('Revisa el nombre en el schema (`alpaca-chart --schema`).', 'Check the name in the schema (`alpaca-chart --schema`).'));
   }
 
   // 2. Valores fuera de catálogo.
@@ -605,7 +605,7 @@ function checkOptions(spec, { type, data, fields, err, warn, sug, L }) {
   }
   if (spec.palettes != null && spec.palettes !== true && spec.palettes !== false) {
     const list = typeof spec.palettes === 'string' ? spec.palettes.split(/[\s,]+/).filter(Boolean) : spec.palettes;
-    if (!Array.isArray(list)) err('palettes-type', L('`palettes` debe ser una lista de nombres de paleta o `true`.', '`palettes` must be a list of palette names or `true`.'), 'palettes: ["cdia", "arcilla", "nordico", "tinta"]');
+    if (!Array.isArray(list)) err('palettes-type', L('`palettes` debe ser una lista de nombres de paleta o `true`.', '`palettes` must be a list of palette names or `true`.'), 'palettes: ["alpaca", "arcilla", "nordico", "tinta"]');
     else for (const n of list) {
       if (typeof n === 'string' && (Object.prototype.hasOwnProperty.call(palettes, n) || resolveColorScale(n))) continue;
       const near = typeof n === 'string' ? didYouMean(n, PALETTE_NAMES()) : null;

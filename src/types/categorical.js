@@ -1,4 +1,4 @@
-// plotagents · box, violin, strip, swarm, point sobre la base (ver src/base.js).
+// alpaca-chart · box, violin, strip, swarm, point sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { box, violin, strip, swarm, point } from '../charts/categorical.js';
 

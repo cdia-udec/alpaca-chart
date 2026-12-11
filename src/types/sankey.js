@@ -1,4 +1,4 @@
-// plotagents · sankey sobre la base (ver src/base.js).
+// alpaca-chart · sankey sobre la base (ver src/base.js).
 import { registerRenderer } from '../base.js';
 import { sankey } from '../charts/sankey.js';
 

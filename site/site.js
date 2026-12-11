@@ -1,4 +1,4 @@
-// plotagents · sitio: tema, copiar código, menú, índice y gráficos en vivo.
+// alpaca-chart · sitio: tema, copiar código, menú, índice y gráficos en vivo.
 (function () {
   var root = document.documentElement;
   var KEY = 'pa-theme';
@@ -36,7 +36,7 @@
   var mounted = [];
   function mount(fig, spec, opts) {
     opts = opts || {};
-    if (!window.plotagents) return null;
+    if (!window.alpacaChart) return null;
     var entry = { fig: fig, spec: spec, fixed: !!opts.fixed, handle: null };
     draw(entry);
     mounted.push(entry);
@@ -47,7 +47,7 @@
     if (!entry.fixed) s.theme = isDark() ? 'noche' : 'papel';
     if (s.padding === undefined) s.padding = window.innerWidth <= 520 ? 12 : 18;
     if (entry.handle) entry.handle.destroy();
-    try { entry.handle = plotagents.render(entry.fig, s); }
+    try { entry.handle = alpacaChart.render(entry.fig, s); }
     catch (e) { entry.fig.innerHTML = '<p class="msg error">' + String(e.message).replace(/</g, '&lt;') + '</p>'; entry.handle = null; }
   }
   function unmount(entry) {
