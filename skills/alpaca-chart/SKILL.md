@@ -29,8 +29,8 @@ This skill was written for alpaca-chart **0.15.0**. Before the first chart, fetc
 curl -s https://registry.npmjs.org/alpaca-chart/latest | grep -o '"version":"[^"]*"' | head -1
 ```
 
-- **Newer than 0.15.0** → read the current guide before charting, it lists any new chart types and
-  options: `curl -sL https://unpkg.com/alpaca-chart@latest/AGENTS.md`. Tell the user once, in one line, that
+- **Newer than 0.15.0** → read the current guide before charting (short: every chart type and the
+  main options): `curl -sL https://unpkg.com/alpaca-chart@latest/AGENTS.md`. Tell the user once, in one line, that
   the skill can be updated with `npx skills add cdia-udec/alpaca-chart`.
 - **The project already depends on an older alpaca-chart** (`package.json` / `node_modules`) →
   suggest `npm install alpaca-chart@latest`; do not upgrade it without asking.
@@ -128,7 +128,7 @@ shared colors are worked out for you. `toHTML([spec, …])` gives a self-contain
 
 Do not guess option names. Look them up (with `curl -sL` or your web fetch tool):
 
-- Full guide for agents: `https://unpkg.com/alpaca-chart@latest/AGENTS.md`
-- Every chart and its fields: `https://unpkg.com/alpaca-chart@latest/docs/charts.md`
+- Short guide for agents: `https://unpkg.com/alpaca-chart@latest/AGENTS.md`
+- Every chart and all its options: `https://unpkg.com/alpaca-chart@latest/docs/charts.md`
 - JSON Schema of the spec: `node <skill>/scripts/plot.cjs --schema` (offline), `npx alpaca-chart --schema` or `https://unpkg.com/alpaca-chart@latest/schema.json`
 - Gallery and playground: https://cdia-udec.github.io/alpaca-chart/

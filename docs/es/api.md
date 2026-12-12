@@ -87,6 +87,19 @@ El controlador expone `svg` (el elemento `<svg>` actual) y `spec`.
 
 Agrega tooltips a un contenedor que ya tiene un SVG de alpaca-chart, por ejemplo uno generado en el servidor.
 
+### `loader(opts?)`
+
+El HTML del loader de Alpaca (un `<div role="status">`, listo para `innerHTML`) para cualquier espera: datos que todavía cargan, un gráfico por dibujarse. Úsalo en vez de un spinner genérico. Respeta `prefers-reduced-motion`.
+
+| Opción | Significado |
+|---|---|
+| `kind` | `"alpaca"` (por defecto: el ícono con la luz recorriendo sus facetas) o `"spinner"` (seis triángulos, del color del texto). |
+| `label` | Una línea de estado visible debajo, en Geist Mono. Sin ella, "Cargando…" (o "Loading…" con `locale: "en"`) queda solo para lectores de pantalla. |
+| `size` | Tamaño en px (96 el ícono, 16 el spinner). |
+| `color` | Tiñe el spinner y la línea de estado. |
+
+`render()` lo muestra solo mientras descarga un mapa por URL; `loading: false` en el spec lo apaga (`loading: "spinner"` o un texto eligen el tipo o la etiqueta).
+
 ### `toHTML(specs, opts?)`
 
 Una página HTML autocontenida con uno o más gráficos interactivos. Incluye solo los módulos de la biblioteca que la página necesita (sus tipos de gráfico y geometrías), y los datos compartidos van una sola vez.

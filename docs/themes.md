@@ -53,7 +53,7 @@ configure({ theme: 'acme' });
 | `papel` (alias `light`, `alpaca`) | light | `#F4F8F7` Alpaca ground, navy ink | default |
 | `noche` (alias `dark`, `alpaca-noche`) | dark | `#082959` Alpaca navy, ice text | dark pages, slides |
 
-Both share the same eight hues, stepped separately for each surface and validated on it.
+Both share the same eight hues, stepped separately for each surface and validated on it. This is the **Alpaca** style: navy `#082959` ink on the pale ground `#F4F8F7`, ice-blue facets for ramps, Geist and Geist Mono, and magenta `#DC008D` only for the one thing you `highlight` (`highlightColor` changes it).
 
 ## Keys
 
