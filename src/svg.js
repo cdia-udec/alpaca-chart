@@ -117,8 +117,13 @@ export const tip = (...lines) => lines.filter((l) => l !== undefined && l !== nu
  * Con muchos (> threshold), un solo <path> por estilo —los círculos como
  * arcos— y una capa invisible que busca el punto más cercano al pasar el
  * mouse. Es tan rápido como Canvas y conserva lo vectorial (ver docs).
+ *
+ * Con muchísimos (> `caps`, 20 000; `caps: false` lo apaga), cada punto es un
+ * trazo de largo cero con punta redonda (`m dx dy h0`, ~10 bytes en vez de ~45
+ * con dos arcos). El borde va debajo: el mismo trazo, más ancho, en el color
+ * del borde; los trazos se definen una vez y se dibujan con dos <use>.
  */
-export function dotLayer(circles, { threshold = 1500, maxTips = 20000 } = {}) {
+export function dotLayer(circles, { threshold = 1500, maxTips = 20000, caps = 20000 } = {}) {
   if (circles.length <= threshold) {
     // Un décimo de píxel basta para la posición (el valor por defecto de `el` serían dos decimales).
     const t = (v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v);
@@ -128,6 +133,7 @@ export function dotLayer(circles, { threshold = 1500, maxTips = 20000 } = {}) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const near = [], pal = [], palIdx = new Map();
   let last = null, lastG = null;
+  const round = caps !== false && caps !== null && circles.length > +caps;
   for (const c of circles) {
     delete c['data-href']; // en capas densas no hay enlaces por punto
     // Puntos seguidos suelen compartir estilo: se reutiliza el grupo anterior sin armar la clave.
@@ -141,7 +147,7 @@ export function dotLayer(circles, { threshold = 1500, maxTips = 20000 } = {}) {
     const r = +c.r, cx = +c.cx, cy = +c.cy;
     // Un décimo de píxel basta; el movimiento es relativo al punto anterior del grupo
     // (sobre coordenadas ya redondeadas, así el error no se acumula).
-    const sx = Math.round((cx - r) * 10), sy = Math.round(cy * 10);
+    const sx = Math.round((round ? cx : cx - r) * 10), sy = Math.round(cy * 10);
     const dx = sx - gr.px, dy = sy - gr.py;
     gr.px = sx; gr.py = sy;
     gr.d.push(`${gr.d.length ? 'm' : 'M'}${dx / 10}${dy < 0 ? '' : ' '}${dy / 10}`);
@@ -153,6 +159,7 @@ export function dotLayer(circles, { threshold = 1500, maxTips = 20000 } = {}) {
     }
   }
   const paths = [...groups.values()].map(({ attrs, d }) => {
+    if (round) return capsPath(attrs, d);
     const r = +attrs.r, R = r2(r), W = r2(2 * r);
     // Dos arcos por círculo. Las banderas van separadas: pegadas (`0 106`) son válidas,
     // pero algunos conversores a PDF (Batik, librsvg antiguo) no las leen.
@@ -161,6 +168,33 @@ export function dotLayer(circles, { threshold = 1500, maxTips = 20000 } = {}) {
   });
   const hover = `<rect class="pa-near" x="${r2(x0)}" y="${r2(y0)}" width="${r2(Math.max(1, x1 - x0))}" height="${r2(Math.max(1, y1 - y0))}" fill="transparent"${jsonAttr('data-near', { c: pal, p: near })}/>`;
   return g({ class: 'pa-dense' }, [...paths, hover]);
+}
+
+/**
+ * Un estilo de puntos densos como trazos de largo cero con punta redonda. Con
+ * borde, el aro va debajo (diámetro 2r + borde) y el relleno encima (2r − borde):
+ * la misma geometría que un círculo con trazo centrado en su orilla. El id sale
+ * del contenido, así dos gráficos de una página no se pisan (o dibujan lo mismo).
+ */
+function capsPath(attrs, d) {
+  const r = +attrs.r;
+  const D = d.join('h0') + 'h0';
+  const ring = attrs.stroke && attrs.stroke !== 'none' ? Math.min(+attrs.strokeWidth || 1, 0.75) : 0;
+  const top = { stroke: attrs.fill, strokeOpacity: attrs.fillOpacity, strokeWidth: Math.max(0.5, 2 * r - ring) };
+  if (!ring) return el('path', { d: D, fill: 'none', ...top, strokeLinecap: 'round' });
+  const id = 'pa-dd' + fnv(D);
+  return g({ fill: 'none', strokeLinecap: 'round' }, [
+    el('defs', {}, el('path', { id, d: D })),
+    el('use', { href: '#' + id, stroke: attrs.stroke, strokeWidth: 2 * r + ring }),
+    el('use', { href: '#' + id, ...top }),
+  ]);
+}
+
+/** Hash FNV-1a de 32 bits en base 36 (ids estables por contenido). */
+function fnv(s) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36);
 }
 
 /**

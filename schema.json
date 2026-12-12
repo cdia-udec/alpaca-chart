@@ -2821,6 +2821,10 @@
       "type": "string",
       "description": "treemap tiles, horizontal bar names, scatter dots, choropleth regions and network nodes (a field of `nodes`) link to the URL in this field (paths and http(s) only)."
     },
+    "denseDots": {
+      "type": "boolean",
+      "description": "scatter/pointmap: above 20 000 points each dot is a zero-length stroke with a round cap (about 10 bytes instead of 45), the border drawn underneath. false keeps the two-arc circles."
+    },
     "hollow": {
       "description": "scatter/bubble: rows where this field is truthy are drawn as hollow dots (same color as the outline). network: a field of `nodes`, or a list of node ids, drawn hollow: a second encoding without a second color (hollow nodes are named after the filled ones, in a muted ink).",
       "anyOf": [

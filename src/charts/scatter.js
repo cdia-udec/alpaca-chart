@@ -160,7 +160,7 @@ export function scatter(spec, theme) {
     if (hollow) return { class: 'pa-m', cx: xS(p.x), cy: yS(p.y), r: Math.max(2, rOf(p) - 0.75), fill: theme.surface, fillOpacity: 1, stroke: colorOf(p), strokeWidth: 1.5, 'data-tip': t, 'data-href': spec.href ? p.r[spec.href] : undefined };
     return { class: 'pa-m', cx: xS(p.x), cy: yS(p.y), r: rOf(p), fill: colorOf(p), fillOpacity: size ? 0.78 : 0.9, stroke: theme.surface, strokeWidth: size ? 1.5 : pts.length > 400 ? 1 : 2, 'data-tip': t, 'data-href': spec.href ? p.r[spec.href] : undefined };
   });
-  body.push(dotLayer(circles, { maxTips: MAX_TIPS }));
+  body.push(dotLayer(circles, { maxTips: MAX_TIPS, caps: spec.denseDots === false ? false : undefined }));
 
   // Clave de tamaños (burbujas): 2–3 círculos de referencia anidados en una esquina libre.
   if (size && spec.sizeKey !== false && maxS > 0) {

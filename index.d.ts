@@ -425,6 +425,8 @@ export interface Spec {
   /** treemap tiles, horizontal bar names, scatter dots, choropleth regions, network nodes (field of `nodes`): field with the URL to link to (paths and http(s) only). */
   href?: string;
   /** scatter/bubble: rows where this field is truthy are hollow dots. network: a field of `nodes` or a list of node ids drawn hollow. */
+  /** scatter/pointmap: above 20 000 points, dots are round-capped zero-length strokes (~10 bytes each); false keeps the two-arc circles. */
+  denseDots?: boolean;
   hollow?: string | string[];
   /** scatter/bubble: rows where this field is falsy are hollow dots. network: a field of `nodes` or a list of ids that stay filled; the rest are hollow. */
   filled?: string | string[];

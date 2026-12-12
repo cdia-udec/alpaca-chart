@@ -73,3 +73,28 @@ test('ecdf: el trazo relativo sube de 0 a 1 en escalones', () => {
   }
   assert.ok(ys.size >= 4);
 });
+
+test('dotLayer: más de 20 000 puntos van como trazos de punta redonda; caps: false los deja en arcos', () => {
+  let s = 7;
+  const u = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const cs = Array.from({ length: 20001 }, (_, i) => ({ class: 'pa-m', cx: 10 + u() * 500, cy: 10 + u() * 300, r: 3, fill: i % 2 ? '#111111' : '#222222', fillOpacity: 0.9, stroke: '#fff', strokeWidth: 1, 'data-tip': `p${i}` }));
+  const capped = dotLayer(cs.map((c) => ({ ...c })));
+  const arcs = dotLayer(cs.map((c) => ({ ...c })), { caps: false });
+  const paths = (svg) => svg.replace(/data-near='[^']*'/, '').length; // sin la capa de tooltips, igual en ambos
+  assert.ok(paths(capped) < paths(arcs) / 3, `${paths(capped)} vs ${paths(arcs)}`);
+  assert.match(capped, /stroke-linecap="round"/);
+  // Cada estilo: un trazo definido una vez y dos <use> (aro de 2r + borde debajo, relleno de 2r − borde encima).
+  const ids = [...capped.matchAll(/<path id="(pa-dd[a-z0-9]+)" d="M[\d.]+ [\d.]+h0m/g)].map((m) => m[1]);
+  assert.equal(ids.length, 2);
+  for (const id of ids) {
+    assert.match(capped, new RegExp(`<use href="#${id}" stroke="#fff" stroke-width="6.75"/><use href="#${id}" stroke="#[12]{6}" stroke-opacity="0.9" stroke-width="5.25"/>`));
+  }
+  // Los centros caen a ≤ 0.1 px: se recorre el trazo relativo del primer estilo.
+  const d = capped.match(/<path id="pa-dd[a-z0-9]+" d="([^"]+)"/)[1];
+  const steps = d.split('h0').filter(Boolean).map((t) => t.slice(1).replace(/(\d)-/g, '$1 -').trim().split(/[ ,]+/).map(Number));
+  let x = 0, y = 0;
+  const firstStyle = cs.filter((c, i) => i % 2 === 0);
+  steps.forEach(([dx, dy], i) => { x += dx; y += dy; assert.ok(Math.abs(x - firstStyle[i].cx) <= 0.06 && Math.abs(y - firstStyle[i].cy) <= 0.06, `punto ${i}`); });
+  assert.doesNotMatch(arcs, /h0/);
+  assert.match(capped, /data-near='/);
+});
