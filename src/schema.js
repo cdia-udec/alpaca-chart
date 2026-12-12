@@ -521,7 +521,22 @@ export const dashboardSchema = {
         format: {}, good: { type: 'string', enum: ['up', 'down'] }, trend: { type: 'array', items: { type: 'number' } },
       } },
     },
-    charts: { type: 'array', items: { type: 'object' }, description: 'Chart specs (same as plot()). Optional per chart: `primary: true` (the main, wide chart), `size: "full" | "large" | "medium" | "small"` or `span` (of 12).' },
+    charts: { type: 'array', items: { type: 'object' }, description: 'Chart specs (same as plot()). Optional per chart: `primary: true` (the main, wide chart), `size: "full" | "large" | "medium" | "small"` or `span` (of 12); in cards, `about` (a longer note for the Sources tab) and `tabs: false`.' },
+    intro: { description: 'Story mode: the opening paragraph(s) under the title, plain text (a list, or paragraphs separated by a blank line).', anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] },
+    sections: {
+      type: 'array', description: 'Story mode (like an Our World in Data article): each section is a headline that states a finding as a sentence, a short paragraph, an optional key-insight callout, then its own KPIs and charts. Charts become cards with Chart / Table / Sources tabs. Top-level `kpis`, `charts` and `filters` still work and go before the sections.',
+      items: { type: 'object', properties: {
+        title: { type: 'string', description: 'Headline: the finding, as a sentence ("Ñuble grew 37% in 2025, faster than any other region"), not a label.' },
+        text: { description: 'Lede: one or two short paragraphs of plain text.', anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] },
+        insight: { type: 'string', description: 'One sentence shown as a "Key insight" callout.' },
+        kpis: { type: 'array', items: { type: 'object' }, description: 'Key figures for this section (same shape as the top-level kpis).' },
+        charts: { type: 'array', items: { type: 'object' }, description: 'Chart specs for this section, in reading order.' },
+        note: { type: 'string', description: 'A short note under the section.' },
+        id: { type: 'string', description: 'Anchor for links (#id).' },
+      } },
+    },
+    insights: { description: 'Key insights box. A list of sentences you wrote, true to compute a few modest one-line findings from the data (the largest change, the leader and its share, a map\'s extremes, the widest gap), or false for none. Default: computed in story mode when there is no intro or section text; off otherwise.', anyOf: [{ type: 'boolean' }, { type: 'array', items: { type: 'string' } }] },
+    tabs: { type: 'boolean', description: 'Chart cards with Chart / Table / Sources tabs (CSS only, work without JavaScript) plus SVG and CSV downloads. On by default in story mode; true turns them on in a classic dashboard.' },
     filters: { type: 'array', description: 'Fields to filter every chart and computed KPI by: "region" or { field, label, control: "buttons" | "select", value }.', items: { anyOf: [{ type: 'string' }, { type: 'object' }] } },
     layout: { type: 'string', enum: ['auto', 'executive', 'grid'], description: 'auto (default): balanced rows by chart type. executive: main chart full width, the rest in pairs. grid: equal panels.' },
     colors: { type: 'object', additionalProperties: { type: 'string' }, description: 'Pin colors to entities across every chart.' },
@@ -538,7 +553,7 @@ export const dashboardSchema = {
 /** Tool definition ready for Claude (Anthropic) or OpenAI. */
 export function toolDefinition({ name, flavor = 'anthropic', kind = 'chart' } = {}) {
   if (kind === 'dashboard') {
-    const description = 'Builds a self-contained, interactive HTML dashboard with best-practice defaults: up to 5 KPIs on top (fixed or computed from data, with year-over-year change), the main chart wide, the rest in balanced rows, the same color for the same entity in every chart, and filters as buttons. Each chart is an alpaca-chart spec; titles are optional.';
+    const description = 'Builds a self-contained, interactive HTML dashboard with best-practice defaults: up to 5 KPIs on top (fixed or computed from data, with year-over-year change), the main chart wide, the rest in balanced rows, the same color for the same entity in every chart, and filters as buttons. Each chart is an alpaca-chart spec; titles are optional. For a page that tells a story (like Our World in Data), add `intro` and `sections: [{ title, text, insight, charts }]`: each section headline states a finding, and each chart becomes a card with Chart / Table / Sources tabs.';
     const { $schema: _s, title: _t, ...params } = dashboardSchema;
     const n = name ?? 'dashboard';
     return flavor === 'openai' ? { type: 'function', function: { name: n, description, parameters: params } } : { name: n, description, input_schema: params };

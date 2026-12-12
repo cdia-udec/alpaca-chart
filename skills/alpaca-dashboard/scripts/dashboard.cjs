@@ -63,7 +63,9 @@ for (const p of broken) console.error(`error: ${p.id}: ${p.error}`);
 if (broken.length) process.exit(1);
 
 const MAPS = ['choropleth', 'symbolmap', 'pointmap'];
-const needsGeo = (spec.charts || []).some((c) => c && MAPS.includes(c.type) && typeof c.geo !== 'object');
+// Charts at the top and in every section (`sections: [{ title, text, charts }]`).
+const allCharts = [...[].concat(spec.charts || []), ...[].concat(spec.sections || []).flatMap((s) => (s && s.charts) || [])];
+const needsGeo = allCharts.some((c) => c && MAPS.includes(c.type) && typeof c.geo !== 'object');
 const locale = String(spec.locale || 'es');
 const en = /^en/i.test(locale);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

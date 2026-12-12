@@ -106,6 +106,7 @@ Cuando alguien pida un dashboard, llama a `safeDashboard({ data, kpis, charts, f
 - Los KPI se calculan desde `data` cuando das un campo: `{ label, field, agg: "sum", compare: { field: "year", current: 2025, previous: 2024 }, trendBy: "month" }`. Hasta 5 caben en una fila.
 - La primera serie de tiempo (o el gráfico con `primary: true`) va a todo el ancho; el resto llena filas equilibradas, con cualquier número de gráficos.
 - `filters: ["region", "canal"]` se convierten en botones que filtran todos los gráficos y KPI.
+- Para una página que explica (como un artículo de Our World in Data), agrega `intro` y `sections: [{ title, text, insight, charts }]`: cada `title` dice un hallazgo en una oración y cada gráfico es una tarjeta con pestañas Gráfico / Tabla / Fuentes. `insights: true` agrega unos pocos hallazgos calculados de los datos; revísalos antes de publicar.
 
 ## Salidas
 

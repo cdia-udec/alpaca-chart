@@ -963,6 +963,7 @@ export declare const schema: Record<string, unknown>;
 export declare function configure(options?: (Partial<Spec> & { fontHosts?: string | string[] }) | null): Partial<Spec>;
 /** Add a chart type (the light entries 'alpaca-chart/maps', 'alpaca-chart/table' and 'alpaca-chart/types/*' use it). */
 export declare function registerRenderer(type: string, render: (spec: Spec, theme: Theme) => string): void;
+export type DashboardChart = Spec & { primary?: boolean; size?: 'full' | 'large' | 'medium' | 'small'; span?: number; /** Sources tab: a longer note on the data. */ about?: string; /** false: this card without tabs. */ tabs?: boolean };
 export interface DashboardSpec {
   title?: string; subtitle?: string; source?: string; updated?: string; note?: string;
   locale?: Locale; theme?: Spec['theme']; font?: Spec['font']; palette?: string | string[]; palettes?: Spec['palettes'];
@@ -971,7 +972,15 @@ export interface DashboardSpec {
     field?: string; agg?: 'sum' | 'mean' | 'median' | 'min' | 'max' | 'count' | 'distinct' | 'ratio'; over?: string; scale?: number;
     compare?: { field: string; current: string | number; previous: string | number }; trendBy?: string }>;
   /** Optional when there are `kpis`. */
-  charts?: Array<Spec & { primary?: boolean; size?: 'full' | 'large' | 'medium' | 'small'; span?: number }>;
+  charts?: Array<DashboardChart>;
+  /** Story mode: opening paragraph(s) under the title. */
+  intro?: string | string[];
+  /** Story mode: each section is a headline with the finding, a short text, a callout, its KPIs and its charts (as cards with Chart / Table / Sources tabs). */
+  sections?: Array<{ title?: string; text?: string | string[]; insight?: string; kpis?: DashboardSpec['kpis']; charts?: DashboardChart[]; note?: string; id?: string }>;
+  /** Key insights: your sentences, `true` to compute modest findings from the data, `false` for none. */
+  insights?: boolean | string[];
+  /** Chart cards with Chart / Table / Sources tabs and downloads (default: on in story mode). */
+  tabs?: boolean;
   filters?: Array<string | { field: string; label?: string; control?: 'buttons' | 'select'; value?: string }>;
   layout?: 'auto' | 'executive' | 'grid';
   colors?: Record<string, string>;

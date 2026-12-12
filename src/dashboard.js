@@ -26,6 +26,7 @@ import { makeFormat, formatNumber, parseDate } from './format.js';
 import { esc } from './svg.js';
 import { render } from './runtime.js';
 import { esEn as T } from './i18n.js';
+import { STORY_CSS, cardMarkup, insightsMarkup, insightFor, tableMarkup, csvOf, paragraphs, uidOf, storyWords } from './dashboard-story.js';
 
 let core = null;
 /** index.js registra plot/resolve/lint aquí (evita una importación circular). */
@@ -37,8 +38,15 @@ export function tidy(spec) {
   const list = (v) => (v == null || v === false ? [] : [].concat(v)).filter((x) => x != null);
   // Datos en columnas, encabezado + filas o CSV → filas (los compartidos y los de cada gráfico).
   const rows = (o) => (o.data === undefined ? o : { ...o, data: toRows(o.data) });
-  return { ...rows(spec), charts: list(spec.charts).filter((c) => c && typeof c === 'object').map(rows), kpis: list(spec.kpis), filters: list(spec.filters).filter((f) => typeof f === 'string' || (typeof f === 'object' && typeof f.field === 'string')) };
+  const charts = (v) => list(v).filter((c) => c && typeof c === 'object' && !Array.isArray(c)).map(rows);
+  // Secciones (modo artículo): titular, texto, KPIs y gráficos propios.
+  const sections = list(spec.sections).filter((s) => s && typeof s === 'object' && !Array.isArray(s)).map((s) => ({ ...s, charts: charts(s.charts), kpis: list(s.kpis).filter((k) => k && typeof k === 'object') }));
+  return { ...rows(spec), charts: charts(spec.charts), sections, kpis: list(spec.kpis), filters: list(spec.filters).filter((f) => typeof f === 'string' || (typeof f === 'object' && typeof f.field === 'string')) };
 }
+/** Todos los gráficos de un spec ya ordenado por tidy(): los de arriba y los de cada sección. */
+export const allCharts = (spec) => [...(spec.charts || []), ...(spec.sections || []).flatMap((s) => s.charts || [])];
+// Claves que son del tablero, no del gráfico: plot() no las recibe.
+export const CARD_KEYS = ['about', 'tabs', 'primary', 'size', 'span'];
 export const hasField = (r, f) => r !== null && typeof r === 'object' && Object.hasOwn(r, f); // hasOwn: "constructor" o "toString" no son campos
 
 
@@ -137,6 +145,8 @@ const colorField = (s) => s.series ?? s.hue ?? (Array.isArray(s.path) ? s.path[0
 /**
  * Plan del dashboard: decide orden, anchos, colores comunes, filtros y KPIs.
  * Es puro (sin DOM): dashboard() y renderDashboard() lo dibujan.
+ * Con `sections` es un artículo: cada panel sabe a qué sección va (`section`,
+ * -1 los de arriba) y el plan trae el texto (intro, secciones, hallazgos).
  */
 export function planDashboard(spec = {}) {
   if (!core) throw new PlotError('alpaca-chart no está inicializado.');
@@ -144,20 +154,26 @@ export function planDashboard(spec = {}) {
   spec = tidy(spec);
   const locale = spec.locale || 'es';
   const shared = spec.data ? ensureData(spec) : null;
+  const story = spec.sections.length > 0;
   const base = {};
   for (const k of ['locale', 'theme', 'font', 'palette', 'palettes', 'ramp', 'textScale']) if (spec[k] !== undefined) base[k] = spec[k];
   // Gráficos: heredan datos, idioma y tema; el tipo se resuelve para decidir su ancho.
-  let charts = (spec.charts || []).map((c, i) => {
+  // `group`: -1 los de arriba, k los de la sección k (en el orden del texto).
+  const groups = [spec.charts, ...spec.sections.map((s) => s.charts)];
+  let n = 0;
+  const all = groups.map((list, gi) => list.map((c) => {
     const s0 = { ...base, ...c, ...(c.data === undefined && shared ? { data: shared } : {}) };
     if (spec.theme !== undefined && c.theme === undefined) s0.theme = spec.theme;
     let s;
     try { s = core.resolve(s0); } catch (e) { s = { ...s0, _error: e.message }; }
-    return { i, spec: s, primary: !!c.primary };
-  });
-  // El principal: el marcado, o la primera serie de tiempo; va primero.
+    return { i: n++, group: gi - 1, spec: s, primary: !!c.primary, raw: c };
+  }));
+  let charts = all[0];
+  // El principal (sólo entre los de arriba): el marcado, o la primera serie de tiempo; va primero.
   let primary = charts.find((c) => c.primary) || charts.find((c) => ['line', 'area'].includes(c.spec.type));
   if (spec.layout === 'grid') primary = null;
   if (primary && spec.order !== 'given') charts = [primary, ...charts.filter((c) => c !== primary)];
+  const every = [...charts, ...all.slice(1).flat()];
   // Las claves (valores de texto y nombres de series anchas) que un gráfico puede pintar;
   // null si no se pueden saber (sin data en filas).
   const keysOf = (cs) => {
@@ -166,12 +182,12 @@ export function planDashboard(spec = {}) {
     for (const r of cs.data) if (r && typeof r === 'object') for (const v of Object.values(r)) if (typeof v === 'string' || typeof v === 'number') out.add(String(v));
     return out;
   };
-  // Colores comunes: misma entidad, mismo color en todos los gráficos.
+  // Colores comunes: misma entidad, mismo color en todos los gráficos (de todas las secciones).
   const theme = themeFor(core.resolveDefaults ? core.resolveDefaults({ ...base }) : { ...base });
   // Por campo: cada dimensión (región, canal…) parte del primer color de la
   // paleta, así cinco colores alcanzan para cinco regiones aunque haya canales.
   const byField = new Map();
-  for (const c of charts) {
+  for (const c of every) {
     const f = colorField(c.spec);
     if (!f || !Array.isArray(c.spec.data)) continue;
     if (!byField.has(f)) byField.set(f, new Map());
@@ -187,53 +203,103 @@ export function planDashboard(spec = {}) {
   Object.assign(colors, spec.colors || {});
   // Fuente común: una vez al pie; se quita de los gráficos que la repiten.
   const source = spec.source;
-  // Anchos y filas.
+  // Tarjetas con pestañas Gráfico / Tabla / Fuentes: en el modo artículo, o con `tabs: true`.
+  const tabs = spec.tabs ?? story;
+  const cards = story || spec.tabs === true || spec.cards === true;
+  // Anchos y filas, por grupo.
   const layout = spec.layout || 'auto';
-  const explicit = (spec.charts || []).some((c) => c.span !== undefined || c.size !== undefined);
-  let rows;
-  if (explicit || layout === 'grid' || layout === 'executive') {
-    const spans = charts.map((c, k) => {
-      if (layout === 'grid') return charts.length % 3 === 0 && charts.length > 4 ? 4 : 6;
-      let sp = spanFor(c.spec);
-      if (k === 0 && c === primary) sp = Math.max(sp, layout === 'executive' || WIDE.has(c.spec.type) ? 12 : 8);
-      if (layout === 'executive' && k > 0) sp = 6;
-      return sp;
-    });
-    rows = packRows(spans);
-  } else rows = balancedRows(charts.map((c) => spanFor(c.spec)), !!primary);
+  const rowsOf = (list, top) => {
+    const explicit = list.some((c) => c.raw.span !== undefined || c.raw.size !== undefined);
+    if (top && (explicit || layout === 'grid' || layout === 'executive')) {
+      return packRows(list.map((c, k) => {
+        if (layout === 'grid') return list.length % 3 === 0 && list.length > 4 ? 4 : 6;
+        let sp = spanFor(c.spec);
+        if (k === 0 && c === primary) sp = Math.max(sp, layout === 'executive' || WIDE.has(c.spec.type) ? 12 : 8);
+        if (layout === 'executive' && k > 0) sp = 6;
+        return sp;
+      }));
+    }
+    if (!top && explicit) return packRows(list.map((c) => spanFor(c.spec)));
+    // En una sección, el orden es el del texto: el primero va ancho si es ancho (o principal).
+    const spans = list.map((c) => spanFor(c.spec));
+    return balancedRows(spans, top ? !!primary : spans[0] >= 8 || !!(list[0] && list[0].primary));
+  };
   const panels = [];
-  rows.forEach((row, r) => row.forEach(({ i, span }) => {
-    const c = charts[i];
-    // Un solo destacado va en el acento del tema (plot() lo pinta): el color
-    // compartido no lo tapa, salvo que el dashboard lo haya fijado a mano.
-    const hl = c.spec.highlight == null ? [] : [].concat(c.spec.highlight);
-    const spot = hl.length === 1 && !(spec.colors && spec.colors[hl[0]]) ? String(hl[0]) : null;
-    // Sólo los colores de entidades que este gráfico muestra: un color fijado para otra
-    // dimensión no le quita tonos de la paleta a sus propias series.
-    const present = keysOf(c.spec);
-    const common = Object.fromEntries(Object.entries(colors).filter(([k]) => k !== spot && (!present || present.has(k))));
-    const s = { ...c.spec, colors: { ...common, ...(c.spec.colors || {}) } };
-    if (source && s.source === source) delete s.source;
-    // Alto común por fila (los que se dimensionan solos, se respetan).
-    if (s.height === undefined && !AUTO_HEIGHT.has(s.type)) s.height = span >= 12 ? 380 : row.length >= 3 ? 340 : 360;
-    delete s.primary; delete s.size; delete s.span;
-    panels.push({ id: `p${c.i}`, row: r, span, spec: s, error: c.spec._error || null });
+  let r = 0;
+  [charts, ...all.slice(1)].forEach((list, gi) => rowsOf(list, gi === 0).forEach((row) => {
+    row.forEach(({ i, span }) => {
+      const c = list[i];
+      // Un solo destacado va en el acento del tema (plot() lo pinta): el color
+      // compartido no lo tapa, salvo que el dashboard lo haya fijado a mano.
+      const hl = c.spec.highlight == null ? [] : [].concat(c.spec.highlight);
+      const spot = hl.length === 1 && !(spec.colors && spec.colors[hl[0]]) ? String(hl[0]) : null;
+      // Sólo los colores de entidades que este gráfico muestra: un color fijado para otra
+      // dimensión no le quita tonos de la paleta a sus propias series.
+      const present = keysOf(c.spec);
+      const common = Object.fromEntries(Object.entries(colors).filter(([k]) => k !== spot && (!present || present.has(k))));
+      const s = { ...c.spec, colors: { ...common, ...(c.spec.colors || {}) } };
+      if (source && s.source === source) delete s.source;
+      // Alto común por fila (los que se dimensionan solos, se respetan).
+      if (s.height === undefined && !AUTO_HEIGHT.has(s.type)) s.height = span >= 12 ? (story ? 420 : 380) : row.length >= 3 ? 340 : 360;
+      // En tarjetas, el titular, la bajada y la fuente van en HTML (se ajustan al ancho
+      // y se leen como texto); el SVG queda con el gráfico.
+      let head = null;
+      if (cards) {
+        head = { title: s.title ?? null, subtitle: s.subtitle ?? null, source: s.source ?? null, note: s.note ?? null, about: c.raw.about ?? null };
+        if (s.title && !s.ariaLabel) s.ariaLabel = String(s.title);
+        delete s.title; delete s.subtitle; delete s.source; delete s.note;
+      }
+      const panelTabs = cards && tabs !== false && c.raw.tabs !== false && s.type !== 'table'; // una tabla ya es su propia tabla
+      for (const k of CARD_KEYS) delete s[k];
+      // En un artículo, un gráfico angosto que va solo en su fila no se estira a todo el ancho.
+      const solo = story && row.length === 1 && spanFor(c.spec) < 8 && !c.raw.span && !c.raw.size;
+      panels.push({ id: `p${c.i}`, row: r, span, section: c.group, ...(solo ? { solo: true } : {}), spec: s, error: c.spec._error || null, ...(cards ? { head, tabs: panelTabs } : {}) });
+    });
+    r++;
   }));
   // KPIs: fijos ({ value }) o calculados ({ field, agg }) sobre los datos compartidos.
-  const kpis = (spec.kpis || []).map((k) => (typeof k === 'object' ? { ...k } : { label: String(k) }));
+  const kpiList = (list) => (list || []).map((k) => (typeof k === 'object' ? { ...k } : { label: String(k) }));
+  const kpis = kpiList(spec.kpis);
   // Filtros: campos presentes en los datos; botones con ≤ 6 valores.
   const filters = [].concat(spec.filters || []).map((f) => {
     const o = typeof f === 'string' ? { field: f } : { ...f };
     const pool = [...(shared || []), ...panels.flatMap((p) => (Array.isArray(p.spec.data) && p.spec.data !== shared ? p.spec.data : []))];
-    const vals = uniq(pool.filter((r) => hasField(r, o.field)).map((r) => r[o.field]).filter((v) => v !== undefined && v !== null && v !== ''));
+    const vals = uniq(pool.filter((row) => hasField(row, o.field)).map((row) => row[o.field]).filter((v) => v !== undefined && v !== null && v !== ''));
     const kind = pool.length ? fieldKind(pool, o.field) : 'category';
     vals.sort((a, b) => (kind === 'date' ? parseDate(a) - parseDate(b) : kind === 'year' || kind === 'number' ? num(a) - num(b) : 0));
     return { field: o.field, label: o.label ?? o.field.charAt(0).toUpperCase() + o.field.slice(1), values: vals.map(String), control: o.control ?? (vals.length <= 6 ? 'buttons' : 'select'), value: o.value ?? o.default ?? null, all: o.all ?? T(locale, 'Todos', 'All') };
   }).filter((f) => f.values.length > 1);
+  // Texto del artículo.
+  const intro = paragraphs(spec.intro);
+  const sections = spec.sections.map((s, k) => ({
+    id: s.id != null ? String(s.id).replace(/[^\w-]/g, '-') : `s${k + 1}`,
+    title: s.title ?? s.headline ?? '', text: paragraphs(s.text ?? s.lede), insight: s.insight ?? null, note: s.note ?? null, kpis: kpiList(s.kpis),
+  }));
+  // Lo principal: el del autor (`insights: [...]`), o calculado de los datos cuando
+  // se pide (`insights: true`) o cuando el artículo no trae texto propio.
+  const authored = Array.isArray(spec.insights) ? spec.insights.filter((x) => x != null && x !== '').map((x) => ({ text: String(typeof x === 'object' ? x.text ?? '' : x) })).filter((x) => x.text) : null;
+  const noText = !intro.length && !sections.some((s) => s.text.length || s.insight);
+  const auto = !authored && (spec.insights === true || (story && spec.insights === undefined && noText));
+  let insights = authored || [];
+  if (auto) {
+    // Una por gráfico, a lo más 4, y sin repetir la entidad de la que hablan.
+    const said = new Set();
+    for (const p of panels) {
+      if (insights.length >= 4) break;
+      if (p.error) continue;
+      const it = insightFor(p.spec, locale);
+      if (!it || (it.key != null && said.has(String(it.key)))) continue;
+      if (it.key != null) said.add(String(it.key));
+      insights.push({ text: it.text, panel: p.id });
+    }
+    if (!cards) insights = insights.map(({ text }) => ({ text }));
+  }
+  const uid = uidOf(JSON.stringify([spec.title ?? '', spec.subtitle ?? '', panels.length, sections.map((s) => s.title)]));
   return {
     title: spec.title ?? '', subtitle: spec.subtitle ?? '', source, updated: spec.updated ?? null, note: spec.note ?? null,
     locale, base, theme: { mode: theme.mode, surface: theme.surface, ink: theme.ink, lede: theme.lede, muted: theme.muted, grid: theme.grid, axis: theme.axis, tint: theme.tint, accent: theme.categorical[0], good: theme.status.good, bad: theme.status.critical, font: theme.font?.family, fontImport: theme.font?.import },
     kpis, data: shared, panels, filters, colors,
+    ...(story || cards || insights.length ? { story, cards, uid, intro, sections, insights, insightsAuto: auto && insights.length > 0 } : {}),
   };
 }
 
@@ -271,15 +337,15 @@ export const DASH_CSS = `
 @media (max-width:1000px){.pa-kpis[data-n='4'],.pa-kpis[data-n='5']{grid-template-columns:repeat(2,minmax(0,1fr))}.pa-kpis[data-n='4'] .pa-kpi:nth-child(n+3),.pa-kpis[data-n='5'] .pa-kpi:nth-child(n+3){border-top:1px solid var(--d-grid)}.pa-kpis[data-n='4'] .pa-kpi:nth-child(2n+1),.pa-kpis[data-n='5'] .pa-kpi:nth-child(2n+1){padding-left:0;border-left:0}}
 @media (max-width:700px){.pa-grid{grid-template-columns:minmax(0,1fr)}.pa-panel{grid-column:auto}.pa-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.pa-kpi,.pa-kpi+.pa-kpi{padding:14px 12px 14px 0;border-left:0}.pa-kpi:nth-child(2n){padding-left:12px;border-left:1px solid var(--d-grid)}.pa-kpi:nth-child(n+3){border-top:1px solid var(--d-grid)}.pa-kpi .v{font-size:26px}}
 @media print{.pa-dfilters{position:static}.pa-panel{break-inside:avoid}}
-`;
+${STORY_CSS}`;
 
 const cssVars = (t) => `--d-surface:${t.surface};--d-ink:${t.ink};--d-lede:${t.lede};--d-muted:${t.muted};--d-grid:${t.grid};--d-axis:${t.axis};--d-tint:${t.tint};--d-accent:${t.accent};--d-good:${t.good};--d-bad:${t.bad};--d-font:${(t.font || 'system-ui').replace(/"/g, "'")}`;
 
 /** KPIs en HTML: etiqueta, cifra, variación con flecha y texto, tendencia. */
-export function kpiMarkup(plan, rows) {
-  if (!plan.kpis.length) return '';
+export function kpiMarkup(plan, rows, list = plan.kpis) {
+  if (!list || !list.length) return '';
   const { locale } = plan;
-  const cells = plan.kpis.map((k) => {
+  const cells = list.map((k) => {
     // `compare: { field, current, previous }`: el valor del periodo actual y su variación frente al anterior.
     const cmp = k.compare && k.value === undefined ? k.compare : null;
     const inPeriod = (p) => (rows || []).filter((r) => String(r[cmp.field]) === String(p));
@@ -330,14 +396,52 @@ export function dashboardMarkup(plan, svgs = {}) {
       : `<select data-f="${i}" aria-label="${esc(f.label)}"><option value="">${esc(f.all)}</option>${f.values.map((v) => `<option${String(f.value) === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
     return `<div class="pa-dfilter" role="group" aria-label="${esc(f.label)}"><span>${esc(f.label)}</span>${opts}</div>`;
   }).join('');
-  const panels = plan.panels.map((p) => `<section class="pa-panel" style="--s:${p.span}" aria-label="${esc(p.spec.title || p.spec.type)}">${p.error ? `<p class="pa-err">${esc(p.error)}</p>` : `<figure class="pa" data-panel="${p.id}">${svgs[p.id] || ''}</figure>`}</section>`).join('');
-  const meta = [plan.updated ? `${T(locale, 'Actualizado', 'Updated')}: ${esc(plan.updated)}` : '', `${plan.panels.length} ${T(locale, plan.panels.length === 1 ? 'gráfico' : 'gráficos', plan.panels.length === 1 ? 'chart' : 'charts')}`].filter(Boolean).join(' · ');
-  return `<div class="pa-dash" style="${cssVars(plan.theme)}">
+  const nav = filters ? `<nav class="pa-dfilters" aria-label="${T(locale, 'Filtros', 'Filters')}">${filters}</nav>` : '';
+  const panelHtml = (p) => `<section class="pa-panel${p.solo ? ' pa-solo' : ''}" style="--s:${p.span}" aria-label="${esc((p.head && p.head.title) || p.spec.title || p.spec.ariaLabel || p.spec.type)}">${plan.cards ? cardMarkup(p, plan, svgs[p.id]) : p.error ? `<p class="pa-err">${esc(p.error)}</p>` : `<figure class="pa" data-panel="${p.id}">${svgs[p.id] || ''}</figure>`}</section>`;
+  const grid = (ps) => (ps.length ? `<div class="pa-grid">${ps.map(panelHtml).join('')}</div>` : '');
+  const slot = (key, kpis) => (kpis && kpis.length ? `<div class="pa-kslot" data-k="${key}">${kpiMarkup(plan, plan.data, kpis)}</div>` : '');
+  const nCharts = `${plan.panels.length} ${T(locale, plan.panels.length === 1 ? 'gráfico' : 'gráficos', plan.panels.length === 1 ? 'chart' : 'charts')}`;
+  if (!plan.story) {
+    const meta = [plan.updated ? `${T(locale, 'Actualizado', 'Updated')}: ${esc(plan.updated)}` : '', nCharts].filter(Boolean).join(' · ');
+    return `<div class="pa-dash${plan.cards ? ' pa-dcards' : ''}" style="${cssVars(plan.theme)}">
 <header class="pa-dh"><div>${plan.title ? `<h1>${esc(plan.title)}</h1>` : ''}${plan.subtitle ? `<p class="pa-dsub">${esc(plan.subtitle)}</p>` : ''}</div><div class="pa-dmeta">${meta}</div></header>
-${filters ? `<nav class="pa-dfilters" aria-label="${T(locale, 'Filtros', 'Filters')}">${filters}</nav>` : ''}
-<div class="pa-kslot">${kpiMarkup(plan, plan.data)}</div>
-<div class="pa-grid">${panels}</div>
+${nav}
+<div class="pa-kslot" data-k="top">${kpiMarkup(plan, plan.data)}</div>
+${plan.insights && plan.insights.length ? insightsMarkup(plan) : ''}
+<div class="pa-grid">${plan.panels.map(panelHtml).join('')}</div>
 <footer class="pa-dfoot"><span>${plan.source ? `${T(locale, 'Fuente', 'Source')}: ${esc(plan.source)}` : ''}${plan.note ? ` · ${esc(plan.note)}` : ''}</span><span>alpaca-chart</span></footer>
+</div>`;
+  }
+  // Artículo: titular, bajada, firma; intro; lo principal; filtros; secciones.
+  const w = storyWords(locale);
+  const byline = [plan.updated ? `${esc(w.updated)}: ${esc(plan.updated)}` : '', plan.source ? `${esc(w.source)}: ${esc(plan.source)}` : ''].filter(Boolean).join(' · ');
+  const prose = (ps, cls = '') => (ps.length ? `<div class="pa-prose${cls}">${ps.map((t) => `<p>${esc(t)}</p>`).join('')}</div>` : '');
+  const top = plan.panels.filter((p) => p.section === -1);
+  const secs = plan.sections.map((s, k) => {
+    const ps = plan.panels.filter((p) => p.section === k);
+    const hid = `${plan.uid}-${s.id}`;
+    return `<section class="pa-sec" id="${hid}"${s.title ? ` aria-labelledby="${hid}-h"` : ''}>
+<p class="pa-kick" aria-hidden="true">${String(k + 1).padStart(2, '0')}</p>${s.title ? `<h2 id="${hid}-h">${esc(s.title)}</h2>` : ''}
+${prose(s.text)}${s.insight ? `<aside class="pa-callout"><b>${esc(w.keyInsight)}</b><p>${esc(s.insight)}</p></aside>` : ''}
+${slot(`s${k}`, s.kpis)}
+${grid(ps)}${s.note ? `<p class="pa-tnote">${esc(s.note)}</p>` : ''}
+</section>`;
+  }).join('\n');
+  // Fuentes y notas: la del tablero y las de cada gráfico que dice otra cosa, una vez cada una.
+  const srcs = [...new Set([plan.source, ...plan.panels.map((p) => p.head && p.head.source)].filter(Boolean).map(String))];
+  const notes = [...new Set([plan.note, ...plan.panels.map((p) => p.head && p.head.note)].filter(Boolean).map(String))];
+  const foot = srcs.length || notes.length
+    ? `<h2>${esc(w.sourcesNotes)}</h2><ul>${srcs.map((x) => `<li>${esc(w.source)}: ${esc(x)}</li>`).join('')}${notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`
+    : '';
+  return `<div class="pa-dash pa-story pa-dcards" style="${cssVars(plan.theme)}">
+<header class="pa-sh">${plan.title ? `<h1>${esc(plan.title)}</h1>` : ''}${plan.subtitle ? `<p class="pa-dek">${esc(plan.subtitle)}</p>` : ''}${byline ? `<p class="pa-byline">${byline}</p>` : ''}</header>
+${prose(plan.intro, ' pa-intro')}
+${insightsMarkup(plan)}
+${nav}
+${slot('top', plan.kpis)}
+${grid(top)}
+${secs}
+<footer class="pa-dfoot">${foot}<p class="pa-tnote">${nCharts} · alpaca-chart</p></footer>
 </div>`;
 }
 
@@ -367,18 +471,26 @@ export function mountDashboard(root, plan) {
       const fig = root.querySelector(`[data-panel="${p.id}"]`);
       if (!fig) continue;
       const s = filterSpec(p.spec, plan, active, plan.locale);
+      // La pestaña Tabla muestra lo mismo que el gráfico filtrado.
+      const tab = root.querySelector(`[data-table="${p.id}"]`);
+      const on = active.some((v) => v != null && v !== '');
+      if (tab && (on || tab.dataset.filtered)) { tab.innerHTML = tableMarkup(s, plan.locale); tab.dataset.filtered = on ? '1' : ''; }
       try {
         if (handles[p.id]) handles[p.id] = handles[p.id].update(s);
         else handles[p.id] = render(fig, s);
       } catch (e) { fig.innerHTML = `<p class="pa-err">${esc(e.message)}</p>`; }
     }
-    // KPIs calculados: se recalculan con los filtros.
-    if (plan.data && plan.kpis.some((k) => k.value === undefined)) {
+    // KPIs calculados: se recalculan con los filtros (los de arriba y los de cada sección).
+    const lists = { top: plan.kpis, ...Object.fromEntries((plan.sections || []).map((s, k) => [`s${k}`, s.kpis])) };
+    if (plan.data && Object.values(lists).some((l) => l && l.some((k) => k.value === undefined))) {
       const rows = plan.data.filter((r) => plan.filters.every((f, i) => active[i] === null || active[i] === '' || !hasField(r, f.field) || String(r[f.field]) === String(active[i])));
-      const slot = root.querySelector('.pa-kslot');
-      if (slot) slot.innerHTML = kpiMarkup(plan, rows);
+      root.querySelectorAll('.pa-kslot').forEach((slot) => {
+        const list = lists[slot.dataset.k || 'top'];
+        if (list && list.some((k) => k.value === undefined)) slot.innerHTML = kpiMarkup(plan, rows, list);
+      });
     }
   };
+  const specOf = (id) => { const p = plan.panels.find((x) => x.id === id); return p ? filterSpec(p.spec, plan, active, plan.locale) : null; };
   root.querySelectorAll('.pa-dfilter button').forEach((b) => b.addEventListener('click', () => {
     const i = +b.dataset.f;
     active[i] = b.dataset.v || null;
@@ -386,6 +498,24 @@ export function mountDashboard(root, plan) {
     draw();
   }));
   root.querySelectorAll('.pa-dfilter select').forEach((sel) => sel.addEventListener('change', () => { active[+sel.dataset.f] = sel.value || null; draw(); }));
+  // Descargas de cada tarjeta: el SVG como se ve y el CSV de su tabla (con los filtros).
+  root.querySelectorAll('.pa-card').forEach((card) => {
+    const fig = card.querySelector('[data-panel]');
+    const dl = card.querySelector('.pa-dl');
+    if (!fig || !dl) return;
+    dl.hidden = false;
+    const name = (card.querySelector('h3')?.textContent || fig.dataset.panel).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'chart';
+    dl.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+      const svg = fig.querySelector('svg');
+      const text = b.dataset.dl === 'svg' ? (svg ? svg.outerHTML : '') : csvOf(specOf(fig.dataset.panel) || {});
+      if (!text) return;
+      const url = URL.createObjectURL(new Blob([b.dataset.dl === 'csv' ? '\ufeff' + text : text], { type: b.dataset.dl === 'svg' ? 'image/svg+xml' : 'text/csv;charset=utf-8' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = `${name}.${b.dataset.dl}`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }));
+  });
   draw();
   return { plan, update: draw, destroy() { Object.values(handles).forEach((h) => h && h.destroy && h.destroy()); } };
 }

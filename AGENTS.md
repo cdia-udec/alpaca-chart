@@ -108,6 +108,7 @@ When someone asks for a dashboard, call `safeDashboard({ data, kpis, charts, fil
 - KPIs are computed from `data` when you give a field: `{ label, field, agg: "sum", compare: { field: "year", current: 2025, previous: 2024 }, trendBy: "month" }`. Up to 5 fit one row.
 - The first time series (or the chart with `primary: true`) goes full width; the rest fill balanced rows, for any number of charts.
 - `filters: ["region", "channel"]` become buttons that filter every chart and KPI.
+- For a page that explains (like an Our World in Data article), add `intro` and `sections: [{ title, text, insight, charts }]`: each `title` states a finding as a sentence, and each chart becomes a card with Chart / Table / Sources tabs. `insights: true` adds a few findings computed from the data; check them before you publish.
 
 ## Outputs
 
