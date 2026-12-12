@@ -46,3 +46,12 @@ test('lat/lon: Lat/Lon (con mayúscula) sirven en markers, pointmap y la inferen
   assert.equal(inferType({}, rows), 'pointmap');
   assert.ok(plot({ type: 'pointmap', data: rows, tiles: false }).includes('<svg'));
 });
+
+test('dodge1D: guarda la separación, respeta el fondo y, si no cabe, parte desde arriba', async () => {
+  const { dodge1D } = await import('../src/labels.js');
+  const ys = (a) => a.map((it) => it.y);
+  assert.deepEqual(ys(dodge1D([{ y: 10 }, { y: 50 }, { y: 90 }], 20, 0, 100)), [10, 50, 90]);
+  assert.deepEqual(ys(dodge1D([{ y: 95 }, { y: 96 }, { y: 97 }], 20, 0, 100)), [60, 80, 100]);
+  // No caben: ninguno queda sobre `top` (los mapas con rótulos al costado se salían por arriba).
+  assert.deepEqual(ys(dodge1D([{ y: 5 }, { y: 6 }, { y: 7 }], 20, 10, 40)), [10, 30, 50]);
+});

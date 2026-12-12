@@ -1,16 +1,17 @@
 // Dispersión y burbujas: relación entre dos variables numéricas, con tamaño
 // opcional (área proporcional), escalas log y línea de tendencia.
 import { tipper } from '../tooltip.js';
-import { el, g, text, dotLayer, hitsAny } from '../svg.js';
+import { el, g, text, dotLayer } from '../svg.js';
 import { measure } from '../text.js';
 import { makeFormat } from '../format.js';
 import { linear, log } from '../scale.js';
-import { colorMap, halo } from '../theme.js';
+import { colorMap } from '../theme.js';
 import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet, colorField, colorLiteral } from '../data.js';
 import { gridX, ticksWidth, refLinesY, refLinesX, yAxisMargin, yAxisTop, yGrid, yTickLabels, quietCorner, isInside, xBaseline, axisTitles, axisDomain, tickFmt } from '../axes.js';
 import { createFrame, SIZES, chartId } from '../frame.js';
 import { extent, sum } from '../stats.js';
 import { ctx } from '../context.js';
+import { placePointLabels } from '../labels.js';
 import { isEn } from '../i18n.js';
 
 /** Muestra pareja de ~n filas (inferir tipos de campo sin recorrer 50 mil filas). */
@@ -200,18 +201,7 @@ export function scatter(spec, theme) {
       chosen = [...pts].sort((a, b) => (size ? b.s - a.s : b.y - a.y)).slice(0, n);
       if (hl) chosen = chosen.concat(pts.filter((p) => hl.has(p.name)));
     }
-    const placed = [];
-    for (const p of chosen) {
-      if (!p.name || !vis(p)) continue;
-      const w = measure(p.name, 12, 500);
-      const r = rOf(p);
-      let lx = xS(p.x) + r + 4, ly = yS(p.y) + 4, anchor = 'start';
-      if (lx + w > inner.x + inner.w) { lx = xS(p.x) - r - 4; anchor = 'end'; }
-      const box = anchor === 'start' ? [lx, ly - 11, lx + w, ly + 3] : [lx - w, ly - 11, lx, ly + 3];
-      if (hitsAny(box, placed)) continue;
-      placed.push(box);
-      body.push(text(lx, ly, p.name, { fill: theme.ink, fontSize: 12, fontWeight: 500, textAnchor: anchor, ...halo(theme) }));
-    }
+    body.push(...placePointLabels(chosen, { xS, yS, radius: rOf, inner, theme, skip: (p) => !vis(p) }));
   }
 
   const desc = en

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { plot, safePlot } from '../src/index.js';
-import { spreadLabels } from '../src/charts/sankey.js';
+import { spreadLabels } from '../src/labels.js';
 
 // ── sankey: rótulos separados (`relax`) ─────────────────────────────────────
 // Un origen grande y muchos chicos, como la migración de toda la vida de una región.

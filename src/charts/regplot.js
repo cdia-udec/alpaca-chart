@@ -1,6 +1,6 @@
 // Regresión al estilo seaborn: regplot / lmplot (puntos + ajuste + banda de
 // confianza), residplot (residuos) y jointplot (dispersión con marginales).
-import { el, g, text, tip, esc, barPath, dotLayer, hitsAny, polyline } from '../svg.js';
+import { el, g, text, tip, barPath, dotLayer, polyline } from '../svg.js';
 import { measure } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
 import { colorMap, readable, halo } from '../theme.js';
@@ -9,6 +9,7 @@ import { yAxisMargin, yAxisTop, yGrid, yTickLabels, gridX, quietCorner, xBaselin
 import { createFrame, chartId } from '../frame.js';
 import { polyfit, lowess, histogram, kde as kdeEst, extent } from '../stats.js';
 import { isEn } from '../i18n.js';
+import { placePointLabels } from '../labels.js';
 
 const dec = (v, locale, d = 2) => formatNumber(v, d, locale);
 
@@ -189,20 +190,7 @@ function pointLabels(pts, spec, xS, yS, r, inner, theme, P) {
   if (Array.isArray(spec.labels)) chosen = pts.filter((p) => spec.labels.map(String).includes(p.name));
   else if (typeof spec.labels === 'number') chosen = [...pts].sort((a, b) => b.y - a.y).slice(0, spec.labels);
   else return '';
-  const placed = [];
-  const out = [];
-  for (const p of chosen) {
-    if (!p.name) continue;
-    const w = measure(p.name, 12, 500);
-    let lx = xS(p.x) + r + 4, anchor = 'start';
-    const ly = yS(p.y) + 4;
-    if (lx + w > inner.x + inner.w) { lx = xS(p.x) - r - 4; anchor = 'end'; }
-    const box = anchor === 'start' ? [lx, ly - 11, lx + w, ly + 3] : [lx - w, ly - 11, lx, ly + 3];
-    if (hitsAny(box, placed)) continue;
-    placed.push(box);
-    out.push(el('text', { x: lx, y: ly, fill: theme.ink, fontSize: 12, fontWeight: 500, textAnchor: anchor, ...halo(theme) }, esc(p.name)));
-  }
-  return g({ class: 'pa-labels' }, out);
+  return g({ class: 'pa-labels' }, placePointLabels(chosen, { xS, yS, radius: () => r, inner, theme }));
 }
 
 // ── residplot ──────────────────────────────────────────────────────────────

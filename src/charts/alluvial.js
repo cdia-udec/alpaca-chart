@@ -24,7 +24,7 @@ import { ensureData, requireField, uniq, num, fieldKind, inferXY, PlotError, hig
 import { createFrame } from '../frame.js';
 import { xLabels } from '../axes.js';
 import { isEn } from '../i18n.js';
-import { spreadLabels } from './sankey.js';
+import { spreadLabels } from '../labels.js';
 
 export function alluvial(spec, theme) {
   const locale = spec.locale || 'es';

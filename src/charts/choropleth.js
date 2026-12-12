@@ -21,6 +21,7 @@ import { mercator, equalEarth, planar, projections, makeProjection, fit, aspectO
 import { dashedMatcher, hatcher, dashedAttrs, dashedDefaultLabel, DASH } from '../dashed.js';
 import { esEn as T, isEn } from '../i18n.js';
 import { viewSelectorOf, viewCSS, checkViews } from '../viewcss.js';
+import { dodge1D } from '../labels.js';
 
 
 /** `pathPrecision` / `simplify`: trazos relativos, redondeados y simplificados en la pantalla (null: los de siempre). */
@@ -671,9 +672,7 @@ function labelColumn(items, x, y0, y1, w, theme, fmt, { bars = true, maxV }) {
   const fs = rowH < 14 ? 10.5 : 11.5;
   // Separación vertical (orden norte → sur se conserva).
   const rows = items.map((it) => ({ ...it, y: it.cy })).sort((a, b) => a.cy - b.cy);
-  for (let i = 0; i < rows.length; i++) rows[i].y = Math.max(rows[i].y, i ? rows[i - 1].y + rowH : y0 + rowH / 2);
-  for (let i = rows.length - 1; i >= 0; i--) { const lim = i === rows.length - 1 ? y1 - rowH / 2 : rows[i + 1].y - rowH; if (rows[i].y > lim) rows[i].y = lim; }
-  for (let i = 0; i < rows.length; i++) if (rows[i].y < y0 + rowH / 2 + i * rowH) rows[i].y = y0 + rowH / 2 + i * rowH;
+  dodge1D(rows, rowH, y0 + rowH / 2, y1 - rowH / 2);
   const nameW = Math.min(w * (bars ? 0.46 : 0.68), Math.max(...rows.map((r) => measure(r.name, fs))));
   const valW = Math.max(...rows.map((r) => measure(r.label, fs, 600)));
   const barX = x + nameW + 8;
@@ -777,8 +776,8 @@ function abbrLabels(items, proj, theme, { calloutX, showValues, top, bottom }) {
   if (callouts.length) {
     const rowH = fs + 5.5;
     const rows = callouts.sort((a, b) => a.ay - b.ay).map((c) => ({ ...c, y: c.ay }));
-    for (let i = 0; i < rows.length; i++) rows[i].y = Math.max(rows[i].y, i ? rows[i - 1].y + rowH : top + rowH / 2);
-    for (let i = rows.length - 1; i >= 0; i--) { const lim = i === rows.length - 1 ? bottom - rowH / 2 : rows[i + 1].y - rowH; if (rows[i].y > lim) rows[i].y = lim; }
+    // Si no caben, se quedan desde arriba (antes la última pasada faltaba y se salían por arriba).
+    dodge1D(rows, rowH, top + rowH / 2, bottom - rowH / 2);
     const parts = rows.map((r) => {
       const p = r.f.properties;
       const ax = r.ax.toFixed(1), ay = r.ay.toFixed(1);
