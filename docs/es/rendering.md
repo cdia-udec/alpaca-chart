@@ -45,3 +45,33 @@ Scatter, bubble, regplot, residplot, jointplot, strip y swarm la usan automátic
 - **Medición de texto sin DOM.** Tablas de anchos calibradas para tipografías sans humanistas permiten ajustar, partir y truncar las etiquetas de la misma forma en Node y en el navegador.
 - **Números redondeados a dos decimales** en todas las coordenadas, para que los archivos sean livianos.
 - **Un solo archivo para el navegador.** `toHTML()` y `dashboard()` incrustan la biblioteca (sin dependencias), así que las páginas interactivas funcionan sin conexión, desde un archivo local o dentro de un artifact. Incrustan solo los módulos que la página usa: sus tipos de gráfico y, en los mapas, solo la geometría que dibujan. Una página con un gráfico de líneas lleva unos 170 kB en vez de la biblioteca entera (670 kB, minificada al compilar; el paquete publicado sigue sin dependencias). Los datos que comparten varios gráficos van una sola vez, con los nombres de campo escritos una vez.
+
+## Legible para LLM y buscadores
+
+Un LLM, un buscador o un lector de pantalla leen el SVG como texto, de arriba abajo. Cada gráfico pone primero lo que dice y después cómo se dibuja:
+
+```xml
+<svg … role="img" aria-label="Biobío lidera las ventas" aria-describedby="pa…-d">
+  <title>Biobío lidera las ventas</title>
+  <desc id="pa…-d">Gráfico de barras de ventas en 2 categorías. Mayor: Biobío con 1.240,5 (56%)…</desc>
+  <metadata class="pa-meta" data-type="application/ld+json">{"@context":"https://schema.org","@type":"Dataset","name":"Biobío lidera las ventas","variableMeasured":["ventas"],"distribution":{"@type":"DataDownload","encodingFormat":"text/csv","contentSize":"2 rows","text":"region,ventas\nBiobío,1240.5\nÑuble,980"}}</metadata>
+  <style>…</style> … geometría …
+```
+
+- **`<title>`**: el `title`, el `ariaLabel` o un nombre generado de la descripción ("Gráfico de barras de ventas en 2 categorías"). Un gráfico sin título lleva ese mismo nombre en `aria-label` en vez del tipo a secas (`"bar"`). La capa del navegador (`render()`, `toHTML`, dashboards) quita el `<title>` al poner su tooltip, para que el nativo no salga encima. Las sparklines y los rieles (`spark`, `rail`) viven en celdas de tabla y no llevan `<title>`.
+- **`<desc>`**: el resumen que devuelve `describe(spec)`, como antes.
+- **`<metadata>`**: un `Dataset` de schema.org en JSON-LD, con los datos como CSV en `distribution.text`. Sólo los campos que usa el gráfico (`x`, `y`, `series`, `value`, `path`…; todos si el spec no nombra ninguno), valores crudos (`1240.5`, no `1.240,5`; fechas en ISO), hasta 50 filas y 4.000 caracteres, con `contentSize` diciendo cuántas filas hay y cuántas van. Las columnas de enlaces (`href`) y los valores `javascript:` no van. La descripción no se repite: es el `<desc>` de al lado.
+
+Por qué este formato: JSON-LD es el formato de datos estructurados que leen los buscadores y `Dataset` es el tipo de schema.org que indexan para tablas; CSV es el texto de tabla más compacto y el que los modelos leen con más seguridad; todo es texto plano en los primeros ~700 bytes, antes del CSS y de la geometría. En el JSON, `<`, `>` y `&` van como `<`, `>`, `&`: ningún dato cierra el elemento, un `<script>` o una sección CDATA, y el texto es JSON válido tal cual y después de leerlo como XML.
+
+Costo, en los 97 gráficos de la galería: una mediana de 885 bytes (7,7 %) por SVG, 4,1 % sobre el total; en mapas, menos de 1 % (van los valores, no la geometría). Antes la galería no tenía `<title>` ni datos legibles por máquina (los valores sólo aparecían formateados dentro de los tooltips), y en los mapas más pesados 85–90 % de los bytes eran geometría.
+
+| Opción | Efecto |
+|---|---|
+| por omisión | `<title>`, `<desc>` y JSON-LD con hasta 50 filas |
+| `meta: { rows: 200 }` | más (o menos) filas; `rows: 0` deja el JSON-LD sin datos (`size` dice cuántas filas hay) |
+| `meta: { title: false }` | sin `<title>` (el nombre sigue en `aria-label`) |
+| `meta: false` | el SVG exactamente como antes; `configure({ meta: false })` para todos |
+| `bare: true` | nada agregado: la marca liviana para celdas sigue `aria-hidden` |
+
+Las páginas de `toHTML()` llevan lo mismo en el `<head>`: `<title>` (la opción `title` o el nombre del primer gráfico), `<meta name="description">` y un `<script type="application/ld+json">` con el `Dataset` de cada gráfico (en `@graph` si son varios). Cada SVG deja su `<metadata>` (ya está en el head) y cada figura lleva un `<figcaption>` oculto a la vista con su descripción. `dashboard()` hace lo mismo, con las filas compartidas una sola vez.

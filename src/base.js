@@ -11,6 +11,7 @@ import { autoLocale, isEn } from './i18n.js';
 import { ensureData, PlotError, fieldKind, fieldsOf, uniq, num, toRows, blank } from './data.js';
 import { facet } from './facet.js';
 import { resolveIds } from './frame.js';
+import { withMeta } from './meta.js';
 import { parseDate } from './format.js';
 import { inferType, TYPES, normalizeType } from './infer.js';
 import { resolveColorScale } from './colorscales.js';
@@ -107,6 +108,20 @@ export function resolve(spec = {}) {
  * Lanza PlotError con una pista de corrección si el spec no se puede dibujar.
  */
 export function plot(spec) {
+  // <title> y <metadata> (src/meta.js) sólo en el SVG de afuera: las pieles,
+  // las variables CSS y las paletas alternativas vuelven a llamar a plot().
+  if (depth > 0) return plotInner(spec);
+  depth++;
+  let out, typed = null;
+  try { out = plotInner(spec, (s) => { typed = s; }); } finally { depth--; }
+  if (!spec || typeof spec !== 'object') return out;
+  const full = { ...DEFAULTS, ...spec };
+  if (full.meta === false || full.bare) return out;
+  return withMeta(out, { ...full, type: typed?.type ?? full.type });
+}
+let depth = 0;
+
+function plotInner(spec, seen) {
   // Colores `var(--x, respaldo)`: los decide la página; se calcula con el respaldo.
   // Van antes que las pieles: cada pasada dibuja todas las pieles con colores
   // literales, y una elección de contraste distinta entre pieles es sólo un color.
@@ -134,6 +149,7 @@ export function plot(spec) {
     return mergeSkins(specs.map(plot), whens);
   }
   let s = resolve(spec);
+  if (seen) seen(s);
   s = applyTime(s);
   s = applyExclude(s);
   const theme = themeFor(s);

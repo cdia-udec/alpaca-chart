@@ -45,3 +45,33 @@ Scatter, bubble, regplot, residplot, jointplot, strip and swarm use it automatic
 - **Text measurement without a DOM.** Width tables calibrated for humanist sans faces let labels be fitted, wrapped and truncated identically in Node and in the browser.
 - **Numbers rounded to two decimals** in all coordinates keeps files small.
 - **One file for the browser.** `toHTML()` and `dashboard()` inline the library (no dependencies) so interactive pages work offline, from a file, or inside an artifact. They inline only the modules the page uses: its chart types and, for maps, only the geometry it draws. A page with a line chart carries about 170 kB instead of the whole library (670 kB, minified at build time; the published package still has no dependencies). Data used by several charts is embedded once, with field names written once.
+
+## Readable by LLMs and crawlers
+
+An LLM, a search engine or a screen reader reads the SVG as text, top to bottom. Every chart now puts what it says before how it is drawn:
+
+```xml
+<svg … role="img" aria-label="Biobío leads sales" aria-describedby="pa…-d">
+  <title>Biobío leads sales</title>
+  <desc id="pa…-d">Bar chart of sales in 2 categories. Highest: Biobío with 1,240.5 (56%)…</desc>
+  <metadata class="pa-meta" data-type="application/ld+json">{"@context":"https://schema.org","@type":"Dataset","name":"Biobío leads sales","variableMeasured":["sales"],"distribution":{"@type":"DataDownload","encodingFormat":"text/csv","contentSize":"2 rows","text":"region,sales\nBiobío,1240.5\nÑuble,980"}}</metadata>
+  <style>…</style> … geometry …
+```
+
+- **`<title>`**: the `title`, the `ariaLabel`, or a name generated from the description ("Bar chart of sales in 2 categories"). An untitled chart's `aria-label` gets the same name instead of the bare type (`"bar"`). The browser layer (`render()`, `toHTML`, dashboards) removes the `<title>` when it adds its own tooltip, so the native one never shows on top. Spark lines and rails (`spark`, `rail`) live in table cells and get no `<title>`.
+- **`<desc>`**: the summary `describe(spec)` returns, as before.
+- **`<metadata>`**: schema.org `Dataset` as JSON-LD, with the data as CSV in `distribution.text`. Only the fields the chart uses (`x`, `y`, `series`, `value`, `path`…; all of them when the spec names none), raw values (`1240.5`, not the localized `1.240,5`; dates as ISO), at most 50 rows and 4,000 characters, with `contentSize` saying how many rows there are and how many are included. Link columns (`href`) and `javascript:` values are left out. The description is not repeated: it is the `<desc>` next to it.
+
+Why this format: JSON-LD is the structured-data format search engines read and schema.org `Dataset` is the type they index for tables; CSV is the most compact table text and the one models parse most reliably; everything is plain text in the first ~700 bytes, before the CSS and the path geometry. In the JSON `<`, `>` and `&` are written as `<`, `>`, `&`, so no value can close the element, a `<script>` or a CDATA section, and the text is valid JSON both raw and after XML parsing.
+
+Cost, on the 97 gallery charts: a median of 885 bytes (7.7%) per SVG, 4.1% over all of them; on maps, under 1% (the payload is the values, not the geometry). Before, the gallery had no `<title>`, no machine-readable data (values only appeared formatted inside tooltips), and in the heaviest maps 85–90% of the bytes were path geometry.
+
+| Option | Effect |
+|---|---|
+| default | `<title>`, `<desc>` and JSON-LD with up to 50 rows |
+| `meta: { rows: 200 }` | more (or fewer) rows; `rows: 0` keeps the JSON-LD without data (`size` says how many rows) |
+| `meta: { title: false }` | no `<title>` (the name stays in `aria-label`) |
+| `meta: false` | the SVG exactly as before; `configure({ meta: false })` for every chart |
+| `bare: true` | nothing added: the lean mark for table cells stays `aria-hidden` |
+
+`toHTML()` pages put the same thing in the `<head>`: `<title>` (the `title` option, else the first chart's name), `<meta name="description">` and one `<script type="application/ld+json">` with every chart's `Dataset` (in `@graph` when there are several). Each SVG drops its own `<metadata>` (the head has it) and each figure gets a visually hidden `<figcaption>` with its description. `dashboard()` does the same, with the shared rows once.

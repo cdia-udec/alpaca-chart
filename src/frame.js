@@ -141,7 +141,8 @@ export function createFrame(spec, theme, defaults = {}) {
           width,
           height: r2(height),
           role,
-          // Sin <title>: el navegador lo muestra como tooltip nativo encima del propio.
+          // Sin <title> aquí: lo agrega plot() (src/meta.js) y attach() lo quita en el
+          // navegador, donde saldría como tooltip nativo encima del propio.
           'aria-label': label ?? (spec.title || type),
           'aria-describedby': `${id}-d`,
           fontFamily: spec.fontFamily || theme.font?.family || FONT,

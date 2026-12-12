@@ -6,6 +6,7 @@ import { packTable } from './data.js';
 import { esc } from './svg.js';
 import { esEn as T } from './i18n.js';
 import { FONT_CSS } from './theme.js';
+import { readMeta, stripMeta, pageMeta, datasetOf } from './meta.js';
 
 // ── Revisión (lint) ────────────────────────────────────────────────────────
 export function lintDashboard(spec = {}) {
@@ -64,11 +65,19 @@ export function packPlan(plan) {
  */
 export function dashboard(spec) {
   const plan = planDashboard(spec);
-  const svgs = {};
+  const svgs = {}, lds = [];
   for (const p of plan.panels) if (!p.error) {
-    try { svgs[p.id] = core().plot({ ...p.spec, width: p.span >= 12 ? 1200 : p.span >= 8 ? 800 : p.span >= 6 ? 600 : 400 }); }
-    catch (e) { p.error = e.message.split('\n')[0]; }
+    try {
+      const svg = core().plot({ ...p.spec, width: p.span >= 12 ? 1200 : p.span >= 8 ? 800 : p.span >= 6 ? 600 : 400 });
+      // El JSON-LD de cada gráfico va al <head>; las filas compartidas, una sola vez.
+      const ld = readMeta(svg);
+      if (ld && p.spec.data === plan.data) { delete ld.distribution; delete ld['@context']; }
+      lds.push(ld);
+      svgs[p.id] = stripMeta(svg);
+    } catch (e) { p.error = e.message.split('\n')[0]; }
   }
+  const shared = Array.isArray(plan.data) && plan.data.length ? datasetOf({ data: plan.data }, { name: plan.title || 'Dashboard', description: plan.subtitle }) : null;
+  const head = pageMeta(lds, { title: plan.title || undefined, description: plan.subtitle || undefined, fallback: 'Dashboard', extra: shared ? [shared] : [] });
   // Solo los módulos de los tipos de gráfico del tablero (no la biblioteca entera).
   const live = plan.panels.filter((p) => !p.error).map((p) => p.spec);
   let bundle = core().pageScript ? core().pageScript(live, { dashboard: true }) : null;
@@ -82,7 +91,7 @@ export function dashboard(spec) {
   const fonts = [...new Set([plan.theme.fontImport, FONT_CSS].filter(Boolean))];
   return `<!doctype html>
 <html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(plan.title || 'Dashboard')}</title>
+${head}
 ${fonts.map((u) => `<link rel="stylesheet" href="${esc(u)}">`).join('\n')}
 <style>:root{color-scheme:${plan.theme.mode === 'dark' ? 'dark' : 'light'}}body{margin:0;background:${plan.theme.surface}}${DASH_CSS}</style>
 </head><body>

@@ -25,7 +25,7 @@ test('baseCSS: false drops only the shared block; the default output is unchange
   assert.equal(styleOf(lean), null);
   // todo lo demás, igual: nombre accesible, descripción, marcas
   assert.equal(lean, full.replace(/<style>[\s\S]*?<\/style>/, ''));
-  assert.match(lean, /role="img" aria-label="bar" aria-describedby="[^"]+-d"/);
+  assert.match(lean, /role="img" aria-label="[^"]+" aria-describedby="[^"]+-d"/);
   assert.equal(plot({ ...bar, baseCSS: true }), full);
 });
 

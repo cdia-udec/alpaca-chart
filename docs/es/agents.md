@@ -112,6 +112,7 @@ Cuando alguien pida un dashboard, llama a `safeDashboard({ data, kpis, charts, f
 - `plot(spec)` → cadena SVG. Insértala en HTML, Markdown, un archivo `.svg` o un PDF.
 - `toHTML([spec1, spec2])` → página autocontenida con tooltips, deslizadores y drill-down.
 - `describe(spec)` → texto alternativo del gráfico.
+- Cada SVG empieza con `<title>`, `<desc>` y un JSON-LD `Dataset` de schema.org con los datos en CSV (≤ 50 filas), para que LLM y buscadores lean el gráfico antes que su geometría; `toHTML` y los dashboards lo ponen en el `<head>`. `meta: { rows: 200 }` para más, `meta: false` para nada.
 - `loader({ label?, kind?: "alpaca" | "spinner", size?, locale? })` → HTML del loader de Alpaca (el ícono con la luz recorriendo sus facetas, o el spinner de seis triángulos) para cualquier espera: datos que todavía cargan, un gráfico por dibujarse. Nunca un spinner genérico. `render()` lo muestra solo mientras descarga un mapa (`loading: false` lo apaga).
 - `schema` / `toolDefinition()` → JSON Schema y definición de herramienta (Anthropic u OpenAI).
 - CLI: `npx alpaca-chart spec.json -o chart.svg`.
