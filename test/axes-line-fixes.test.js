@@ -8,7 +8,7 @@ import { extent, lowess, kde } from '../src/stats.js';
 import { lttb } from '../src/charts/line.js';
 
 const H = 36e5, D = 864e5;
-const cross = (svg) => JSON.parse(svg.match(/data-cross="([^"]*)"/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+const cross = (svg) => JSON.parse(svg.match(/data-cross='([^']*)'/)[1]);
 const yRange = (svg) => [+svg.match(/class="pa-cross"[^>]*data-y0="([\d.]+)"/)[1], +svg.match(/class="pa-cross"[^>]*data-y1="([\d.]+)"/)[1]];
 const svgH = (svg) => +svg.match(/viewBox="0 0 [\d.]+ ([\d.]+)"/)[1];
 

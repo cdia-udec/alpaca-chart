@@ -800,10 +800,13 @@
       }
     },
     "pathPrecision": {
-      "type": "integer",
+      "type": [
+        "integer",
+        "null"
+      ],
       "minimum": 0,
       "maximum": 3,
-      "description": "sankey: decimals of the link paths (default 2). Maps: decimals of the drawn path coordinates, in pixels. Setting it (or `simplify`) writes compact paths: relative commands, rounded to this grid (default 1). About half the bytes of the default paths."
+      "description": "sankey: decimals of the link paths (default 2). Maps: decimals of the drawn path coordinates, in pixels (default 1): paths are compact, relative commands rounded to this grid, about 40% fewer bytes than absolute ones. `null` writes the old absolute paths."
     },
     "simplify": {
       "type": "number",
@@ -2838,6 +2841,10 @@
     "href": {
       "type": "string",
       "description": "treemap tiles, horizontal bar names, scatter dots, choropleth regions and network nodes (a field of `nodes`) link to the URL in this field (paths and http(s) only)."
+    },
+    "denseDots": {
+      "type": "boolean",
+      "description": "scatter/pointmap: above 20 000 points each dot is a zero-length stroke with a round cap (about 10 bytes instead of 45), the border drawn underneath. false keeps the two-arc circles."
     },
     "hollow": {
       "description": "scatter/bubble: rows where this field is truthy are drawn as hollow dots (same color as the outline). network: a field of `nodes`, or a list of node ids, drawn hollow: a second encoding without a second color (hollow nodes are named after the filled ones, in a muted ink).",

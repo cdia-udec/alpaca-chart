@@ -431,6 +431,8 @@ export interface Spec {
   /** treemap tiles, horizontal bar names, scatter dots, choropleth regions, network nodes (field of `nodes`): field with the URL to link to (paths and http(s) only). */
   href?: string;
   /** scatter/bubble: rows where this field is truthy are hollow dots. network: a field of `nodes` or a list of node ids drawn hollow. */
+  /** scatter/pointmap: above 20 000 points, dots are round-capped zero-length strokes (~10 bytes each); false keeps the two-arc circles. */
+  denseDots?: boolean;
   hollow?: string | string[];
   /** scatter/bubble: rows where this field is falsy are hollow dots. network: a field of `nodes` or a list of ids that stay filled; the rest are hollow. */
   filled?: string | string[];
@@ -608,8 +610,8 @@ export interface Spec {
    * of `data-view`; the first view shows when none matches. Tooltips (attributes) still need setView/bindViews to swap.
    */
   viewSelector?: string | ((id: string, index: number) => string);
-  /** Maps: decimals of path coordinates in px; setting it (or `simplify`) writes compact relative paths. sankey: decimals of the link paths (default 2). */
-  pathPrecision?: 0 | 1 | 2 | 3;
+  /** Maps: decimals of the compact relative paths, in px (default 1); `null` writes absolute paths, as before. sankey: decimals of the link paths (default 2). */
+  pathPrecision?: 0 | 1 | 2 | 3 | null;
   /** Maps: on-screen simplification tolerance in px (Douglas–Peucker); 0.3–1 is invisible. */
   simplify?: number;
   /** choropleth: path of an outlines file from mapSprite(spec); regions become <use href="file#id">. */

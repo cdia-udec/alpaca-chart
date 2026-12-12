@@ -397,7 +397,7 @@ export function pointmap(spec, theme) {
     if (valueF && Number.isFinite(p.v)) lines.push(`${humanize(valueF)}: ${fv(p.v)}`);
     return { class: 'pa-m', cx: p.x, cy: p.y, r: rOf(p), fill: c, fillOpacity: !focus(p) ? 0.75 : dense ? 0.6 : rMax ? 0.82 : 0.92, stroke: dense ? 'none' : ring, strokeWidth: dense ? null : rMax ? 1.25 : 1.5, 'data-tip': TT([p.r], ...lines), 'data-color': c };
   });
-  layer.push(g({ class: 'pa-points' }, dotLayer(circles)));
+  layer.push(g({ class: 'pa-points' }, dotLayer(circles, { caps: spec.denseDots === false ? false : undefined })));
 
   // 4) Leyenda de tamaños (círculos anidados) en una tarjeta abajo a la izquierda.
   const obstacles = [];

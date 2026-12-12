@@ -37,3 +37,16 @@ test('esc: quita caracteres prohibidos en XML', () => {
   assert.equal(esc('a\x00b\x0B<&>'), 'ab&lt;&amp;&gt;');
   assert.equal(esc('😀'), '😀');
 });
+
+test('parseDate: días del mes por aritmética, bisiestos y memo por texto', () => {
+  assert.equal(parseDate('2024-02-29'), Date.UTC(2024, 1, 29));
+  assert.ok(Number.isNaN(parseDate('2023-02-29')));
+  assert.ok(Number.isNaN(parseDate('1900-02-29')));
+  assert.equal(parseDate('2000-02-29'), Date.UTC(2000, 1, 29));
+  assert.ok(Number.isNaN(parseDate('2024-04-31')));
+  assert.equal(parseDate('2024-12-31'), Date.UTC(2024, 11, 31));
+  // Años 0–99 se comportan como antes (Date.UTC los lleva a 19xx).
+  assert.ok(Number.isNaN(parseDate('0000-02-29')));
+  // La segunda lectura (desde el memo) da lo mismo, también para lo que no es fecha.
+  for (const s of ['2024-02-29', '2024-13', '2024-03-01T10:00-03:00']) assert.ok(Object.is(parseDate(s), parseDate(s)));
+});

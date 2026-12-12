@@ -333,9 +333,22 @@ export function ramp(stops, t) {
   const p = t * (stops.length - 1);
   const i = Math.min(stops.length - 2, Math.floor(p));
   const f = p - i;
-  const a = hexToRgb(stops[i]).map(lin);
-  const b = hexToRgb(stops[i + 1]).map(lin);
-  return rgbToHex(a.map((v, k) => gam(v + (b[k] - v) * f)));
+  const a = linOf(stops[i]), b = linOf(stops[i + 1]);
+  return rgbToHex([gam(a[0] + (b[0] - a[0]) * f), gam(a[1] + (b[1] - a[1]) * f), gam(a[2] + (b[2] - a[2]) * f)]);
+}
+
+// Color → RGB lineal, guardado por texto: un mapa de calor de 10 000 celdas no
+// vuelve a leer el hex de cada parada en cada celda, aunque la rampa llegue como
+// un arreglo nuevo (stops.slice(1)). Con tope, porque los colores pueden venir de datos.
+const LIN = new Map();
+function linOf(c) {
+  let v = LIN.get(c);
+  if (v === undefined) {
+    v = hexToRgb(c).map(lin);
+    if (LIN.size >= 1000) LIN.clear();
+    LIN.set(c, v);
+  }
+  return v;
 }
 
 /**

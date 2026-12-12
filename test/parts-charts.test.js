@@ -49,19 +49,19 @@ test('la jerarquía agrega filas repetidas y respeta depth', () => {
 test('treemap: data-drill en grupos y foco con migas de pan', () => {
   const base = { type: 'treemap', data: exportaciones3, path: ['sector', 'subsector', 'producto'], value: 'valor' };
   const svg = draw(base);
-  assert.ok(svg.includes('data-drill="[&quot;Minería&quot;]"'));
+  assert.ok(svg.includes(`data-drill='["Minería"]'`));
   const focused = draw({ ...base, focus: ['Agro'] });
-  assert.ok(focused.includes('data-drill="[]"'), 'miga raíz');
+  assert.ok(focused.includes(`data-drill='[]'`), 'miga raíz');
   assert.ok(focused.includes('>Cerezas<'));
   assert.ok(!focused.includes('>Cobre<'));
-  assert.ok(focused.includes('data-drill="[&quot;Agro&quot;,&quot;Fruta fresca&quot;]"'));
+  assert.ok(focused.includes(`data-drill='["Agro","Fruta fresca"]'`));
 });
 
 test('sunburst: arcos con hijos llevan data-drill y el foco sube con el centro', () => {
   const base = { type: 'sunburst', data: exportaciones3, path: ['sector', 'subsector', 'producto'], value: 'valor' };
-  assert.ok(draw(base).includes('data-drill="[&quot;Minería&quot;,&quot;Metálica&quot;]"'));
+  assert.ok(draw(base).includes(`data-drill='["Minería","Metálica"]'`));
   const f = draw({ ...base, focus: ['Minería'] });
-  assert.ok(f.includes('class="pa-center" data-drill="[]"'));
+  assert.ok(f.includes(`class="pa-center" data-drill='[]'`));
 });
 
 test('dona: agrupa en Otros, etiquetas exteriores y media dona', () => {

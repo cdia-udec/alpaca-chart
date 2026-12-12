@@ -163,7 +163,7 @@ test('geo propio: puntos, líneas y coordenadas planas (UTM)', () => {
   const pts = { type: 'FeatureCollection', features: [['A', -70, -33], ['B', -73, -37]].map(([n, x, y]) => ({ type: 'Feature', properties: { NOMBRE: n }, geometry: { type: 'Point', coordinates: [x, y] } })) };
   const r1 = safePlot({ geo: pts, data: [{ n: 'A', v: 1 }, { n: 'B', v: 2 }], key: 'n', value: 'v' });
   assert.ok(r1.ok && clean(r1.svg));
-  assert.match(r1.svg, /a5,5 0 1,0/);
+  assert.match(r1.svg, /a5[, ]5 0 1[, ]0/);
   const utm = { type: 'FeatureCollection', features: [0, 1].map((i) => ({ type: 'Feature', properties: { id: 'Z' + i }, geometry: { type: 'Polygon', coordinates: [[[670000 + i * 1000, 5920000], [671000 + i * 1000, 5920000], [671000 + i * 1000, 5921000], [670000 + i * 1000, 5920000]]] } })) };
   const r2 = safePlot({ geo: utm, data: [{ z: 'Z0', v: 1 }, { z: 'Z1', v: 3 }], key: 'z', value: 'v' });
   assert.ok(r2.ok && clean(r2.svg), JSON.stringify(r2.errors));

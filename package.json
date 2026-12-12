@@ -60,6 +60,7 @@
     "test": "node --test test/*.test.js",
     "build": "node scripts/bundle.js",
     "bench": "node scripts/bench.js",
+    "bench:node": "node scripts/bench-node.js",
     "prepublishOnly": "node scripts/bundle.js && node --test test/*.test.js",
     "examples": "node examples/build.js",
     "site": "node scripts/build-site.js && node scripts/build-site.js --lang es",

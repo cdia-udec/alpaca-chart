@@ -3,7 +3,7 @@
 // más profundos, encabezados de grupo cuando hay espacio y etiquetas que solo
 // aparecen si caben. Drill-down: data-drill + spec.focus.
 import { tipper } from '../tooltip.js';
-import { el, g, text, linkWrap } from '../svg.js';
+import { el, g, text, linkWrap, json } from '../svg.js';
 import { measure, wrap, truncate } from '../text.js';
 import { makeFormat, formatNumber, signed, deltaPct } from '../format.js';
 import { textOn, ramp } from '../theme.js';
@@ -203,7 +203,7 @@ export function treemap(spec, theme) {
     const parts = [el('rect', { x, y, width: w, height: h, rx, fill })];
     const extra = [spec.showValues ? fmt(n.value) : null, ch !== null ? pctTxt(ch) : null].filter(Boolean).join(' · ');
     parts.push(...tileLabel(n.name, shareText(n), x, y, w, h, textOn(fill, theme), extra || null, relDepth, wrapMode));
-    const drill = relDepth === 1 && n.children.length ? JSON.stringify(n.path) : undefined;
+    const drill = relDepth === 1 && n.children.length ? json(n.path) : undefined;
     return linkWrap(hrefOf(n), g({ class: 'pa-m', 'data-tip': tipFor(n), 'data-drill': drill, style: drill ? 'cursor:pointer' : undefined }, parts));
   }
 
@@ -233,7 +233,7 @@ export function treemap(spec, theme) {
     const childBand = n.children.some((c) => c.children.length) ? bandOf(relDepth + 1) : 0;
     const rects = squarifyBanded(n.children, x, iy, w, ih, childBand, gap);
     for (const c of rects) parts.push(drawNode(c, c.x + gap / 2, c.y + gap / 2, c.w - gap, c.h - gap, relDepth + 1));
-    const drill = relDepth === 1 ? JSON.stringify(n.path) : undefined;
+    const drill = relDepth === 1 ? json(n.path) : undefined;
     return g({ class: relDepth === 1 ? 'pa-group' : undefined, 'data-tip': relDepth === 1 ? tipFor(n) : undefined, 'data-drill': drill, style: drill ? 'cursor:pointer' : undefined }, parts);
   }
 
