@@ -7,7 +7,7 @@ import { measure, truncate } from '../text.js';
 import { makeFormat } from '../format.js';
 import { niceDomain, niceStep, linear, log, logDomain, band } from '../scale.js';
 import { colorMap, readable } from '../theme.js';
-import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet, push, colorField } from '../data.js';
+import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet, push, seriesField } from '../data.js';
 import { gridX, xLabels, yAxisMargin, yAxisTop, yGrid, yTickLabels, refLinesY, refLinesX, groupRuns, groupBandX, groupBandY, groupBandWidth, GROUP_BAND } from '../axes.js';
 import { createFrame } from '../frame.js';
 import { ctx } from '../context.js';
@@ -30,7 +30,7 @@ function prepare(spec) {
   const fields = fieldsOf(data);
   const kinds = Object.fromEntries(fields.map((f) => [f, fieldKind(data, f)]));
   const isNum = (f) => kinds[f] === 'number';
-  const hue = spec.hue ?? spec.series ?? colorField(spec);
+  const hue = seriesField(spec);
   let cat, val, swapped = false;
   const { x, y } = spec;
   if (x && y) {

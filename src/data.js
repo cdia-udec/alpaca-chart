@@ -299,3 +299,15 @@ export const LAT_NAMES = ['lat', 'latitude', 'latitud'];
 
 /** Primer campo cuyo nombre, en minúsculas, está en `names`. */
 export const findField = (fields, names) => fields.find((f) => names.includes(String(f).toLowerCase()));
+
+/** Campo de serie: `series`, su alias `hue` (seaborn) o `color` cuando nombra un campo. */
+export const seriesField = (spec) => spec.series ?? spec.hue ?? colorField(spec) ?? null;
+
+/**
+ * Campo que identifica las entidades con color propio y entrada de leyenda:
+ * la serie, el primer nivel de `path`, el grupo o, en donas y mapas de árbol, la etiqueta.
+ */
+export function entityField(spec) {
+  const piece = ['donut', 'pie', 'treemap', 'sunburst'].includes(spec.type) ? spec.label ?? spec.x : null;
+  return seriesField(spec) ?? (Array.isArray(spec.path) && spec.path.length ? spec.path[0] : null) ?? spec.group ?? piece;
+}

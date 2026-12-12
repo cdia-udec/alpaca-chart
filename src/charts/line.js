@@ -8,7 +8,7 @@ import { measure, truncate } from '../text.js';
 import { makeFormat, formatDate, parseDate, formatNumber } from '../format.js';
 import { niceDomain, linear, log, logDomain, timeTicks, dateUnit, niceStep, intStep, halfUnit } from '../scale.js';
 import { readable, halo, seriesColors } from '../theme.js';
-import { ensureData, inferXY, requireField, melt, uniq, aggregate, num, fieldKind, xValue, humanize, PlotError, highlightSet, push, colorField } from '../data.js';
+import { ensureData, inferXY, requireField, melt, uniq, aggregate, num, fieldKind, xValue, humanize, PlotError, highlightSet, push, seriesField } from '../data.js';
 import { objList, xLabels, calendarSteps, refLinesY, yAxisMargin, yAxisTop, yGrid, yTickLabels, isInside } from '../axes.js';
 import { createFrame } from '../frame.js';
 import { ctx } from '../context.js';
@@ -20,7 +20,7 @@ import { dodge1D } from '../labels.js';
 
 export function prepareLine(spec) {
   let data = ensureData(spec);
-  let series = spec.series ?? spec.hue ?? colorField(spec);
+  let series = seriesField(spec);
   let y = spec.y;
   if (Array.isArray(y)) {
     if (y.length > 1) {

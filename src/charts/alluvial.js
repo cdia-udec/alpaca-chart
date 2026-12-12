@@ -20,7 +20,7 @@ import { el, g, text } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, parseDate } from '../format.js';
 import { seriesColors } from '../theme.js';
-import { ensureData, requireField, uniq, num, fieldKind, inferXY, PlotError, highlightSet } from '../data.js';
+import { ensureData, requireField, uniq, num, fieldKind, inferXY, PlotError, highlightSet, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { xLabels } from '../axes.js';
 import { isEn } from '../i18n.js';
@@ -33,7 +33,7 @@ export function alluvial(spec, theme) {
   const T = tipper(spec, data, locale);
   const inf = inferXY(spec, data);
   const x = spec.x ?? inf.x;
-  const series = spec.series ?? spec.hue;
+  const series = seriesField(spec);
   const y = (Array.isArray(spec.y) ? spec.y[0] : spec.y) ?? spec.value ?? inf.y;
   requireField(data, x, 'x');
   if (!series) throw new PlotError(en ? 'An alluvial chart needs `series`: what each column is split into.' : 'Un aluvial necesita `series`: en qué se parte cada columna.', 'series: "continent"');

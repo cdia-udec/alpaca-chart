@@ -8,7 +8,7 @@ import { measure, truncate } from '../text.js';
 import { makeFormat, parseDate, formatDate, pct } from '../format.js';
 import { niceDomain, niceStep, linear, band, dateUnit } from '../scale.js';
 import { colorMap } from '../theme.js';
-import { ensureData, inferXY, requireField, melt, uniq, aggregate, num, fieldKind, humanize, highlightSet, push, colorField, colorLiteral } from '../data.js';
+import { ensureData, inferXY, requireField, melt, uniq, aggregate, num, fieldKind, humanize, highlightSet, push, colorLiteral, seriesField } from '../data.js';
 import { objList, gridY, gridX, xLabels, calendarSteps, ticksWidth, refLinesY, refLinesX, groupRuns, groupBandX, groupBandY, groupBandWidth, GROUP_BAND } from '../axes.js';
 import { mean, sd, meanCI, sum } from '../stats.js';
 import { createFrame, SIZES, chartId } from '../frame.js';
@@ -18,7 +18,7 @@ import { isEn } from '../i18n.js';
 
 export function prepareBar(spec) {
   let data = ensureData(spec);
-  let series = spec.series ?? spec.hue ?? colorField(spec);
+  let series = seriesField(spec);
   let y = spec.y;
   if (Array.isArray(y)) {
     if (y.length > 1) {

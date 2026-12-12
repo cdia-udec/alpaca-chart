@@ -20,7 +20,7 @@ import { measure, truncate } from '../text.js';
 import { makeFormat, parseDate, formatDate, formatNumber, pct } from '../format.js';
 import { timeTicks, niceStep, linear } from '../scale.js';
 import { colorMap, ramp, textOn, readable } from '../theme.js';
-import { ensureData, requireField, num, uniq, fieldsOf, fieldKind, PlotError, highlightSet, push, colorField, blank } from '../data.js';
+import { ensureData, requireField, num, uniq, fieldsOf, fieldKind, PlotError, highlightSet, push, blank, seriesField } from '../data.js';
 import { objList, xLabels } from '../axes.js';
 import { createFrame, chartId } from '../frame.js';
 import { dashedMatcher, hatcher, dashedAttrs, dashedDefaultLabel, truthy } from '../dashed.js';
@@ -46,7 +46,7 @@ export function gantt(spec, theme) {
   const startF = spec.start ?? (typeof spec.x === 'string' ? spec.x : null) ?? pick(/^(start|inicio|desde|begin|comienzo|from)/i) ?? fields.find((f) => kind[f] === 'date');
   const durF = spec.duration ?? null;
   const endF = spec.end ?? spec.x2 ?? (durF ? null : pick(/^(end|fin|hasta|finish|termino|término|due|vence|to)$/i) ?? fields.find((f) => f !== startF && kind[f] === 'date'));
-  const groupF = spec.group ?? spec.series ?? spec.hue ?? (colorField(spec) ?? null)
+  const groupF = spec.group ?? seriesField(spec)
     ?? pick(/^(phase|fase|group|grupo|stream|workstream|etapa|equipo|team|area|área|categoria|categoría)$/i, (f) => f !== taskF && kind[f] === 'category');
   const progF = spec.progress ?? pick(/^(progress|avance|progreso|complete|completado|done|pct)$/i);
   const depF = spec.dependsOn ?? spec.after ?? pick(/^(depends|dependson|depends_on|after|predecessor|predecesor|depende|despues|después)/i);

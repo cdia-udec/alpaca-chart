@@ -6,7 +6,7 @@ import { isColor, halo } from './theme.js';
 import { ctx } from './context.js';
 import { niceDomain, niceStep, linear, log, logDomain, intStep } from './scale.js';
 import { finite, extent } from './stats.js';
-import { uniq, num, colorField } from './data.js';
+import { uniq, num, seriesField } from './data.js';
 
 /** Líneas de grilla horizontales con etiquetas a la izquierda. */
 export function gridY(ticks, y, area, theme, fmt, { labels = true, baseline = 0 } = {}) {
@@ -309,8 +309,7 @@ export function groupBandY(runs, pos, x, w, theme, right, size = 11.5, colors, s
 
 /** Campo de grupo: `hue` (seaborn), `series` o `color` (si no es un hex). */
 export function hueField(spec) {
-  const h = spec.hue ?? spec.series ?? colorField(spec);
-  return h || null;
+  return seriesField(spec) || null;
 }
 
 /** Agrupa valores numéricos de `field` por grupo. Devuelve [{ key, values }]. */

@@ -17,7 +17,7 @@ import { measure, truncate } from '../text.js';
 import { makeFormat, signed } from '../format.js';
 import { colorMap, readable } from '../theme.js';
 import { niceDomain, linear } from '../scale.js';
-import { ensureData, requireField, uniq, num, inferXY, PlotError, highlightSet, push } from '../data.js';
+import { ensureData, requireField, uniq, num, inferXY, PlotError, highlightSet, push, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { xLabels } from '../axes.js';
 import { isEn } from '../i18n.js';
@@ -32,7 +32,7 @@ export function dumbbell(spec, theme) {
   const inf = inferXY(spec, data);
   const x = spec.x ?? inf.x;
   const y = (Array.isArray(spec.y) ? spec.y[0] : spec.y) ?? spec.value ?? inf.y;
-  const series = spec.series ?? spec.hue;
+  const series = seriesField(spec);
   requireField(data, x, 'x');
   requireField(data, y, 'y');
   if (!series) throw new PlotError(en ? 'A dumbbell needs `series`: the two (or more) values joined in each row.' : 'Un dumbbell necesita `series`: los dos (o más) valores que se unen en cada fila.', 'series: "sex"');

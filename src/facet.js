@@ -4,7 +4,7 @@
 import { el, g } from './svg.js';
 import { createFrame } from './frame.js';
 import { colorMap, themeFor, readable } from './theme.js';
-import { ensureData, requireField, uniq, fieldKind, num, blank } from './data.js';
+import { ensureData, requireField, uniq, fieldKind, num, blank, seriesField } from './data.js';
 import { niceDomain } from './scale.js';
 import { objList } from './axes.js';
 import { isEn } from './i18n.js';
@@ -24,7 +24,7 @@ export function facet(spec, theme, renderOne) {
   if (spec.facetOrder) keys = [...spec.facetOrder.map(String).filter((k) => keys.includes(k)), ...keys.filter((k) => !spec.facetOrder.map(String).includes(k))];
 
   // Colores globales: la misma serie tiene el mismo color en todos los paneles.
-  const sf = spec.series ?? spec.hue ?? (typeof spec.color === 'string' && !spec.color.startsWith('#') ? spec.color : null);
+  const sf = seriesField(spec);
   const colors = { ...(spec.colors || {}) };
   let legend = [], nSeries = 0;
   if (sf && data.length && Object.prototype.hasOwnProperty.call(data[0], sf)) {

@@ -78,3 +78,11 @@ test('hist atenúa con highlight; ecdf y hist de un grupo usan el color pedido',
   assert.ok(b.includes(`fill="${dim}"`), 'el grupo no destacado va atenuado');
   for (const type of ['ecdf', 'hist', 'kde']) assert.ok(plot({ type, data: rows, x: 'v', color: '#ff0000' }).includes('#ff0000'), type);
 });
+
+test('lint: un `color` literal no se revisa como campo', async () => {
+  const { lint } = await import('../src/index.js');
+  for (const color of ['#ff0000', 'rgb(255,0,0)']) {
+    const r = lint({ type: 'line', data, x: 'x', y: 'y', color });
+    assert.ok(!r.errors.some((e) => e.code === 'field'), color);
+  }
+});

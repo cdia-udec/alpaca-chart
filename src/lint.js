@@ -1,7 +1,7 @@
 // Revisión de un spec ANTES de dibujar: errores que impiden el gráfico y
 // sugerencias de diseño (de los cursos de visualización para la gestión).
 // Pensado para que un agente corrija su propio spec en un segundo intento.
-import { ensureData, fieldsOf, fieldKind, uniq, num, PlotError, toRows } from './data.js';
+import { ensureData, fieldsOf, fieldKind, uniq, num, PlotError, toRows, seriesField } from './data.js';
 import { inferType, TYPES, normalizeType } from './infer.js';
 import { validatePalette } from './palette.js';
 import { themeFor, themes, palettes, ramps, isColor, familyNames, familyOf } from './theme.js';
@@ -60,14 +60,14 @@ function lintSpec(spec = {}) {
     for (const ff of [].concat(f ?? [])) if (ff && !fields.includes(ff)) err('field', `El campo "${ff}" (${role}) no existe.`, `Campos disponibles: ${fields.join(', ')}`);
   };
   if (data.length) {
-    check(spec.x, 'x'); check(spec.y, 'y'); check(spec.series ?? spec.color, 'series'); if (type !== 'network') check(spec.size, 'size');
+    check(spec.x, 'x'); check(spec.y, 'y'); check(seriesField(spec), 'series'); if (type !== 'network') check(spec.size, 'size');
     if (!(type === 'rail' && typeof spec.value !== 'string')) check(spec.value, 'value'); check(spec.label, 'label'); if (!['network', 'flowchart'].includes(type)) check(spec.group, 'group'); check(spec.path, 'path');
     check(spec.from, 'from'); check(spec.to, 'to'); if (type === 'dendrogram') check(spec.sub, 'sub');
   } else if (type !== 'kpi' && !rawWords && !linkageOnly && !railOnly && !errors.length && !(type === 'network' && Array.isArray(spec.nodes) && spec.nodes.length && /^(preset|fixed|fija|posiciones)$/i.test(String(spec.layout ?? '')))) err('empty', 'No hay filas en `data`.', 'Entrega al menos una fila.');
 
   // Título, bajada y fuente son opcionales y libres: lint no opina sobre ellos.
 
-  const series = spec.series ?? spec.color;
+  const series = seriesField(spec);
   const nSeries = series && fields.includes(series) ? uniq(data.map((r) => String(r[series]))).length : Array.isArray(spec.y) ? spec.y.length : 1;
   // Colores de la paleta en uso (8 la de fábrica, 5 las familias minimalistas): desde ahí, gris.
   let nColors = 8;
@@ -146,7 +146,7 @@ function lintSpec(spec = {}) {
       const list = spec.vars ?? (Array.isArray(spec.y) ? spec.y : null);
       if (spec.vars !== undefined && !Array.isArray(spec.vars)) err('corr-vars', L('`vars` debe ser una lista de campos.', '`vars` must be a list of fields.'), 'vars: ["precio", "superficie", "antiguedad"]');
       if (Array.isArray(spec.vars)) check(spec.vars, 'vars');
-      const hueF = spec.hue ?? spec.series;
+      const hueF = seriesField(spec);
       const nums = (Array.isArray(list) ? list : fields.filter((f) => f !== hueF && f !== spec.label && fieldKind(data, f) === 'number')).filter((f) => fields.includes(f));
       if (Array.isArray(list)) for (const f of list) if (fields.includes(f) && fieldKind(data, f) !== 'number') err('corr-numeric', L(`"${f}" no es numérico: una correlación necesita medidas.`, `"${f}" is not numeric: a correlation needs measures.`), L('Quítalo de `vars`; para comparar una medida entre categorías usa `type: "box"`.', 'Drop it from `vars`; to compare a measure across categories use `type: "box"`.'));
       if (nums.length < 2) err('corr-vars', L(`Hay ${nums.length} campo(s) numérico(s): se necesitan al menos dos.`, `There are ${nums.length} numeric field(s): at least two are needed.`), L('Entrega filas con dos o más medidas, o indícalas en `vars: [...]`.', 'Pass rows with two or more measures, or list them in `vars: [...]`.'));
@@ -221,7 +221,7 @@ function lintSpec(spec = {}) {
     if (spec.dashedFrom !== undefined && !['line', 'area', 'bar', 'column', 'count'].includes(type)) warn('dashed-from-type', '`dashedFrom` solo aplica a líneas, áreas y columnas con eje de tiempo.', 'Usa `dashed` con una lista de categorías o un campo de los datos.');
   }
   if (type === 'pyramid') {
-    const sf = spec.sex ?? spec.series ?? spec.hue;
+    const sf = spec.sex ?? seriesField(spec);
     if (sf && fields.includes(sf)) { const n = uniq(data.map((r) => String(r[sf]))).length; if (n !== 2) err('pyramid-sides', `La pirámide necesita exactamente 2 grupos en "${sf}" (hay ${n}).`, 'Usa `type: "bar"` con `series` para más grupos.'); }
   }
   if (type === 'chord' && data.length && uniq(data.flatMap((r) => [r[spec.from ?? 'from'], r[spec.to ?? 'to']])).length > 16) warn('chord-many', 'Más de 16 grupos en un diagrama de cuerdas: los arcos se vuelven ilegibles.', 'Agrupa los menores en "Otros" o usa `type: "sankey"`.');
@@ -250,7 +250,7 @@ function lintSpec(spec = {}) {
     if (spec.today === undefined && ![].concat(spec.refLines ?? []).length) sug('gantt-today', 'Una línea de "hoy" dice de un vistazo qué va atrasado.', 'Agrega `today: "2026-03-12"` (o `today: true`).');
   }
   if (type === 'gantt' && data.length) {
-    const gF = spec.group ?? spec.series ?? spec.hue;
+    const gF = spec.group ?? seriesField(spec);
     if (gF && fields.includes(gF)) {
       const phases = uniq(data.map((r) => String(r[gF] ?? '')));
       if (spec.collapsed !== undefined && spec.collapsed !== true && spec.collapsed !== false) {

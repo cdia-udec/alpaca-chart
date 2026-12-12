@@ -11,7 +11,7 @@ import { sum } from '../stats.js';
 import { el, g } from '../svg.js';
 import { makeFormat, pct } from '../format.js';
 import { seriesColors } from '../theme.js';
-import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, highlightSet } from '../data.js';
+import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, highlightSet, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { isEn } from '../i18n.js';
 
@@ -23,7 +23,7 @@ export function waffle(spec, theme) {
   const data = ensureData(spec);
   const TT = tipper(spec, data, locale);
   const fields = fieldsOf(data);
-  const series = spec.series ?? spec.hue ?? spec.label ?? spec.x ?? fields.find((f) => fieldKind(data, f) === 'category');
+  const series = seriesField(spec) ?? spec.label ?? spec.x ?? fields.find((f) => fieldKind(data, f) === 'category');
   requireField(data, series, 'series');
   const valueF = spec.value ?? (typeof spec.y === 'string' ? spec.y : null);
   if (valueF) requireField(data, valueF, 'value');
