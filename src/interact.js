@@ -21,6 +21,9 @@ export function attach(root) {
   root.__pa = true;
   const svg = root.querySelector('svg.pa-chart');
   if (!svg) return;
+  // El <title> de la raíz (src/meta.js) es para quien lee el SVG como texto; con
+  // el tooltip propio, el nativo del navegador saldría encima. El nombre sigue en aria-label.
+  for (const t of svg.querySelectorAll(':scope > title')) t.remove();
   if (getComputedStyle(root).position === 'static') root.style.position = 'relative';
   const dark = svg.getAttribute('data-pa-mode') === 'dark';
   const tipEl = document.createElement('div');

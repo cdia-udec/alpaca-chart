@@ -70,7 +70,8 @@ const rel = runs.flatMap((run, j) => Array.from({ length: 30 }, (_, i) => ({ run
 const sw = { type: 'swarm', data: rel, x: 'rel', y: 'run', xScale: 'log', xDomain: [1e-4, 100], clamp: 'always', radius: 4.2, fixedRadius: true, rowHeight: 30, xLabel: '', width: 920, locale: 'en' };
 
 test('strip/swarm leanDots: the style goes once on the group; dots carry cx/cy (1 decimal), r and their tooltip', () => {
-  const plain = plot(sw), lean = plot({ ...sw, leanDots: true });
+  // Sin el JSON-LD (igual en ambos): se compara el dibujo.
+  const plain = plot({ ...sw, meta: false }), lean = plot({ ...sw, meta: false, leanDots: true });
   assert.doesNotMatch(plain, /pa-dots/);
   const dots = [...lean.matchAll(/<circle class="pa-m"[^>]*>/g)].map((m) => m[0]);
   assert.equal(dots.length, rel.length);
@@ -83,9 +84,9 @@ test('strip/swarm leanDots: the style goes once on the group; dots carry cx/cy (
   assert.ok(lean.length < plain.length * 0.7, `${lean.length} vs ${plain.length}`);
   // Skins: the variable once per group, not per dot.
   const skins = [{ palette: ['#3a47b8'] }, { when: 'html.classic', palette: ['#0b3f8c'] }];
-  const sk = plot({ ...sw, leanDots: true, skins });
+  const sk = plot({ ...sw, meta: false, leanDots: true, skins });
   assert.equal(count(sk, /style="fill:var\(--pa-s0\)"/g), count(sk, /<g class="pa-dots"/g));
-  const skPlain = plot({ ...sw, skins });
+  const skPlain = plot({ ...sw, meta: false, skins });
   assert.ok(sk.length < skPlain.length * 0.6, `${sk.length} vs ${skPlain.length}`);
   // strip, with hue: one group per run of the same color.
   const st = plot({ type: 'strip', data: rel.map((r, i) => ({ ...r, h: i % 2 ? 'a' : 'b' })), x: 'rel', y: 'run', hue: 'h', leanDots: true });

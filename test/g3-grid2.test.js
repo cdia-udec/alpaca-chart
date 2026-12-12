@@ -154,7 +154,7 @@ const checks = Array.from({ length: 37 }, (_, i) => ({ r: i < 30 ? 'Exact' : 'De
 const wf = { type: 'waffle', data: checks, series: 'r', perSquare: true, columns: 12, cellSize: 11, padding: 0 };
 
 test('waffle perSquare: one <rect> per square, rx when rounded, half the bytes of arc paths', () => {
-  const svg = plot(wf);
+  const svg = plot({ ...wf, meta: false }); // sin el JSON-LD: se mide el dibujo
   assert.equal((svg.match(/<g class="pa-m"[^>]*><rect /g) || []).length, 37);
   assert.doesNotMatch(svg, /<path d="M[\d.]+,[\d.]+h/);
   assert.match(svg, /<rect x="[\d.]+" y="[\d.]+" width="9" height="9" rx="2.25" fill=/);
