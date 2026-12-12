@@ -8,7 +8,7 @@
 import { themeFor, colorMap, deepMerge, isColor, fontSpec, allowFontHosts, familyNames } from './theme.js';
 import { withContext } from './context.js';
 import { autoLocale, isEn } from './i18n.js';
-import { ensureData, PlotError, fieldKind, fieldsOf, uniq, num, toRows, blank } from './data.js';
+import { ensureData, PlotError, fieldKind, fieldsOf, uniq, num, toRows, blank, colorField } from './data.js';
 import { facet } from './facet.js';
 import { resolveIds } from './frame.js';
 import { parseDate } from './format.js';
@@ -61,7 +61,7 @@ export function resolve(spec = {}) {
   const s = withDefaults(spec);
   // refLines / annotations: un objeto suelto vale como lista de uno.
   for (const k of ['refLines', 'annotations']) if (s[k] != null && !Array.isArray(s[k]) && typeof s[k] === 'object') s[k] = [s[k]];
-  if (s.color && !s.series && typeof s.color === 'string' && !s.color.startsWith('#')) s.series = s.color;
+  if (!s.series && colorField(s)) s.series = s.color;
   let type = s.type && s.type !== 'auto' ? String(s.type).trim().toLowerCase() : null;
   if (type) {
     const [t, extra] = normalizeType(type);

@@ -169,7 +169,11 @@ export const highlightSet = (spec) => (spec.highlight == null ? null : new Set([
 export const blank = (v) => v === undefined || v === null || v === '';
 
 /** `color` como campo (para agrupar por color) y no como un color literal (#hex, rgb(), hsl()). */
-export const colorField = (spec) => (typeof spec.color === 'string' && !/^\s*(#|(rgb|hsl)a?\()/i.test(spec.color) ? spec.color : undefined);
+const LITERAL_COLOR = /^\s*(#|(rgb|hsl)a?\()/i;
+export const colorField = (spec) => (typeof spec.color === 'string' && !LITERAL_COLOR.test(spec.color) ? spec.color : undefined);
+
+/** `color` como color literal (#hex, rgb(), hsl()): el color de la serie única. */
+export const colorLiteral = (spec) => (typeof spec.color === 'string' && LITERAL_COLOR.test(spec.color) ? spec.color.trim() : undefined);
 
 /** Añade `v` a la lista de `k` en un Map de listas (la crea si falta). */
 export const push = (m, k, v) => {

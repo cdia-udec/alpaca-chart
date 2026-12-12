@@ -8,7 +8,7 @@ import { measure, truncate } from '../text.js';
 import { makeFormat, formatDate, parseDate, formatNumber } from '../format.js';
 import { niceDomain, linear, log, logDomain, timeTicks, dateUnit, niceStep, intStep, halfUnit } from '../scale.js';
 import { colorMap, readable, halo } from '../theme.js';
-import { ensureData, inferXY, requireField, melt, uniq, aggregate, num, fieldKind, xValue, humanize, PlotError, highlightSet, push } from '../data.js';
+import { ensureData, inferXY, requireField, melt, uniq, aggregate, num, fieldKind, xValue, humanize, PlotError, highlightSet, push, colorField, colorLiteral } from '../data.js';
 import { objList, xLabels, calendarSteps, refLinesY, yAxisMargin, yAxisTop, yGrid, yTickLabels, isInside } from '../axes.js';
 import { createFrame } from '../frame.js';
 import { ctx } from '../context.js';
@@ -19,7 +19,7 @@ import { isEn } from '../i18n.js';
 
 export function prepareLine(spec) {
   let data = ensureData(spec);
-  let series = spec.series ?? spec.hue ?? spec.color;
+  let series = spec.series ?? spec.hue ?? colorField(spec);
   let y = spec.y;
   if (Array.isArray(y)) {
     if (y.length > 1) {
@@ -175,7 +175,7 @@ export function line(spec, theme, variant = 'line') {
   const cmap = colorMap(m.seriesKeys, theme, spec.colors);
   const hl = highlightSet(spec);
   const focus = (k) => !hl || hl.has(k);
-  const colorOf = (k) => (focus(k) ? (!multi ? (spec.colors?.[k] || theme.categorical[0]) : cmap.get(k)) : theme.dim);
+  const colorOf = (k) => (focus(k) ? (!multi ? (spec.colors?.[k] || colorLiteral(spec) || theme.categorical[0]) : cmap.get(k)) : theme.dim);
 
   // Trazo discontinuo: series enteras (`dashed`) o el tramo desde `dashedFrom` (proyección).
   const dm = dashedMatcher(spec, [], null, null);

@@ -6,11 +6,12 @@ import { measure } from '../text.js';
 import { makeFormat } from '../format.js';
 import { niceDomain, niceStep, linear, log, logDomain } from '../scale.js';
 import { colorMap, halo } from '../theme.js';
-import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet } from '../data.js';
+import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet, colorField, colorLiteral } from '../data.js';
 import { gridX, ticksWidth, refLinesY, refLinesX, yAxisMargin, yAxisTop, yGrid, yTickLabels, quietCorner, isInside, xBaseline } from '../axes.js';
 import { createFrame, SIZES, chartId } from '../frame.js';
 import { extent, sum } from '../stats.js';
 import { ctx } from '../context.js';
+import { axisTitles } from './dist.js';
 import { isEn } from '../i18n.js';
 
 /** Muestra pareja de ~n filas (inferir tipos de campo sin recorrer 50 mil filas). */
@@ -26,7 +27,7 @@ export function scatter(spec, theme) {
   const x = spec.x || numeric[0];
   const y = spec.y || numeric.find((f) => f !== x);
   const size = spec.size;
-  const series = spec.series ?? spec.hue ?? spec.color;
+  const series = spec.series ?? spec.hue ?? colorField(spec);
   const labelF = spec.label ?? fields.find((f) => kindOf(f) === 'category' && f !== series);
   requireField(data, x, 'x');
   requireField(data, y, 'y');
@@ -53,7 +54,7 @@ export function scatter(spec, theme) {
   const hl = highlightSet(spec);
   const focus = (p) => !hl || hl.has(p.name) || hl.has(p.k);
   // Un punto nombrado en `colors` (p. ej. el destacado, en el acento) lleva ese color.
-  const colorOf = (p) => (!focus(p) ? theme.dim : (p.name && spec.colors?.[p.name]) || (series ? cmap.get(p.k) : theme.categorical[0]));
+  const colorOf = (p) => (!focus(p) ? theme.dim : (p.name && spec.colors?.[p.name]) || (series ? cmap.get(p.k) : colorLiteral(spec) ?? theme.categorical[0]));
 
   const fx = makeFormat(spec.xFormat, locale, pts.map((p) => p.x));
   const fy = makeFormat(spec.yFormat ?? spec.format, locale, pts.map((p) => p.y));
@@ -107,9 +108,8 @@ export function scatter(spec, theme) {
   body.push(yGrid(yS.ticks(dy.step), yS, inner, theme, { baseline: NaN }));
   body.push(gridX(xS.ticks(dx.step), xS, inner, theme, xtf, { baseline: NaN }));
   body.push(xBaseline(inner, theme));
-  // Títulos de ejes: horizontales, nunca rotados.
-  body.push(text(area.x, area.y + 10, spec.yLabel ?? humanize(y), { fill: theme.lede, fontSize: SIZES.axis, fontWeight: 500 }));
-  body.push(text(inner.x + inner.w, inner.y + inner.h + 40, spec.xLabel ?? humanize(x), { fill: theme.lede, fontSize: SIZES.axis, fontWeight: 500, textAnchor: 'end' }));
+  // Títulos de ejes: horizontales, nunca rotados (`xLabel`/`yLabel: false` los quita).
+  axisTitles(body, theme, area, inner, { x: spec.xLabel ?? humanize(x), y: spec.yLabel ?? humanize(y) });
 
   const taken = []; // zonas ocupadas por rótulos (R²), para la clave de tamaños
   // Tendencia lineal (mínimos cuadrados)
@@ -215,7 +215,7 @@ export function scatter(spec, theme) {
       const box = anchor === 'start' ? [lx, ly - 11, lx + w, ly + 3] : [lx - w, ly - 11, lx, ly + 3];
       if (hitsAny(box, placed)) continue;
       placed.push(box);
-      body.push(el('text', { x: lx, y: ly, fill: theme.ink, fontSize: 12, fontWeight: 500, textAnchor: anchor, ...halo(theme) }, p.name.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])));
+      body.push(text(lx, ly, p.name, { fill: theme.ink, fontSize: 12, fontWeight: 500, textAnchor: anchor, ...halo(theme) }));
     }
   }
 
