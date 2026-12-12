@@ -12,7 +12,7 @@ import { measure, truncate } from '../text.js';
 import { makeFormat } from '../format.js';
 import { ramp, textOn, colorMap, themeFor, halo, isColor } from '../theme.js';
 import { resolve } from '../base.js';
-import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, aggregate, PlotError, push } from '../data.js';
+import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, aggregate, PlotError, push, pick, findField, LON_NAMES, LAT_NAMES } from '../data.js';
 import { createFrame, hash, idBase, chartId } from '../frame.js';
 import { quantile } from '../stats.js';
 import { getGeo } from '../geo/registry.js';
@@ -388,9 +388,9 @@ function linkList(spec, m, theme, locale) {
   const o = Array.isArray(lk) ? {} : lk;
   const rows = ensureData({ data: Array.isArray(lk) ? lk : lk.data || [] });
   const fields = fieldsOf(rows);
-  const fromF = o.from ?? pickF(fields, ['from', 'source', 'origen', 'desde']);
-  const toF = o.to ?? pickF(fields, ['to', 'target', 'destino', 'hasta']);
-  const valF = o.value ?? pickF(fields, ['value', 'valor', 'weight', 'peso']);
+  const fromF = o.from ?? pick(fields, ['from', 'source', 'origen', 'desde']);
+  const toF = o.to ?? pick(fields, ['to', 'target', 'destino', 'hasta']);
+  const valF = o.value ?? pick(fields, ['value', 'valor', 'weight', 'peso']);
   if (!fromF || !toF) throw new PlotError(T(locale, 'Las líneas (`links`) necesitan un origen y un destino.', 'Lines (`links`) need an origin and a destination.'), 'links: [{ from: "CHL", to: "CHN", value: 120 }]');
   // Un punto suelto: [lon, lat] se nombra «lat, lon»; en trazos ya proyectados (identity, planar), «x, y».
   const flat = !!m.raw0?.flat;
@@ -502,7 +502,6 @@ function drawLinks(L, proj, theme, fmt0, locale, paint) {
 }
 
 // ── Capas extra: marcadores (lon/lat) y GeoJSON superpuesto ─────────────────
-const pickF = (fields, names) => names.find((n) => fields.includes(n));
 
 /**
  * `markers`: [{ lon, lat, label, value }] o { data, lon, lat, label, size,
@@ -515,12 +514,12 @@ function markerList(spec, theme, locale = spec.locale || 'es') {
   const o = Array.isArray(mk) ? {} : mk;
   const rows = ensureData({ data: Array.isArray(mk) ? mk : mk.data || [] });
   const fields = fieldsOf(rows);
-  const lonF = o.lon ?? pickF(fields, ['lon', 'lng', 'long', 'longitude', 'longitud', 'x']);
-  const latF = o.lat ?? pickF(fields, ['lat', 'latitude', 'latitud', 'y']);
-  const labelF = o.label ?? pickF(fields, ['label', 'name', 'nombre', 'city', 'ciudad', 'title']);
-  const sizeF = o.size ?? pickF(fields, ['size', 'value', 'valor']);
-  const colorF = typeof o.color === 'string' && fields.includes(o.color) ? o.color : pickF(fields, ['color']);
-  const keyF = o.key ?? pickF(fields, ['key', 'id', 'code', 'codigo', 'código']);
+  const lonF = o.lon ?? findField(fields, LON_NAMES) ?? pick(fields, ['x']);
+  const latF = o.lat ?? findField(fields, LAT_NAMES) ?? pick(fields, ['y']);
+  const labelF = o.label ?? pick(fields, ['label', 'name', 'nombre', 'city', 'ciudad', 'title']);
+  const sizeF = o.size ?? pick(fields, ['size', 'value', 'valor']);
+  const colorF = typeof o.color === 'string' && fields.includes(o.color) ? o.color : pick(fields, ['color']);
+  const keyF = o.key ?? pick(fields, ['key', 'id', 'code', 'codigo', 'código']);
   if (!lonF || !latF) throw new PlotError('Los marcadores necesitan longitud y latitud.', 'markers: [{ lon: -73.05, lat: -36.82, label: "Concepción" }]');
   const items = rows.map((r) => ({ lon: num(r[lonF]), lat: num(r[latF]), label: labelF ? r[labelF] : undefined, size: sizeF ? num(r[sizeF]) : NaN, color: (colorF && r[colorF]) || (typeof o.color === 'string' && !fields.includes(o.color) ? o.color : null), row: r, key: keyF && r[keyF] !== undefined && r[keyF] !== null ? String(r[keyF]) : labelF && r[labelF] !== undefined ? String(r[labelF]) : null }))
     .filter((m) => Number.isFinite(m.lon) && Number.isFinite(m.lat));

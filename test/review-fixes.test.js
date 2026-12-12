@@ -32,3 +32,17 @@ test('wordcloud: legend false quita la leyenda de grupos', () => {
   assert.ok(a.includes('class="pa-key'));
   assert.ok(!b.includes('class="pa-key'));
 });
+
+test('lat/lon: Lat/Lon (con mayúscula) sirven en markers, pointmap y la inferencia del tipo', async () => {
+  const { inferType } = await import('../src/infer.js');
+  const sq = (x, y, s = 9) => `M${x},${y}L${x + s},${y}L${x + s},${y + s}L${x},${y + s}Z`;
+  const geo = { paths: { a: sq(0, 0), b: sq(10, 0) } };
+  const base = { type: 'choropleth', geo, data: [{ id: 'a', v: 1 }, { id: 'b', v: 2 }], key: 'id', value: 'v', legend: false };
+  const lower = plot({ ...base, markers: [{ lon: 5, lat: 5, label: 'P' }] });
+  const upper = plot({ ...base, markers: [{ Lon: 5, Lat: 5, label: 'P' }] });
+  assert.ok(lower.includes('pa-markers'));
+  assert.equal(upper.replace(/pa[a-z0-9]+-d/g, ''), lower.replace(/pa[a-z0-9]+-d/g, ''));
+  const rows = [{ Lat: -36.8, Lon: -73.05 }, { Lat: -33.4, Lon: -70.6 }];
+  assert.equal(inferType({}, rows), 'pointmap');
+  assert.ok(plot({ type: 'pointmap', data: rows, tiles: false }).includes('<svg'));
+});

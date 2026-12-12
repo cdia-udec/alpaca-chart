@@ -14,7 +14,7 @@ import { measure } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
 import { colorMap, ramp, hexToRgb, mix } from '../theme.js';
 import { isHex } from '../rgb.js';
-import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet } from '../data.js';
+import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet, findField, LON_NAMES, LAT_NAMES } from '../data.js';
 import { createFrame, chartId } from '../frame.js';
 import { getGeo, registeredGeo } from '../geo/registry.js';
 import { pathD, rings } from '../geo/projection.js';
@@ -197,8 +197,8 @@ export function pointmap(spec, theme) {
   const fields = fieldsOf(data);
   const find = (re) => fields.find((f) => re.test(f));
   const named = (v) => (typeof v === 'string' && fields.includes(v) ? v : null);
-  const lonF = spec.lon ?? spec.lng ?? spec.longitude ?? find(/^(lon|lng|long|longitude|longitud)$/i) ?? named(spec.x);
-  const latF = spec.lat ?? spec.latitude ?? find(/^(lat|latitude|latitud)$/i) ?? named(spec.y);
+  const lonF = spec.lon ?? spec.lng ?? spec.longitude ?? findField(fields, LON_NAMES) ?? named(spec.x);
+  const latF = spec.lat ?? spec.latitude ?? findField(fields, LAT_NAMES) ?? named(spec.y);
   if (!lonF || !latF) {
     throw new PlotError(
       T(locale, 'Un mapa de puntos necesita longitud y latitud.', 'A point map needs longitude and latitude.'),

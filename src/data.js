@@ -290,3 +290,12 @@ export const humanize = (f) =>
     .replace(/[_-]+/g, ' ')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/^\w/, (c) => c.toUpperCase());
+
+// ── Nombres de campo reconocidos ───────────────────────────────────────────
+
+/** Nombres de longitud y latitud que se reconocen solos (sin distinguir mayúsculas). */
+export const LON_NAMES = ['lon', 'lng', 'long', 'longitude', 'longitud'];
+export const LAT_NAMES = ['lat', 'latitude', 'latitud'];
+
+/** Primer campo cuyo nombre, en minúsculas, está en `names`. */
+export const findField = (fields, names) => fields.find((f) => names.includes(String(f).toLowerCase()));
