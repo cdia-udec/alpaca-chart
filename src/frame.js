@@ -7,6 +7,7 @@ import { ctx } from './context.js';
 import { words } from './i18n.js';
 import { blank } from './data.js';
 import { COLOR_OR_VAR, fnv } from './rgb.js';
+import { niceStep } from './scale.js';
 
 export const SIZES = {
   title: 22,
@@ -70,7 +71,7 @@ export function createFrame(spec, theme, defaults = {}) {
   const srcLines = srcText ? wrap(srcText, innerW, T.source, 400, 2) : [];
   const srcLH = Math.round(T.source * X * 1.35);
   const sourceH = srcText ? Math.round(18 * Math.max(1, X * 0.95)) + (srcLines.length - 1) * srcLH : 0;
-  const legendPos = legendPosition(spec, width);
+  let legendPos = legendPosition(spec, width);
   let legendBottom = null; // leyenda inferior: se dibuja en finish(), cuando el alto es definitivo
 
   const frame = {
@@ -86,7 +87,7 @@ export function createFrame(spec, theme, defaults = {}) {
     get chrome() { return padB + sourceH + (legendBottom ? legendBottom.h + 12 : 0); },
     /**
      * Dibuja la leyenda y devuelve el área de trazado restante. La leyenda va
-     * arriba por defecto; `legend: "bottom" | "left" | "right"` la mueve.
+     * arriba por defecto (una barra de color, abajo); `legend: "top" | "bottom" | "left" | "right"` la mueve.
      */
     layout(legend = [], opts0 = {}) {
       let ly = y;
@@ -94,6 +95,9 @@ export function createFrame(spec, theme, defaults = {}) {
       const opts = { rampId: chartId(spec, 'ramp'), ...opts0 };
       const items = withExcluded(legend, spec, theme);
       const extraBottom = Math.max(0, (XS - 1) * 22);
+      // Una barra de color (continua o por clases) va abajo si nadie pidió otro
+      // lugar: se lee después del dibujo, como un eje, y no empuja el trazado.
+      if (items.some((it) => it.type === 'ramp' || it.type === 'steps') && !legendAsked(spec)) frame.legendPosition = legendPos = 'bottom';
       if (items.length && (legendPos === 'left' || legendPos === 'right')) {
         const colW = Math.min(innerW * 0.32, Math.max(90, legendWidth(items, T.legend)));
         const { svg } = drawLegend(items, legendPos === 'left' ? pad : width - padR - colW, ly + 2, colW, theme, { ...opts, size: T.legend, vertical: true });
@@ -242,6 +246,11 @@ function bareSvg({ spec, theme, width, height, header, body, parts, defs, css, r
 }
 
 /** Posición de la leyenda: `legend: "top" | "bottom" | "left" | "right"` (o { position }). */
+/** ¿Pidió el spec un lugar para la leyenda (`legend: "top"`, `{ position }` o `legendPosition`)? */
+export function legendAsked(spec) {
+  return typeof spec.legend === 'string' || (!!spec.legend && typeof spec.legend === 'object' && !!spec.legend.position) || !!spec.legendPosition;
+}
+
 export function legendPosition(spec, width = 720) {
   const v = typeof spec.legend === 'string' ? spec.legend : spec.legend && typeof spec.legend === 'object' ? spec.legend.position : spec.legendPosition;
   const p = String(v || 'top').toLowerCase();
@@ -273,11 +282,15 @@ function drawLegend(items, x0, y0, maxW, theme, opts) {
   const rowH = Math.round((opts.vertical ? 22 : 20) * X);
   const vertical = !!opts.vertical;
   let x = x0, y = y0, rows = 1, ramps = 0;
+  // Una fila con una barra de color lleva sus marcas debajo: la que sigue baja más.
+  const TICK_ROW = 15;
+  let tallRow = false;
+  const newRow = () => { x = x0; y += rowH + (tallRow ? TICK_ROW : 0); rows++; tallRow = false; };
   for (const it of items) {
     // Clave escalonada (escala por clases): un cuadro por clase y los cortes
     // rotulados debajo, entre cuadro y cuadro. Ocupa dos filas.
     if (it.type === 'steps') {
-      if (x > x0) { x = x0; y += rowH; rows++; }
+      if (x > x0) newRow();
       if (it.title) {
         const tw = Math.min(measure(it.title, size), maxW * 0.45);
         out.push(text(x, y + 10, truncate(it.title, tw, size), { fill: theme.lede, fontSize: size }));
@@ -299,6 +312,31 @@ function drawLegend(items, x0, y0, maxW, theme, opts) {
       });
       y += rowH; rows++;
       x = x0 + maxW; // lo que siga empieza en una fila nueva
+      continue;
+    }
+    if (it.type === 'ramp' && !vertical) {
+      // Barra de color (colorbar) en fila: ancha, con las marcas debajo. Un
+      // dominio numérico (`domain` + `format`) suma marcas redondas entre los
+      // extremos; sin él, sólo los extremos ya escritos (`min`, `max`).
+      if (x > x0 && x0 + maxW - x < 260) newRow();
+      const gid = (opts.rampId || 'pa-ramp-' + Math.abs(hash(it.stops.join(''))).toString(36)) + (ramps++ ? '-' + ramps : '');
+      const stops = it.stops.map((c, i) => el('stop', { offset: `${(i / (it.stops.length - 1)) * 100}%`, stopColor: c }));
+      out.push(el('defs', {}, el('linearGradient', { id: gid }, stops)));
+      if (it.title) {
+        const tw = Math.min(measure(it.title, size), maxW * 0.35);
+        out.push(text(x, y + 10, truncate(it.title, tw, size), { fill: theme.lede, fontSize: size }));
+        x += tw + 12;
+      }
+      const free = x0 + maxW - x;
+      const rw = Math.max(Math.min(160, free), Math.min(free, 440, Math.max(200, free * 0.62)));
+      out.push(el('rect', { x, y: y + 1, width: rw, height: 10, rx: 3, fill: `url(#${gid})` }));
+      for (const [t, lab, anchor] of rampTicks(it, rw)) {
+        const tx = x + t * rw;
+        out.push(el('line', { x1: tx, x2: tx, y1: y + 11, y2: y + 14, stroke: theme.muted, strokeWidth: 1, strokeOpacity: 0.6 }));
+        out.push(text(tx, y + 25, lab, { fill: theme.muted, fontSize: SIZES.axis, textAnchor: anchor }));
+      }
+      tallRow = true;
+      x += rw + 22;
       continue;
     }
     if (it.type === 'ramp') {
@@ -324,7 +362,7 @@ function drawLegend(items, x0, y0, maxW, theme, opts) {
     let label = String(it.label);
     if (vertical) label = truncate(label, maxW - sw - 10, size);
     const w = 18 * X + measure(label, size) + 18;
-    if ((vertical || x + w > x0 + maxW) && x > x0) { x = x0; y += rowH; rows++; }
+    if ((vertical || x + w > x0 + maxW) && x > x0) newRow();
     const cy = y + 6.5 * X;
     const v = it.value !== undefined ? it.value : it.key ? undefined : it.label;
     const val = v !== undefined ? ` data-value="${esc(String(v))}"` : '';
@@ -343,7 +381,39 @@ function drawLegend(items, x0, y0, maxW, theme, opts) {
     out.push('</g>');
     x += w;
   }
-  return { svg: g({ class: 'pa-legend' }, out), h: rows * rowH - 6 * X };
+  return { svg: g({ class: 'pa-legend' }, out), h: rows * rowH - 6 * X + (tallRow ? TICK_ROW : 0) };
+}
+
+/**
+ * Marcas bajo una barra de color: [fracción 0–1, texto, anclaje]. Los extremos
+ * siempre (`min`, `max`); con `domain` y `format`, también valores redondos
+ * entre ellos que no choquen con sus vecinos (el 0 de una escala divergente).
+ */
+function rampTicks(it, rw) {
+  const ends = [[0, String(it.min ?? ''), 'start'], [1, String(it.max ?? ''), 'end']].filter((t) => t[1] !== '');
+  const d = it.domain;
+  if (!Array.isArray(d) || typeof it.format !== 'function' || !(d[1] > d[0])) return ends;
+  const fs = SIZES.axis, GAP = 10;
+  const span = d[1] - d[0];
+  const step = niceStep(span, Math.max(2, Math.min(6, Math.floor(rw / 70))));
+  const inner = [];
+  for (let v = Math.ceil(d[0] / step - 1e-9) * step; v < d[1] - step * 0.25; v += step) {
+    const t = (v - d[0]) / span;
+    if (t < 0.08 || t > 0.92) continue;
+    inner.push([t, it.format(+v.toPrecision(12)), 'middle']);
+  }
+  // Sin choques: cada marca interior deja aire con los extremos y con la anterior.
+  const left = ends.find((e) => e[0] === 0), right = ends.find((e) => e[0] === 1);
+  let last = left ? measure(left[1], fs) : -Infinity;
+  const lim = right ? rw - measure(right[1], fs) : Infinity;
+  const keep = [];
+  for (const tk of inner) {
+    const w = measure(tk[1], fs), c = tk[0] * rw;
+    if (c - w / 2 < last + GAP || c + w / 2 > lim - GAP) continue;
+    keep.push(tk);
+    last = c + w / 2;
+  }
+  return [...ends, ...keep];
 }
 
 /** Un id de SVG/CSS a partir de lo que dé quien llama (letras, dígitos, - y _). */

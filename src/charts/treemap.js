@@ -135,7 +135,7 @@ export function treemap(spec, theme) {
     const ttl = (en ? 'Change' : 'Variación') + (prevLabel ? ' vs ' + prevLabel : '');
     legend = bins
       ? [{ type: 'steps', colors: bins.colors, labels: bins.breaks.map(lab), title: ttl }]
-      : [{ type: 'ramp', stops: divRamp, min: lab(-cMax), max: lab(cMax), title: ttl }];
+      : [{ type: 'ramp', stops: divRamp, min: lab(-cMax), max: lab(cMax), domain: [-cMax, cMax], format: lab, title: ttl }];
   } else if (height(root) > 1 && root.children.length > 1 && spec.legend !== false) {
     // Leyenda del primer nivel, también al entrar a un grupo: clic = ver solo
     // esa categoría en todo el plano; shift + clic = quitarla (en el navegador).

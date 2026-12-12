@@ -229,7 +229,7 @@ export function corr(spec, theme) {
 
   const rampTitle = spec.legendTitle ?? (long ? humanize(spec.value) : method === 'spearman' ? (en ? 'Spearman ρ' : 'ρ de Spearman') : (en ? 'Pearson r' : 'r de Pearson'));
   const legend = spec.legend === false ? [] : [
-    { type: 'ramp', stops, min: endFmt(-span), max: endFmt(span), title: rampTitle },
+    { type: 'ramp', stops, min: endFmt(-span), max: endFmt(span), domain: [-span, span], format: (v) => (span === 1 ? formatNumber(v, Number.isInteger(v) ? 0 : 1, locale) : fmt(v)), title: rampTitle },
     ...(alpha !== null ? [{ label: en ? `p ≥ ${formatNumber(alpha, 2, locale)}: not significant` : `p ≥ ${formatNumber(alpha, 2, locale)}: no significativa`, color: theme.tint }] : []),
   ];
   const frame = createFrame(spec, theme, { height: 520 });

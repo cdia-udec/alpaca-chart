@@ -68,7 +68,7 @@ seaborn names work (`histplot`, `kdeplot`, `boxplot`, `violinplot`, `lmplot`, `s
 ## Most useful options
 
 - `highlight: "Ñuble"`: emphasize one category or series and mute the rest. One name goes magenta (the Alpaca accent); several keep their own colors. `highlightColor` changes it. `exclude: ["Maule"]` drops entries and recomputes the chart; colors stay put.
-- `legend: "top" | "bottom" | "left" | "right" | false`: where the legend goes (top by default).
+- `legend: "top" | "bottom" | "left" | "right" | false`: where the legend goes (top by default; a color bar, as in heatmaps, `corr`, maps and treemaps by change, goes at the bottom unless you set it).
 - `colorScale: "viridis"`: any matplotlib colormap for heatmaps, maps and treemaps by change (`"RdBu"` diverges around 0; `_r` reverses; or a list of colors). `palette: "tab10"` for categories.
 - `palette: "nordico"`: a palette family (`alpaca` is the default: five navy-to-ice blues, the 6th series on goes gray; `cdia` is the old 8-color CDIA set; `arcilla`, `nordico`, `tinta` are five muted colors each): validated colors plus matching ramps, with a dark variant under `theme: "noche"` (the Alpaca navy window). `palettes: ["alpaca", "arcilla", "nordico", "tinta"]` (or `true`) bakes the alternatives into one SVG; `data-palette="nordico"` on any ancestor switches, and `toHTML` adds the buttons.
 - `dashed` for what is not a firm number (estimates, projections, provisional figures): a name, a list, or a data field (`dashed: "provisional"`). Shapes keep their color, with a hatched fill and a dashed outline. On a time axis, `dashedFrom: 2025` dashes lines, areas and columns from that year on. Set `dashedLabel` ("Projection", "Preliminary") so the legend says what the hatching means.
