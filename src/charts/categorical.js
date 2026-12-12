@@ -7,7 +7,7 @@ import { measure, truncate } from '../text.js';
 import { makeFormat } from '../format.js';
 import { niceDomain, niceStep, linear, log, logDomain, band } from '../scale.js';
 import { colorMap, readable } from '../theme.js';
-import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet, push, colorField } from '../data.js';
+import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet, push, seriesField } from '../data.js';
 import { gridX, xLabels, yAxisMargin, yAxisTop, yGrid, yTickLabels, refLinesY, refLinesX, groupRuns, groupBandX, groupBandY, groupBandWidth, GROUP_BAND } from '../axes.js';
 import { createFrame } from '../frame.js';
 import { ctx } from '../context.js';
@@ -30,7 +30,7 @@ function prepare(spec) {
   const fields = fieldsOf(data);
   const kinds = Object.fromEntries(fields.map((f) => [f, fieldKind(data, f)]));
   const isNum = (f) => kinds[f] === 'number';
-  const hue = spec.hue ?? spec.series ?? colorField(spec);
+  const hue = seriesField(spec);
   let cat, val, swapped = false;
   const { x, y } = spec;
   if (x && y) {
@@ -137,7 +137,9 @@ function setup(spec, theme, m, extent, { type, zero = false, dodge = true, rowSt
   } else {
     // `yLabelPosition: 'above'`: el nombre de cada fila va sobre ella (el eje
     // se queda con todo el ancho, para un teléfono).
-    const above = spec.yLabelPosition === 'above' && !!m.cat;
+    // Con `aspect` vertical (reel, 4:5), nombres largos también van arriba.
+    const longNames = !!m.cat && Math.max(...m.cats.map((c) => measure(c, axisSize + 0.5))) > area.w * 0.3;
+    const above = (spec.yLabelPosition === 'above' || (spec.yLabelPosition === undefined && !!spec._aspect?.vertical && longNames)) && !!m.cat;
     // strip/swarm (`tight`): cada fila es una franja de `rowHeight` con el
     // nombre arriba y los puntos debajo; el nombre se pega a sus puntos.
     const tightAbove = above && tight;
@@ -156,9 +158,11 @@ function setup(spec, theme, m, extent, { type, zero = false, dodge = true, rowSt
     // filas; el alto total no cambia, la banda de 30 px pasa de abajo a arriba.
     const xTop = spec.xLabelPosition === 'top';
     const xtH = xTitle ? 20 : 0;
+    // A la derecha, la mitad de la última marca del eje (va centrada en el borde).
+    const rM = Math.max(10, measure(String(fmt(hi)), axisSize) / 2 + 2);
     inner = xTop
-      ? { x: area.x + gW + labelW, y: area.y + 26 + xtH, w: area.w - gW - labelW - 10, h: area.h - 30 - xtH }
-      : { x: area.x + gW + labelW, y: area.y + 4, w: area.w - gW - labelW - 10, h: area.h - 30 - xtH };
+      ? { x: area.x + gW + labelW, y: area.y + 26 + xtH, w: area.w - gW - labelW - rM, h: area.h - 30 - xtH }
+      : { x: area.x + gW + labelW, y: area.y + 4, w: area.w - gW - labelW - rM, h: area.h - 30 - xtH };
     if (above && !tightAbove) { inner.y += 14; inner.h -= 14; }
     if (isLog) { nd = dom ? { min: dom[0], max: dom[1] } : logDomain(lo, hi); ticks = log(nd.min, nd.max, 0, 1).ticks(); tickFmt = fmt; }
     else { const cnt = Math.max(4, Math.round(inner.w / 100)); nd = dom ? { min: dom[0], max: dom[1], step: niceStep(dom[1] - dom[0], cnt) } : niceDomain(lo, hi, cnt); ticks = linear(nd.min, nd.max, 0, 1).ticks(nd.step).filter((t) => t >= nd.min - 1e-9 && t <= nd.max + 1e-9); tickFmt = fmt.tick(nd.step); }

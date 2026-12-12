@@ -11,7 +11,7 @@ import { FONT_CSS } from '../src/theme.js';
 import { gallery, ORDER, nameOf, noteOf, sectionName, slug, snippet } from '../examples/gallery.js';
 import { markdown, highlight, esc } from '../site/md.js';
 import { planDashboard, dashboardMarkup, DASH_CSS } from '../src/dashboard.js';
-import { salesDashboard } from '../examples/dashboard.js';
+import { salesStory } from '../examples/dashboard.js';
 import { homeSpecs } from '../site/home-specs.js';
 import { zip } from '../site/zip.js';
 import { execFileSync } from 'node:child_process';
@@ -339,14 +339,14 @@ ${examples.filter((e) => e.section === sec).map(card).join('\n')}
 // ── Dashboard en vivo ──────────────────────────────────────────────────────
 {
   const p = '../';
-  const spec = salesDashboard(LANG);
+  const spec = salesStory(LANG);
   const plan = planDashboard(spec);
   const svgs = {};
-  for (const x of plan.panels) svgs[x.id] = plot({ ...x.spec, width: x.span >= 12 ? 1200 : x.span >= 8 ? 800 : x.span >= 6 ? 600 : 420 });
+  for (const x of plan.panels) svgs[x.id] = plot({ ...x.spec, width: x.solo ? 800 : x.span >= 12 ? 1200 : x.span >= 8 ? 800 : x.span >= 6 ? 600 : 420 });
   const body = `<div class="wrap dash-page">
 <section class="g-head">
-  <h1>${t('A dashboard from <em>one spec.</em>', 'Un dashboard con <em>un solo spec.</em>')}</h1>
-  <p>${t(`Four KPIs, four charts and two filters, laid out by <code>dashboard()</code>: numbers first, the trend full width, balanced rows, one color per region in every chart, one source line. Click a region or a channel: every chart and KPI follows. <a href="${p}docs/dashboards.html">How it decides →</a>`, `Cuatro KPI, cuatro gráficos y dos filtros, ordenados por <code>dashboard()</code>: primero las cifras, la tendencia a todo el ancho, filas equilibradas, un color por región en todos los gráficos y una sola línea de fuente. Haz clic en una región o un canal: todos los gráficos y KPI lo siguen. <a href="${p}docs/dashboards.html">Cómo decide →</a>`)}</p>
+  <h1>${t('A data story from <em>one spec.</em>', 'Un reportaje de datos con <em>un solo spec.</em>')}</h1>
+  <p>${t(`A headline that states the finding, an intro, key insights computed from the data, and three sections, each with its own headline, paragraph and charts. Every chart is a card with Chart, Table and Sources tabs (they work without JavaScript) and SVG or CSV downloads. Click a region or a channel: every chart, table and KPI follows. <a href="${p}docs/dashboards.html">How it decides →</a>`, `Un titular que dice el hallazgo, una entrada, lo principal calculado de los datos y tres secciones, cada una con su titular, su párrafo y sus gráficos. Cada gráfico es una tarjeta con pestañas Gráfico, Tabla y Fuentes (funcionan sin JavaScript) y descargas en SVG o CSV. Haz clic en una región o un canal: todos los gráficos, tablas y KPI lo siguen. <a href="${p}docs/dashboards.html">Cómo decide →</a>`)}</p>
 </section>
 <div id="board">${dashboardMarkup(plan, svgs)}</div>
 <details class="dash-spec"><summary>${t('Show spec', 'Ver spec')}</summary>${codeBlock(`dashboard(${JSON.stringify({ ...spec, data: '__DATA__' }, null, 2).replace(/"(\w+)":/g, '$1:').replace('"__DATA__"', `[ /* ${spec.data.length} ${t('rows', 'filas')}: ${Object.keys(spec.data[0]).join(', ')} */ ]`)})`)}</details>

@@ -19,12 +19,12 @@ import { tipper } from '../tooltip.js';
 import { el, g, text } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, parseDate } from '../format.js';
-import { colorMap } from '../theme.js';
-import { ensureData, requireField, uniq, num, fieldKind, inferXY, PlotError, highlightSet } from '../data.js';
+import { seriesColors } from '../theme.js';
+import { ensureData, requireField, uniq, num, fieldKind, inferXY, PlotError, highlightSet, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { xLabels } from '../axes.js';
 import { isEn } from '../i18n.js';
-import { spreadLabels } from './sankey.js';
+import { spreadLabels } from '../labels.js';
 
 export function alluvial(spec, theme) {
   const locale = spec.locale || 'es';
@@ -33,7 +33,7 @@ export function alluvial(spec, theme) {
   const T = tipper(spec, data, locale);
   const inf = inferXY(spec, data);
   const x = spec.x ?? inf.x;
-  const series = spec.series ?? spec.hue;
+  const series = seriesField(spec);
   const y = (Array.isArray(spec.y) ? spec.y[0] : spec.y) ?? spec.value ?? inf.y;
   requireField(data, x, 'x');
   if (!series) throw new PlotError(en ? 'An alluvial chart needs `series`: what each column is split into.' : 'Un aluvial necesita `series`: en qué se parte cada columna.', 'series: "continent"');
@@ -68,9 +68,8 @@ export function alluvial(spec, theme) {
   const weight = (s) => periods.reduce((a, p) => a + sh(s, p), 0);
   const given = Array.isArray(spec.order) ? spec.order.map(String).filter((s) => all.includes(s)) : [];
   const order = [...given, ...all.filter((s) => !given.includes(s)).sort((a, b) => weight(b) - weight(a) || (a < b ? -1 : 1))];
-  const cmap = colorMap(order, theme, spec.colors);
   const hl = highlightSet(spec);
-  const colorOf = (s) => (hl && !hl.has(s) ? theme.dim : cmap.get(s));
+  const { cmap, colorOf } = seriesColors({ spec, theme, keys: order, hl, single: false });
 
   const fmt = makeFormat(spec.format, locale, [...val.values()]);
   const pctF = typeof spec.shareFormat === 'function' ? spec.shareFormat : null;

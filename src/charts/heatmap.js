@@ -80,7 +80,11 @@ export function heatmap(spec, theme) {
 
   const legend = spec.legend === false ? [] : bins
     ? [{ type: 'steps', colors: bins.colors, labels: bins.breaks.map((b) => fmt(b)), title: spec.legendTitle ?? humanize(valueF) }]
-    : [{ type: 'ramp', stops: mid !== undefined ? stops : stops.slice(1), min: fmt(mid !== undefined ? -(Math.max(vmax - mid, mid - vmin)) + mid : vmin), max: fmt(mid !== undefined ? Math.max(vmax - mid, mid - vmin) + mid : vmax), title: spec.legendTitle ?? humanize(valueF) }];
+    : (() => {
+      const dev = mid !== undefined ? Math.max(vmax - mid, mid - vmin) : 0;
+      const lo = mid !== undefined ? mid - dev : vmin, hi = mid !== undefined ? mid + dev : vmax;
+      return [{ type: 'ramp', stops: mid !== undefined ? stops : stops.slice(1), min: fmt(lo), max: fmt(hi), domain: [lo, hi], format: fmt, title: spec.legendTitle ?? humanize(valueF) }];
+    })();
   if (spec.legend !== false) for (const it of apart.legend) legend.push({ label: it.label, color: it.color, shape: 'square', value: it.label });
   // Rótulos girados: el alto por defecto suma lo que piden (si no, se lo comen las celdas).
   const angle = Number.isFinite(+spec.xLabelAngle) ? Math.max(-90, Math.min(90, +spec.xLabelAngle)) : 0;
@@ -125,7 +129,7 @@ export function heatmap(spec, theme) {
   const reserve = towardRight ? Math.max(0, maxLab * Math.abs(cos) - cw0 / 2) : 0;
   const inner = { x: area.x + gW + yW, y: area.y + (top ? headH : 0), w: area.w - gW - yW - (reserve > 1 ? reserve : 0), h: area.h - headH - gH };
   const below = top ? (gH ? 4 : 0) : headH;
-  const cw = inner.w / xs.length, ch = Math.min(inner.h / ys.length - LH, spec.cellHeight ?? 56);
+  const cw = inner.w / xs.length, ch = Math.min(inner.h / ys.length - LH, spec.cellHeight ?? (spec._aspect ? Infinity : 56));
   inner.h = (ch + LH) * ys.length;
   // Borde superior de la celda de la fila j (bajo su nombre, con `above`).
   const rowY = (j) => inner.y + j * (ch + LH) + LH;

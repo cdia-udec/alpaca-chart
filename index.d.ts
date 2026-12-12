@@ -173,6 +173,8 @@ export type ThemeInput = 'papel' | 'noche' | 'light' | 'dark' | (string & {}) | 
  */
 export type ColorScale = string | string[] | { name?: string; colors?: string[]; reverse?: boolean; mid?: number; breaks?: number[]; closed?: 'left' | 'right' };
 export type LegendPosition = 'top' | 'bottom' | 'left' | 'right';
+/** Named proportions for `aspect`. */
+export type AspectPreset = '16:9' | '4:3' | '1:1' | '4:5' | '9:16' | 'reel' | 'story' | 'square' | 'feed' | 'wide';
 export type TileProvider = 'osm' | 'esri-gray' | 'esri-dark' | 'carto-light' | 'carto-dark' | 'mapbox-light' | 'mapbox-dark';
 export type NetworkLayout = 'force' | 'circular' | 'radial' | 'concentric' | 'clusters' | 'tree' | 'grid' | 'circle' | 'preset';
 
@@ -327,8 +329,14 @@ export interface Spec {
   type?: ChartType;
   data?: Table | Record<string, number>;
   title?: string;
-  /** Accessible name (the `aria-label`) without drawing a title; default `title`, else the chart type. */
+  /** Accessible name (the `aria-label`) without drawing a title; default `title`, else a name generated from the description (the chart type with `meta: false`). */
   ariaLabel?: string;
+  /**
+   * What the SVG says to LLMs, crawlers and screen readers, before its CSS and geometry: <title>, <desc> and a <metadata>
+   * with schema.org Dataset JSON-LD holding the data as CSV (raw values, only the fields the chart uses). Off by default inside the SVG
+   * (toHTML and dashboards put it in the page); `true` for up to 50 rows, `{ rows }` changes the cap (0: no data), `{ title: false }` drops <title>, `false` turns it all off.
+   */
+  meta?: boolean | { rows?: number; title?: boolean };
   /** false: leave max-width:100% and height:auto out of the root <svg> inline style, so page CSS sizes it without !important. */
   inlineSize?: boolean;
   /**
@@ -425,6 +433,8 @@ export interface Spec {
   /** treemap tiles, horizontal bar names, scatter dots, choropleth regions, network nodes (field of `nodes`): field with the URL to link to (paths and http(s) only). */
   href?: string;
   /** scatter/bubble: rows where this field is truthy are hollow dots. network: a field of `nodes` or a list of node ids drawn hollow. */
+  /** scatter/pointmap: above 20 000 points, dots are round-capped zero-length strokes (~10 bytes each); false keeps the two-arc circles. */
+  denseDots?: boolean;
   hollow?: string | string[];
   /** scatter/bubble: rows where this field is falsy are hollow dots. network: a field of `nodes` or a list of ids that stay filled; the rest are hollow. */
   filled?: string | string[];
@@ -541,6 +551,14 @@ export interface Spec {
   cmap?: ColorScale;
   colormap?: ColorScale;
   locale?: Locale;
+  /**
+   * Fixed proportion of the whole SVG (title, legend and source included):
+   * "16:9" (960×540), "4:3" (800×600), "1:1" (720×720), "4:5" (640×800),
+   * "9:16" / "reel" / "story" (540×960), any "W:H", or width / height as a number.
+   * `width` or `height` alone scales it; both together win over `aspect`.
+   * Ignored by table, kpi, spark and rail.
+   */
+  aspect?: AspectPreset | `${number}:${number}` | number;
   width?: number;
   height?: number;
   padding?: Padding;
@@ -602,8 +620,8 @@ export interface Spec {
    * of `data-view`; the first view shows when none matches. Tooltips (attributes) still need setView/bindViews to swap.
    */
   viewSelector?: string | ((id: string, index: number) => string);
-  /** Maps: decimals of path coordinates in px; setting it (or `simplify`) writes compact relative paths. sankey: decimals of the link paths (default 2). */
-  pathPrecision?: 0 | 1 | 2 | 3;
+  /** Maps: decimals of the compact relative paths, in px (default 1); `null` writes absolute paths, as before. sankey: decimals of the link paths (default 2). */
+  pathPrecision?: 0 | 1 | 2 | 3 | null;
   /** Maps: on-screen simplification tolerance in px (Douglas–Peucker); 0.3–1 is invisible. */
   simplify?: number;
   /** choropleth: path of an outlines file from mapSprite(spec); regions become <use href="file#id">. */
@@ -963,6 +981,7 @@ export declare const schema: Record<string, unknown>;
 export declare function configure(options?: (Partial<Spec> & { fontHosts?: string | string[] }) | null): Partial<Spec>;
 /** Add a chart type (the light entries 'alpaca-chart/maps', 'alpaca-chart/table' and 'alpaca-chart/types/*' use it). */
 export declare function registerRenderer(type: string, render: (spec: Spec, theme: Theme) => string): void;
+export type DashboardChart = Spec & { primary?: boolean; size?: 'full' | 'large' | 'medium' | 'small'; span?: number; /** Sources tab: a longer note on the data. */ about?: string; /** false: this card without tabs. */ tabs?: boolean };
 export interface DashboardSpec {
   title?: string; subtitle?: string; source?: string; updated?: string; note?: string;
   locale?: Locale; theme?: Spec['theme']; font?: Spec['font']; palette?: string | string[]; palettes?: Spec['palettes'];
@@ -971,7 +990,15 @@ export interface DashboardSpec {
     field?: string; agg?: 'sum' | 'mean' | 'median' | 'min' | 'max' | 'count' | 'distinct' | 'ratio'; over?: string; scale?: number;
     compare?: { field: string; current: string | number; previous: string | number }; trendBy?: string }>;
   /** Optional when there are `kpis`. */
-  charts?: Array<Spec & { primary?: boolean; size?: 'full' | 'large' | 'medium' | 'small'; span?: number }>;
+  charts?: Array<DashboardChart>;
+  /** Story mode: opening paragraph(s) under the title. */
+  intro?: string | string[];
+  /** Story mode: each section is a headline with the finding, a short text, a callout, its KPIs and its charts (as cards with Chart / Table / Sources tabs). */
+  sections?: Array<{ title?: string; text?: string | string[]; insight?: string; kpis?: DashboardSpec['kpis']; charts?: DashboardChart[]; note?: string; id?: string }>;
+  /** Key insights: your sentences, `true` to compute modest findings from the data, `false` for none. */
+  insights?: boolean | string[];
+  /** Chart cards with Chart / Table / Sources tabs and downloads (default: on in story mode). */
+  tabs?: boolean;
   filters?: Array<string | { field: string; label?: string; control?: 'buttons' | 'select'; value?: string }>;
   layout?: 'auto' | 'executive' | 'grid';
   colors?: Record<string, string>;

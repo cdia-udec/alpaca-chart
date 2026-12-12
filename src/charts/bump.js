@@ -12,8 +12,8 @@ import { tipper } from '../tooltip.js';
 import { el, g, text } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, parseDate } from '../format.js';
-import { colorMap, readable } from '../theme.js';
-import { ensureData, requireField, uniq, num, fieldKind, inferXY, PlotError, highlightSet } from '../data.js';
+import { readable, seriesColors } from '../theme.js';
+import { ensureData, requireField, uniq, num, fieldKind, inferXY, PlotError, highlightSet, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { xLabels } from '../axes.js';
 import { isEn } from '../i18n.js';
@@ -25,7 +25,7 @@ export function bump(spec, theme) {
   const TT = tipper(spec, data, locale);
   const inf = inferXY(spec, data);
   const x = spec.x ?? inf.x;
-  const series = spec.series ?? spec.hue;
+  const series = seriesField(spec);
   const rankF = spec.rank ?? null;
   const y = (Array.isArray(spec.y) ? spec.y[0] : spec.y) ?? spec.value ?? (rankF ? null : inf.y);
   requireField(data, x, 'x');
@@ -67,9 +67,8 @@ export function bump(spec, theme) {
   const lastP = periods[periods.length - 1], firstP = periods[0];
   // Orden de color: por puesto final (quien termina arriba toma el primer color).
   const byEnd = [...keep].sort((a, b) => (R(a, lastP) ?? Infinity) - (R(b, lastP) ?? Infinity) || (a < b ? -1 : 1));
-  const cmap = colorMap(byEnd, theme, spec.colors);
   const hl = highlightSet(spec);
-  const colorOf = (s) => (hl && !hl.has(s) ? theme.dim : cmap.get(s));
+  const { cmap, colorOf } = seriesColors({ spec, theme, keys: byEnd, hl, single: false });
   const rows = Math.min(N, Math.max(...keep.flatMap((s) => periods.map((p) => R(s, p) ?? 0)))) + (keep.some((s) => periods.some((p) => R(s, p) > N)) ? 1 : 0);
   const fmt = y ? makeFormat(spec.format, locale, [...val.values()]) : null;
 

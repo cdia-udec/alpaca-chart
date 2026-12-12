@@ -5,21 +5,21 @@ import { parseRgb } from '../rgb.js';
 import { el, g, text, barPath, linkWrap } from '../svg.js';
 import { tipper } from '../tooltip.js';
 import { measure, truncate } from '../text.js';
-import { makeFormat } from '../format.js';
+import { makeFormat, parseDate, formatDate, pct } from '../format.js';
 import { niceDomain, niceStep, linear, band, dateUnit } from '../scale.js';
 import { colorMap } from '../theme.js';
-import { ensureData, inferXY, requireField, melt, uniq, aggregate, num, fieldKind, humanize, highlightSet, push } from '../data.js';
+import { ensureData, inferXY, requireField, melt, uniq, aggregate, num, fieldKind, humanize, highlightSet, push, colorLiteral, seriesField } from '../data.js';
 import { objList, gridY, gridX, xLabels, calendarSteps, ticksWidth, refLinesY, refLinesX, groupRuns, groupBandX, groupBandY, groupBandWidth, GROUP_BAND } from '../axes.js';
 import { mean, sd, meanCI, sum } from '../stats.js';
 import { createFrame, SIZES, chartId } from '../frame.js';
-import { parseDate, formatDate } from '../format.js';
 import { dashedMatcher, fromTest, hatcher, dashedAttrs, dashedDefaultLabel } from '../dashed.js';
 import { ctx } from '../context.js';
 import { isEn } from '../i18n.js';
+import { aspectTicks } from '../aspect.js';
 
-export function prepareBar(spec) {
+function prepareBar(spec) {
   let data = ensureData(spec);
-  let series = spec.series ?? spec.hue ?? spec.color;
+  let series = seriesField(spec);
   let y = spec.y;
   if (Array.isArray(y)) {
     if (y.length > 1) {
@@ -159,7 +159,8 @@ export function bar(spec, theme) {
   let horizontal = spec.horizontal ?? spec.orientation === 'horizontal';
   if (spec.horizontal === undefined && !spec.orientation) {
     const slot = (frame.width - frame.padding.left - frame.padding.right) / Math.max(1, cats.length);
-    horizontal = m.nominal && (cats.length > 12 || maxCatW > slot - 10);
+    // En un formato vertical (reel, 4:5), más de 6 categorías van en filas.
+    horizontal = m.nominal && (cats.length > (spec._aspect?.vertical ? 6 : 12) || maxCatW > slot - 10);
   }
 
   // Color: identidad por serie; una sola serie → un solo color (o highlight).
@@ -175,8 +176,9 @@ export function bar(spec, theme) {
     // highlight atenúa aunque la categoría traiga color fijo (p. ej. los comunes de un dashboard).
     if (hl && !hl.has(c)) return theme.dim;
     if (spec.colors && spec.colors[c]) return spec.colors[c];
-    if (hl) return theme.categorical[0];
-    return c === 'Otros' || c === 'Other' ? theme.other : theme.categorical[0];
+    const one = colorLiteral(spec) ?? theme.categorical[0];
+    if (hl) return one;
+    return c === 'Otros' || c === 'Other' ? theme.other : one;
   };
   const legend = multi && spec.legend !== false ? seriesKeys.map((s) => ({ label: s, color: hlSeries && !hl.has(s) ? theme.dim : cmap.get(s), shape: 'square' })) : [];
 
@@ -222,7 +224,7 @@ export function bar(spec, theme) {
   if (!horizontal) {
     // ── Columnas
     if (spec.height === undefined && frame.height < 360) frame.setHeight(360);
-    const ticksCount = Math.max(3, Math.round(area.h / 64));
+    const ticksCount = aspectTicks(spec, Math.max(3, Math.round(area.h / 64)));
     const nd = spec.yDomain ? { min: spec.yDomain[0], max: spec.yDomain[1], step: niceStep(spec.yDomain[1] - spec.yDomain[0], ticksCount) } : niceDomain(vmin, vmax, ticksCount, { integer: allInt });
     const dom = hideAxis && !spec.yDomain ? { min: vmin, max: vmax || 1 } : nd;
     let leftM = hideAxis ? 0 : ticksWidth(linear(nd.min, nd.max, 0, 1).ticks(nd.step), axisFmt.tick(nd.step, linear(nd.min, nd.max, 0, 1).ticks(nd.step))) + 10;
@@ -337,11 +339,18 @@ export function bar(spec, theme) {
       frame.setHeight(area.y + needH + frame.chrome);
       area = { ...area, h: frame.bottom - area.y };
     }
-    const catW = Math.min(maxCatW, area.w * 0.38) + 12;
+    const hasNeg = vmin < 0;
+    // Formato vertical (`aspect: "reel"`, "4:5"): una etiqueta larga no se
+    // corta a la izquierda; va sobre su barra, con todo el ancho para ella.
+    const above = !!(spec._aspect && spec._aspect.vertical) && !runs && !hasNeg && maxCatW > area.w * 0.3;
+    const labH = above ? Math.round(labelSize * ctx.textScale * 1.55) : 0;
+    const catW = above ? 0 : Math.min(maxCatW, area.w * 0.38) + 12;
     const gW = runs ? groupBandWidth(runs, area.w * 0.22) : 0;
     if (gW) area = { ...area, x: area.x + gW, w: area.w - gW };
-    const rightM = showLabels ? valueLabelW + 10 : 8;
-    const hasNeg = vmin < 0;
+    // Sin rótulos de valor, la última marca del eje (p. ej. «100%») va
+    // centrada en el borde: se le deja la mitad de su ancho.
+    const lastTickHalf = hideAxis ? 0 : measure(axisFmt(pct ? 1 : vmax), SIZES.axis) / 2 + 2;
+    const rightM = Math.max(showLabels ? valueLabelW + 10 : 8, lastTickHalf);
     const inner = { x: area.x + catW, y: area.y + 4 + capTop, w: area.w - catW - rightM - (hasNeg && showLabels ? valueLabelW + 10 : 0), h: area.h - (hideAxis ? 8 : 28) - capTop };
     if (hasNeg && showLabels) inner.x += valueLabelW + 10;
     // Cuántas marcas caben según el ancho real de sus rótulos (en un teléfono,
@@ -352,19 +361,27 @@ export function bar(spec, theme) {
     const dom = hideAxis && !spec.yDomain ? { min: vmin, max: vmax || 1 } : nd;
     if (spec._domains) spec._domains.y = [dom.min, dom.max];
     const xS = linear(dom.min, dom.max, inner.x, inner.x + inner.w);
-    const yb = band(cats, inner.y, inner.y + inner.h, { inner: 0.32, outer: 0.1 });
+    const yb = band(cats, inner.y, inner.y + inner.h, { inner: above ? 0.2 : 0.32, outer: 0.1 });
+    // Con `aspect` el alto lo pone el formato: las barras engrosan con su banda
+    // (hasta 48 px) en vez de quedar como hilos entre franjas vacías.
+    const barH = spec._aspect && !spec.barWidth ? Math.max(maxBar, Math.min(48 * ctx.textScale, (yb.bandwidth - labH) * 0.72)) : maxBar;
     if (!hideAxis) body.push(gridX(xS.ticks(nd.step), xS, inner, theme, axisFmt.tick(nd.step, xS.ticks(nd.step))));
     const x0 = xS(0);
     cats.forEach((c) => {
-      const by = yb(c);
-      const bh = yb.bandwidth;
+      const by0 = yb(c);
+      // Etiqueta encima: la barra ocupa lo que queda de la banda bajo ella.
+      const by = by0 + labH;
+      const bh = above ? Math.min(yb.bandwidth - labH, barH + 4) : yb.bandwidth;
       const vs = values.get(c);
       const parts = [];
       const strong = !hl || hl.has(c);
-      parts.push(el('rect', { x: area.x, y: by - yb.step * 0.16, width: area.w, height: yb.step, fill: 'transparent' }));
-      if (cats.indexOf(c) % tickEvery === 0) parts.push(linkWrap(hrefOf(c), text(inner.x - 10 - (hasNeg && showLabels ? valueLabelW + 10 : 0), by + bh / 2 + 4.5, truncate(c, Math.min(maxCatW, area.w * 0.38) + 0.5, labelSize), { fill: strong ? theme.ink : theme.muted, fontSize: labelSize, fontWeight: hl && strong ? 600 : 400, textAnchor: 'end' })));
+      parts.push(el('rect', { x: area.x, y: by0 - yb.step * 0.16, width: area.w, height: yb.step, fill: 'transparent' }));
+      const catText = above
+        ? text(inner.x, by0 + labH - 6 * ctx.textScale, truncate(c, inner.w + rightM, labelSize), { fill: strong ? theme.ink : theme.muted, fontSize: labelSize, fontWeight: hl && strong ? 600 : 400 })
+        : text(inner.x - 10 - (hasNeg && showLabels ? valueLabelW + 10 : 0), by + bh / 2 + 4.5, truncate(c, Math.min(maxCatW, area.w * 0.38) + 0.5, labelSize), { fill: strong ? theme.ink : theme.muted, fontSize: labelSize, fontWeight: hl && strong ? 600 : 400, textAnchor: 'end' });
+      if (cats.indexOf(c) % tickEvery === 0) parts.push(linkWrap(hrefOf(c), catText));
       if (stack) {
-        const h = Math.min(maxBar, bh);
+        const h = Math.min(barH, bh);
         const y0b = by + (bh - h) / 2;
         const sg = segs.get(c);
         const lastPos = sg.map((s, i) => (s.vv > 0 ? i : -1)).filter((i) => i >= 0).pop();
@@ -387,7 +404,7 @@ export function bar(spec, theme) {
         if (showLabels && !pct) parts.push(text(xS(Math.max(0, ...sg.map((s) => s.to))) + 7, by + bh / 2 + 4.5, fmt(m.total(c)), { fill: theme.ink, fontSize: SIZES.label, fontWeight: 600 }));
         body.push(g({ 'data-tip': T(key(c), c, ...sg.map((s, i) => `${seriesKeys[i]}: ${vf(c, i, pct ? s.vv : s.v)}` + (isDashed(c, i) ? ` (${dashedLabel})` : ''))) }, parts));
       } else {
-        const h = Math.min(multi ? 16 : maxBar, (bh - 2 * (k - 1)) / k);
+        const h = Math.min(multi ? Math.max(16, barH / k) : barH, (bh - 2 * (k - 1)) / k);
         const groupH = h * k + 2 * (k - 1);
         const y0b = by + (bh - groupH) / 2;
         vs.forEach((v, i) => {
@@ -422,7 +439,7 @@ export function bar(spec, theme) {
   }
 
   // En 100% apilado cada categoría suma 1: el total crudo (p. ej. 4) saldría como "400%".
-  const desc = describeBar(pct && typeof spec.format !== 'function' ? { ...m, total: () => 1 } : m, fmt, locale);
+  const desc = pct && m.seriesKeys.length > 1 ? describeShares(m, locale) : describeBar(pct && typeof spec.format !== 'function' ? { ...m, total: () => 1 } : m, fmt, locale);
   return frame.finish(body, { desc, type: 'bar', defs: H.defs() });
 }
 
@@ -444,7 +461,30 @@ function textColor(fill, theme) {
   return l > 150 ? (theme.mode === 'dark' ? '#082959' : theme.ink) : '#FFFFFF';
 }
 
-export function describeBar(m, fmt, locale = 'es') {
+// 100 % apilado: cada barra suma 100 %, así que "mayor" y "menor" por total no
+// dicen nada. Se describe la parte más grande en promedio: dónde pesa más y menos.
+function describeShares(m, locale = 'es') {
+  const en = isEn(locale);
+  const shares = m.cats.map((c) => {
+    const v = m.values.get(c) || [];
+    const t = v.reduce((a, x) => a + (+x || 0), 0);
+    return [c, v.map((x) => (t > 0 ? (+x || 0) / t : 0))];
+  });
+  if (!shares.length) return '';
+  const avg = m.seriesKeys.map((_, i) => shares.reduce((a, [, s]) => a + s[i], 0) / shares.length);
+  const k = avg.indexOf(Math.max(...avg));
+  const by = [...shares].sort((a, b) => b[1][k] - a[1][k]);
+  const P = (v) => pct(v * 100, locale);
+  const name = m.seriesKeys[k];
+  const parts = m.seriesKeys.join(', ');
+  const [hiC, hiS] = by[0];
+  const [loC, loS] = by[by.length - 1];
+  return en
+    ? `100% stacked bar chart of ${parts} across ${m.cats.length} categories. ${name} is the largest share on average; highest in ${hiC} (${P(hiS[k])}), lowest in ${loC} (${P(loS[k])}).`
+    : `Gráfico de barras 100% apiladas de ${parts} en ${m.cats.length} categorías. ${name} es la mayor parte en promedio; pesa más en ${hiC} (${P(hiS[k])}) y menos en ${loC} (${P(loS[k])}).`;
+}
+
+function describeBar(m, fmt, locale = 'es') {
   const en = isEn(locale);
   const totals = m.cats.map((c) => [c, m.total(c)]);
   if (!totals.length) return '';
@@ -452,7 +492,7 @@ export function describeBar(m, fmt, locale = 'es') {
   const sum = totals.reduce((a, [, v]) => a + v, 0);
   const [hiC, hiV] = sorted[0];
   const [loC, loV] = sorted[sorted.length - 1];
-  const share = sum > 0 ? ` (${fmt.type === 'percent' ? '' : Math.round((hiV / sum) * 100) + '%'})`.replace(' ()', '') : '';
+  const share = sum > 0 ? ` (${fmt.type === 'percent' ? '' : pct((hiV / sum) * 100, locale)})`.replace(' ()', '') : '';
   const what = humanize(m.y === '__value' ? '' : m.y) || (en ? 'Value' : 'Valor');
   return en
     ? `Bar chart of ${what} across ${m.cats.length} categories. Highest: ${hiC} with ${fmt(hiV)}${share}. Lowest: ${loC} with ${fmt(loV)}.`

@@ -16,9 +16,9 @@
 // · Con texto crudo, cuenta palabras quitando las vacías (es/en).
 import { g, text, tip } from '../svg.js';
 import { measure } from '../text.js';
-import { makeFormat, formatNumber } from '../format.js';
+import { makeFormat, pct } from '../format.js';
 import { colorMap, ramp } from '../theme.js';
-import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, PlotError, push, colorField } from '../data.js';
+import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, PlotError, colorField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { ctx } from '../context.js';
 import { esEn as T, isEn } from '../i18n.js';
@@ -106,7 +106,7 @@ export function wordcloud(spec, theme) {
   // ── Marco y color ───────────────────────────────────────────────────────
   const groups = groupF ? [...new Set(words.map((w) => w.group))] : [];
   const cmap = groups.length ? colorMap(groups, theme, spec.colors) : null;
-  const legend = groups.map((gname) => ({ label: gname, color: cmap.get(gname), shape: 'square' }));
+  const legend = spec.legend === false ? [] : groups.map((gname) => ({ label: gname, color: cmap.get(gname), shape: 'square' }));
   const frame = createFrame(spec, theme, { height: 460 });
   const area = frame.layout(legend);
   const vmax = words[0].value, vmin = words[words.length - 1].value;
@@ -124,44 +124,66 @@ export function wordcloud(spec, theme) {
   const maxF0 = spec.maxFont ?? Math.max(26, Math.min(80, Math.sqrt(area.w * area.h) / 6.2));
   const cx = area.x + area.w / 2, cy = area.y + area.h / 2;
   const pad = 3;
+  // Lo que no depende de la escala k se calcula una vez por palabra.
+  const ratio = area.w / Math.max(1, area.h), sr = Math.sqrt(ratio);
+  const rMax = Math.hypot(area.w, area.h);
+  const ax0 = area.x, ax1 = area.x + area.w, ay0 = area.y, ay1 = area.y + area.h;
+  const prep = words.map((w) => {
+    const t = vmax === vmin ? 0.6 : Math.sqrt((w.value - vmin) / (vmax - vmin));
+    return { t, weight: t > 0.55 ? 600 : t > 0.2 ? 500 : 400 };
+  });
+  // Grilla densa de celdas de 40 px sobre el panel (las cajas siempre caen dentro).
+  const cell = 40;
+  const ci0 = Math.floor(ax0 / cell), cj0 = Math.floor(ay0 / cell);
+  const ni = Math.floor(ax1 / cell) - ci0 + 1, nj = Math.floor(ay1 / cell) - cj0 + 1;
   const tryLayout = (k) => {
     const maxF = Math.max(minF + 4, maxF0 * k);
     const placed = [], miss = [];
-    const cell = 40, grid = new Map();
-    const keyOf = (i, j) => i * 100003 + j;
-    const cellsOf = (b) => { const out = []; for (let i = Math.floor(b[0] / cell); i <= Math.floor(b[2] / cell); i++) for (let j = Math.floor(b[1] / cell); j <= Math.floor(b[3] / cell); j++) out.push(keyOf(i, j)); return out; };
-    const hit = (b) => { for (const c of cellsOf(b)) for (const o of grid.get(c) || []) if (!(b[2] <= o[0] || b[0] >= o[2] || b[3] <= o[1] || b[1] >= o[3])) return true; return false; };
-    const add = (b) => { for (const c of cellsOf(b)) { push(grid, c, b); } };
-    const ratio = area.w / Math.max(1, area.h);
-    for (const [idx, w] of words.entries()) {
-      const t = vmax === vmin ? 0.6 : Math.sqrt((w.value - vmin) / (vmax - vmin));
+    let firstMiss = Infinity; // rango de la palabra más importante que no cupo
+    const grid = new Array(ni * nj);
+    // ¿Choca la caja [x0, y0, x1, y1] con alguna ya puesta? Sin crear arreglos.
+    const hit = (x0, y0, x1, y1) => {
+      const i1 = Math.floor(x1 / cell) - ci0, j0 = Math.floor(y0 / cell) - cj0, j1 = Math.floor(y1 / cell) - cj0;
+      for (let i = Math.floor(x0 / cell) - ci0; i <= i1; i++)
+        for (let j = j0; j <= j1; j++) {
+          const list = grid[i * nj + j];
+          if (list) for (let q = 0; q < list.length; q++) { const o = list[q]; if (!(x1 <= o[0] || x0 >= o[2] || y1 <= o[1] || y0 >= o[3])) return true; }
+        }
+      return false;
+    };
+    const add = (b) => {
+      for (let i = Math.floor(b[0] / cell) - ci0; i <= Math.floor(b[2] / cell) - ci0; i++)
+        for (let j = Math.floor(b[1] / cell) - cj0; j <= Math.floor(b[3] / cell) - cj0; j++) (grid[i * nj + j] ||= []).push(b);
+    };
+    for (let idx = 0; idx < words.length; idx++) {
+      const w = words[idx], { t, weight } = prep[idx];
       const size = Math.max(minF, minF + (maxF - minF) * t);
-      const weight = t > 0.55 ? 600 : t > 0.2 ? 500 : 400;
       const bw = measure(w.text, size, weight), bh = size * XS * 1.02;
-      if (bw > area.w || bh > area.h) { miss.push(w); continue; }
+      if (bw > area.w || bh > area.h) { miss.push(w); if (idx < firstMiss) firstMiss = idx; continue; }
+      const hw = bw / 2, hh = bh / 2;
       let ok = null;
       // Espiral de Arquímedes, achatada según la forma del panel.
-      for (let s = 0, r = 0; r < Math.hypot(area.w, area.h); s += 0.12) {
+      for (let s = 0, r = 0; r < rMax; s += 0.12) {
         r = 1.6 * s;
-        const x = cx + r * Math.cos(s + idx * 0.7) * Math.sqrt(ratio), y = cy + r * Math.sin(s + idx * 0.7) / Math.sqrt(ratio);
-        const b = [x - bw / 2 - pad, y - bh / 2 - pad, x + bw / 2 + pad, y + bh / 2 + pad];
-        if (b[0] < area.x || b[2] > area.x + area.w || b[1] < area.y || b[3] > area.y + area.h) continue;
-        if (!hit(b)) { ok = { x, y, b }; break; }
+        const x = cx + r * Math.cos(s + idx * 0.7) * sr, y = cy + r * Math.sin(s + idx * 0.7) / sr;
+        const x0 = x - hw - pad, y0 = y - hh - pad, x1 = x + hw + pad, y1 = y + hh + pad;
+        if (x0 < ax0 || x1 > ax1 || y0 < ay0 || y1 > ay1) continue;
+        if (!hit(x0, y0, x1, y1)) { ok = { x, y, b: [x0, y0, x1, y1] }; break; }
       }
-      if (!ok) { miss.push(w); continue; }
+      if (!ok) { miss.push(w); if (idx < firstMiss) firstMiss = idx; continue; }
       add(ok.b);
       placed.push({ ...w, x: ok.x, y: ok.y, size, weight, t, bh });
     }
-    return { placed, miss };
+    return { placed, miss, firstMiss };
   };
   let L = tryLayout(1);
   // Si no caben las importantes (el primer cuarto), se achica la nube entera.
-  for (let k = 0.88, n = 0; n < 7 && L.miss.some((w) => words.indexOf(w) < Math.max(5, words.length / 4)); k *= 0.88, n++) L = tryLayout(k);
+  for (let k = 0.88, n = 0; n < 7 && L.firstMiss < Math.max(5, words.length / 4); k *= 0.88, n++) L = tryLayout(k);
   const fmt = makeFormat(spec.format, locale, words.map((w) => w.value));
   const body = L.placed.map((w) => {
     const color = colorOf(w, w.t);
     const dim = hl && !hl.has(w.text.toLowerCase());
-    const share = total ? ` · ${formatNumber((100 * w.value) / total, (100 * w.value) / total < 10 ? 1 : 0, locale)}%` : '';
+    const share = total ? ` · ${pct((100 * w.value) / total, locale, { decimals: (100 * w.value) / total < 10 ? 1 : 0 })}` : '';
     return text(w.x, w.y + w.bh * 0.3, w.text, {
       class: 'pa-m', fill: dim ? theme.dim : hl ? theme.categorical[1] : color, fontSize: w.size, fontWeight: w.weight, textAnchor: 'middle',
       letterSpacing: w.size > 30 ? '-0.02em' : null, 'data-color': color, 'data-tip': tip(w.text, `${fmt(w.value)} ${valueF ? humanize(valueF).toLowerCase() : ''}${share}`.trim(), w.group),

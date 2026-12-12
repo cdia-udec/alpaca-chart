@@ -3,23 +3,24 @@
 // Etiquetas SIEMPRE al final de cada línea: si chocan se separan y una línea
 // guía fina las une con su punto. El eje y va por dentro para ganar ancho.
 import { tipper } from '../tooltip.js';
-import { el, g, text, polyline, barPath } from '../svg.js';
+import { el, g, text, polyline, barPath, json } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, formatDate, parseDate, formatNumber } from '../format.js';
 import { niceDomain, linear, log, logDomain, timeTicks, dateUnit, niceStep, intStep, halfUnit } from '../scale.js';
-import { colorMap, readable, halo } from '../theme.js';
-import { ensureData, inferXY, requireField, melt, uniq, aggregate, num, fieldKind, xValue, humanize, PlotError, highlightSet, push } from '../data.js';
+import { readable, halo, seriesColors } from '../theme.js';
+import { ensureData, inferXY, requireField, melt, uniq, aggregate, num, fieldKind, xValue, humanize, PlotError, highlightSet, push, seriesField } from '../data.js';
 import { objList, xLabels, calendarSteps, refLinesY, yAxisMargin, yAxisTop, yGrid, yTickLabels, isInside } from '../axes.js';
-import { createFrame } from '../frame.js';
+import { createFrame, chartId } from '../frame.js';
 import { ctx } from '../context.js';
 import { meanCI, mean, sd, extent } from '../stats.js';
-import { chartId } from '../frame.js';
 import { dashedMatcher, fromTest, hatcher, dashedAttrs, dashedDefaultLabel, DASH } from '../dashed.js';
 import { isEn } from '../i18n.js';
+import { dodge1D } from '../labels.js';
+import { aspectTicks } from '../aspect.js';
 
-export function prepareLine(spec) {
+function prepareLine(spec) {
   let data = ensureData(spec);
-  let series = spec.series ?? spec.hue ?? spec.color;
+  let series = seriesField(spec);
   let y = spec.y;
   if (Array.isArray(y)) {
     if (y.length > 1) {
@@ -34,7 +35,8 @@ export function prepareLine(spec) {
   requireField(data, x, 'x');
   requireField(data, y, 'y');
   if (series) requireField(data, series, 'series');
-  const kind = fieldKind(data, x);
+  // inferXY ya clasificó cada campo: no se vuelve a recorrer (ni a leer fechas).
+  const kind = inf.kinds[x] ?? fieldKind(data, x);
   const cats = kind === 'category' ? uniq(data.map((r) => String(r[x]))) : null;
   const seriesKeys = series ? uniq(data.map((r) => String(r[series]))) : [humanize(y) || 'Serie'];
 
@@ -172,10 +174,9 @@ export function line(spec, theme, variant = 'line') {
   if (spec.yDomain) [ymin, ymax] = spec.yDomain;
 
   // Colores y foco
-  const cmap = colorMap(m.seriesKeys, theme, spec.colors);
   const hl = highlightSet(spec);
   const focus = (k) => !hl || hl.has(k);
-  const colorOf = (k) => (focus(k) ? (!multi ? (spec.colors?.[k] || theme.categorical[0]) : cmap.get(k)) : theme.dim);
+  const { cmap, colorOf } = seriesColors({ spec, theme, keys: m.seriesKeys, hl, single: !multi });
 
   // Trazo discontinuo: series enteras (`dashed`) o el tramo desde `dashedFrom` (proyección).
   const dm = dashedMatcher(spec, [], null, null);
@@ -236,7 +237,7 @@ export function line(spec, theme, variant = 'line') {
   // Escala y
   // Valores enteros (conteos): nunca marcas en 0,5.
   const intY = !pct && !spec.index && rawY.length > 0 && rawY.every(Number.isInteger);
-  const nd = yLog ? logDomain(ymin, ymax) : spec.yDomain ? { min: ymin, max: ymax, step: niceStep(ymax - ymin, Math.max(3, Math.round(area.h / 64))) } : niceDomain(ymin, ymax, Math.max(3, Math.round(area.h / 64)), { integer: intY });
+  const nd = yLog ? logDomain(ymin, ymax) : spec.yDomain ? { min: ymin, max: ymax, step: niceStep(ymax - ymin, aspectTicks(spec, Math.max(3, Math.round(area.h / 64)))) } : niceDomain(ymin, ymax, aspectTicks(spec, Math.max(3, Math.round(area.h / 64))), { integer: intY });
   const yTicksArr = (yLog ? log(nd.min, nd.max, 0, 1) : linear(nd.min, nd.max, 0, 1)).ticks(nd.step);
   // `yFormat`: las marcas del eje y, aparte de `format` (rótulos finales y tooltip).
   const axisFmt = spec.yFormat !== undefined ? makeFormat(spec.yFormat, locale, rawY) : fmt;
@@ -588,7 +589,7 @@ export function line(spec, theme, variant = 'line') {
       return { ...t, key: l.key, y: yy, y0: yy, px, color: colorOf(l.key) };
     }).sort((a, b) => a.y0 - b.y0);
     const lbBottom = inner.y + inner.h + 4;
-    dodge(labs, lh, inner.y + lh / 2 - 4, lbBottom);
+    dodge1D(labs, lh, inner.y + lh / 2 - 4, lbBottom);
     // Si aun así no caben, se omiten antes que salirse del SVG.
     labs = labs.filter((lb) => lb.y <= lbBottom + 0.5);
     // Guía también si la serie termina antes del borde derecho (si no, la etiqueta queda suelta).
@@ -642,23 +643,13 @@ export function line(spec, theme, variant = 'line') {
       if (t) body.push(el('rect', { class: 'pa-col', x: +xa.toFixed(2), y: inner.y, width: +Math.max(0, xb - xa).toFixed(2), height: inner.h, fill: 'transparent', 'data-tip': t }));
     });
   } else {
-    body.push(el('rect', { class: 'pa-cross', x: inner.x - 4, y: inner.y, width: inner.w + 8, height: inner.h, fill: 'transparent', 'data-cross': JSON.stringify(cross), 'data-y0': inner.y, 'data-y1': inner.y + inner.h }));
+    body.push(el('rect', { class: 'pa-cross', x: inner.x - 4, y: inner.y, width: inner.w + 8, height: inner.h, fill: 'transparent', 'data-cross': json(cross), 'data-y0': inner.y, 'data-y1': inner.y + inner.h }));
   }
 
   const desc = describeLine(m, fmt, xFmt, locale, cols ? 'column' : loose ? 'dot' : 'line');
   if (clipD) defs += el('clipPath', { id: clipD }, el('rect', { x: inner.x - 6, y: inner.y - 6, width: inner.w + 12, height: inner.h + 12 }));
   if (cutX !== null) defs += el('clipPath', { id: clipL }, el('rect', { x: 0, y: 0, width: cutX, height: frame.height })) + el('clipPath', { id: clipR }, el('rect', { x: cutX, y: 0, width: frame.width, height: frame.height }));
   return frame.finish(body, { desc, type: isArea ? 'area' : 'line', defs: defs + H.defs() });
-}
-
-/** Separa etiquetas en 1D: empuja hacia abajo y, si se pasan, hacia arriba. */
-function dodge(labs, h, top, bottom) {
-  for (let i = 0; i < labs.length; i++) labs[i].y = Math.max(labs[i].y0, i ? labs[i - 1].y + h : top);
-  for (let i = labs.length - 1; i >= 0; i--) {
-    const lim = i === labs.length - 1 ? bottom : labs[i + 1].y - h;
-    if (labs[i].y > lim) labs[i].y = lim;
-  }
-  for (let i = 0; i < labs.length; i++) if (labs[i].y < top + i * h) labs[i].y = top + i * h;
 }
 
 /**
@@ -771,7 +762,7 @@ function spansOf(spec, m, focus, dashedSeries, locale) {
   return vals.map((v, i) => ({ from: pts[i].x, to: pts[i + 1].x, label: (v > 0 ? '+' : '') + f(v) + unit }));
 }
 
-export function describeLine(m, fmt, xFmt, locale = 'es', mark = 'line') {
+function describeLine(m, fmt, xFmt, locale = 'es', mark = 'line') {
   const en = isEn(locale);
   const parts = m.lines.slice(0, 6).map((l) => {
     const pts = l.points.filter((p) => Number.isFinite(p.v ?? p.y));

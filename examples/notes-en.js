@@ -36,6 +36,8 @@ export const NOTES_EN = {
   banda: ['Line with a confidence band', '`ci: true` (seaborn lineplot): with several observations per x, it draws the mean and its 95% interval. `errorbar: "sd"` also works.'],
   barplot: ['Barplot with intervals', '`type: "barplot"` (or `ci: true`): mean per category with error bars. The tooltip shows the interval.'],
   countplot: ['Countplot', '`type: "countplot"` counts rows per category, no pre-aggregation needed.'],
+  'formato-16x9': ['16:9 format (slide)', '`aspect: "16:9"` makes the whole SVG (title, legend and source included) 960×540 for a slide; the plot fills what is left. Also `"4:3"`, `"1:1"`, `"4:5"` or any `"W:H"`.'],
+  'formato-reel': ['Reel format (9:16)', 'The same chart with `aspect: "reel"` (540×960) for a story or a reel: larger text, each category name above its bar, and thicker bars that fill the height.'],
   'escala-texto': ['Font and text scale', '`font: "Poppins"` and `textScale: 1.6` enlarge every text for a presentation and the layout is recomputed. `configure({ font, textScale })` sets them for every chart.'],
   'tema-json': ['Themes are JSON', 'Colors, type, line weight, radii and axes are one JSON object. `palette` takes a name ("okabe-ito", "tableau10", "udec") or a list of colors; `validatePalette()` checks it.'],
   histograma: ['Histogram with density', 'Nice bin widths from Freedman–Diaconis and a KDE curve on the same scale.'],

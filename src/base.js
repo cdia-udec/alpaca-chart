@@ -8,12 +8,14 @@
 import { themeFor, colorMap, deepMerge, isColor, fontSpec, allowFontHosts, familyNames } from './theme.js';
 import { withContext } from './context.js';
 import { autoLocale, isEn } from './i18n.js';
-import { ensureData, PlotError, fieldKind, fieldsOf, uniq, num, toRows, blank } from './data.js';
+import { ensureData, PlotError, fieldKind, fieldsOf, uniq, num, toRows, blank, colorField, entityField } from './data.js';
 import { facet } from './facet.js';
 import { resolveIds } from './frame.js';
+import { withMeta } from './meta.js';
 import { parseDate } from './format.js';
 import { inferType, TYPES, normalizeType } from './infer.js';
 import { resolveColorScale } from './colorscales.js';
+import { applyAspect, fitAspect } from './aspect.js';
 import { expandSkins, mergeSkins, cssVars, plotWithVars, paletteAlternatives, palettesToSkins, collectSkins, skinRules } from './skins.js';
 
 // Los tipos se registran al importarse (src/types/*.js); el núcleo los trae todos.
@@ -61,7 +63,7 @@ export function resolve(spec = {}) {
   const s = withDefaults(spec);
   // refLines / annotations: un objeto suelto vale como lista de uno.
   for (const k of ['refLines', 'annotations']) if (s[k] != null && !Array.isArray(s[k]) && typeof s[k] === 'object') s[k] = [s[k]];
-  if (s.color && !s.series && typeof s.color === 'string' && !s.color.startsWith('#')) s.series = s.color;
+  if (!s.series && colorField(s)) s.series = s.color;
   let type = s.type && s.type !== 'auto' ? String(s.type).trim().toLowerCase() : null;
   if (type) {
     const [t, extra] = normalizeType(type);
@@ -107,6 +109,21 @@ export function resolve(spec = {}) {
  * Lanza PlotError con una pista de corrección si el spec no se puede dibujar.
  */
 export function plot(spec) {
+  // <title> y <metadata> (src/meta.js) sólo en el SVG de afuera: las pieles,
+  // las variables CSS y las paletas alternativas vuelven a llamar a plot().
+  if (depth > 0) return plotInner(spec);
+  depth++;
+  let out, typed = null;
+  try { out = plotInner(spec, (s) => { typed = s; }); } finally { depth--; }
+  if (!spec || typeof spec !== 'object') return out;
+  const full = { ...DEFAULTS, ...spec };
+  if (full.meta === false || full.bare) return out;
+  // Por omisión sólo cambia el aria-label; <title> y JSON-LD con `meta: true`.
+  return withMeta(out, { ...full, type: typed?.type ?? full.type });
+}
+let depth = 0;
+
+function plotInner(spec, seen) {
   // Colores `var(--x, respaldo)`: los decide la página; se calcula con el respaldo.
   // Van antes que las pieles: cada pasada dibuja todas las pieles con colores
   // literales, y una elección de contraste distinta entre pieles es sólo un color.
@@ -134,6 +151,9 @@ export function plot(spec) {
     return mergeSkins(specs.map(plot), whens);
   }
   let s = resolve(spec);
+  // `aspect`: ancho y alto del formato (16:9, reel…) antes de dibujar.
+  s = applyAspect(s);
+  if (seen) seen(s);
   s = applyTime(s);
   s = applyExclude(s);
   const theme = themeFor(s);
@@ -144,7 +164,9 @@ export function plot(spec) {
     if (s.facet || s.col) return resolveIds(facet(s, theme, (p) => resolveIds(RENDERERS[s.type](p, themeFor(p)))));
     return resolveIds(RENDERERS[s.type](s, theme));
   });
-  return s.inlineSize === false ? dropInlineSize(out) : out;
+  // Con `aspect`, la proporción es exacta aunque el contenido no haya cabido.
+  const fitted = s._aspect ? fitAspect(out, s._aspect.width, s._aspect.height) : out;
+  return s.inlineSize === false ? dropInlineSize(fitted) : fitted;
 }
 
 // Tipos donde `highlight` no es un color de serie: en los mapas es un anillo
@@ -273,12 +295,6 @@ function applyTime(s) {
   return { ...s, data, colors: stableColors(s, all), subtitle: s.subtitle ? `${s.subtitle} · ${label}` : label, _time: { field: s.time, value: cur, values: vals }, _prev };
 }
 
-/** Campo que define las entradas de la leyenda (series, primer nivel, grupo…). */
-function legendField(s) {
-  if (Array.isArray(s.path) && s.path.length) return s.path[0];
-  return s.series ?? s.hue ?? s.group ?? (['donut', 'pie'].includes(s.type) ? s.label ?? s.x : null) ?? (s.type === 'treemap' || s.type === 'sunburst' ? s.label ?? s.x : null);
-}
-
 /**
  * `exclude: ["Maule"]` (o shift + clic en la leyenda): quita esas entradas y
  * recalcula ejes, participaciones y layout con lo que queda. Los colores no
@@ -294,7 +310,7 @@ function applyExclude(s) {
     const cmap = colorMap(s.y, themeFor(s), s.colors);
     return { ...s, y: keep, colors: { ...Object.fromEntries(cmap), ...(s.colors || {}) }, _excluded: s.y.filter((k) => ex.includes(String(k))) };
   }
-  const f = legendField(s);
+  const f = entityField(s);
   if (!f || s.items) return s;
   const all = ensureData(s);
   if (!all.length || !(f in all[0])) return s;
@@ -309,8 +325,8 @@ function applyExclude(s) {
  * slider, "Minería" sigue siendo índigo aunque cambie su tamaño o su orden.
  */
 function stableColors(s, all) {
-  const idf = s.series ?? s.hue ?? (Array.isArray(s.path) ? s.path[0] : null) ?? s.group ?? s.from
-    ?? (['donut', 'pie'].includes(s.type) ? s.label ?? s.x : null);
+  // En flujos (sankey), el nodo de origen.
+  const idf = entityField(s) ?? s.from;
   if (!idf || !all.length || !(idf in all[0])) return s.colors;
   const vf = s.value ?? (typeof s.y === 'string' ? s.y : null);
   const tot = new Map();

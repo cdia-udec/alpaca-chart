@@ -9,9 +9,9 @@
 import { tipper } from '../tooltip.js';
 import { sum } from '../stats.js';
 import { el, g } from '../svg.js';
-import { makeFormat, formatNumber } from '../format.js';
-import { colorMap } from '../theme.js';
-import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, highlightSet } from '../data.js';
+import { makeFormat, pct } from '../format.js';
+import { seriesColors } from '../theme.js';
+import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, highlightSet, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { isEn } from '../i18n.js';
 
@@ -23,7 +23,7 @@ export function waffle(spec, theme) {
   const data = ensureData(spec);
   const TT = tipper(spec, data, locale);
   const fields = fieldsOf(data);
-  const series = spec.series ?? spec.hue ?? spec.label ?? spec.x ?? fields.find((f) => fieldKind(data, f) === 'category');
+  const series = seriesField(spec) ?? spec.label ?? spec.x ?? fields.find((f) => fieldKind(data, f) === 'category');
   requireField(data, series, 'series');
   const valueF = spec.value ?? (typeof spec.y === 'string' ? spec.y : null);
   if (valueF) requireField(data, valueF, 'value');
@@ -54,10 +54,9 @@ export function waffle(spec, theme) {
   const n = sum(squares);
 
   const fmt = makeFormat(spec.format ?? 'integer', locale, [...tot.values()]);
-  const share = (v) => formatNumber((v / total) * 100, 1, locale, true) + '%';
-  const cmap = colorMap(keys, theme, spec.colors);
+  const share = (v) => pct((v / total) * 100, locale, { decimals: 1, trim: true });
   const hl = highlightSet(spec);
-  const colorOf = (k) => (hl && !hl.has(k) ? theme.dim : cmap.get(k));
+  const { colorOf } = seriesColors({ spec, theme, keys, hl, single: false });
   const unitTxt = unit === 1 ? '' : en ? `1 square = ${fmt(unit)}` : `1 cuadro = ${fmt(unit)}`;
   const legend = spec.legend === false ? [] : [
     ...keys.map((k) => ({ label: `${k} · ${fmt(tot.get(k))}`, color: colorOf(k), shape: 'square', value: k })),
@@ -65,11 +64,13 @@ export function waffle(spec, theme) {
   ];
 
   const frame = createFrame(spec, theme, { height: 300 });
-  const area = frame.layout(legend);
+  let area = frame.layout(legend);
   const cols = Math.max(1, Math.round(+spec.columns || (n <= 100 ? 10 : n <= 200 ? 20 : 25)));
   const rowsN = Math.ceil(n / cols);
   const gap = theme.marks?.gap ?? 2;
-  const cell = Math.max(3, Math.min(spec.cellSize ?? 22, area.w / cols, spec.height !== undefined ? area.h / rowsN : Infinity));
+  // Con `aspect` los cuadros crecen hasta llenar el formato y la grilla va al centro.
+  const cell = Math.max(3, Math.min(spec.cellSize ?? (spec._aspect ? Infinity : 22), area.w / cols, spec.height !== undefined ? area.h / rowsN : Infinity));
+  if (spec._aspect) area = { ...area, x: area.x + (area.w - cols * cell) / 2, y: area.y + (area.h - rowsN * cell) / 2 };
   const s = cell - gap;
   // `cellRadius`: el radio de las esquinas en px (0 = cuadros rectos); por
   // omisión el de las barras del tema, con un tope de un cuarto del cuadro.

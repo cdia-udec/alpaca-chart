@@ -169,7 +169,11 @@ export const highlightSet = (spec) => (spec.highlight == null ? null : new Set([
 export const blank = (v) => v === undefined || v === null || v === '';
 
 /** `color` como campo (para agrupar por color) y no como un color literal (#hex, rgb(), hsl()). */
-export const colorField = (spec) => (typeof spec.color === 'string' && !/^\s*(#|(rgb|hsl)a?\()/i.test(spec.color) ? spec.color : undefined);
+const LITERAL_COLOR = /^\s*(#|(rgb|hsl)a?\()/i;
+export const colorField = (spec) => (typeof spec.color === 'string' && !LITERAL_COLOR.test(spec.color) ? spec.color : undefined);
+
+/** `color` como color literal (#hex, rgb(), hsl()): el color de la serie única. */
+export const colorLiteral = (spec) => (typeof spec.color === 'string' && LITERAL_COLOR.test(spec.color) ? spec.color.trim() : undefined);
 
 /** Añade `v` a la lista de `k` en un Map de listas (la crea si falta). */
 export const push = (m, k, v) => {
@@ -286,3 +290,24 @@ export const humanize = (f) =>
     .replace(/[_-]+/g, ' ')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/^\w/, (c) => c.toUpperCase());
+
+// ── Nombres de campo reconocidos ───────────────────────────────────────────
+
+/** Nombres de longitud y latitud que se reconocen solos (sin distinguir mayúsculas). */
+export const LON_NAMES = ['lon', 'lng', 'long', 'longitude', 'longitud'];
+export const LAT_NAMES = ['lat', 'latitude', 'latitud'];
+
+/** Primer campo cuyo nombre, en minúsculas, está en `names`. */
+export const findField = (fields, names) => fields.find((f) => names.includes(String(f).toLowerCase()));
+
+/** Campo de serie: `series`, su alias `hue` (seaborn) o `color` cuando nombra un campo. */
+export const seriesField = (spec) => spec.series ?? spec.hue ?? colorField(spec) ?? null;
+
+/**
+ * Campo que identifica las entidades con color propio y entrada de leyenda:
+ * la serie, el primer nivel de `path`, el grupo o, en donas y mapas de árbol, la etiqueta.
+ */
+export function entityField(spec) {
+  const piece = ['donut', 'pie', 'treemap', 'sunburst'].includes(spec.type) ? spec.label ?? spec.x : null;
+  return seriesField(spec) ?? (Array.isArray(spec.path) && spec.path.length ? spec.path[0] : null) ?? spec.group ?? piece;
+}

@@ -1,17 +1,19 @@
 // Dispersión y burbujas: relación entre dos variables numéricas, con tamaño
 // opcional (área proporcional), escalas log y línea de tendencia.
 import { tipper } from '../tooltip.js';
-import { el, g, text, dotLayer, hitsAny } from '../svg.js';
+import { el, g, text, dotLayer } from '../svg.js';
 import { measure } from '../text.js';
 import { makeFormat } from '../format.js';
-import { niceDomain, niceStep, linear, log, logDomain } from '../scale.js';
-import { colorMap, halo } from '../theme.js';
-import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet } from '../data.js';
-import { gridX, ticksWidth, refLinesY, refLinesX, yAxisMargin, yAxisTop, yGrid, yTickLabels, quietCorner, isInside, xBaseline } from '../axes.js';
+import { linear, log } from '../scale.js';
+import { seriesColors } from '../theme.js';
+import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet, seriesField } from '../data.js';
+import { gridX, ticksWidth, refLinesY, refLinesX, yAxisMargin, yAxisTop, yGrid, yTickLabels, quietCorner, isInside, xBaseline, axisTitles, axisDomain, tickFmt } from '../axes.js';
 import { createFrame, SIZES, chartId } from '../frame.js';
 import { extent, sum } from '../stats.js';
 import { ctx } from '../context.js';
+import { placePointLabels } from '../labels.js';
 import { isEn } from '../i18n.js';
+import { aspectTicks } from '../aspect.js';
 
 /** Muestra pareja de ~n filas (inferir tipos de campo sin recorrer 50 mil filas). */
 const sampleRows = (data, n = 200) => (data.length <= n ? data : Array.from({ length: n }, (_, i) => data[Math.floor((i * (data.length - 1)) / (n - 1))]));
@@ -26,7 +28,7 @@ export function scatter(spec, theme) {
   const x = spec.x || numeric[0];
   const y = spec.y || numeric.find((f) => f !== x);
   const size = spec.size;
-  const series = spec.series ?? spec.hue ?? spec.color;
+  const series = seriesField(spec);
   const labelF = spec.label ?? fields.find((f) => kindOf(f) === 'category' && f !== series);
   requireField(data, x, 'x');
   requireField(data, y, 'y');
@@ -49,11 +51,12 @@ export function scatter(spec, theme) {
     );
   }
   const keys = series ? uniq(pts.map((p) => p.k)) : [''];
-  const cmap = colorMap(keys, theme, spec.colors);
   const hl = highlightSet(spec);
   const focus = (p) => !hl || hl.has(p.name) || hl.has(p.k);
+  // El foco es por punto (nombre o serie): los colores de serie van sin atenuar.
+  const { cmap, colorOf: seriesColor } = seriesColors({ spec, theme, keys, single: !series });
   // Un punto nombrado en `colors` (p. ej. el destacado, en el acento) lleva ese color.
-  const colorOf = (p) => (!focus(p) ? theme.dim : (p.name && spec.colors?.[p.name]) || (series ? cmap.get(p.k) : theme.categorical[0]));
+  const colorOf = (p) => (!focus(p) ? theme.dim : (p.name && spec.colors?.[p.name]) || seriesColor(p.k));
 
   const fx = makeFormat(spec.xFormat, locale, pts.map((p) => p.x));
   const fy = makeFormat(spec.yFormat ?? spec.format, locale, pts.map((p) => p.y));
@@ -63,16 +66,12 @@ export function scatter(spec, theme) {
   const frame = createFrame(spec, theme, { height: 460 });
   const area = frame.layout(legend);
 
-  const ex = extent(pts.map((p) => p.x));
-  const ey = extent(pts.map((p) => p.y));
-  if (spec.xDomain) ex.splice(0, 2, ...spec.xDomain);
-  if (spec.yDomain) ey.splice(0, 2, ...spec.yDomain);
-  const dx = xLog ? logDomain(...ex) : spec.xDomain ? { min: ex[0], max: ex[1], step: niceStep(ex[1] - ex[0], Math.max(3, Math.round(area.w / 110))) } : niceDomain(ex[0], ex[1], Math.max(3, Math.round(area.w / 110)));
-  const dy = yLog ? logDomain(...ey) : spec.yDomain ? { min: ey[0], max: ey[1], step: niceStep(ey[1] - ey[0], Math.max(3, Math.round(area.h / 70))) } : niceDomain(ey[0], ey[1], Math.max(3, Math.round(area.h / 70)));
+  const dx = axisDomain(pts.map((p) => p.x), { type: xLog ? 'log' : undefined, domain: spec.xDomain, count: Math.max(3, Math.round(area.w / 110)) });
+  const dy = axisDomain(pts.map((p) => p.y), { type: yLog ? 'log' : undefined, domain: spec.yDomain, count: aspectTicks(spec, Math.max(3, Math.round(area.h / 70))) });
   if (spec._domains) { spec._domains.x = [dx.min, dx.max]; spec._domains.y = [dy.min, dy.max]; }
-  const yTicks = (yLog ? log(dy.min, dy.max, 0, 1) : linear(dy.min, dy.max, 0, 1)).ticks(dy.step);
-  const ytf = yLog ? fy : fy.tick(dy.step, yTicks);
-  const xtf = xLog ? fx : fx.tick(dx.step, linear(dx.min, dx.max, 0, 1).ticks(dx.step));
+  const yTicks = dy.ticks;
+  const ytf = tickFmt(fy, dy);
+  const xtf = tickFmt(fx, dx);
   const leftM = yAxisMargin(yTicks, ytf, theme);
   const top = area.y + 18 + yAxisTop(theme);
   const inner = { x: area.x + leftM, y: top, w: area.w - leftM - 8, h: area.y + area.h - top - 44 };
@@ -88,7 +87,7 @@ export function scatter(spec, theme) {
   if (isInside(theme, undefined) && (!spec.xDomain || spec._xShared)) {
     const axisSize = SIZES.axis;
     const kk = 5 * Math.max(1, ctx.textScale * 0.8);
-    const yT = yS.ticks(dy.step);
+    const yT = yTicks;
     const boxes = yT.map((t) => { const base = Math.round(yS(t)) + 0.5 - kk; return { w: ticksWidth([t], ytf, theme.type?.axis ?? axisSize), y0: base - (theme.type?.axis ?? axisSize) * 0.75, y1: base + 1 }; });
     const xS0 = (xLog ? log : linear)(dx.min, dx.max, inner.x + bp, inner.x + inner.w - bp);
     const wMax = Math.max(0, ...boxes.map((b) => b.w));
@@ -104,12 +103,11 @@ export function scatter(spec, theme) {
   const xS = (xLog ? log : linear)(dx.min, dx.max, inner.x + bp + xPad, inner.x + inner.w - bp);
 
   const body = [];
-  body.push(yGrid(yS.ticks(dy.step), yS, inner, theme, { baseline: NaN }));
-  body.push(gridX(xS.ticks(dx.step), xS, inner, theme, xtf, { baseline: NaN }));
+  body.push(yGrid(yTicks, yS, inner, theme, { baseline: NaN }));
+  body.push(gridX(dx.ticks, xS, inner, theme, xtf, { baseline: NaN }));
   body.push(xBaseline(inner, theme));
-  // Títulos de ejes: horizontales, nunca rotados.
-  body.push(text(area.x, area.y + 10, spec.yLabel ?? humanize(y), { fill: theme.lede, fontSize: SIZES.axis, fontWeight: 500 }));
-  body.push(text(inner.x + inner.w, inner.y + inner.h + 40, spec.xLabel ?? humanize(x), { fill: theme.lede, fontSize: SIZES.axis, fontWeight: 500, textAnchor: 'end' }));
+  // Títulos de ejes: horizontales, nunca rotados (`xLabel`/`yLabel: false` los quita).
+  axisTitles(body, theme, area, inner, { x: spec.xLabel ?? humanize(x), y: spec.yLabel ?? humanize(y) });
 
   const taken = []; // zonas ocupadas por rótulos (R²), para la clave de tamaños
   // Tendencia lineal (mínimos cuadrados)
@@ -160,7 +158,7 @@ export function scatter(spec, theme) {
     if (hollow) return { class: 'pa-m', cx: xS(p.x), cy: yS(p.y), r: Math.max(2, rOf(p) - 0.75), fill: theme.surface, fillOpacity: 1, stroke: colorOf(p), strokeWidth: 1.5, 'data-tip': t, 'data-href': spec.href ? p.r[spec.href] : undefined };
     return { class: 'pa-m', cx: xS(p.x), cy: yS(p.y), r: rOf(p), fill: colorOf(p), fillOpacity: size ? 0.78 : 0.9, stroke: theme.surface, strokeWidth: size ? 1.5 : pts.length > 400 ? 1 : 2, 'data-tip': t, 'data-href': spec.href ? p.r[spec.href] : undefined };
   });
-  body.push(dotLayer(circles, { maxTips: MAX_TIPS }));
+  body.push(dotLayer(circles, { maxTips: MAX_TIPS, caps: spec.denseDots === false ? false : undefined }));
 
   // Clave de tamaños (burbujas): 2–3 círculos de referencia anidados en una esquina libre.
   if (size && spec.sizeKey !== false && maxS > 0) {
@@ -194,7 +192,7 @@ export function scatter(spec, theme) {
     }
   }
 
-  body.push(yTickLabels(yS.ticks(dy.step), yS, inner, theme, ytf));
+  body.push(yTickLabels(yTicks, yS, inner, theme, ytf));
 
   // Etiquetas selectivas: las que pide el agente o las N mayores.
   if (labelF && spec.labels !== false) {
@@ -205,18 +203,7 @@ export function scatter(spec, theme) {
       chosen = [...pts].sort((a, b) => (size ? b.s - a.s : b.y - a.y)).slice(0, n);
       if (hl) chosen = chosen.concat(pts.filter((p) => hl.has(p.name)));
     }
-    const placed = [];
-    for (const p of chosen) {
-      if (!p.name || !vis(p)) continue;
-      const w = measure(p.name, 12, 500);
-      const r = rOf(p);
-      let lx = xS(p.x) + r + 4, ly = yS(p.y) + 4, anchor = 'start';
-      if (lx + w > inner.x + inner.w) { lx = xS(p.x) - r - 4; anchor = 'end'; }
-      const box = anchor === 'start' ? [lx, ly - 11, lx + w, ly + 3] : [lx - w, ly - 11, lx, ly + 3];
-      if (hitsAny(box, placed)) continue;
-      placed.push(box);
-      body.push(el('text', { x: lx, y: ly, fill: theme.ink, fontSize: 12, fontWeight: 500, textAnchor: anchor, ...halo(theme) }, p.name.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])));
-    }
+    body.push(...placePointLabels(chosen, { xS, yS, radius: rOf, inner, theme, skip: (p) => !vis(p) }));
   }
 
   const desc = en

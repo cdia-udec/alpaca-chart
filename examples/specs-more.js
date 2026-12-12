@@ -1,6 +1,6 @@
 // Ejemplos de tiempo (slider), facetas, escala log, bandas e intervalos de
 // confianza y temas JSON. Datos ILUSTRATIVOS, deterministas.
-import { ventasMensuales, exportaciones } from './specs.js';
+import { ventasMensuales, exportaciones, reclamos } from './specs.js';
 
 const SRC = 'datos ilustrativos';
 
@@ -121,6 +121,20 @@ export const moreGallery = [
     name: 'Fuente y escala de texto',
     note: '`font: "Poppins"` y `textScale: 1.6` agrandan todo el texto para una presentación; el layout se recalcula. `configure({ font, textScale })` lo fija para todos los gráficos.',
     spec: { type: 'line', title: 'Ñuble crece más rápido que el resto del sur', subtitle: 'Ventas mensuales, millones de pesos', source: SRC, data: ventasMensuales, x: 'mes', y: 'ventas', series: 'region', font: 'Poppins', textScale: 1.6 },
+  },
+  {
+    id: 'formato-16x9',
+    section: 'Configuración',
+    name: 'Formato 16:9 (lámina)',
+    note: '`aspect: "16:9"` deja el SVG entero (título, leyenda y fuente incluidos) en 960×540 para una lámina; el trazado llena lo que queda. También `"4:3"`, `"1:1"`, `"4:5"` o cualquier `"W:H"`.',
+    spec: { type: 'bar', title: 'Casi tres de cada diez reclamos son por retrasos en la entrega', subtitle: 'Reclamos recibidos por motivo, enero a junio', source: SRC, data: reclamos, x: 'servicio', y: 'casos', highlight: 'Retraso en la entrega del pedido', aspect: '16:9' },
+  },
+  {
+    id: 'formato-reel',
+    section: 'Configuración',
+    name: 'Formato reel (9:16)',
+    note: 'El mismo gráfico con `aspect: "reel"` (540×960) para una historia o un reel: texto más grande, el nombre de cada categoría sobre su barra y barras más gruesas que llenan el alto.',
+    spec: { type: 'bar', title: 'Casi tres de cada diez reclamos son por retrasos en la entrega', subtitle: 'Reclamos recibidos por motivo, enero a junio', source: SRC, data: reclamos, x: 'servicio', y: 'casos', highlight: 'Retraso en la entrega del pedido', aspect: 'reel' },
   },
   {
     id: 'tema-json',

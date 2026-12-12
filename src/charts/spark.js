@@ -4,7 +4,8 @@
 // lado) sino «cómo se movió». Por eso la escala va del mínimo al máximo de la
 // serie, sin cero, sin ejes, sin grilla ni rótulos; cabe en una celda de tabla
 // (108 × 26) y no tiene tamaño mínimo. Un punto marca el último valor. Con
-// `series`, hasta unas pocas líneas comparten la misma escala.
+// `series`, hasta unas pocas líneas comparten la misma escala. La línea llena
+// la caja: sólo se descuenta medio trazo y el punto final donde cae.
 import { tipper } from '../tooltip.js';
 import { el, g, r2 } from '../svg.js';
 import { makeFormat } from '../format.js';
@@ -48,16 +49,50 @@ export function spark(spec, theme) {
 
   const lw = spec.lineWidth ?? Math.min(theme.marks?.lineWidth ?? 2.25, 1.75);
   const dotR = spec.dot === false ? 0 : spec.dotRadius ?? lw + 0.9;
-  const frame = createFrame(spec, theme, { chrome: false, width: 120, height: 32, minWidth: 16, minHeight: 8, padding: Math.ceil(Math.max(dotR, lw / 2) + 0.5) });
-  const { top: pT, right: pR, bottom: pB, left: pL } = frame.padding;
-  const area = { x: pL, y: pT, w: frame.width - pL - pR, h: frame.height - pT - pB };
+  // Sin margen propio: `padding` (si se da) es el aire alrededor del dibujo, y
+  // adentro sólo se descuenta lo que la marca necesita para no cortarse.
+  const frame = createFrame(spec, theme, { chrome: false, width: 120, height: 32, minWidth: 16, minHeight: 8, padding: 0 });
+  const P = frame.padding;
+  const box = { x: P.left, y: P.top, w: frame.width - P.left - P.right, h: frame.height - P.top - P.bottom };
 
   let [lo, hi] = extent(ys);
   if (spec.yDomain) [lo, hi] = spec.yDomain;
+  // `zero: true`: el 0 entra en la escala (y el relleno llega hasta él).
+  if (spec.zero === true) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
   const flat = hi === lo;
   const x0 = xKeys[0], x1 = xKeys[xKeys.length - 1];
+
+  // El área de la línea: la caja entera menos medio trazo (la punta redonda)
+  // y, sólo donde cae, el radio del punto final. A la izquierda nunca hay
+  // punto; arriba y abajo, el punto pide aire sólo si el último valor está
+  // cerca del borde: así la línea llega a ambos bordes y no queda una franja
+  // muerta del ancho del punto.
+  const half = lw / 2;
+  const tOf = (v) => (flat ? 0.5 : (v - lo) / (hi - lo));
+  const lastOf = (l) => [...l.pts].reverse().find((p) => Number.isFinite(p.y));
+  const ends = dotR ? lines.map(lastOf).filter(Boolean) : [];
+  const insL = half;
+  const insR = Math.max(half, ...ends.map((p) => {
+    const f = x1 === x0 ? 0 : (p.x - x0) / (x1 - x0);
+    return f > 0 ? (dotR - (1 - f) * (box.w - insL)) / f : 0;
+  }));
+  let insT = half, insB = half;
+  for (let k = 0; k < 2; k++) {
+    for (const p of ends) {
+      const t = Math.min(1, Math.max(0, tOf(p.y)));
+      // y del punto = insT + (1 − t)·(alto − insT − insB); debe quedar a dotR de cada borde.
+      if (t > 0) insT = Math.max(insT, (dotR - (1 - t) * (box.h - insB)) / t);
+      if (t < 1) insB = Math.max(insB, (dotR - t * (box.h - insT)) / (1 - t));
+    }
+  }
+  insT = Math.min(insT, box.h / 2); insB = Math.min(insB, box.h / 2);
+  const area = { x: box.x + insL, y: box.y + insT, w: Math.max(0, box.w - insL - insR), h: Math.max(0, box.h - insT - insB) };
   const px = (v) => area.x + (x1 === x0 ? area.w / 2 : ((v - x0) / (x1 - x0)) * area.w);
   const py = (v) => (flat ? area.y + area.h / 2 : area.y + area.h - ((v - lo) / (hi - lo)) * area.h);
+  // Base del relleno: el 0 si cae dentro de la escala; si no, el borde de la
+  // caja del lado del 0 (abajo, salvo series negativas con `zero`), sin dejar
+  // la franja de medio trazo sin pintar.
+  const fillBase = lo < 0 && hi > 0 ? py(0) : spec.zero === true && hi <= 0 && lo < 0 ? box.y : box.y + box.h;
 
   const fmt = makeFormat(spec.format, locale, ys);
   const cmap = colorMap(keys, theme, spec.colors);
@@ -76,12 +111,12 @@ export function spark(spec, theme) {
     if (cur.length) segs.push(cur);
     const d = segs.map((s) => 'M' + s.map(([a, b]) => `${r2(a)},${r2(b)}`).join('L')).join('');
     if (spec.fill && !series) {
-      const base = area.y + area.h;
+      const base = fillBase;
       const fillD = segs.filter((s) => s.length > 1).map((s) => `M${r2(s[0][0])},${r2(base)}L` + s.map(([a, b]) => `${r2(a)},${r2(b)}`).join('L') + `L${r2(s[s.length - 1][0])},${r2(base)}Z`).join('');
       if (fillD) body.push(el('path', { d: fillD, fill: c, fillOpacity: typeof spec.fill === 'number' ? spec.fill : theme.marks?.areaOpacity ?? 0.12, stroke: 'none' }));
     }
     if (d) body.push(el('path', { d, fill: 'none', stroke: c, strokeWidth: lw, strokeLinejoin: 'round', strokeLinecap: 'round' }));
-    const last = [...l.pts].reverse().find((p) => Number.isFinite(p.y));
+    const last = lastOf(l);
     if (last && dotR) body.push(el('circle', { cx: px(last.x), cy: py(last.y), r: dotR, fill: c }));
   }
 

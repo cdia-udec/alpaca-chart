@@ -39,11 +39,14 @@ export function rail(spec, theme) {
   const frame = createFrame(spec, theme, { chrome: false, width: 160, height: 18, fixedHeight: true, minWidth: 24, minHeight: 8, padding: 0 });
   const W = frame.width, H = frame.height;
   const my = H / 2;
-  // Tamaños a la medida del alto: a 18 px, los de la columna `range` de una tabla.
-  const ref = Math.max(2, Math.min(8, my - 1));
+  // Tamaños a la medida del alto: a 18 px, los de la columna `range` de una
+  // tabla; más alto, crecen en proporción (hasta 1,5×) para que el riel llene
+  // la caja en vez de quedar como una franja fina al medio de un espacio vacío.
+  const k = Math.min(1.5, Math.max(1, H / 18));
+  const ref = Math.max(2, Math.min(8 * k, my - 1));
   const sizes = {
-    ref, median: Math.max(1.5, Math.min(6, ref - 2)), band: Math.max(1.5, Math.min(4, ref / 2)),
-    dot: spec.dotRadius ?? Math.max(2, Math.min(4.5, my - 1.5)), rail: F(+spec.railWidth) && +spec.railWidth > 0 ? +spec.railWidth : Math.max(1, Math.min(2, H / 9)),
+    ref, median: Math.max(1.5, Math.min(6 * k, ref - 2)), band: Math.max(1.5, Math.min(4 * k, ref / 2)),
+    dot: spec.dotRadius ?? Math.max(2, Math.min(4.5 * k, my - 1.5)), rail: F(+spec.railWidth) && +spec.railWidth > 0 ? +spec.railWidth : Math.max(1, Math.min(2 * k, H / 9)),
   };
   // Margen a los lados: el punto entero y el chevrón (7 px) caben dentro.
   const inset = Math.max(Math.ceil(sizes.dot + 1), 6);

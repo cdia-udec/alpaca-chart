@@ -66,6 +66,58 @@ Estos valores por defecto vienen de la práctica del diseño de dashboards: *Inf
 | `filters` | `["region"]` o `[{ field, label, control: "buttons" \| "select", value }]`. |
 | `layout` | `"auto"` (por defecto), `"executive"` (gráfico principal a todo el ancho y luego pares) o `"grid"` (paneles iguales). |
 | `colors` | `{ "Biobío": "#3A47B8" }` para todos los gráficos. |
+| `intro` | Modo artículo: párrafo(s) de entrada, texto plano. |
+| `sections` | Modo artículo: `[{ title, text, insight, kpis, charts, note, id }]`. Un titular que dice un hallazgo, su texto, un recuadro opcional, sus KPI y sus gráficos. |
+| `insights` | `["oración", …]`, `true` (calculados de los datos) o `false`. |
+| `tabs` | Tarjetas con pestañas Gráfico / Tabla / Fuentes y descargas (por defecto, en el modo artículo). Por gráfico: `tabs: false`, y `about` para la pestaña Fuentes. |
+
+## Modo artículo: un dashboard que se lee como un reportaje
+
+Un dashboard responde "¿cómo vamos?" de un vistazo. A veces la página tiene que explicar: qué cambió, dónde y por qué importa, como un reportaje de datos. Agrega `intro` y `sections` y la misma llamada arma la página como artículo:
+
+```js
+dashboard({
+  title: 'Ñuble es la región que más crece en el sur',              // el hallazgo principal
+  subtitle: 'Ventas por mes, región y canal, 2024–2025, millones de pesos',
+  source: 'ERP comercial', updated: '2026-01-05', locale: 'es',
+  data: ventas,
+  intro: 'Las ventas del sur crecieron 19% en 2025. El alza no fue pareja: …',
+  kpis: [ /* como antes */ ],
+  filters: ['region', 'channel'],
+  insights: true,                                                   // lo principal, calculado de los datos
+  sections: [
+    {
+      title: 'Ñuble creció 37% en 2025, más rápido que las demás regiones', // un hallazgo, en una oración
+      text: 'Las cuatro regiones venden más que hace un año, pero …',        // uno o dos párrafos breves
+      charts: [{ type: 'line', x: 'month', y: 'sales', series: 'region', highlight: 'Ñuble',
+                 title: 'Ventas mensuales por región', subtitle: 'Millones de pesos' }],
+    },
+    {
+      title: 'El canal online es el único que sube con fuerza',
+      text: 'Tienda y mayorista crecen poco …',
+      insight: 'La participación online pasó de 32% en 2024 a 36% en 2025.', // recuadro "Lo principal"
+      charts: [{ type: 'bar', x: 'channel', y: 'sales', series: 'year',
+                 title: 'Ventas por canal y año', about: 'Descontadas las devoluciones.' }],
+    },
+  ],
+});
+```
+
+Lo que obtienes:
+
+| Parte | Qué hace |
+|---|---|
+| **Encabezado** | El título como titular, el subtítulo como bajada y una línea con la fecha de actualización y la fuente. |
+| **Entrada** | `intro`: texto plano en una columna de lectura de unos 65 caracteres (una lista, o párrafos separados por una línea en blanco). Los gráficos quedan más anchos que el texto. |
+| **Lo principal** | `insights: ["…", "…"]` muestra tus oraciones en un recuadro arriba. `insights: true` calcula unos pocos hallazgos modestos de una línea a partir de los datos, uno por gráfico y enlazado a él: el mayor cambio entre el primer y el último periodo (en puntos si es una tasa), quién encabeza y su parte del total (sólo cuando sumar tiene sentido), el más alto y el más bajo de un mapa, la mayor distancia de un dumbbell. No se inventa nada: un gráfico sin algo seguro que decir no aporta frase, y el recuadro dice que se calcularon. Por defecto aparecen en el modo artículo sólo si no escribiste texto; `insights: false` los apaga. En el idioma del tablero (es, en, pt, fr, de). |
+| **Secciones** | Cada `{ title, text, insight, kpis, charts, note, id }` es una sección numerada: un titular que dice el hallazgo (una oración, no una etiqueta: `lintDashboard` avisa si tiene menos de cuatro palabras), su párrafo, un recuadro opcional, sus KPI y sus gráficos en el orden del autor. |
+| **Tarjetas** | Cada gráfico es una tarjeta: su `title` y `subtitle` en HTML sobre el gráfico (se ajustan como texto) y, abajo, las pestañas **Gráfico**, **Tabla** (los datos que muestra el gráfico, agregados como él, hasta 400 filas en una caja con desplazamiento) y **Fuentes** (fuente, nota, el `about` del gráfico, filas y campos, fecha de actualización). Las pestañas son radios y CSS: funcionan sin JavaScript y en un archivo estático. Con JavaScript aparecen las descargas en **SVG** y **CSV**. La `source` propia de un gráfico va bajo él; la de la página, una vez al final, en "Fuentes y notas". |
+| **Filtros** | Los mismos `filters`, como fichas. Filtran cada gráfico, su tabla y cada KPI calculado, en todas las secciones. |
+| **Ritmo** | Espacio generoso entre secciones, una grilla de 12 columnas en cada una (un gráfico angosto solo en su fila se queda en 800 px), una columna en teléfonos sin desplazamiento horizontal y, al imprimir, sólo los gráficos, sin pestañas y sin cortar tarjetas. |
+
+`kpis` y `charts` de primer nivel siguen funcionando en el modo artículo y van antes de la primera sección. Los colores se comparten entre secciones: "Ñuble" tiene el mismo color en todos los gráficos de la página.
+
+Las tarjetas también sirven en un dashboard clásico: `tabs: true` le da a cada gráfico las pestañas Gráfico / Tabla / Fuentes y las descargas, e `insights: true` agrega el recuadro de lo principal bajo los KPI. `tabs: false` en un gráfico lo deja como gráfico simple.
 
 ## Para agentes
 

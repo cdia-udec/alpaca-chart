@@ -7,13 +7,13 @@
 import { el, g, text, tip, barPath, dotLayer, polyline } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
-import { ramp, textOn, colorMap, readable, halo } from '../theme.js';
+import { ramp, textOn, readable, halo, seriesColors } from '../theme.js';
 import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError } from '../data.js';
 import { createFrame } from '../frame.js';
 import { leaves, elbows } from '../tree.js';
 import { ctx } from '../context.js';
 import { pearson, polyfit, histogram, kde as kdeEst, extent } from '../stats.js';
-import { hueField, axisDomain, tickFmt } from './dist.js';
+import { hueField, axisDomain, tickFmt } from '../axes.js';
 import { isEn } from '../i18n.js';
 
 
@@ -84,7 +84,7 @@ function pValue(r, n) {
 }
 
 /** Campos numéricos a correlacionar: `vars`, `y: [...]` o todas las medidas. */
-export function corrVars(spec, data) {
+function corrVars(spec, data) {
   const list = spec.vars ?? (Array.isArray(spec.y) ? spec.y : null);
   if (list) {
     for (const f of list) requireField(data, f, 'vars');
@@ -229,7 +229,7 @@ export function corr(spec, theme) {
 
   const rampTitle = spec.legendTitle ?? (long ? humanize(spec.value) : method === 'spearman' ? (en ? 'Spearman ρ' : 'ρ de Spearman') : (en ? 'Pearson r' : 'r de Pearson'));
   const legend = spec.legend === false ? [] : [
-    { type: 'ramp', stops, min: endFmt(-span), max: endFmt(span), title: rampTitle },
+    { type: 'ramp', stops, min: endFmt(-span), max: endFmt(span), domain: [-span, span], format: (v) => (span === 1 ? formatNumber(v, Number.isInteger(v) ? 0 : 1, locale) : fmt(v)), title: rampTitle },
     ...(alpha !== null ? [{ label: en ? `p ≥ ${formatNumber(alpha, 2, locale)}: not significant` : `p ≥ ${formatNumber(alpha, 2, locale)}: no significativa`, color: theme.tint }] : []),
   ];
   const frame = createFrame(spec, theme, { height: 520 });
@@ -345,8 +345,7 @@ export function pairplot(spec, theme) {
   const hk = data.map((row) => (hue ? String(row[hue] ?? '') : ''));
   const keys = hue ? uniq(hk) : [''];
   const K = keys.length;
-  const cmap = colorMap(keys, theme, spec.colors);
-  const colorOf = (key) => (K === 1 ? (spec.colors && spec.colors['']) || theme.categorical[0] : cmap.get(key));
+  const { colorOf } = seriesColors({ spec, theme, keys });
   const legend = K > 1 && spec.legend !== false ? keys.map((key) => ({ label: key, color: colorOf(key) })) : [];
 
   const frame = createFrame(spec, theme, { height: 640 });

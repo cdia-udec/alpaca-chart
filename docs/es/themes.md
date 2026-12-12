@@ -53,7 +53,7 @@ configure({ theme: 'acme' });
 | `papel` (alias `light`, `alpaca`) | claro | `#F4F8F7` suelo Alpaca, tinta navy | por defecto |
 | `noche` (alias `dark`, `alpaca-noche`) | oscuro | `#082959` navy Alpaca, texto hielo | páginas oscuras, presentaciones |
 
-Ambos comparten los mismos ocho tonos, escalonados por separado para cada superficie y validados sobre ella.
+Ambos comparten los mismos ocho tonos, escalonados por separado para cada superficie y validados sobre ella. Es el estilo **Alpaca**: tinta navy `#082959` sobre el suelo pálido `#F4F8F7`, facetas azul hielo para las rampas, Geist y Geist Mono, y magenta `#DC008D` sólo para lo que destacas con `highlight` (`highlightColor` lo cambia).
 
 ## Claves
 

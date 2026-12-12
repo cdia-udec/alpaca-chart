@@ -45,3 +45,33 @@ Scatter, bubble, regplot, residplot, jointplot, strip and swarm use it automatic
 - **Text measurement without a DOM.** Width tables calibrated for humanist sans faces let labels be fitted, wrapped and truncated identically in Node and in the browser.
 - **Numbers rounded to two decimals** in all coordinates keeps files small.
 - **One file for the browser.** `toHTML()` and `dashboard()` inline the library (no dependencies) so interactive pages work offline, from a file, or inside an artifact. They inline only the modules the page uses: its chart types and, for maps, only the geometry it draws. A page with a line chart carries about 170 kB instead of the whole library (670 kB, minified at build time; the published package still has no dependencies). Data used by several charts is embedded once, with field names written once.
+
+## Readable by LLMs and crawlers
+
+Search engines index HTML pages, not the inside of an SVG, so a chart does not grow for them by default. What every SVG already carries is enough for an LLM reading it as text: an `aria-label` with the chart's name (the `title`, the `ariaLabel`, or a name generated from the description instead of the bare type `"bar"`) and the `<desc>` with the summary `describe(spec)` returns, both before the CSS and the geometry.
+
+Pages are where indexing happens. `toHTML()` and `dashboard()` put the summary in the HTML as text and the data in the `<head>` as JSON-LD (below). To carry the same block inside a standalone SVG (a file you will hand to a model, say), ask for it with `meta: true`:
+
+```xml
+<svg … role="img" aria-label="Biobío leads sales" aria-describedby="pa…-d">
+  <title>Biobío leads sales</title>
+  <desc id="pa…-d">Bar chart of sales in 2 categories. Highest: Biobío with 1,240.5 (56%)…</desc>
+  <metadata class="pa-meta" data-type="application/ld+json">{"@context":"https://schema.org","@type":"Dataset","name":"Biobío leads sales","variableMeasured":["sales"],"distribution":{"@type":"DataDownload","encodingFormat":"text/csv","contentSize":"2 rows","text":"region,sales\nBiobío,1240.5\nÑuble,980"}}</metadata>
+  <style>…</style> … geometry …
+```
+
+- **`<title>`**: the chart's name. The browser layer (`render()`, `toHTML`, dashboards) removes it when it adds its own tooltip, so the native one never shows on top. Spark lines and rails get none.
+- **`<metadata>`**: schema.org `Dataset` as JSON-LD, with the data as CSV in `distribution.text`: only the fields the chart uses, raw values (`1240.5`, not `1.240,5`; dates as ISO), at most 50 rows and 4,000 characters, with `contentSize` saying how many rows there are and how many are included. Link columns (`href`) and `javascript:` values are left out. In the JSON `<`, `>` and `&` are escaped, so no value can close the element, a `<script>` or a CDATA section.
+
+Cost of `meta: true` on the 97 gallery charts: a median of 885 bytes (7.7%) per SVG; on maps, under 1%. The default costs nothing.
+
+| Option | Effect |
+|---|---|
+| default | the SVG as before, with a named `aria-label`; pages get the summary and JSON-LD |
+| `meta: true` | also `<title>` and JSON-LD with up to 50 rows inside the SVG |
+| `meta: { rows: 200 }` | the same with more (or fewer) rows; `rows: 0` keeps the JSON-LD without data |
+| `meta: { title: false }` | no `<title>` (the name stays in `aria-label`) |
+| `meta: false` | nothing: `aria-label` is the type and pages leave the chart out of their JSON-LD; `configure({ meta: false })` for every chart |
+| `bare: true` | nothing added: the lean mark for table cells stays `aria-hidden` |
+
+`toHTML()` pages always put it in the `<head>`: `<title>` (the `title` option, else the first chart's name), `<meta name="description">` and one `<script type="application/ld+json">` with every chart's `Dataset` (in `@graph` when there are several). Each figure gets a `<figcaption>` with its description: real HTML text, visually hidden, that crawlers and LLMs read. `dashboard()` does the same, with the shared rows once.

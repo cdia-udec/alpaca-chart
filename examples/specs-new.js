@@ -76,7 +76,7 @@ export const newGallery = [
     name: 'La forma de una serie (spark)', nameEn: 'The shape of a series (spark)',
     note: 'Sin ejes ni rótulos, en su propia escala mín–máx: cabe en la celda de una tabla o junto a una cifra. Un punto marca el último valor.',
     noteEn: 'No axes or labels, on its own min–max scale: it fits a table cell or sits next to a figure. A dot marks the last value.',
-    spec: { type: 'spark', title: 'Ventas mensuales, sucursal centro', data: spark, x: 'mes', y: 'ventas', fill: true, width: 320, height: 64 },
+    spec: { type: 'spark', title: 'Ventas mensuales, sucursal centro', data: spark, x: 'mes', y: 'ventas', fill: true, width: 320, height: 96 },
   },
   {
     id: 'riel', section: 'Tablas',

@@ -236,7 +236,28 @@
     },
     "ariaLabel": {
       "type": "string",
-      "description": "Accessible name of the chart (the `aria-label` a screen reader reads) without drawing a title; default `title`, or the chart type when there is none."
+      "description": "Accessible name of the chart (the `aria-label` a screen reader reads) without drawing a title; default `title`, or (with `meta` on) a name generated from the description; the chart type with `meta: false`."
+    },
+    "meta": {
+      "description": "What the SVG says to LLMs, crawlers and screen readers, before its CSS and geometry: <title>, <desc> and a <metadata> with schema.org Dataset JSON-LD holding the data as CSV (raw values, only the fields the chart uses). Off by default inside the SVG (it stays as small as before; toHTML and dashboards put the summary and JSON-LD in the page). `true`: up to 50 rows; `{ rows: 200 }` more rows (0: none), `{ title: false }` no <title>; `false` also drops the generated aria-label and the page JSON-LD. `bare` charts never carry it.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "title": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
     },
     "idPrefix": {
       "type": "string",
@@ -779,10 +800,13 @@
       }
     },
     "pathPrecision": {
-      "type": "integer",
+      "type": [
+        "integer",
+        "null"
+      ],
       "minimum": 0,
       "maximum": 3,
-      "description": "sankey: decimals of the link paths (default 2). Maps: decimals of the drawn path coordinates, in pixels. Setting it (or `simplify`) writes compact paths: relative commands, rounded to this grid (default 1). About half the bytes of the default paths."
+      "description": "sankey: decimals of the link paths (default 2). Maps: decimals of the drawn path coordinates, in pixels (default 1): paths are compact, relative commands rounded to this grid, about 40% fewer bytes than absolute ones. `null` writes the old absolute paths."
     },
     "simplify": {
       "type": "number",
@@ -2004,7 +2028,7 @@
       "description": "Browser: milliseconds per period while playing."
     },
     "legend": {
-      "description": "Legend: true/false, or its position \"top\" (default), \"bottom\", \"left\", \"right\" (left/right fall back to bottom under 520px wide), or { position }.",
+      "description": "Legend: true/false, or its position \"top\" (default; a color bar for heatmaps, corr, maps and treemaps by change defaults to \"bottom\"), \"bottom\", \"left\", \"right\" (left/right fall back to bottom under 520px wide), or { position }.",
       "anyOf": [
         {
           "type": "boolean"
@@ -2158,7 +2182,7 @@
     },
     "zero": {
       "type": "boolean",
-      "description": "line: force (or prevent) a y axis starting at zero. dumbbell: true puts 0 on the value axis."
+      "description": "line: force (or prevent) a y axis starting at zero. dumbbell: true puts 0 on the value axis. spark: true puts 0 in the scale and the fill starts at 0."
     },
     "xLabel": {
       "type": "string",
@@ -2817,6 +2841,10 @@
     "href": {
       "type": "string",
       "description": "treemap tiles, horizontal bar names, scatter dots, choropleth regions and network nodes (a field of `nodes`) link to the URL in this field (paths and http(s) only)."
+    },
+    "denseDots": {
+      "type": "boolean",
+      "description": "scatter/pointmap: above 20 000 points each dot is a zero-length stroke with a round cap (about 10 bytes instead of 45), the border drawn underneath. false keeps the two-arc circles."
     },
     "hollow": {
       "description": "scatter/bubble: rows where this field is truthy are drawn as hollow dots (same color as the outline). network: a field of `nodes`, or a list of node ids, drawn hollow: a second encoding without a second color (hollow nodes are named after the filled ones, in a muted ink).",
@@ -3875,6 +3903,17 @@
     "textScale": {
       "type": "number",
       "description": "Multiplies every text size (1.5, 2…); the layout is recomputed so nothing overlaps. Aliases: fontScale, labelScale. configure({ textScale }) sets it for every chart."
+    },
+    "aspect": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "description": "Fixed proportion of the whole SVG (title, legend and source included): \"16:9\" (960×540), \"4:3\" (800×600), \"1:1\" (720×720), \"4:5\" feed post (640×800), \"9:16\" / \"reel\" / \"story\" (540×960), any \"W:H\", or a number (width / height). `width` alone sets the width, `height` alone the height; with both, they win. Vertical formats read on a phone: larger text, legend on top, long labels above horizontal bars. Ignored by table, kpi, spark and rail."
     },
     "width": {
       "type": "number",

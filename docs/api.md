@@ -87,6 +87,19 @@ The handle exposes `svg` (the current `<svg>` element) and `spec`.
 
 Adds tooltips to a container that already holds an alpaca-chart SVG, for example one rendered on the server.
 
+### `loader(opts?)`
+
+The HTML of the Alpaca loader (a `<div role="status">`, ready for `innerHTML`) for any wait: data that is still loading, a chart about to render. Use it instead of a generic spinner. It respects `prefers-reduced-motion`.
+
+| Option | Meaning |
+|---|---|
+| `kind` | `"alpaca"` (default: the icon with light running over its facets) or `"spinner"` (six triangles, in the text color). |
+| `label` | A visible status line under it, in Geist Mono. Without it, "Cargando…" (or "Loading…" with `locale: "en"`) is there for screen readers only. |
+| `size` | Size in px (96 for the icon, 16 for the spinner). |
+| `color` | Tints the spinner and the status line. |
+
+`render()` shows it on its own while a map downloads by URL; the spec's `loading: false` turns that off (`loading: "spinner"` or a text picks the kind or the label).
+
 ### `toHTML(specs, opts?)`
 
 A self-contained HTML page with one or more interactive charts. Only the library modules the page needs are inlined (its chart types and map geometries), and shared data goes in once.

@@ -28,6 +28,7 @@ export const ALPACA = {
 import { resolveColorScale, interpolate, sample } from './colorscales.js';
 import { parseRgb, isColor, lin, gam, unit, rgbToHex, luminance, contrast } from './rgb.js';
 import { FAMILIES, MUTED_CHROMA } from './families.js';
+import { colorLiteral } from './data.js';
 export { parseRgb };
 
 // Tokens no cromáticos, compartidos por ambos temas y configurables por JSON.
@@ -332,9 +333,22 @@ export function ramp(stops, t) {
   const p = t * (stops.length - 1);
   const i = Math.min(stops.length - 2, Math.floor(p));
   const f = p - i;
-  const a = hexToRgb(stops[i]).map(lin);
-  const b = hexToRgb(stops[i + 1]).map(lin);
-  return rgbToHex(a.map((v, k) => gam(v + (b[k] - v) * f)));
+  const a = linOf(stops[i]), b = linOf(stops[i + 1]);
+  return rgbToHex([gam(a[0] + (b[0] - a[0]) * f), gam(a[1] + (b[1] - a[1]) * f), gam(a[2] + (b[2] - a[2]) * f)]);
+}
+
+// Color → RGB lineal, guardado por texto: un mapa de calor de 10 000 celdas no
+// vuelve a leer el hex de cada parada en cada celda, aunque la rampa llegue como
+// un arreglo nuevo (stops.slice(1)). Con tope, porque los colores pueden venir de datos.
+const LIN = new Map();
+function linOf(c) {
+  let v = LIN.get(c);
+  if (v === undefined) {
+    v = hexToRgb(c).map(lin);
+    if (LIN.size >= 1000) LIN.clear();
+    LIN.set(c, v);
+  }
+  return v;
 }
 
 /**
@@ -385,4 +399,17 @@ export function fontSpec(font) {
   if (/[,'"]/.test(f)) return { family: f };
   const url = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@400;500;600;700&display=swap`;
   return { family: `'${f}', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`, import: url };
+}
+
+/**
+ * Color de cada serie: los `colors` fijados y luego la paleta en orden; con
+ * `highlight` (`hl`, un Set) las demás van atenuadas. Una serie única (`single`,
+ * por defecto si hay una sola clave) lleva `colors[clave]`, el `color` literal
+ * del spec o el primer color. Devuelve { cmap, colorOf(clave) }.
+ */
+export function seriesColors({ spec, theme, keys, hl = null, single = keys.length <= 1 }) {
+  const cmap = colorMap(keys, theme, spec.colors);
+  const one = (k) => (spec.colors && spec.colors[k]) || colorLiteral(spec) || theme.categorical[0];
+  const colorOf = (k) => (hl && !hl.has(k) ? theme.dim : single ? one(k) : cmap.get(k));
+  return { cmap, colorOf };
 }

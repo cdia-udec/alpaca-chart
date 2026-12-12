@@ -12,8 +12,8 @@ import { measure, truncate } from '../text.js';
 import { makeFormat } from '../format.js';
 import { ramp, textOn, colorMap, themeFor, halo, isColor } from '../theme.js';
 import { resolve } from '../base.js';
-import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, aggregate, PlotError, push } from '../data.js';
-import { createFrame, hash, idBase, chartId } from '../frame.js';
+import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, aggregate, PlotError, push, pick, findField, LON_NAMES, LAT_NAMES } from '../data.js';
+import { createFrame, hash, idBase, chartId, legendAsked, legendPosition } from '../frame.js';
 import { quantile } from '../stats.js';
 import { getGeo } from '../geo/registry.js';
 import { ISO2, microstateFeatures } from '../geo/iso.js';
@@ -21,11 +21,17 @@ import { mercator, equalEarth, planar, projections, makeProjection, fit, aspectO
 import { dashedMatcher, hatcher, dashedAttrs, dashedDefaultLabel, DASH } from '../dashed.js';
 import { esEn as T, isEn } from '../i18n.js';
 import { viewSelectorOf, viewCSS, checkViews } from '../viewcss.js';
+import { dodge1D } from '../labels.js';
 
 
-/** `pathPrecision` / `simplify`: trazos relativos, redondeados y simplificados en la pantalla (null: los de siempre). */
-const compactOf = (spec) => (spec.pathPrecision !== undefined || spec.simplify !== undefined
-  ? { precision: spec.pathPrecision ?? 1, simplify: Math.max(0, +spec.simplify || 0) } : null);
+/**
+ * Trazos compactos por omisión: relativos y redondeados a décimas de píxel
+ * (`pathPrecision`, 1) y, con `simplify`, simplificados en la pantalla. Cerca
+ * de 40 % menos bytes sin diferencia visible. `pathPrecision: null` vuelve a
+ * los trazos absolutos de antes.
+ */
+const compactOf = (spec) => (spec.pathPrecision === null ? null
+  : { precision: spec.pathPrecision ?? 1, simplify: Math.max(0, +spec.simplify || 0) });
 
 /** Normaliza nombres para que "Región del Bío-Bío", "Biobio" y "BIOBÍO" coincidan. */
 export function normKey(s) {
@@ -182,7 +188,9 @@ function legendBar(sc, x, y, maxW, theme, fmt, { title, missing, locale, gid, gr
   // Si "Sin dato" y la clave punteada no caben junto a la escala, bajan a una segunda fila.
   const extra = missW + dashW ? 14 + missW + dashW : 0;
   const wrapX = 140 + extra > x + maxW - lx;
-  const barW = Math.max(120, Math.min(360, x + maxW - lx - (wrapX ? 0 : extra)));
+  // Ancha (como un eje): una buena parte del ancho, sin pasar de 460 px.
+  const free = x + maxW - lx - (wrapX ? 0 : extra);
+  const barW = Math.max(Math.min(120, free), Math.min(free, 460, Math.max(200, free * 0.62)));
   const by = y + 4;
   if (sc.mode === 'classes') {
     const n = sc.colors.length, gap = 2;
@@ -388,9 +396,9 @@ function linkList(spec, m, theme, locale) {
   const o = Array.isArray(lk) ? {} : lk;
   const rows = ensureData({ data: Array.isArray(lk) ? lk : lk.data || [] });
   const fields = fieldsOf(rows);
-  const fromF = o.from ?? pickF(fields, ['from', 'source', 'origen', 'desde']);
-  const toF = o.to ?? pickF(fields, ['to', 'target', 'destino', 'hasta']);
-  const valF = o.value ?? pickF(fields, ['value', 'valor', 'weight', 'peso']);
+  const fromF = o.from ?? pick(fields, ['from', 'source', 'origen', 'desde']);
+  const toF = o.to ?? pick(fields, ['to', 'target', 'destino', 'hasta']);
+  const valF = o.value ?? pick(fields, ['value', 'valor', 'weight', 'peso']);
   if (!fromF || !toF) throw new PlotError(T(locale, 'Las líneas (`links`) necesitan un origen y un destino.', 'Lines (`links`) need an origin and a destination.'), 'links: [{ from: "CHL", to: "CHN", value: 120 }]');
   // Un punto suelto: [lon, lat] se nombra «lat, lon»; en trazos ya proyectados (identity, planar), «x, y».
   const flat = !!m.raw0?.flat;
@@ -502,7 +510,6 @@ function drawLinks(L, proj, theme, fmt0, locale, paint) {
 }
 
 // ── Capas extra: marcadores (lon/lat) y GeoJSON superpuesto ─────────────────
-const pickF = (fields, names) => names.find((n) => fields.includes(n));
 
 /**
  * `markers`: [{ lon, lat, label, value }] o { data, lon, lat, label, size,
@@ -515,12 +522,12 @@ function markerList(spec, theme, locale = spec.locale || 'es') {
   const o = Array.isArray(mk) ? {} : mk;
   const rows = ensureData({ data: Array.isArray(mk) ? mk : mk.data || [] });
   const fields = fieldsOf(rows);
-  const lonF = o.lon ?? pickF(fields, ['lon', 'lng', 'long', 'longitude', 'longitud', 'x']);
-  const latF = o.lat ?? pickF(fields, ['lat', 'latitude', 'latitud', 'y']);
-  const labelF = o.label ?? pickF(fields, ['label', 'name', 'nombre', 'city', 'ciudad', 'title']);
-  const sizeF = o.size ?? pickF(fields, ['size', 'value', 'valor']);
-  const colorF = typeof o.color === 'string' && fields.includes(o.color) ? o.color : pickF(fields, ['color']);
-  const keyF = o.key ?? pickF(fields, ['key', 'id', 'code', 'codigo', 'código']);
+  const lonF = o.lon ?? findField(fields, LON_NAMES) ?? pick(fields, ['x']);
+  const latF = o.lat ?? findField(fields, LAT_NAMES) ?? pick(fields, ['y']);
+  const labelF = o.label ?? pick(fields, ['label', 'name', 'nombre', 'city', 'ciudad', 'title']);
+  const sizeF = o.size ?? pick(fields, ['size', 'value', 'valor']);
+  const colorF = typeof o.color === 'string' && fields.includes(o.color) ? o.color : pick(fields, ['color']);
+  const keyF = o.key ?? pick(fields, ['key', 'id', 'code', 'codigo', 'código']);
   if (!lonF || !latF) throw new PlotError('Los marcadores necesitan longitud y latitud.', 'markers: [{ lon: -73.05, lat: -36.82, label: "Concepción" }]');
   const items = rows.map((r) => ({ lon: num(r[lonF]), lat: num(r[latF]), label: labelF ? r[labelF] : undefined, size: sizeF ? num(r[sizeF]) : NaN, color: (colorF && r[colorF]) || (typeof o.color === 'string' && !fields.includes(o.color) ? o.color : null), row: r, key: keyF && r[keyF] !== undefined && r[keyF] !== null ? String(r[keyF]) : labelF && r[labelF] !== undefined ? String(r[labelF]) : null }))
     .filter((m) => Number.isFinite(m.lon) && Number.isFinite(m.lat));
@@ -577,7 +584,7 @@ function dotPainter(gid) {
   };
 }
 
-function drawMarkers(mk, proj, theme, fmt0, placed, paint) {
+function drawMarkers(mk, proj, theme, fmt0, placed, paint, W = Infinity) {
   const dots = [], labs = [];
   const hl = halo(theme);
   const k = mk.precision === null ? null : 10 ** mk.precision;
@@ -599,7 +606,8 @@ function drawMarkers(mk, proj, theme, fmt0, placed, paint) {
   if (mk.labels) for (const m of mk.items) {
     if (m.label === undefined || m.label === null || m.label === '') continue;
     const w = measure(String(m.label), 11, 600);
-    const hit = (box) => hitsAny(box, placed);
+    // Un rótulo que se saldría del lienzo (`W`, su ancho) cuenta como choque.
+    const hit = (box) => box[0] < 0 || box[2] > W || hitsAny(box, placed);
     // A la derecha del punto; si choca, a la izquierda; si no, encima.
     const cands = [
       { box: [m.x + m.r + 3, m.y - 8, m.x + m.r + 6 + w, m.y + 8], x: m.x + m.r + 4, y: m.y + 4, anchor: 'start' },
@@ -672,9 +680,7 @@ function labelColumn(items, x, y0, y1, w, theme, fmt, { bars = true, maxV }) {
   const fs = rowH < 14 ? 10.5 : 11.5;
   // Separación vertical (orden norte → sur se conserva).
   const rows = items.map((it) => ({ ...it, y: it.cy })).sort((a, b) => a.cy - b.cy);
-  for (let i = 0; i < rows.length; i++) rows[i].y = Math.max(rows[i].y, i ? rows[i - 1].y + rowH : y0 + rowH / 2);
-  for (let i = rows.length - 1; i >= 0; i--) { const lim = i === rows.length - 1 ? y1 - rowH / 2 : rows[i + 1].y - rowH; if (rows[i].y > lim) rows[i].y = lim; }
-  for (let i = 0; i < rows.length; i++) if (rows[i].y < y0 + rowH / 2 + i * rowH) rows[i].y = y0 + rowH / 2 + i * rowH;
+  dodge1D(rows, rowH, y0 + rowH / 2, y1 - rowH / 2);
   const nameW = Math.min(w * (bars ? 0.46 : 0.68), Math.max(...rows.map((r) => measure(r.name, fs))));
   const valW = Math.max(...rows.map((r) => measure(r.label, fs, 600)));
   const barX = x + nameW + 8;
@@ -778,8 +784,8 @@ function abbrLabels(items, proj, theme, { calloutX, showValues, top, bottom }) {
   if (callouts.length) {
     const rowH = fs + 5.5;
     const rows = callouts.sort((a, b) => a.ay - b.ay).map((c) => ({ ...c, y: c.ay }));
-    for (let i = 0; i < rows.length; i++) rows[i].y = Math.max(rows[i].y, i ? rows[i - 1].y + rowH : top + rowH / 2);
-    for (let i = rows.length - 1; i >= 0; i--) { const lim = i === rows.length - 1 ? bottom - rowH / 2 : rows[i + 1].y - rowH; if (rows[i].y > lim) rows[i].y = lim; }
+    // Si no caben, se quedan desde arriba (antes la última pasada faltaba y se salían por arriba).
+    dodge1D(rows, rowH, top + rowH / 2, bottom - rowH / 2);
     const parts = rows.map((r) => {
       const p = r.f.properties;
       const ax = r.ax.toFixed(1), ay = r.ay.toFixed(1);
@@ -879,12 +885,23 @@ function baseChart(spec, theme, kind, views = null) {
     }
     return null;
   };
+  // La barra de color de una escala numérica va bajo el mapa (como un eje),
+  // salvo `legend: "top"`; la de categorías sigue arriba. Se dibuja en su
+  // lugar cuando el alto del mapa está decidido (`legDown`).
+  const down = (one) => one && one.sc.mode !== 'categories' && one.lg.h > 0 && !(legendAsked(spec) && legendPosition(spec, W) === 'top');
+  let legDown = null;
   if (!views) {
     const one = scaleLegend(spec, theme, m, vals, fmt);
     if (one) {
       sc = one.sc;
-      body.push(one.lg.svg);
-      area = { ...area, y: area.y + one.lg.h + 8, h: area.h - one.lg.h - 8 };
+      if (down(one)) {
+        legDown = { at: body.length, y0: area.y, h: one.lg.h + 10 };
+        body.push(one.lg.svg);
+        area = { ...area, h: area.h - legDown.h };
+      } else {
+        body.push(one.lg.svg);
+        area = { ...area, y: area.y + one.lg.h + 8, h: area.h - one.lg.h - 8 };
+      }
     }
   } else {
     // Una leyenda por vista, en el mismo lugar; el alto reservado es el de la más alta.
@@ -892,8 +909,15 @@ function baseChart(spec, theme, kind, views = null) {
     views.forEach((v, i) => { v.sc = all[i]?.sc ?? null; });
     sc = views[0].sc;
     const h = Math.max(0, ...all.map((x) => (x ? x.lg.h + 8 : 0)));
-    body.push(...all.map((x, i) => (x && x.lg.svg ? g({ class: `pv${i}` }, x.lg.svg) : '')));
-    area = { ...area, y: area.y + h, h: area.h - h };
+    const svgs = all.map((x, i) => (x && x.lg.svg ? g({ class: `pv${i}` }, x.lg.svg) : '')).join('');
+    if (h && all.some(down)) {
+      legDown = { at: body.length, y0: area.y, h: h + 2 };
+      body.push(svgs);
+      area = { ...area, h: area.h - legDown.h };
+    } else {
+      body.push(svgs);
+      area = { ...area, y: area.y + h, h: area.h - h };
+    }
   }
   // Mapa de símbolos ancho: la leyenda de tamaños va arriba, en fila (abajo chocaría con Alaska o la Antártida).
   let rMax = null;
@@ -955,14 +979,21 @@ function baseChart(spec, theme, kind, views = null) {
   // Columna de siglas para estados chicos (EE. UU.): se reserva a la derecha.
   const callouts = kind === 'choropleth' && !tall && spec.labels !== false ? m.features.filter((f) => f.properties?.callout && f.properties?.abbr) : [];
   const fsC = Math.max(8.5, Math.min(11, (area.w * 0.9) / 62));
+  // Lo que la columna ocupa a la derecha del mapa: 14 de aire, 18 del cuadro
+  // (con su separación), la sigla, 4 y el valor (ver abbrLabels).
   const calloutW = callouts.length
-    ? 18 + Math.max(...callouts.map((f) => measure(f.properties.abbr, fsC, 600) + (kind === 'choropleth' && m.values.has(f) ? measure(fmt(m.values.get(f)), fsC) + 4 : 0)))
+    ? 34 + Math.max(...callouts.map((f) => measure(f.properties.abbr, fsC, 600) + (kind === 'choropleth' && m.values.has(f) ? measure(fmt(m.values.get(f)), fsC) + 4 : 0)))
     : 0;
   // Mapa ancho: el alto se ajusta al ancho si el agente no fijó `height`.
   if (!tall && spec.height === undefined) {
     const mapH = (area.w - calloutW - (edge && !edge.across ? edge.size : 0)) * Math.min(1.1, aspect);
-    frame.setHeight(area.y + mapH + (edge && edge.across ? edge.size : 0) + frame.chrome);
-    area = { ...area, h: frame.bottom - area.y };
+    frame.setHeight(area.y + mapH + (edge && edge.across ? edge.size : 0) + (legDown ? legDown.h : 0) + frame.chrome);
+    area = { ...area, h: frame.bottom - area.y - (legDown ? legDown.h : 0) };
+  }
+  // La barra de color baja a su lugar: justo bajo el área del mapa.
+  if (legDown && body[legDown.at]) {
+    const dy = area.y + area.h + 10 - legDown.y0;
+    body[legDown.at] = `<g transform="translate(0,${r1(dy)})">${body[legDown.at]}</g>`;
   }
   let box;
   if (tall) {
@@ -1387,9 +1418,9 @@ export function choropleth(spec0, theme0) {
     views.forEach((V, i) => {
       const Mi = i ? markerList(V.spec, V.theme, locale) : markers;
       V.placed = [...placed];
-      if (Mi && Mi.items.length) layer.push(g({ class: `pv${i}` }, drawMarkers(Mi, proj, V.theme, V.fmt, V.placed, paint)));
+      if (Mi && Mi.items.length) layer.push(g({ class: `pv${i}` }, drawMarkers(Mi, proj, V.theme, V.fmt, V.placed, paint, frame.width)));
     });
-  } else if (markers) layer.push(...drawMarkers(markers, proj, theme, fmt, placed, paint));
+  } else if (markers) layer.push(...drawMarkers(markers, proj, theme, fmt, placed, paint, frame.width));
   const after = [];
   /** Rótulos de una vista: columna (mapas altos), siglas o etiquetas sobre el mapa. */
   const labelParts = (its, mv, sp, fm, th, boxes) => {
@@ -1519,7 +1550,7 @@ export function symbolMap(spec, theme) {
   const paint = dotPainter(gid);
   if (links) layer.push(drawLinks(links, proj, theme, fmt, locale, paint));
   layer.push(g({ class: 'pa-symbols' }, circles));
-  if (markers) layer.push(...drawMarkers(markers, proj, theme, fmt, [], paint));
+  if (markers) layer.push(...drawMarkers(markers, proj, theme, fmt, [], paint, frame.width));
   // Leyenda de tamaños (tres círculos anidados) en la esquina libre.
   const sizes = [maxV, maxV / 4, maxV / 16].map((v) => ({ v, r: Math.sqrt(v / maxV) * rMax }));
   const lx = tall ? proj.bounds.x + proj.bounds.w + 26 : area.x + 4, ly = tall ? area.y + area.h - 4 : area.y + area.h - 4;

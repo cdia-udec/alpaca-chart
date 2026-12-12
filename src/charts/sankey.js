@@ -26,6 +26,7 @@ import { makeFormat } from '../format.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError } from '../data.js';
 import { createFrame } from '../frame.js';
 import { isEn } from '../i18n.js';
+import { spreadLabels } from '../labels.js';
 
 export function sankey(spec, theme) {
   const data = ensureData(spec);
@@ -277,29 +278,6 @@ export function sankey(spec, theme) {
 }
 
 const sum = (ls) => ls.reduce((a, l) => a + l.v, 0);
-
-/**
- * Posiciones de rótulos en una columna: lo más cerca de `want` (ascendente) con
- * al menos `gap` entre vecinos, dentro de [top, bottom]. Con z_i = y_i − i·gap la
- * condición es z no decreciente: regresión isotónica (pool adjacent violators),
- * que minimiza la suma de desplazamientos al cuadrado, y luego el tope común.
- */
-export function spreadLabels(want, gap, top, bottom) {
-  const n = want.length;
-  const blocks = [];
-  for (let i = 0; i < n; i++) {
-    let b = { s: want[i] - i * gap, c: 1 };
-    while (blocks.length && blocks[blocks.length - 1].s / blocks[blocks.length - 1].c > b.s / b.c) {
-      const p = blocks.pop();
-      b = { s: p.s + b.s, c: p.c + b.c };
-    }
-    blocks.push(b);
-  }
-  const z = [];
-  for (const b of blocks) for (let k = 0; k < b.c; k++) z.push(b.s / b.c);
-  const lo = top, hi = bottom - (n - 1) * gap;
-  return z.map((v, i) => (hi < lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v))) + i * gap);
-}
 
 /** Primer ciclo encontrado (lista de nombres, cerrada) o null. DFS iterativo. */
 function findCycle(nodes) {

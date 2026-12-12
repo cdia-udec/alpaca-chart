@@ -182,6 +182,10 @@ function tickFormat(step, o, type, l, pre, suf, max, dFixed, ticks) {
 
 const ISO = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?\s*(Z|[+-]\d{2}(?::?\d{2})?)?)?/i;
 
+// Memo texto → ms de parseDate (con tope: un proceso largo no lo hace crecer sin fin).
+const DATE_MEMO = new Map();
+const DATE_MEMO_MAX = 50000;
+
 /**
  * Convierte Date | 'YYYY-MM' | 'YYYY-MM-DD' | ISO a milisegundos (UTC).
  * Sin zona horaria, la hora se toma tal cual (como UTC); con `Z` o `±hh:mm`
@@ -190,21 +194,44 @@ const ISO = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.
 export function parseDate(v) {
   if (v instanceof Date) return v.getTime();
   if (typeof v === 'string') {
+    // Una misma fecha se lee varias veces por gráfico (tipo de campo, valor de x):
+    // el texto es inmutable, así que el resultado se guarda por texto.
+    const hit = DATE_MEMO.get(v);
+    if (hit !== undefined) return hit;
     const m = ISO.exec(v.trim());
-    // Rangos válidos: "2020-21" (temporada) o "2024-13" no son fechas.
-    if (m && +m[2] >= 1 && +m[2] <= 12 && +(m[3] || 1) >= 1 && +(m[3] || 1) <= new Date(Date.UTC(+m[1], +m[2], 0)).getUTCDate() && +(m[4] || 0) < 24 && +(m[5] || 0) < 60 && +(m[6] || 0) < 60) {
-      const ms = m[7] ? Math.round(+('0.' + m[7]) * 1000) : 0;
-      let t = Date.UTC(+m[1], +m[2] - 1, +(m[3] || 1), +(m[4] || 0), +(m[5] || 0), +(m[6] || 0), ms);
-      const z = m[8];
-      if (z && z.toUpperCase() !== 'Z') {
-        const sign = z[0] === '-' ? -1 : 1;
-        const hh = +z.slice(1, 3), mm = +(z.slice(1).replace(':', '').slice(2, 4) || 0);
-        t -= sign * (hh * 60 + mm) * 6e4;
-      }
-      return t;
+    if (!m) return NaN;
+    const t = isoToMs(m);
+    if (v.length <= 40) {
+      if (DATE_MEMO.size >= DATE_MEMO_MAX) DATE_MEMO.clear();
+      DATE_MEMO.set(v, t);
     }
+    return t;
   }
   return NaN;
+}
+
+const DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+// Días del mes por aritmética. Date.UTC lleva los años 0–99 a 1900–1999; se
+// replica para que "0000-02-29" siga sin ser fecha, como antes.
+const daysIn = (y, mo) => {
+  if (mo !== 2) return DAYS[mo - 1];
+  const Y = y >= 0 && y <= 99 ? y + 1900 : y;
+  return (Y % 4 === 0 && Y % 100 !== 0) || Y % 400 === 0 ? 29 : 28;
+};
+
+function isoToMs(m) {
+  const y = +m[1], mo = +m[2], d = m[3] ? +m[3] : 1, h = m[4] ? +m[4] : 0, mi = m[5] ? +m[5] : 0, se = m[6] ? +m[6] : 0;
+  // Rangos válidos: "2020-21" (temporada) o "2024-13" no son fechas.
+  if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= daysIn(y, mo) && h < 24 && mi < 60 && se < 60)) return NaN;
+  const ms = m[7] ? Math.round(+('0.' + m[7]) * 1000) : 0;
+  let t = Date.UTC(y, mo - 1, d, h, mi, se, ms);
+  const z = m[8];
+  if (z && z.toUpperCase() !== 'Z') {
+    const sign = z[0] === '-' ? -1 : 1;
+    const hh = +z.slice(1, 3), mm = +(z.slice(1).replace(':', '').slice(2, 4) || 0);
+    t -= sign * (hh * 60 + mm) * 6e4;
+  }
+  return t;
 }
 
 export const isDateLike = (v) => v instanceof Date || (typeof v === 'string' && Number.isFinite(parseDate(v)));
@@ -245,3 +272,17 @@ export function shareFmt(locale) {
 
 /** Con signo: «+3», «−3», «0» (el menos tipográfico). */
 export const signed = (f) => (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + f(Math.abs(v));
+
+// ── Porcentajes sueltos ─────────────────────────────────────────────────────
+
+/**
+ * Un valor ya en puntos porcentuales (0–100) como «12%» / «12,5%».
+ * `signed` antepone «+»/«−»; `space` deja «12 %» (la convención francesa y española en tablas).
+ */
+export function pct(v, locale = 'es', { decimals = 0, trim = false, signed = false, space = false } = {}) {
+  const sign = signed ? (v > 0 ? '+' : v < 0 ? '−' : '') : '';
+  return sign + formatNumber(signed ? Math.abs(v) : v, decimals, locale, trim) + (space ? ' %' : '%');
+}
+
+/** Una variación (fracción: 0,12 = 12 %) como «12%», con 1 decimal bajo el 10 %; `signed` antepone el signo. */
+export const deltaPct = (c, locale = 'es', { signed = false } = {}) => pct(signed ? c * 100 : Math.abs(c) * 100, locale, { decimals: Math.abs(c) < 0.1 ? 1 : 0, trim: true, signed });

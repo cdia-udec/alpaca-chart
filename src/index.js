@@ -28,6 +28,7 @@ import { renderDashboard, planDashboard, mountDashboard, packRows, balancedRows,
 import { dashboard, lintDashboard, safeDashboard } from './dashboard-node.js';
 import { makeFormat, formatNumber, formatCompact } from './format.js';
 import { esc } from './svg.js';
+import { metaOf, stripMeta, pageMeta } from './meta.js';
 import { pageBundle } from './page-bundle.js';
 import { loader, loaderSVG } from './loader.js';
 import { paletteAlternatives } from './skins.js';
@@ -74,7 +75,7 @@ function describeSvg(svg) {
  * tooltips, slider temporal y navegación por niveles. Incluye la biblioteca
  * en línea (dist/alpaca-chart.js) cuando está disponible; si no, solo tooltips.
  */
-export function toHTML(specs, { title = 'Gráficos', lang = 'es', columns = 1 } = {}) {
+export function toHTML(specs, { title, lang = 'es', columns = 1 } = {}) {
   const list = Array.isArray(specs) ? specs : [specs];
   const themesOf = list.map((s) => themeFor(withDefaults(s)));
   const dark = themesOf.every((t) => t.mode === 'dark');
@@ -106,20 +107,25 @@ export function toHTML(specs, { title = 'Gráficos', lang = 'es', columns = 1 } 
   const switcherJS = switcher
     ? `<script>(function(){var b=document.querySelectorAll('.pa-palettes button');b.forEach(function(x,i){x.addEventListener('click',function(){if(i)document.documentElement.setAttribute('data-palette',x.dataset.palette);else document.documentElement.removeAttribute('data-palette');b.forEach(function(y){y.setAttribute('aria-pressed',String(y===x))});});});})();</script>`
     : '';
-  const charts = list.map((s, i) => `<figure class="pa" id="pa-${i}">${plot(s)}</figure>` + (bundle ? `<script type="application/json" id="pa-spec-${i}">${safeJSON(embed(s))}</script>` : '')).join('\n');
+  // Cada gráfico: el SVG sin su <metadata> (el JSON-LD de todos va una vez en
+  // el <head>) y su descripción en un <figcaption> que no se ve pero se lee.
+  const drawn = list.map((s) => { const svg = plot(s); return { svg, ld: metaOf(svg, withDefaults(s)) }; });
+  const charts = drawn.map(({ svg, ld }, i) => `<figure class="pa" id="pa-${i}"><div class="pa-host">${stripMeta(svg)}</div>${ld?.description ? `<figcaption class="pa-sr">${esc(ld.description)}</figcaption>` : ''}</figure>` + (bundle ? `<script type="application/json" id="pa-spec-${i}">${safeJSON(embed(list[i]))}</script>` : '')).join('\n');
+  const head = pageMeta(drawn.map((d) => d.ld), { title, fallback: en ? 'Charts' : 'Gráficos' });
   const boot = bundle
-    ? `<script>${bundle.replace(/<\/(script)/gi, '<\\/$1')}</script>\n<script type="application/json" id="pa-data">${safeJSON(tables)}</script>\n<script>(function(){var D=JSON.parse(document.getElementById('pa-data').textContent);document.querySelectorAll('figure.pa').forEach(function(f,i){var s=JSON.parse(document.getElementById('pa-spec-'+i).textContent);if(s._paData!=null){s.data=D[s._paData];delete s._paData;}alpacaChart.render(f,s);});})();</script>`
+    ? `<script>${bundle.replace(/<\/(script)/gi, '<\\/$1')}</script>\n<script type="application/json" id="pa-data">${safeJSON(tables)}</script>\n<script>(function(){var D=JSON.parse(document.getElementById('pa-data').textContent);document.querySelectorAll('figure.pa').forEach(function(f,i){var s=JSON.parse(document.getElementById('pa-spec-'+i).textContent);if(s._paData!=null){s.data=D[s._paData];delete s._paData;}alpacaChart.render(f.querySelector('.pa-host')||f,s);});})();</script>`
     : `<script>document.querySelectorAll('figure.pa').forEach(function(f){(${attachSource})(f)});</script>`;
   return `<!doctype html>
 <html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title>
+${head}
 ${[...new Set([FONT_CSS, ...list.map((s) => themeFor(withDefaults(s)).font?.import).filter(Boolean)])].map((u) => `<link rel="stylesheet" href="${esc(u)}">`).join('\n')}
 <style>
 :root{color-scheme:${dark ? 'dark' : 'light'}}
 body{margin:0;background:${cssText(bg)};font-family:${cssText(themeFor(withDefaults(list[0])).font?.family || "'Geist',system-ui,sans-serif")}}
 main{max-width:${columns > 1 ? 1500 : 820}px;margin:0 auto;padding:24px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,${columns > 1 ? 560 : 320}px),1fr));gap:24px}
 figure.pa{margin:0;min-width:0}
-figure.pa svg{width:100%;height:auto;display:block}${switcher ? `
+figure.pa svg{width:100%;height:auto;display:block}
+.pa-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}${switcher ? `
 .pa-palettes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
 .pa-palettes button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid ${dark ? '#2E3666' : '#C9CDE0'};border-radius:999px;padding:4px 10px 4px 6px;cursor:pointer}
 .pa-palettes button[aria-pressed="true"]{border-color:currentColor}

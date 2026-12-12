@@ -58,3 +58,61 @@ export function salesDashboard(locale = 'es') {
     ],
   };
 }
+
+/**
+ * El mismo tablero como artículo: un titular
+ * con el hallazgo, una entrada, lo principal calculado de los datos y tres
+ * secciones, cada una con su titular, su párrafo y sus gráficos en tarjetas
+ * con pestañas Gráfico / Tabla / Fuentes. Todas las cifras salen de los datos.
+ */
+export function salesStory(locale = 'es') {
+  const en = locale === 'en';
+  const L = (es, e) => (en ? e : es);
+  const board = salesDashboard(locale);
+  const data = board.data;
+  const y25 = data.filter((r) => r.year === 2025), y24 = data.filter((r) => r.year === 2024);
+  const onl = 'Online';
+  const share = (rs) => sum(rs.filter((r) => r.channel === onl)) / sum(rs);
+  const byRegion = (rs, reg) => sum(rs.filter((r) => r.region === reg));
+  const pct = (v) => Math.round(v * 100);
+  const growth = pct(sum(y25) / sum(y24) - 1);
+  const nuble = pct(byRegion(y25, 'Ñuble') / byRegion(y24, 'Ñuble') - 1);
+  const bio = pct(byRegion(y25, 'Biobío') / sum(y25));
+  const store = pct(sum(y25.filter((r) => r.channel === L('Tienda', 'Store'))) / sum(y25));
+  const [line, map, bars, tree] = board.charts;
+  return {
+    title: L(`Ñuble es la región que más crece en el sur`, `Ñuble is the fastest-growing region in the south`),
+    subtitle: L('Ventas por mes, región y canal en cuatro regiones, 2024–2025, millones de pesos', 'Sales by month, region and channel in four regions, 2024–2025, CLP millions'),
+    source: board.source,
+    updated: board.updated,
+    locale,
+    data,
+    intro: L(
+      `Las ventas del sur crecieron ${growth}% en 2025. El alza no fue pareja: Ñuble, la región más chica, creció ${nuble}%, y el canal online ganó terreno en todas partes. Biobío sigue siendo el mercado más grande.`,
+      `Southern sales grew ${growth}% in 2025. The rise was uneven: Ñuble, the smallest region, grew ${nuble}%, and the online channel gained ground everywhere. Biobío is still the largest market.`),
+    insights: true,
+    kpis: board.kpis,
+    filters: board.filters,
+    sections: [
+      {
+        title: L(`Ñuble creció ${nuble}% en 2025, más rápido que las demás regiones`, `Ñuble grew ${nuble}% in 2025, faster than any other region`),
+        text: L('Las cuatro regiones venden más que hace un año, pero Ñuble partió de más abajo y se acerca a Maule y Araucanía. Elige una región o un canal arriba: los gráficos, las tablas y las cifras lo siguen.', 'All four regions sell more than a year ago, but Ñuble started lower and is closing in on Maule and Araucanía. Pick a region or a channel above: the charts, the tables and the figures follow.'),
+        charts: [{ ...line, title: L('Ventas mensuales por región', 'Monthly sales by region'), subtitle: L('Millones de pesos', 'CLP millions') }],
+      },
+      {
+        title: L(`En 2025, Biobío vendió el ${bio}% del total y la tienda física, el ${store}%`, `In 2025, Biobío made ${bio}% of sales and physical stores ${store}%`),
+        text: L('El tamaño del negocio sigue concentrado donde estaba: la región más poblada y el canal de siempre.', 'The business is still concentrated where it was: the most populous region and the oldest channel.'),
+        charts: [
+          { ...map, title: L('Ventas por región', 'Sales by region'), subtitle: L('2024–2025, millones de pesos', '2024–2025, CLP millions') },
+          { ...tree, title: L('Ventas por región y canal', 'Sales by region and channel'), subtitle: L('2024–2025, parte del total', '2024–2025, share of the total') },
+        ],
+      },
+      {
+        title: L('El canal online es el único que sube con fuerza', 'Online is the only channel growing strongly'),
+        text: L('Tienda y mayorista crecen poco; online explica buena parte del alza del año.', 'Stores and wholesale grow little; online accounts for much of the year\'s rise.'),
+        insight: L(`La participación online pasó de ${pct(share(y24))}% en 2024 a ${pct(share(y25))}% en 2025.`, `The online share went from ${pct(share(y24))}% in 2024 to ${pct(share(y25))}% in 2025.`),
+        charts: [{ ...bars, title: L('Ventas por canal y año', 'Sales by channel and year'), subtitle: L('Millones de pesos', 'CLP millions') }],
+      },
+    ],
+  };
+}

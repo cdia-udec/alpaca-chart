@@ -1,0 +1,377 @@
+// Partes de un todo: treemap, sunburst, donut/pie, waffle, ribbon y wordcloud,
+// más la jerarquía y squarify. La galería completa está en gallery.test.js.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { plot, safePlot, lint, resolve } from '../src/index.js';
+import { squarify } from '../src/charts/treemap.js';
+import { buildHierarchy, findNode } from '../src/hierarchy.js';
+import { countWords } from '../src/charts/wordcloud.js';
+import { exportaciones3 } from '../examples/specs-parts.js';
+import { tips, clean, count, texts } from './helpers.js';
+import { contrast } from '../src/theme.js';
+import { wordsGallery } from '../examples/specs-words.js';
+
+const skinned = (svg, color) => assert.match(svg, new RegExp(`html\\.classic \\.pa-skin-[a-z0-9]+\\{[^}]*${color}`));
+const marks = (svg) => count(svg, /class="pa-m"/g);
+
+// ── jerarquía, treemap, sunburst ───────────────────────────────────────────
+test('squarify anidado conserva el área en cada nivel y no se sale', () => {
+  const { root } = buildHierarchy({ data: exportaciones3, path: ['sector', 'subsector', 'producto'], value: 'valor' });
+  const check = (node, x, y, w, h) => {
+    if (!node.children.length) return;
+    const rects = squarify(node.children, x, y, w, h);
+    assert.ok(Math.abs(rects.reduce((a, r) => a + r.w * r.h, 0) - w * h) < 1e-6 * w * h + 1e-6);
+    for (const r of rects) {
+      assert.ok(r.x >= x - 1e-9 && r.y >= y - 1e-9 && r.x + r.w <= x + w + 1e-6 && r.y + r.h <= y + h + 1e-6);
+      check(r, r.x, r.y, r.w, r.h);
+    }
+  };
+  check(root, 0, 0, 640, 400);
+});
+
+test('la jerarquía agrega filas repetidas y respeta depth', () => {
+  const data = [{ a: 'X', b: 'p', v: 1 }, { a: 'X', b: 'p', v: 2 }, { a: 'X', b: 'q', v: 3 }, { a: 'Y', b: 'r', v: 10 }, { a: 'Y', b: 'r', v: -5 }];
+  const { root } = buildHierarchy({ data, path: ['a', 'b'], value: 'v' });
+  assert.equal(root.value, 16);
+  assert.deepEqual(root.children.map((c) => c.name), ['Y', 'X']);
+  assert.equal(findNode(root, ['X', 'p']).value, 3);
+  assert.ok(buildHierarchy({ data, path: ['a', 'b'], value: 'v', depth: 1 }).root.children.every((c) => c.children.length === 0));
+});
+
+const ex3 = { data: exportaciones3, path: ['sector', 'subsector', 'producto'], value: 'valor' };
+
+test('treemap: data-drill en grupos y foco con migas de pan', () => {
+  assert.ok(plot({ type: 'treemap', ...ex3 }).includes(`data-drill='["Minería"]'`));
+  const f = plot({ type: 'treemap', ...ex3, focus: ['Agro'] });
+  assert.ok(f.includes(`data-drill='[]'`), 'miga raíz');
+  assert.ok(f.includes('>Cerezas<') && !f.includes('>Cobre<'));
+  assert.ok(f.includes(`data-drill='["Agro","Fruta fresca"]'`));
+});
+
+test('sunburst: arcos con hijos llevan data-drill y el foco sube con el centro', () => {
+  assert.ok(plot({ type: 'sunburst', ...ex3 }).includes(`data-drill='["Minería","Metálica"]'`));
+  assert.ok(plot({ type: 'sunburst', ...ex3, focus: ['Minería'] }).includes(`class="pa-center" data-drill='[]'`));
+});
+
+test('treemap y sunburst: un foco sobre una hoja muestra al padre, no un gráfico vacío', () => {
+  const data = [{ r: 'A', g: 'x', v: 5 }, { r: 'A', g: 'y', v: 2 }, { r: 'B', g: 'x', v: 3 }];
+  for (const type of ['treemap', 'sunburst']) {
+    const leaf = plot({ type, data, path: ['r', 'g'], value: 'v', focus: ['A', 'x'] });
+    assert.ok(clean(leaf) && leaf.includes('>A<'), type);
+    assert.equal(marks(leaf), marks(plot({ type, data, path: ['r', 'g'], value: 'v', focus: ['A'] })), type);
+  }
+});
+
+test('treemap groupTitles: un título por grupo y áreas proporcionales entre grupos', () => {
+  const data = [];
+  const groups = { A: [40, 25, 10, 5], B: [30, 12, 8], C: [20, 6, 4, 3], D: [9, 6], E: [3, 2] };
+  for (const [g, vals] of Object.entries(groups)) vals.forEach((v, i) => data.push({ g, m: `${g}${i}`, v }));
+  const spec = { type: 'treemap', data, path: ['g', 'm'], value: 'v', width: 720, height: 480 };
+  assert.doesNotMatch(plot(spec), /class="pa-band"/);
+  const svg = plot({ ...spec, groupTitles: true });
+  assert.ok(count(svg, /class="pa-band"/g) >= 4);
+  assert.match(svg, />A</);
+  // La franja del título se suma al grupo: cada hoja grande mide su valor a una sola escala.
+  const val = new Map(data.map((d) => [d.m, d.v]));
+  const k = [];
+  for (const m of svg.matchAll(/<g class="pa-m"[^>]*data-tip="([^"]*)"[^>]*><rect x="[\d.]+" y="[\d.]+" width="([\d.]+)" height="([\d.]+)"/g)) {
+    const name = m[1].split(/&#10;|\n/)[0].split(' › ').pop();
+    if (val.get(name) >= 10) k.push((+m[2] * +m[3]) / val.get(name));
+  }
+  assert.ok(k.length >= 4 && Math.max(...k) / Math.min(...k) < 1.12, `px² por unidad: ${k}`);
+});
+
+// ── donut / pie ────────────────────────────────────────────────────────────
+test('dona: agrupa en Otros, etiquetas exteriores con guía, media dona y pie', () => {
+  const data = Array.from({ length: 9 }, (_, i) => ({ k: 'Cat ' + i, v: 10 - i }));
+  assert.ok(plot({ type: 'donut', data, label: 'k', value: 'v' }).includes('>Otros<'));
+  const out = plot({ type: 'donut', data: data.slice(0, 5), label: 'k', value: 'v', labels: 'outside', width: 760 });
+  assert.equal(count(out, /<path d="M[^"]+L[^"]+L[^"]+" fill="none"/g), 5, 'una guía por segmento');
+  assert.ok(plot({ type: 'donut', half: true, data: data.slice(0, 3), label: 'k', value: 'v' }).includes('Total'));
+  assert.ok(plot({ type: 'pie', data: data.slice(0, 4), label: 'k', value: 'v' }).includes('data-pa-type="pie"'));
+});
+
+test('dona: sin valores positivos es un error claro; una sola porción es un círculo sin NaN', () => {
+  assert.equal(safePlot({ type: 'donut', data: [{ a: 'x', v: 0 }, { a: 'y', v: -2 }], label: 'a', value: 'v' }).ok, false);
+  assert.throws(() => plot({ type: 'pie', data: [{ a: 'x', v: 0 }], label: 'a', value: 'v' }), /valores positivos/);
+  assert.ok(clean(plot({ type: 'donut', data: [{ a: 'x', v: 5 }], label: 'a', value: 'v' })));
+});
+
+// ── waffle ─────────────────────────────────────────────────────────────────
+const wdata = [{ s: 'Exact', n: 812 }, { s: 'Rounding', n: 290 }, { s: 'Discrepancy', n: 47 }];
+const wspec = { type: 'waffle', data: wdata, series: 's', value: 'n', width: 520, locale: 'en' };
+const squaresOf = (svg) => (svg.match(/<path d="M[^"]*"/g) || []).map((p) => count(p, /Z/g));
+
+test('waffle: un cuadro por unidad, el mayor primero, leyenda con cuentas', () => {
+  const rows = Array.from({ length: 30 }, (_, i) => ({ k: i < 20 ? 'A' : i < 27 ? 'B' : 'C' }));
+  const svg = plot({ type: 'waffle', data: rows, series: 'k', locale: 'en' });
+  assert.deepEqual(squaresOf(svg), [20, 7, 3]);
+  assert.match(svg, />A · 20</);
+  assert.match(svg, /data-tip="A\n20 \(66\.7%\)"/);
+});
+
+test('waffle: totales grandes toman una unidad redonda y los cuadros suman el total redondeado', () => {
+  const svg = plot(wspec);
+  assert.match(svg, />1 square = 5</);
+  assert.equal(squaresOf(svg).reduce((a, b) => a + b, 0), Math.round(1149 / 5));
+  assert.match(svg, /data-tip="Discrepancy\n47 \(4\.1%\)\n9 × 5"/);
+});
+
+test('waffle: columns, order, facet, highlight; sin valores es un error', () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({ k: i % 2 ? 'A' : 'B', g: i < 6 ? 'X' : 'Y' }));
+  assert.match(plot({ type: 'waffle', data: rows, series: 'k', columns: 4, height: 200 }), /<svg/);
+  const ord = plot({ type: 'waffle', data: rows, series: 'k', order: ['B', 'A'] });
+  assert.ok(ord.indexOf('data-tip="B') < ord.indexOf('data-tip="A'));
+  assert.ok(count(plot({ type: 'waffle', data: rows, series: 'k', facet: 'g' }), /data-pa-type="waffle"/g) >= 2);
+  assert.match(plot({ ...wspec, highlight: 'Exact' }), /#D2DDE6/i);
+  assert.equal(safePlot({ type: 'waffle', data: [{ s: 'a', n: 0 }], series: 's', value: 'n' }).ok, false);
+});
+
+const checks = [
+  ...Array.from({ length: 7 }, (_, i) => ({ status: 'Exact', label: `Population ${i}`, body: `Published: ${100 + i}\nRebuilt: ${100 + i}` })),
+  { status: 'Declared difference', label: 'Households', body: 'Published: 50\nRebuilt: 49\nDifference: 1' },
+  { status: 'Exact', label: 'Last exact', body: 'Published: 1\nRebuilt: 1' },
+];
+const wf = { type: 'waffle', data: checks, series: 'status', locale: 'en', width: 300, legend: false, tooltip: { title: 'label', text: 'body', replace: true } };
+
+test('waffle perSquare: una marca por cuadro con su propia fila, en el orden de las series', () => {
+  const t = tips(plot({ ...wf, perSquare: true, order: ['Exact', 'Declared difference'] }));
+  assert.equal(t.length, checks.length);
+  assert.ok(t.includes('Last exact\nPublished: 1\nRebuilt: 1'));
+  assert.equal(t.findIndex((x) => x.startsWith('Households')), checks.length - 1);
+  assert.equal(tips(plot(wf)).length, 2, 'sin perSquare, una marca por serie');
+  // Con campo de valor cada fila llena su cuenta; con unidad > 1 vuelve a una marca por serie.
+  const svg = plot({ type: 'waffle', data: [{ s: 'a', v: 2, who: 'Ana' }, { s: 'a', v: 1, who: 'Bea' }, { s: 'b', v: 3, who: 'Caro' }], series: 's', value: 'v', perSquare: true, tooltip: { title: 'who', replace: true } });
+  assert.deepEqual(tips(svg), ['Ana', 'Ana', 'Bea', 'Caro', 'Caro', 'Caro']);
+  const big = { type: 'waffle', data: [{ s: 'a', v: 4000 }, { s: 'b', v: 1000 }], series: 's', value: 'v', perSquare: true };
+  assert.equal(tips(plot(big)).length, 2);
+  assert.ok(lint(big).warnings.some((w) => w.code === 'waffle-persquare-unit'));
+});
+
+const sq = { type: 'waffle', data: Array.from({ length: 37 }, (_, i) => ({ r: i < 30 ? 'Exact' : 'Declared', who: 'check ' + i })), series: 'r', perSquare: true, columns: 12, cellSize: 11, padding: 0 };
+
+test('waffle perSquare: un <rect> por cuadro, liviano (menos bytes que los arcos de antes)', () => {
+  const svg = plot({ ...sq, meta: false });
+  assert.equal(count(svg, /<g class="pa-m"[^>]*><rect /g), 37);
+  assert.match(svg, /<rect x="[\d.]+" y="[\d.]+" width="9" height="9" rx="2.25" fill=/);
+  assert.ok(svg.length < 7000, String(svg.length));
+});
+
+test('waffle cellRadius: 0 esquinas rectas, un número fija rx (tope: un círculo), en ambos modos', () => {
+  const sharp = plot({ ...sq, cellRadius: 0 });
+  assert.match(sharp, /width="9" height="9" fill=/);
+  assert.doesNotMatch(sharp, /height="9" rx=/);
+  assert.match(plot({ ...sq, cellRadius: 1 }), /width="9" height="9" rx="1"/);
+  assert.match(plot({ ...sq, cellRadius: 40 }), /rx="4.5"/);
+  const series = { type: 'waffle', data: [{ s: 'a', v: 40 }, { s: 'b', v: 25 }], series: 's', value: 'v' };
+  assert.match(plot(series), /a[\d.]+,[\d.]+ 0 0 1/);
+  assert.doesNotMatch(plot({ ...series, cellRadius: 0 }), /a[\d.]+,[\d.]+ 0 0 1/);
+});
+
+test('waffle bajo skins: por serie y por cuadro', () => {
+  skinned(plot({ ...wspec, skins: [{ palette: ['#6e86c8', '#d9714f', '#19a17d'] }, { when: 'html.classic', palette: ['#0b3f8c', '#d52b1e', '#1d7a74'] }] }), '#0b3f8c');
+  const cols = (a, b) => [{ colors: { Exact: a, Declared: '#d9714f', 'Declared difference': '#d9714f' } }, { when: 'html.classic', colors: { Exact: b, Declared: '#d52b1e', 'Declared difference': '#d52b1e' } }];
+  const rects = plot({ ...sq, skins: cols('#6e86c8', '#0b3f8c') });
+  assert.match(rects, /<rect [^>]*fill="#6e86c8" style="fill:var\(--pa-s\d+\)"/);
+  skinned(rects, '#d52b1e');
+  assert.equal(tips(plot({ ...wf, perSquare: true, skins: cols('#6e86c8', '#0b3f8c') })).length, checks.length);
+});
+
+// ── ribbon ─────────────────────────────────────────────────────────────────
+const rdata = [
+  { row: 'A', label: 'North', value: 300 }, { row: 'A', label: 'Centre', value: 600 }, { row: 'A', label: 'South', value: 100 },
+  { row: 'B', label: 'Far north', value: 200 }, { row: 'B', label: 'Centre', value: 1300 }, { row: 'B', label: 'South', value: 500 },
+];
+const rspec = { type: 'ribbon', data: rdata, width: 720, locale: 'en' };
+const rects = (svg) => [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/g)].map((m) => ({ x: +m[1], y: +m[2], w: +m[3] }));
+
+test('ribbon: una marca por parte, en el orden de los datos, con su parte de la fila', () => {
+  const svg = plot(rspec);
+  assert.equal(marks(svg), 6);
+  assert.match(svg, /data-tip="North\n300 · 30% of A"/);
+  const r = rects(svg);
+  assert.ok(r[0].x < r[1].x && r[1].x < r[2].x && r[0].y === r[1].y);
+});
+
+test('ribbon: escala común (el largo sigue al total) o share (todas llenas); un nombre va dentro solo si cabe', () => {
+  const len = (svg) => {
+    const ys = [...new Set(rects(svg).map((r) => r.y))];
+    return ys.map((y) => rects(svg).filter((r) => r.y === y).reduce((s, r) => s + r.w, 0));
+  };
+  const [a, b] = len(plot(rspec));
+  assert.ok(Math.abs(b / a - 2) < 0.05);
+  const [pa, pb] = len(plot({ ...rspec, scale: 'share' }));
+  assert.ok(Math.abs(pa - pb) < 1);
+  assert.ok(!/>Far north</.test(plot({ ...rspec, width: 260 })));
+});
+
+test('ribbon: rows con metadatos, breaks, highlight, enlaces y detalle en el tooltip', () => {
+  const svg = plot({
+    ...rspec, rows: [{ id: 'B', label: 'Later', note: 'prelim.', href: '/b/' }, { id: 'A', label: 'Earlier' }],
+    breaks: [{ before: 'A', label: 'A war' }], highlight: 'B',
+    href: 'link', detail: 'more', data: rdata.map((r) => ({ ...r, link: '/x/', more: 'line one\nline two' })),
+  });
+  assert.ok(svg.indexOf('>Later<') < svg.indexOf('>Earlier<'));
+  for (const re of [/prelim\.<\/tspan>/, /stroke-dasharray="3 3"/, />A war</, /opacity="0\.32"/, /<a href="\/b\/" class="pa-link">/, /line one\nline two"/]) assert.match(svg, re);
+});
+
+// ── wordcloud ──────────────────────────────────────────────────────────────
+test('wordcloud: palabras vacías por idioma (también sin tildes)', () => {
+  const w = (t, locale) => countWords(t, { locale }).map((x) => x.text);
+  assert.deepEqual(w('tambien casa también', 'es'), ['casa']);
+  assert.deepEqual(w('não casa uma', 'pt'), ['casa']);
+  assert.deepEqual(w('les maison pour', 'fr'), ['maison']);
+  assert.deepEqual(w('und Haus nicht', 'de'), ['Haus']);
+});
+
+test('wordcloud: la misma palabra en dos series se conserva en ambas', () => {
+  const svg = plot({ type: 'wordcloud', data: [{ w: 'agua', s: 'g1', n: 5 }, { w: 'agua', s: 'g2', n: 3 }], text: 'w', value: 'n', series: 's' });
+  assert.equal(count(svg, />agua</g), 2);
+});
+
+// (de layout-gaps, audit-bar y bugs-0.11, F1)
+
+const tree = [
+  ['Minería', 'Cobre', 5000], ['Minería', 'Litio', 900], ['Minería', 'Hierro y otros minerales metálicos', 320], ['Minería', 'Oro', 3],
+  ['Servicios', 'Comercio al por mayor y al por menor', 2600], ['Servicios', 'Transporte y almacenamiento', 800], ['Servicios', 'Actividades financieras y de seguros', 1500], ['Servicios', 'Administración pública', 5],
+  ['Agro', 'Fruta', 1100],
+].map(([fam, leaf, v]) => ({ fam, leaf, v }));
+const tm = { type: 'treemap', data: tree, path: ['fam', 'leaf'], value: 'v' };
+
+test('treemap: tileLabels "wrap" escribe nombres largos en varias líneas; auto por omisión; lint rechaza valores raros', () => {
+  const spec = { ...tm, width: 400, height: 420, legend: false };
+  const auto = plot(spec);
+  assert.doesNotMatch(auto, />Hierro y</);
+  assert.match(plot({ ...spec, tileLabels: 'wrap' }), />Hierro y</);
+  assert.equal(auto, plot({ ...spec, tileLabels: 'auto' }));
+  assert.ok(lint({ ...spec, tileLabels: 'wrapped' }).errors.length > 0);
+});
+
+test('treemap: una parte que no es cero nunca se escribe 0%', () => {
+  const svg = plot({ ...tm, data: [...tree, { fam: 'Pesca', leaf: 'Algas', v: 5 }], width: 720 });
+  assert.match(svg, />Pesca &lt;0,1%</);
+  assert.match(plot({ ...tm, data: [...tree, { fam: 'Pesca', leaf: 'Algas', v: 5 }], width: 720, locale: 'en' }), />Pesca &lt;0\.1%</);
+  assert.match(plot({ ...tm, data: [...tree, { fam: 'Pesca', leaf: 'Algas', v: 12 }], width: 720 }), />Pesca 0,1%</);
+});
+
+test('treemap: shareOf escribe la parte del grupo, del total o ambas al enfocar', () => {
+  const spec = { ...tm, width: 720, focus: ['Minería'] };
+  assert.match(plot(spec), />80%</);
+  assert.equal(plot(spec), plot({ ...spec, shareOf: 'group' }));
+  assert.match(plot({ ...spec, shareOf: 'total' }), />41% del total</);
+  assert.match(plot({ ...spec, shareOf: 'both' }), />80% · 41% del total</);
+  assert.match(plot({ ...spec, shareOf: 'both', locale: 'en' }), />80% · 41% of total</);
+  const top = { ...spec, focus: undefined };
+  assert.equal(plot(top), plot({ ...top, shareOf: 'both' }), 'sin foco, una sola parte');
+});
+
+test('treemap: la tinta de los rótulos sigue a cada skin (tinta sobre claro, blanco sobre oscuro)', () => {
+  const pale = { Cobre: '#e9c98f', Litio: '#ead2a6', Fruta: '#bfe3d5', Minería: '#e9c98f', Servicios: '#c9d3ea', Agro: '#bfe3d5' };
+  const dark = { Cobre: '#5a3a0c', Litio: '#6b4a18', Fruta: '#0f4d48', Minería: '#5a3a0c', Servicios: '#0b3f8c', Agro: '#0f4d48' };
+  const ink = ['#2f2a24', '#10202f'];
+  const svg = plot({ ...tm, width: 640, height: 340, legend: false, skins: [{ colors: pale, theme: { ink: `var(--ink, ${ink[0]})` } }, { when: 'html.classic', colors: dark, theme: { ink: `var(--ink, ${ink[1]})` } }] });
+  const css = /<style>([\s\S]*?)<\/style>/.exec(svg)[1];
+  const block = (sel) => Object.fromEntries((new RegExp(sel + '\\{([^}]*)\\}').exec(css)[1]).split(';').map((d) => [d.slice(0, d.indexOf(':')), d.slice(d.indexOf(':') + 1)]));
+  const skins = [block('\\.pa-skin-[a-z0-9]+'), block('html\\.classic \\.pa-skin-[a-z0-9]+')];
+  const value = (attrV, style, k) => { const v = /fill:var\((--pa-s\d+)\)/.exec(style || ''); if (!v) return attrV; const c = skins[k][v[1]]; const m = /^var\(--[\w-]+,\s*(.+)\)$/.exec(c); return m ? m[1] : c; };
+  let checked = 0;
+  for (const m of svg.matchAll(/<g class="pa-m"[^>]*>(<rect [^>]*>)((?:<text [^>]*>[^<]*<\/text>)+)/g)) {
+    const rf = /fill="([^"]+)"/.exec(m[1])[1], rs = (/style="([^"]*)"/.exec(m[1]) || [])[1];
+    for (const t of m[2].matchAll(/<text ([^>]*)>/g)) for (const k of [0, 1]) {
+      const fg = value(/fill="([^"]+)"/.exec(t[1])[1], (/style="([^"]*)"/.exec(t[1]) || [])[1], k), bg = value(rf, rs, k);
+      assert.equal(fg.toLowerCase(), k === 0 ? ink[0] : '#ffffff', `skin ${k}: ${fg} sobre ${bg}`);
+      assert.ok(contrast(fg, bg) >= 4.5);
+      checked++;
+    }
+  }
+  assert.ok(checked >= 8);
+});
+
+test('sunburst: un focus que no es lista no lanza', () => {
+  const data = [{ a: 'x', b: 'p', v: 1 }, { a: 'y', b: 'q', v: 2 }];
+  for (const focus of [{ a: 1 }, 5, 'x', null]) assert.doesNotThrow(() => plot({ type: 'sunburst', data, path: ['a', 'b'], value: 'v', focus }), JSON.stringify(focus));
+});
+
+test('kpi y waffle: columns raros usan el valor por defecto; enorme no deja anchos negativos; meta con valor no numérico sin NaN', () => {
+  const noBad = (svg) => assert.ok(clean(svg.replace(/<style[\s\S]*?<\/style>/g, '')));
+  for (const columns of [0, -2, 'a', [], [1, 2], NaN]) {
+    const k = plot({ type: 'kpi', items: [{ label: 'a', value: 1 }, { label: 'b', value: 2 }], columns });
+    assert.match(k, /viewBox="0 0 720 \d+/, `kpi ${JSON.stringify(columns)}`);
+    noBad(k);
+    noBad(plot({ type: 'waffle', data: [{ s: 'a', v: 3 }, { s: 'b', v: 2 }], series: 's', value: 'v', columns }));
+  }
+  assert.doesNotThrow(() => plot({ type: 'kpi', columns: [] }));
+  const huge = plot({ type: 'kpi', items: [{ label: 'a', value: 1 }, { label: 'b', value: 2 }], columns: 1e6 });
+  assert.ok(!/(width|height)="-/.test(huge));
+  noBad(huge);
+  noBad(plot({ type: 'kpi', items: [{ label: 'a', value: 'x', target: 0 }] }));
+});
+
+test('treemap: color sólido por categoría y variación vs periodo anterior', async () => {
+  const { exportacionesAnuales: d } = await import('../examples/specs-more.js');
+  const svg = plot({ type: 'treemap', data: d, path: ['sector', 'producto'], value: 'valor', time: 'año' });
+  const fills = [...svg.matchAll(/data-tip="Minería › [^"]*"><rect[^>]*fill="(#[0-9A-F]{6})"/gi)].map((m) => m[1].toUpperCase());
+  assert.ok(fills.length >= 4 && new Set(fills).size === 1, `Minería con varios tonos: ${[...new Set(fills)]}`);
+  assert.match(svg, /▲ \d|▼ \d/); // variación en las etiquetas
+  assert.match(svg, /vs 2024/); // en el tooltip
+  const ch = plot({ type: 'treemap', data: d, path: ['sector', 'producto'], value: 'valor', time: 'año', colorBy: 'change' });
+  assert.match(ch, /Variación vs 2024/);
+  const shaded = plot({ type: 'treemap', data: d.filter((r) => r.año === 2025), path: ['sector', 'producto'], value: 'valor', shade: true });
+  const f2 = [...shaded.matchAll(/data-tip="Minería › [^"]*"><rect[^>]*fill="(#[0-9A-F]{6})"/gi)].map((m) => m[1]);
+  assert.ok(new Set(f2).size > 1);
+});
+
+test('squarify conserva el área total', () => {
+  const rects = squarify([{ value: 6 }, { value: 6 }, { value: 4 }, { value: 3 }, { value: 2 }, { value: 2 }, { value: 1 }], 0, 0, 600, 400);
+  const area = rects.reduce((a, r) => a + r.w * r.h, 0);
+  assert.ok(Math.abs(area - 240000) < 1e-6);
+  for (const r of rects) assert.ok(r.x >= -1e-9 && r.y >= -1e-9 && r.x + r.w <= 600 + 1e-6 && r.y + r.h <= 400 + 1e-6);
+});
+
+test('wordcloud: legend false quita la leyenda de grupos', () => {
+  const words = [{ w: 'uno', v: 5, g: 'a' }, { w: 'dos', v: 3, g: 'b' }, { w: 'tres', v: 2, g: 'a' }];
+  const a = plot({ type: 'wordcloud', data: words, text: 'w', value: 'v', series: 'g' });
+  const b = plot({ type: 'wordcloud', data: words, text: 'w', value: 'v', series: 'g', legend: false });
+  assert.ok(a.includes('class="pa-key'));
+  assert.ok(!b.includes('class="pa-key'));
+});
+
+// (texts de helpers: [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)])
+
+test('wordcloud: las palabras más frecuentes primero y más grandes', () => {
+  const svg = plot(wordsGallery[0].spec);
+  const words = [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)" class="pa-m"[^>]*?font-size="([\d.]+)"[^>]*>([^<]+)</g)].map((m) => ({ s: +m[3], t: m[4] }));
+  assert.ok(words.length > 20);
+  assert.equal(words[0].t, 'datos');
+  assert.ok(words[0].s > words.at(-1).s * 3);
+});
+
+test('wordcloud: texto crudo, stopwords, inferencia del tipo y lint', () => {
+  const ws = countWords('Los datos y los datos. Datos para la empresa; la empresa decide.');
+  assert.deepEqual(ws.sort((a, b) => b.value - a.value)[0], { text: 'datos', value: 3 });
+  assert.ok(!ws.some((w) => ['los', 'para', 'la'].includes(w.text.toLowerCase())));
+  assert.equal(resolve({ text: 'hola mundo mundo' }).type, 'wordcloud');
+  const r = safePlot({ text: ['Más datos, menos Excel', 'Datos limpios para decidir'] });
+  assert.ok(r.ok && clean(r.svg), JSON.stringify(r.errors));
+  assert.ok(lint({ type: 'wordcloud', data: [{ w: 'a', v: 1 }], locale: 'en' }).suggestions.some((s) => s.code === 'wordcloud-few'));
+});
+
+test('treemap shareOf: si la cifra larga no cabe, una más corta en vez de ninguna', () => {
+  const data = [{ f: 'A', l: 'Uno', v: 600 }, { f: 'A', l: 'Dos', v: 90 }, { f: 'A', l: 'Tres', v: 60 }, { f: 'B', l: 'Otro', v: 900 }];
+  const spec = { type: 'treemap', data, path: ['f', 'l'], value: 'v', focus: ['A'], width: 360, height: 300, legend: false };
+  const both = texts(plot({ ...spec, shareOf: 'both' }));
+  assert.ok(both.includes('80% · 36% del total'), both.join('|'));
+  assert.ok(both.includes('12%') && both.includes('8%'), both.join('|'));
+  const total = texts(plot({ ...spec, shareOf: 'total' }));
+  assert.ok(total.includes('36% del total') && total.includes('5,5%'), total.join('|'));
+});
+
+test('treemap tileLabels "wrap": una baldosa alta escribe más de tres líneas y aún su parte', () => {
+  const data = [{ f: 'A', l: 'Servicios de alojamiento y de comidas para turistas', v: 140 }, { f: 'A', l: 'Otro', v: 860 }];
+  const t = texts(plot({ type: 'treemap', data, path: ['f', 'l'], value: 'v', focus: ['A'], width: 720, height: 420, legend: false, tileLabels: 'wrap' }));
+  const i = t.indexOf('14%');
+  assert.ok(i > 0, t.join('|'));
+  const name = t.slice(t.indexOf('Otro') + 2, i);
+  assert.ok(name.length > 3, name.join('|'));
+  assert.equal(name.join(' '), 'Servicios de alojamiento y de comidas para turistas');
+});

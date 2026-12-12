@@ -1,11 +1,12 @@
 // alpaca-chart · tableros, lado servidor: revisión (lint), página HTML autónoma
 // y el plan empacado que va dentro. Vive aparte de src/dashboard.js para que
 // las páginas (src/page-dashboard.js) no carguen código que nunca corre en el navegador.
-import { _core as core, tidy, hasField, planDashboard, dashboardMarkup, DASH_CSS } from './dashboard.js';
+import { _core as core, tidy, hasField, planDashboard, dashboardMarkup, DASH_CSS, allCharts, CARD_KEYS } from './dashboard.js';
 import { packTable } from './data.js';
 import { esc } from './svg.js';
 import { esEn as T } from './i18n.js';
 import { FONT_CSS } from './theme.js';
+import { metaOf, stripMeta, pageMeta, datasetOf } from './meta.js';
 
 // ── Revisión (lint) ────────────────────────────────────────────────────────
 export function lintDashboard(spec = {}) {
@@ -13,11 +14,22 @@ export function lintDashboard(spec = {}) {
   const locale = spec.locale || 'es';
   const L = (es, en) => T(locale, es, en);
   const errors = [], warnings = [], suggestions = [];
-  const charts = spec.charts || [];
-  if (!charts.length && !(spec.kpis || []).length) errors.push({ code: 'dash-empty', message: L('El dashboard no tiene gráficos ni KPIs.', 'The dashboard has no charts or KPIs.'), fix: L('Agrega `charts: [spec, …]` y/o `kpis: [{ label, value }]`.', 'Add `charts: [spec, …]` and/or `kpis: [{ label, value }]`.') });
-  if (charts.length > 9) suggestions.push({ code: 'dash-many-charts', message: L(`${charts.length} gráficos: un dashboard que lo muestra todo no destaca nada.`, `${charts.length} charts: a dashboard that shows everything highlights nothing.`), fix: L('Quédate con 4–6 que respondan una pregunta; el resto, en otra página.', 'Keep the 4–6 that answer one question; move the rest to another page.') });
+  const charts = allCharts(spec);
+  const story = spec.sections.length > 0;
+  const nKpis = (spec.kpis || []).length + spec.sections.reduce((a, s) => a + s.kpis.length, 0);
+  if (!charts.length && !nKpis) errors.push({ code: 'dash-empty', message: L('El dashboard no tiene gráficos ni KPIs.', 'The dashboard has no charts or KPIs.'), fix: L('Agrega `charts: [spec, …]` y/o `kpis: [{ label, value }]`.', 'Add `charts: [spec, …]` and/or `kpis: [{ label, value }]`.') });
+  // En un artículo, el largo lo da el texto: se revisa cada sección, no el total.
+  if (story) spec.sections.forEach((s, k) => {
+    const tag = `${L('Sección', 'Section')} ${k + 1}: `;
+    const head = String(s.title ?? s.headline ?? '').trim();
+    if (!head) suggestions.push({ code: 'dash-section-title', section: k, message: tag + L('no tiene titular.', 'has no headline.'), fix: L('Agrega `title` con el hallazgo de la sección, como una oración ("Ñuble crece más rápido que el resto").', 'Add a `title` that states the section\'s finding as a sentence ("Ñuble is growing faster than the rest").') });
+    else if (head.split(/\s+/).length < 4) suggestions.push({ code: 'dash-section-label', section: k, message: tag + L(`«${head}» parece una etiqueta.`, `"${head}" reads like a label.`), fix: L('Un titular que dice lo que muestran los datos se lee mejor: una oración con el hallazgo.', 'A headline that says what the data shows reads better: a sentence with the finding.') });
+    if (s.charts.length > 4) suggestions.push({ code: 'dash-section-charts', section: k, message: tag + L(`${s.charts.length} gráficos en una sección.`, `${s.charts.length} charts in one section.`), fix: L('Deja 1–3 por sección; reparte el resto en otra.', 'Keep 1–3 per section; move the rest to another one.') });
+    if (!s.charts.length && !s.kpis.length && !s.text && !s.lede) warnings.push({ code: 'dash-section-empty', section: k, message: tag + L('está vacía.', 'is empty.'), fix: L('Agrega `text`, `charts` o `kpis`.', 'Add `text`, `charts` or `kpis`.') });
+  });
+  if (story) { /* sin tope de gráficos para el total */ } else if (charts.length > 9) suggestions.push({ code: 'dash-many-charts', message: L(`${charts.length} gráficos: un dashboard que lo muestra todo no destaca nada.`, `${charts.length} charts: a dashboard that shows everything highlights nothing.`), fix: L('Quédate con 4–6 que respondan una pregunta; el resto, en otra página.', 'Keep the 4–6 that answer one question; move the rest to another page.') });
   else if (charts.length > 6) suggestions.push({ code: 'dash-charts', message: L(`${charts.length} gráficos: sobre 6 cuesta leer el dashboard de un vistazo.`, `${charts.length} charts: beyond 6 the dashboard is hard to read at a glance.`), fix: L('Prioriza o agrupa en pestañas/páginas.', 'Prioritize, or split into pages.') });
-  const nk = (spec.kpis || []).length;
+  const nk = Math.max((spec.kpis || []).length, ...spec.sections.map((s) => s.kpis.length));
   if (nk > 5) suggestions.push({ code: 'dash-many-kpis', message: L(`${nk} KPIs: sobre 5 ninguno destaca.`, `${nk} KPIs: beyond 5 none stands out.`), fix: L('Deja los 3–5 que mueven decisiones.', 'Keep the 3–5 that drive decisions.') });
   let types = [];
   try { types = charts.map((c) => (core() ? core().resolve({ ...c, ...(c.data === undefined && spec.data ? { data: spec.data } : {}) }).type : c.type)); } catch { types = charts.map((c) => c.type); }
@@ -32,7 +44,8 @@ export function lintDashboard(spec = {}) {
   }
   // Revisión de cada gráfico, con su número y título.
   charts.forEach((c, i) => {
-    const r = core() ? core().lint({ locale, ...c, ...(c.data === undefined && spec.data ? { data: spec.data } : {}), source: c.source ?? spec.source ?? 'dashboard' }) : null;
+    const own = Object.fromEntries(Object.entries(c).filter(([k]) => !CARD_KEYS.includes(k)));
+    const r = core() ? core().lint({ locale, ...own, ...(c.data === undefined && spec.data ? { data: spec.data } : {}), source: c.source ?? spec.source ?? 'dashboard' }) : null;
     if (!r) return;
     const tag = `${L('Gráfico', 'Chart')} ${i + 1}${c.title ? ` («${String(c.title).slice(0, 40)}»)` : ''}: `;
     for (const [list, out] of [[r.errors, errors], [r.warnings, warnings], [r.suggestions, suggestions]]) for (const it of list) if (it.code !== 'title') out.push({ ...it, chart: i, message: tag + it.message });
@@ -64,11 +77,19 @@ export function packPlan(plan) {
  */
 export function dashboard(spec) {
   const plan = planDashboard(spec);
-  const svgs = {};
+  const svgs = {}, lds = [];
   for (const p of plan.panels) if (!p.error) {
-    try { svgs[p.id] = core().plot({ ...p.spec, width: p.span >= 12 ? 1200 : p.span >= 8 ? 800 : p.span >= 6 ? 600 : 400 }); }
-    catch (e) { p.error = e.message.split('\n')[0]; }
+    try {
+      const svg = core().plot({ ...p.spec, width: p.solo ? 800 : p.span >= 12 ? 1200 : p.span >= 8 ? 800 : p.span >= 6 ? 600 : 400 });
+      // El JSON-LD de cada gráfico va al <head>; las filas compartidas, una sola vez.
+      const ld = metaOf(svg, p.spec);
+      if (ld && p.spec.data === plan.data) { delete ld.distribution; delete ld['@context']; }
+      lds.push(ld);
+      svgs[p.id] = stripMeta(svg);
+    } catch (e) { p.error = e.message.split('\n')[0]; }
   }
+  const shared = Array.isArray(plan.data) && plan.data.length ? datasetOf({ data: plan.data }, { name: plan.title || 'Dashboard', description: plan.subtitle }) : null;
+  const head = pageMeta(lds, { title: plan.title || undefined, description: plan.subtitle || undefined, fallback: 'Dashboard', extra: shared ? [shared] : [] });
   // Solo los módulos de los tipos de gráfico del tablero (no la biblioteca entera).
   const live = plan.panels.filter((p) => !p.error).map((p) => p.spec);
   let bundle = core().pageScript ? core().pageScript(live, { dashboard: true }) : null;
@@ -82,7 +103,7 @@ export function dashboard(spec) {
   const fonts = [...new Set([plan.theme.fontImport, FONT_CSS].filter(Boolean))];
   return `<!doctype html>
 <html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(plan.title || 'Dashboard')}</title>
+${head}
 ${fonts.map((u) => `<link rel="stylesheet" href="${esc(u)}">`).join('\n')}
 <style>:root{color-scheme:${plan.theme.mode === 'dark' ? 'dark' : 'light'}}body{margin:0;background:${plan.theme.surface}}${DASH_CSS}</style>
 </head><body>

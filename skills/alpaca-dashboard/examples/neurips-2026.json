@@ -4,6 +4,7 @@
  "subtitle": "Main track of the 40th NeurIPS, held in Sydney (Dec 6–12) with satellite sites in Atlanta and Paris (Dec 9–13).",
  "source": "NeurIPS blog and fact sheets 2017–2026; Paper Copilot and Synced Review for 2016, 2018, 2019 and 2022. Topics and institutions counted from the NeurIPS virtual-site paper data (7,896 main-track papers)",
  "updated": "2026-12-11",
+ "tabs": true,
  "kpis": [
   {
    "label": "Submissions",

@@ -17,10 +17,10 @@
 // hasta 120 días, los fines de semana van sombreados (`weekends: false`).
 import { el, g, text, tip } from '../svg.js';
 import { measure, truncate } from '../text.js';
-import { makeFormat, parseDate, formatDate, formatNumber } from '../format.js';
+import { makeFormat, parseDate, formatDate, formatNumber, pct } from '../format.js';
 import { timeTicks, niceStep, linear } from '../scale.js';
 import { colorMap, ramp, textOn, readable } from '../theme.js';
-import { ensureData, requireField, num, uniq, fieldsOf, fieldKind, PlotError, highlightSet, push, colorField, blank } from '../data.js';
+import { ensureData, requireField, num, uniq, fieldsOf, fieldKind, PlotError, highlightSet, push, blank, seriesField } from '../data.js';
 import { objList, xLabels } from '../axes.js';
 import { createFrame, chartId } from '../frame.js';
 import { dashedMatcher, hatcher, dashedAttrs, dashedDefaultLabel, truthy } from '../dashed.js';
@@ -46,7 +46,7 @@ export function gantt(spec, theme) {
   const startF = spec.start ?? (typeof spec.x === 'string' ? spec.x : null) ?? pick(/^(start|inicio|desde|begin|comienzo|from)/i) ?? fields.find((f) => kind[f] === 'date');
   const durF = spec.duration ?? null;
   const endF = spec.end ?? spec.x2 ?? (durF ? null : pick(/^(end|fin|hasta|finish|termino|término|due|vence|to)$/i) ?? fields.find((f) => f !== startF && kind[f] === 'date'));
-  const groupF = spec.group ?? spec.series ?? spec.hue ?? (colorField(spec) ?? null)
+  const groupF = spec.group ?? seriesField(spec)
     ?? pick(/^(phase|fase|group|grupo|stream|workstream|etapa|equipo|team|area|área|categoria|categoría)$/i, (f) => f !== taskF && kind[f] === 'category');
   const progF = spec.progress ?? pick(/^(progress|avance|progreso|complete|completado|done|pct)$/i);
   const depF = spec.dependsOn ?? spec.after ?? pick(/^(depends|dependson|depends_on|after|predecessor|predecesor|depende|despues|después)/i);
@@ -240,7 +240,7 @@ export function gantt(spec, theme) {
   const fmtEnd = (t) => fmtDay(isTime && !t.milestone && isDay(t.row[endF]) ? t.end - DAY : t.end);
   const lenOf = (t) => (isTime ? Math.round((t.end - t.start) / DAY) : +(t.end - t.start).toPrecision(6));
   const lenText = (t) => (isTime ? `${lenOf(t)} ${T(locale, lenOf(t) === 1 ? 'día' : 'días', lenOf(t) === 1 ? 'day' : 'days')}` : `${formatNumber(lenOf(t), Number.isInteger(lenOf(t)) ? 0 : 1, locale, true)}${spec.unit ? ' ' + spec.unit : ''}`);
-  const pct = (p) => `${formatNumber(p * 100, 0, locale)}%`;
+  const pctOf = (p) => pct(p * 100, locale);
   /** Avance ponderado por duración (null si ninguna tarea lo informa). */
   const progressOf = (ts) => {
     const w = ts.filter((t) => t.progress !== null && !t.milestone);
@@ -285,7 +285,7 @@ export function gantt(spec, theme) {
       }
     } else parts.push(el('rect', { x: xa, y: by, width: w, height: bh, rx, fill: color }));
     if (progress !== null && spec.labels !== false) {
-      const s = pct(progress);
+      const s = pctOf(progress);
       const sw = measure(s, 11, 600);
       const pw = w * progress;
       const free = (a, b) => !avoid.some(([p, q]) => b > p - 3 && a < q + 3);
@@ -343,7 +343,7 @@ export function gantt(spec, theme) {
       const range = `${fmtDay(r.start)} – ${fmtDay(isTime && ts.every((t) => t.milestone || isDay(t.row[endF])) ? r.end - DAY : r.end)}${isTime ? ' · ' + span + ' ' + T(locale, 'días', 'days') : ''}`;
       const counts = [`${nWork} ${T(locale, nWork === 1 ? 'tarea' : 'tareas', nWork === 1 ? 'task' : 'tasks')}`,
         nMs ? `${nMs} ${T(locale, nMs === 1 ? 'hito' : 'hitos', nMs === 1 ? 'milestone' : 'milestones')}` : null,
-        prog !== null ? pct(prog) : null].filter(Boolean).join(' · ');
+        prog !== null ? pctOf(prog) : null].filter(Boolean).join(' · ');
       const hint = collapsible ? (r.collapsed ? T(locale, 'Clic para expandir', 'Click to expand') : T(locale, 'Clic para contraer', 'Click to collapse')) : null;
       parts.push(g({ class: 'pa-m', opacity: hl && !hl.has(r.name) ? 0.35 : null, 'data-color': r.color }, sum));
       headers.push(g({ class: 'pa-gh', 'data-group': r.name, 'data-collapsed': r.collapsed ? 'true' : 'false', 'data-tip': tip(r.name, range, counts, hint) }, parts));
@@ -357,7 +357,7 @@ export function gantt(spec, theme) {
     const crit = critical.has(t.name);
     const opacity = dim(t) ? 0.32 : null;
     labels.push(text(area.x + IND, cy + fs * 0.36, truncate(t.name, labelW - IND - 12, fs), { fill: dim(t) ? theme.muted : theme.ink, fontSize: fs, opacity: dim(t) ? 0.8 : null }));
-    const tipLines = [t.name, t.milestone ? fmtDay(t.start) : `${fmtDay(t.start)} – ${fmtEnd(t)} · ${lenText(t)}`, t.group, t.progress !== null ? `${T(locale, 'Avance', 'Progress')}: ${pct(t.progress)}` : null,
+    const tipLines = [t.name, t.milestone ? fmtDay(t.start) : `${fmtDay(t.start)} – ${fmtEnd(t)} · ${lenText(t)}`, t.group, t.progress !== null ? `${T(locale, 'Avance', 'Progress')}: ${pctOf(t.progress)}` : null,
       t.deps.length ? `${T(locale, 'Después de', 'After')}: ${t.deps.join(', ')}` : null, dashedT ? (dashedLabel || null) : null, crit ? T(locale, 'Ruta crítica', 'Critical path') : null];
     if (t.milestone) {
       const px = x(t.start), s = Math.min(9, h * 0.36);
@@ -449,7 +449,7 @@ export function gantt(spec, theme) {
     desc += T(locale, ` Ruta crítica: ${chain.join(' → ')}.`, ` Critical path: ${chain.join(' → ')}.`);
   }
   const avg = progressOf(tasks);
-  if (avg !== null) desc += en ? ` Overall progress: ${pct(avg)}.` : ` Avance total: ${pct(avg)}.`;
+  if (avg !== null) desc += en ? ` Overall progress: ${pctOf(avg)}.` : ` Avance total: ${pctOf(avg)}.`;
   const arrow = (id, fill) => el('marker', { id, viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 7, markerHeight: 7, orient: 'auto' }, el('path', { d: 'M0,0.8L7,4L0,7.2Z', fill }));
   const defs = arrow(arrowId, theme.muted) + (critOut.length ? arrow(critArrowId, critColor) : '') + H.defs();
   return frame.finish(body, { desc, type: 'gantt', defs });

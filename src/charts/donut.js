@@ -5,12 +5,13 @@ import { tipper } from '../tooltip.js';
 import { el, g, text, arcPath } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, shareFmt } from '../format.js';
-import { colorMap, textOn, halo } from '../theme.js';
+import { textOn, halo, seriesColors } from '../theme.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet } from '../data.js';
 import { createFrame, chartId } from '../frame.js';
 import { dashedMatcher, hatcher, dashedDefaultLabel, DASH } from '../dashed.js';
 import { ctx } from '../context.js';
 import { isEn } from '../i18n.js';
+import { dodge1D } from '../labels.js';
 
 const f = (n) => n.toFixed(2);
 
@@ -49,9 +50,9 @@ export function donut(spec, theme) {
   }
   const total = slices.reduce((a, b) => a + b.v, 0);
   const fmt = makeFormat(spec.format, locale, slices.map((s) => s.v));
-  const cmap = colorMap(slices.filter((s) => !s.other).map((s) => s.k), theme, spec.colors);
   const hl = highlightSet(spec);
-  const colorOf = (s) => (s.other ? theme.other : hl && !hl.has(s.k) ? theme.dim : cmap.get(s.k));
+  const sc = seriesColors({ spec, theme, keys: slices.filter((s) => !s.other).map((s) => s.k), hl, single: false });
+  const colorOf = (s) => (s.other ? theme.other : sc.colorOf(s.k));
   const share = shareFmt(locale);
   const pct = (v) => share(v, total);
   // Segmentos punteados: rayado del mismo color (p. ej. una parte estimada).
@@ -69,11 +70,16 @@ export function donut(spec, theme) {
 
   const frame = createFrame(spec, theme, { height: half ? 320 : 380 });
   const area = frame.layout([]);
-  const narrow = area.w < 470;
+  // Con `aspect` en un formato alto (reel, 4:5; o una media dona en uno
+  // cuadrado) la tabla va bajo la dona: al lado la dejaría chica.
+  const tall = !!spec._aspect && (spec._aspect.vertical || area.h > area.w * (half ? 0.6 : 1.05));
+  const narrow = area.w < 470 || tall;
   // Etiquetas exteriores solo si dejan un radio digno; si no, tabla-leyenda.
   if (mode === 'outside') {
     const lw = Math.min(area.w * 0.3, Math.max(...slices.map((s) => measure(s.k, 12.5) + 6 + measure(pct(s.v), 12.5, 600))));
     if ((area.w - 2 * (lw + 30)) / 2 < Math.min(90, area.h / 2 - 10)) mode = 'auto';
+    // En un formato alto, rótulos afuera dejarían una dona chica en medio del aire.
+    else if (tall && (area.w - 2 * (lw + 30)) / 2 < area.w * 0.3) mode = 'auto';
   }
   const outside = mode === 'outside';
   const table = mode === 'auto' || mode === 'legend' || mode === 'inside';
@@ -94,8 +100,16 @@ export function donut(spec, theme) {
     cy = half ? area.y + Math.min(area.h - 40, R + 14) : area.y + area.h / 2;
   } else if (table && narrow) {
     R = half ? Math.min(area.w / 2 - 4, 170) : Math.min(area.w / 2 - 4, 150);
+    // Con `aspect` el alto está dado: la dona crece hasta lo que deja la tabla
+    // y el conjunto (dona + tabla) va centrado en el alto.
+    const gapT = half ? 50 : 22, tableH = slices.length * rowH;
+    let off = 0;
+    if (spec._aspect) {
+      R = Math.max(60, Math.min(area.w / 2 - 4, (area.h - tableH - gapT - 12) / (half ? 1 : 2)));
+      off = Math.max(0, (area.h - ((half ? R : 2 * R) + 4 + gapT + tableH)) / 2);
+    }
     cx = area.x + area.w / 2;
-    cy = half ? area.y + R + 4 : area.y + R + 4;
+    cy = area.y + off + R + 4;
     tx = area.x;
     ty = (half ? cy + 50 : cy + R + 22);
     if (spec.height === undefined) frame.setHeight(ty + slices.length * rowH + frame.chrome);
@@ -162,10 +176,7 @@ export function donut(spec, theme) {
     const items = geo.map((q) => ({ q, side: Math.cos(q.mid) >= 0 ? 1 : -1, y: cy + (R + 14) * Math.sin(q.mid) }));
     const yMin = area.y + 8, yMax = half ? cy - 4 : area.y + area.h - 4;
     for (const side of [1, -1]) {
-      const col = items.filter((it) => it.side === side).sort((m, n) => m.y - n.y);
-      for (let i = 0; i < col.length; i++) col[i].y = Math.max(col[i].y, i ? col[i - 1].y + lh : yMin);
-      for (let i = col.length - 1; i >= 0; i--) col[i].y = Math.min(col[i].y, i < col.length - 1 ? col[i + 1].y - lh : yMax);
-      for (let i = 0; i < col.length; i++) col[i].y = Math.max(col[i].y, i ? col[i - 1].y + lh : yMin);
+      dodge1D(items.filter((it) => it.side === side).sort((m, n) => m.y - n.y), lh, yMin, yMax);
     }
     for (const it of items) {
       const { q, side } = it;

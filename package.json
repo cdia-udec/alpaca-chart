@@ -1,6 +1,6 @@
 {
   "name": "alpaca-chart",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "The chart library for AI artifacts, in the Alpaca style: one JSON spec in, a finished accessible SVG, page or dashboard out. Bars, lines, Gantt charts, treemaps, sankeys, alluvials, maps from any GeoJSON/TopoJSON, networks and seaborn-style plots. Zero dependencies.",
   "type": "module",
   "main": "./src/index.js",
@@ -60,6 +60,7 @@
     "test": "node --test test/*.test.js",
     "build": "node scripts/bundle.js",
     "bench": "node scripts/bench.js",
+    "bench:node": "node scripts/bench-node.js",
     "prepublishOnly": "node scripts/bundle.js && node --test test/*.test.js",
     "examples": "node examples/build.js",
     "site": "node scripts/build-site.js && node scripts/build-site.js --lang es",

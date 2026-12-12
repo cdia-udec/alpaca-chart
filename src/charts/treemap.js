@@ -3,11 +3,10 @@
 // más profundos, encabezados de grupo cuando hay espacio y etiquetas que solo
 // aparecen si caben. Drill-down: data-drill + spec.focus.
 import { tipper } from '../tooltip.js';
-import { el, g, text, linkWrap } from '../svg.js';
+import { el, g, text, linkWrap, json } from '../svg.js';
 import { measure, wrap, truncate } from '../text.js';
-import { makeFormat } from '../format.js';
+import { makeFormat, formatNumber, signed, deltaPct } from '../format.js';
 import { textOn, ramp } from '../theme.js';
-import { formatNumber, signed } from '../format.js';
 import { humanize, ensureData, highlightSet } from '../data.js';
 import { createFrame } from '../frame.js';
 import { binnedScale } from '../colorscales.js';
@@ -117,7 +116,7 @@ export function treemap(spec, theme) {
   const changeOf = (n) => { const pv = prevMap.get(n.path.join('\u0000')); return pv > 0 ? n.value / pv - 1 : null; };
   const showChange = prevMap.size > 0 && spec.change !== false;
   const byChange = showChange && spec.colorBy === 'change';
-  const pctTxt = (c) => (c === null ? '' : `${c > 0 ? '▲' : c < 0 ? '▼' : '■'} ${formatNumber(Math.abs(c) * 100, Math.abs(c) < 0.1 ? 1 : 0, locale, true)}%`);
+  const pctTxt = (c) => (c === null ? '' : `${c > 0 ? '▲' : c < 0 ? '▼' : '■'} ${deltaPct(c, locale)}`);
   let cMax = 0;
   if (byChange) (function walk(n) { if (!n.children.length) { const c = changeOf(n); if (c !== null) cMax = Math.max(cMax, Math.abs(c)); } n.children.forEach(walk); })(focus);
   cMax = spec.changeDomain ?? (Math.ceil(Math.min(1, cMax || 0.1) * 20) / 20);
@@ -135,7 +134,7 @@ export function treemap(spec, theme) {
     const ttl = (en ? 'Change' : 'Variación') + (prevLabel ? ' vs ' + prevLabel : '');
     legend = bins
       ? [{ type: 'steps', colors: bins.colors, labels: bins.breaks.map(lab), title: ttl }]
-      : [{ type: 'ramp', stops: divRamp, min: lab(-cMax), max: lab(cMax), title: ttl }];
+      : [{ type: 'ramp', stops: divRamp, min: lab(-cMax), max: lab(cMax), domain: [-cMax, cMax], format: lab, title: ttl }];
   } else if (height(root) > 1 && root.children.length > 1 && spec.legend !== false) {
     // Leyenda del primer nivel, también al entrar a un grupo: clic = ver solo
     // esa categoría en todo el plano; shift + clic = quitarla (en el navegador).
@@ -204,7 +203,7 @@ export function treemap(spec, theme) {
     const parts = [el('rect', { x, y, width: w, height: h, rx, fill })];
     const extra = [spec.showValues ? fmt(n.value) : null, ch !== null ? pctTxt(ch) : null].filter(Boolean).join(' · ');
     parts.push(...tileLabel(n.name, shareText(n), x, y, w, h, textOn(fill, theme), extra || null, relDepth, wrapMode));
-    const drill = relDepth === 1 && n.children.length ? JSON.stringify(n.path) : undefined;
+    const drill = relDepth === 1 && n.children.length ? json(n.path) : undefined;
     return linkWrap(hrefOf(n), g({ class: 'pa-m', 'data-tip': tipFor(n), 'data-drill': drill, style: drill ? 'cursor:pointer' : undefined }, parts));
   }
 
@@ -234,7 +233,7 @@ export function treemap(spec, theme) {
     const childBand = n.children.some((c) => c.children.length) ? bandOf(relDepth + 1) : 0;
     const rects = squarifyBanded(n.children, x, iy, w, ih, childBand, gap);
     for (const c of rects) parts.push(drawNode(c, c.x + gap / 2, c.y + gap / 2, c.w - gap, c.h - gap, relDepth + 1));
-    const drill = relDepth === 1 ? JSON.stringify(n.path) : undefined;
+    const drill = relDepth === 1 ? json(n.path) : undefined;
     return g({ class: relDepth === 1 ? 'pa-group' : undefined, 'data-tip': relDepth === 1 ? tipFor(n) : undefined, 'data-drill': drill, style: drill ? 'cursor:pointer' : undefined }, parts);
   }
 

@@ -6,12 +6,12 @@ import { mix } from './theme.js';
 import { shareFmt } from './format.js';
 
 export { shareFmt };
-import { el, g, text } from './svg.js';
+import { el, g, text, json } from './svg.js';
 import { measure, truncate } from './text.js';
 import { isEn } from './i18n.js';
 
 /** Resuelve los campos de ruta y valor desde el spec (path | group+label | label | x). */
-export function hierarchyFields(spec, data) {
+function hierarchyFields(spec, data) {
   const fields = fieldsOf(data);
   const cats = fields.filter((f) => fieldKind(data, f) === 'category');
   let path = spec.path ? [].concat(spec.path) : null;
@@ -121,7 +121,7 @@ export function breadcrumb(focusNode, x, y, w, theme, locale = 'es') {
     const wLab = measure(label, size, last ? 600 : 400);
     const attrs = { fill: last ? theme.ink : theme.lede, fontSize: size, fontWeight: last ? 600 : 400 };
     if (last) out.push(text(cx, y + 13, label, attrs));
-    else out.push(g({ class: 'pa-crumb', 'data-drill': JSON.stringify(c.path), style: 'cursor:pointer' }, [
+    else out.push(g({ class: 'pa-crumb', 'data-drill': json(c.path), style: 'cursor:pointer' }, [
       el('rect', { x: cx - 3, y, width: wLab + 6, height: 18, fill: 'transparent' }),
       text(cx, y + 13, label, { ...attrs, textDecoration: 'underline', 'text-decoration-color': theme.axis }),
     ]));
