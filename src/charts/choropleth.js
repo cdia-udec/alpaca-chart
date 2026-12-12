@@ -13,7 +13,7 @@ import { makeFormat } from '../format.js';
 import { ramp, textOn, colorMap, themeFor, halo, isColor } from '../theme.js';
 import { resolve } from '../base.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, aggregate, PlotError, push } from '../data.js';
-import { createFrame, hash, idBase, chartId } from '../frame.js';
+import { createFrame, hash, idBase, chartId, legendAsked, legendPosition } from '../frame.js';
 import { quantile } from '../stats.js';
 import { getGeo } from '../geo/registry.js';
 import { ISO2, microstateFeatures } from '../geo/iso.js';
@@ -182,7 +182,9 @@ function legendBar(sc, x, y, maxW, theme, fmt, { title, missing, locale, gid, gr
   // Si "Sin dato" y la clave punteada no caben junto a la escala, bajan a una segunda fila.
   const extra = missW + dashW ? 14 + missW + dashW : 0;
   const wrapX = 140 + extra > x + maxW - lx;
-  const barW = Math.max(120, Math.min(360, x + maxW - lx - (wrapX ? 0 : extra)));
+  // Ancha (como un eje): una buena parte del ancho, sin pasar de 460 px.
+  const free = x + maxW - lx - (wrapX ? 0 : extra);
+  const barW = Math.max(Math.min(120, free), Math.min(free, 460, Math.max(200, free * 0.62)));
   const by = y + 4;
   if (sc.mode === 'classes') {
     const n = sc.colors.length, gap = 2;
@@ -879,12 +881,23 @@ function baseChart(spec, theme, kind, views = null) {
     }
     return null;
   };
+  // La barra de color de una escala numérica va bajo el mapa (como un eje),
+  // salvo `legend: "top"`; la de categorías sigue arriba. Se dibuja en su
+  // lugar cuando el alto del mapa está decidido (`legDown`).
+  const down = (one) => one && one.sc.mode !== 'categories' && one.lg.h > 0 && !(legendAsked(spec) && legendPosition(spec, W) === 'top');
+  let legDown = null;
   if (!views) {
     const one = scaleLegend(spec, theme, m, vals, fmt);
     if (one) {
       sc = one.sc;
-      body.push(one.lg.svg);
-      area = { ...area, y: area.y + one.lg.h + 8, h: area.h - one.lg.h - 8 };
+      if (down(one)) {
+        legDown = { at: body.length, y0: area.y, h: one.lg.h + 10 };
+        body.push(one.lg.svg);
+        area = { ...area, h: area.h - legDown.h };
+      } else {
+        body.push(one.lg.svg);
+        area = { ...area, y: area.y + one.lg.h + 8, h: area.h - one.lg.h - 8 };
+      }
     }
   } else {
     // Una leyenda por vista, en el mismo lugar; el alto reservado es el de la más alta.
@@ -892,8 +905,15 @@ function baseChart(spec, theme, kind, views = null) {
     views.forEach((v, i) => { v.sc = all[i]?.sc ?? null; });
     sc = views[0].sc;
     const h = Math.max(0, ...all.map((x) => (x ? x.lg.h + 8 : 0)));
-    body.push(...all.map((x, i) => (x && x.lg.svg ? g({ class: `pv${i}` }, x.lg.svg) : '')));
-    area = { ...area, y: area.y + h, h: area.h - h };
+    const svgs = all.map((x, i) => (x && x.lg.svg ? g({ class: `pv${i}` }, x.lg.svg) : '')).join('');
+    if (h && all.some(down)) {
+      legDown = { at: body.length, y0: area.y, h: h + 2 };
+      body.push(svgs);
+      area = { ...area, h: area.h - legDown.h };
+    } else {
+      body.push(svgs);
+      area = { ...area, y: area.y + h, h: area.h - h };
+    }
   }
   // Mapa de símbolos ancho: la leyenda de tamaños va arriba, en fila (abajo chocaría con Alaska o la Antártida).
   let rMax = null;
@@ -961,8 +981,13 @@ function baseChart(spec, theme, kind, views = null) {
   // Mapa ancho: el alto se ajusta al ancho si el agente no fijó `height`.
   if (!tall && spec.height === undefined) {
     const mapH = (area.w - calloutW - (edge && !edge.across ? edge.size : 0)) * Math.min(1.1, aspect);
-    frame.setHeight(area.y + mapH + (edge && edge.across ? edge.size : 0) + frame.chrome);
-    area = { ...area, h: frame.bottom - area.y };
+    frame.setHeight(area.y + mapH + (edge && edge.across ? edge.size : 0) + (legDown ? legDown.h : 0) + frame.chrome);
+    area = { ...area, h: frame.bottom - area.y - (legDown ? legDown.h : 0) };
+  }
+  // La barra de color baja a su lugar: justo bajo el área del mapa.
+  if (legDown && body[legDown.at]) {
+    const dy = area.y + area.h + 10 - legDown.y0;
+    body[legDown.at] = `<g transform="translate(0,${r1(dy)})">${body[legDown.at]}</g>`;
   }
   let box;
   if (tall) {

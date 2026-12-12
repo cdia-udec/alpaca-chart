@@ -276,14 +276,14 @@ export function pointmap(spec, theme) {
       const dev = Math.max(Math.abs(vmax - mid), Math.abs(vmin - mid)) || 1;
       stops = theme.diverging;
       at = (v) => 0.5 + (v - mid) / dev / 2;
-      legend = [{ type: 'ramp', stops, min: fv(mid - dev), max: fv(mid + dev), title: spec.legendTitle ?? humanize(valueF) }];
+      legend = [{ type: 'ramp', stops, min: fv(mid - dev), max: fv(mid + dev), domain: [mid - dev, mid + dev], format: fv, title: spec.legendTitle ?? humanize(valueF) }];
     } else {
       // La rampa de fábrica pierde sus tonos más claros (u oscuros, en el tema oscuro), que se
       // perderían sobre el mapa; una escala pedida (colorScale/cmap/ramp) se usa completa.
       const own = theme.cmap || spec.ramp || spec.colorScale || spec.cmap || spec.colormap;
       stops = own ? theme.sequential.slice(1) : theme.sequential.slice(dark ? 3 : 2);
       at = (v) => (v - vmin) / (vmax - vmin || 1);
-      legend = [{ type: 'ramp', stops, min: fv(vmin), max: fv(vmax), title: spec.legendTitle ?? humanize(valueF) }];
+      legend = [{ type: 'ramp', stops, min: fv(vmin), max: fv(vmax), domain: [vmin, vmax], format: fv, title: spec.legendTitle ?? humanize(valueF) }];
     }
     colorOf = (p) => (Number.isFinite(p.v) ? ramp(stops, at(p.v)) : theme.other);
   } else {

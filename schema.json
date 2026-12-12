@@ -2004,7 +2004,7 @@
       "description": "Browser: milliseconds per period while playing."
     },
     "legend": {
-      "description": "Legend: true/false, or its position \"top\" (default), \"bottom\", \"left\", \"right\" (left/right fall back to bottom under 520px wide), or { position }.",
+      "description": "Legend: true/false, or its position \"top\" (default; a color bar for heatmaps, corr, maps and treemaps by change defaults to \"bottom\"), \"bottom\", \"left\", \"right\" (left/right fall back to bottom under 520px wide), or { position }.",
       "anyOf": [
         {
           "type": "boolean"

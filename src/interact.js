@@ -32,8 +32,9 @@ export function attach(root) {
   const tipInk = custom[1] || (dark ? '#E6EEF6' : '#082959');
   tipEl.style.cssText = [
     'position:absolute', 'pointer-events:none', 'z-index:10', 'opacity:0', 'transition:opacity .12s',
-    'padding:8px 10px', 'border-radius:8px', 'font:12.5px/1.45 ' + (svg.getAttribute('font-family') || 'system-ui'),
-    'width:max-content', 'max-width:280px', 'overflow:hidden', 'overflow-wrap:anywhere', 'font-variant-numeric:tabular-nums',
+    'padding:9px 12px', 'border-radius:8px', 'font:12.5px/1.45 ' + (svg.getAttribute('font-family') || 'system-ui'),
+    // Holgado: un ancho mínimo cómodo (que la cifra no quede pegada a su nombre) y más tope.
+    'width:max-content', 'min-width:min(180px,calc(100% - 8px))', 'max-width:min(340px,calc(100% - 8px))', 'box-sizing:border-box', 'overflow:hidden', 'overflow-wrap:anywhere', 'font-variant-numeric:tabular-nums',
     `background:${tipBg};color:${tipInk}`,
     dark ? 'border:1px solid rgba(242,243,250,.14)' : 'border:1px solid rgba(20,26,63,.10)',
     'box-shadow:0 8px 28px rgba(11,15,43,' + (dark ? '.45' : '.16') + ')',
@@ -182,40 +183,75 @@ export function attach(root) {
     if (grp && isLit(grp.getAttribute('fill'))) return skinned(grp, 'fill') || grp.getAttribute('fill');
     return null;
   };
+  // Las claves de la leyenda (nombre → color): una línea «Serie: valor» de un
+  // tooltip cuyo nombre es una clave lleva su muestra de color y va en el
+  // bloque de claves, al pie del tooltip.
+  const keyColors = () => {
+    const m = new Map();
+    for (const k of svg.querySelectorAll('.pa-key[data-color]')) {
+      const c = k.getAttribute('data-color');
+      const name = (k.getAttribute('data-value') || k.textContent || '').trim();
+      if (name && /^(#[0-9a-f]{3,8}|rgba?\()/i.test(c || '')) m.set(name, c);
+    }
+    return m;
+  };
+  const sep = dark ? 'rgba(242,243,250,.14)' : 'rgba(20,26,63,.10)';
+  const dot = (c) => `<span style="flex:none;width:8px;height:8px;border-radius:50%;background:${col(c)}"></span>`;
+  const keyRow = (c, name, val) => `<div style="display:flex;gap:8px;align-items:center">${dot(c)}<span style="opacity:.86;flex:1">${esc(name)}</span><b style="font-weight:600;margin-left:16px">${esc(val)}</b></div>`;
+  // El bloque de claves: al pie, con un filete que lo separa de lo de arriba.
+  const keyBlock = (rows, after) => (rows.length ? `<div class="pa-tip-key" style="${after ? `margin-top:6px;padding-top:6px;border-top:1px solid ${sep};` : ''}display:grid;gap:2px">${rows.join('')}</div>` : '');
   const linesHtml = (txt, color) => {
     const hd = headerInk(color);
-    return String(txt).split('\n').map((l, i) => {
-      if (i === 0) return hd
-        ? `<div style="margin:-8px -10px 6px;padding:6px 10px;background:${hd.bg};color:${hd.fg};font-weight:600">${esc(l)}</div>`
-        : `<div style="font-weight:600;margin-bottom:2px">${esc(l)}</div>`;
+    const keys = keyColors();
+    const body = [], foot = [];
+    let head = '';
+    String(txt).split('\n').forEach((l, i) => {
+      if (i === 0) {
+        head = hd
+          ? `<div style="margin:-9px -12px 6px;padding:6px 12px;background:${hd.bg};color:${hd.fg};font-weight:600">${esc(l)}</div>`
+          : `<div style="font-weight:600;margin-bottom:2px">${esc(l)}</div>`;
+        return;
+      }
       // "Etiqueta: valor" → etiqueta a la izquierda y valor en negrita a la derecha.
       const m = /^(.{1,40}?):\s+(.+)$/.exec(l);
-      return m
-        ? `<div style="display:flex;gap:12px;justify-content:space-between"><span style="opacity:.78">${esc(m[1])}</span><b style="font-weight:600">${esc(m[2])}</b></div>`
-        : `<div style="opacity:.86">${esc(l)}</div>`;
-    }).join('');
+      if (m && keys.has(m[1].trim())) { foot.push(keyRow(keys.get(m[1].trim()), m[1], m[2])); return; }
+      body.push(m
+        ? `<div style="display:flex;gap:16px;justify-content:space-between"><span style="opacity:.78">${esc(m[1])}</span><b style="font-weight:600">${esc(m[2])}</b></div>`
+        : `<div style="opacity:.86">${esc(l)}</div>`);
+    });
+    // Con una sola clave y nada más, no hace falta filete ni bloque aparte.
+    return head + body.join('') + keyBlock(foot, body.length > 0);
   };
 
-  const toSvg = (ev) => {
+  // Paneles (`facet`): cada panel es un <svg> anidado con su propio origen. Las
+  // coordenadas de `data-cross` / `data-near` son las de su panel, así que el
+  // puntero se lleva a ese sistema y el realce (overlay) se dibuja dentro de él;
+  // con el SVG raíz, todo panel que no fuera el primero leía la x corrida.
+  const frameOf = (n) => (n && n.ownerSVGElement) || svg;
+  const toSvg = (ev, ref = svg) => {
     const pt = svg.createSVGPoint();
     pt.x = ev.clientX; pt.y = ev.clientY;
-    return pt.matrixTransform(svg.getScreenCTM().inverse());
+    return pt.matrixTransform(ref.getScreenCTM().inverse());
   };
+  const overlayIn = (ref) => { if (overlay.parentNode !== ref) ref.appendChild(overlay); };
 
   svg.addEventListener('pointermove', (ev) => {
     const t = ev.target;
     if (t && t.closest && t.closest('.pa-key')) return; // la leyenda maneja su propio foco
     if (t && t.classList && t.classList.contains('pa-cross')) {
       const data = JSON.parse(t.getAttribute('data-cross'));
-      const p = toSvg(ev);
+      const ref = frameOf(t);
+      overlayIn(ref);
+      const p = toSvg(ev, ref);
       let best = data[0];
       for (const d of data) if (Math.abs(d.x - p.x) < Math.abs(best.x - p.x)) best = d;
       const y0 = +t.getAttribute('data-y0'), y1 = +t.getAttribute('data-y1');
       overlay.innerHTML =
         `<line x1="${+best.x}" x2="${+best.x}" y1="${y0}" y2="${y1}" stroke="${dark ? '#7F97B3' : '#6B7A90'}" stroke-width="1"/>` +
         best.v.map((v) => `<circle cx="${+best.x}" cy="${+v[2]}" r="4.5" fill="${col(v[1])}" stroke="${dark ? '#082959' : '#F4F8F7'}" stroke-width="2"/>`).join('');
-      const rows = [...best.v].sort((a, b) => a[2] - b[2]).map((v) => `<div style="display:flex;gap:8px;align-items:center"><span style="width:8px;height:8px;border-radius:50%;background:${col(v[1])}"></span><span style="opacity:.86;flex:1">${esc(v[0])}</span><b style="font-weight:600;margin-left:12px">${esc(v[3])}</b></div>`).join('');
-      const m = svg.getScreenCTM(), rr = root.getBoundingClientRect();
+      // Las series (muestra de color, nombre y valor) son el bloque de claves, al pie.
+      const rows = keyBlock([...best.v].sort((a, b) => a[2] - b[2]).map((v) => keyRow(v[1], v[0], v[3])), false);
+      const m = ref.getScreenCTM(), rr = root.getBoundingClientRect();
       const lx = m ? best.x * m.a + m.e - rr.left : ev.clientX - rr.left, ly = ev.clientY - rr.top;
       show(`<div style="font-weight:600;margin-bottom:4px">${esc(best.t)}</div>${rows}`, ev, { l: lx - 6, r: lx + 6, t: ly - 4, b: ly + 4 }, ['right', 'left', 'top', 'bottom']);
       return;
@@ -223,12 +259,14 @@ export function attach(root) {
     if (t && t.classList && t.classList.contains('pa-near')) {
       // Capa densa: busca el punto más cercano (≤ 14 px).
       const pts = t.__near || (t.__near = (() => { const j = JSON.parse(t.getAttribute('data-near')); return Array.isArray(j) ? j : j.p.map((q) => [q[0], q[1], q[2], j.c[q[3]]]); })());
-      const p = toSvg(ev);
+      const ref = frameOf(t);
+      overlayIn(ref);
+      const p = toSvg(ev, ref);
       let best = null, bd = 196;
       for (const q of pts) { const d = (q[0] - p.x) ** 2 + (q[1] - p.y) ** 2; if (d < bd) { bd = d; best = q; } }
       if (!best) { hide(); return; }
       overlay.innerHTML = `<circle cx="${+best[0]}" cy="${+best[1]}" r="6" fill="${col(best[3])}" stroke="${dark ? '#082959' : '#F4F8F7'}" stroke-width="2"/>`;
-      if (best[2]) { const m = svg.getScreenCTM(), rr = root.getBoundingClientRect(); const px = best[0] * m.a + m.e - rr.left, py = best[1] * m.d + m.f - rr.top; show(linesHtml(best[2], best[3]), ev, { l: px - 6, r: px + 6, t: py - 6, b: py + 6 }); } else tipEl.style.opacity = '0';
+      if (best[2]) { const m = ref.getScreenCTM(), rr = root.getBoundingClientRect(); const px = best[0] * m.a + m.e - rr.left, py = best[1] * m.d + m.f - rr.top; show(linesHtml(best[2], best[3]), ev, { l: px - 6, r: px + 6, t: py - 6, b: py + 6 }); } else tipEl.style.opacity = '0';
       return;
     }
     const tg = t && t.closest ? t.closest('[data-tip]') : null;

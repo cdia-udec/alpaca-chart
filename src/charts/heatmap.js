@@ -80,7 +80,11 @@ export function heatmap(spec, theme) {
 
   const legend = spec.legend === false ? [] : bins
     ? [{ type: 'steps', colors: bins.colors, labels: bins.breaks.map((b) => fmt(b)), title: spec.legendTitle ?? humanize(valueF) }]
-    : [{ type: 'ramp', stops: mid !== undefined ? stops : stops.slice(1), min: fmt(mid !== undefined ? -(Math.max(vmax - mid, mid - vmin)) + mid : vmin), max: fmt(mid !== undefined ? Math.max(vmax - mid, mid - vmin) + mid : vmax), title: spec.legendTitle ?? humanize(valueF) }];
+    : (() => {
+      const dev = mid !== undefined ? Math.max(vmax - mid, mid - vmin) : 0;
+      const lo = mid !== undefined ? mid - dev : vmin, hi = mid !== undefined ? mid + dev : vmax;
+      return [{ type: 'ramp', stops: mid !== undefined ? stops : stops.slice(1), min: fmt(lo), max: fmt(hi), domain: [lo, hi], format: fmt, title: spec.legendTitle ?? humanize(valueF) }];
+    })();
   if (spec.legend !== false) for (const it of apart.legend) legend.push({ label: it.label, color: it.color, shape: 'square', value: it.label });
   // Rótulos girados: el alto por defecto suma lo que piden (si no, se lo comen las celdas).
   const angle = Number.isFinite(+spec.xLabelAngle) ? Math.max(-90, Math.min(90, +spec.xLabelAngle)) : 0;
