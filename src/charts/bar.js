@@ -439,7 +439,7 @@ export function bar(spec, theme) {
   }
 
   // En 100% apilado cada categoría suma 1: el total crudo (p. ej. 4) saldría como "400%".
-  const desc = describeBar(pct && typeof spec.format !== 'function' ? { ...m, total: () => 1 } : m, fmt, locale);
+  const desc = pct && m.seriesKeys.length > 1 ? describeShares(m, locale) : describeBar(pct && typeof spec.format !== 'function' ? { ...m, total: () => 1 } : m, fmt, locale);
   return frame.finish(body, { desc, type: 'bar', defs: H.defs() });
 }
 
@@ -459,6 +459,29 @@ function textColor(fill, theme) {
   const [r, gg, b] = parseRgb(fill);
   const l = 0.299 * r + 0.587 * gg + 0.114 * b;
   return l > 150 ? (theme.mode === 'dark' ? '#082959' : theme.ink) : '#FFFFFF';
+}
+
+// 100 % apilado: cada barra suma 100 %, así que "mayor" y "menor" por total no
+// dicen nada. Se describe la parte más grande en promedio: dónde pesa más y menos.
+function describeShares(m, locale = 'es') {
+  const en = isEn(locale);
+  const shares = m.cats.map((c) => {
+    const v = m.values.get(c) || [];
+    const t = v.reduce((a, x) => a + (+x || 0), 0);
+    return [c, v.map((x) => (t > 0 ? (+x || 0) / t : 0))];
+  });
+  if (!shares.length) return '';
+  const avg = m.seriesKeys.map((_, i) => shares.reduce((a, [, s]) => a + s[i], 0) / shares.length);
+  const k = avg.indexOf(Math.max(...avg));
+  const by = [...shares].sort((a, b) => b[1][k] - a[1][k]);
+  const P = (v) => pct(v * 100, locale);
+  const name = m.seriesKeys[k];
+  const parts = m.seriesKeys.join(', ');
+  const [hiC, hiS] = by[0];
+  const [loC, loS] = by[by.length - 1];
+  return en
+    ? `100% stacked bar chart of ${parts} across ${m.cats.length} categories. ${name} is the largest share on average; highest in ${hiC} (${P(hiS[k])}), lowest in ${loC} (${P(loS[k])}).`
+    : `Gráfico de barras 100% apiladas de ${parts} en ${m.cats.length} categorías. ${name} es la mayor parte en promedio; pesa más en ${hiC} (${P(hiS[k])}) y menos en ${loC} (${P(loS[k])}).`;
 }
 
 function describeBar(m, fmt, locale = 'es') {

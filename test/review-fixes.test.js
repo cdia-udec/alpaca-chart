@@ -86,3 +86,11 @@ test('lint: un `color` literal no se revisa como campo', async () => {
     assert.ok(!r.errors.some((e) => e.code === 'field'), color);
   }
 });
+
+test('describe: 100% stacked bars talk about shares, not totals that are all 100%', async () => {
+  const { describe } = await import('../src/index.js');
+  const data = [{ r: 'A', c: 'x', v: 3 }, { r: 'A', c: 'y', v: 1 }, { r: 'B', c: 'x', v: 1 }, { r: 'B', c: 'y', v: 1 }];
+  const d = describe({ type: 'bar', data, x: 'r', y: 'v', series: 'c', stack: 'percent', locale: 'en' });
+  assert.doesNotMatch(d, /100%\./);
+  assert.match(d, /x is the largest share on average; highest in A \(75%\), lowest in B \(50%\)/);
+});
