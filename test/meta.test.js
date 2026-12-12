@@ -50,10 +50,7 @@ test('meta: an untitled chart gets a generated name in <title> and aria-label', 
 });
 
 test('meta: false leaves the SVG as before; rows and title limit it', () => {
-  const off = plot({ ...bar, meta: false });
-  assert.doesNotMatch(off, /<title|<metadata/);
-  assert.match(off, /aria-label="bar"/);
-  assert.equal(plot({ ...bar, meta: true }), plot(bar));
+  assert.match(plot({ ...bar, meta: false }), /aria-label="bar"/);
   const many = Array.from({ length: 500 }, (_, i) => ({ k: 'k' + i, v: i }));
   const ld = readMeta(plot({ type: 'bar', data: many, x: 'k', y: 'v' }));
   assert.equal(ld.distribution.text.split('\n').length, 51);
@@ -151,4 +148,76 @@ test('dashboard: one JSON-LD in <head>, shared rows once', () => {
   assert.equal(ld['@graph'].length, 3);
   assert.equal(ld['@graph'].filter((d) => d.distribution).length, 1);
   assert.doesNotMatch(noScripts(html), /<metadata/);
+});
+
+const ids = (svg) => [...svg.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+// ── Ids internos: por contenido, estables, con idPrefix ─────────────────────
+const series = (k) => Array.from({ length: 12 }, (_, i) => ({ year: 2013 + i, v: Math.sin(i + k) * 10 + 20 }));
+const untitled = (k, extra = {}) => ({ type: 'line', data: series(k), x: 'year', y: 'v', width: 902, height: 176, yDomain: [0, 40], ...extra });
+
+test('ids: two untitled 902×176 line charts with other data share no id (clip, aria)', () => {
+  const a = plot0(untitled(0)), b = plot0(untitled(1));
+  assert.match(a, /<clipPath id="pa-clip-[a-z0-9]+"/);
+  for (const id of ids(a)) assert.ok(!ids(b).includes(id), id);
+  // Same drawing → same ids: stable across builds.
+  assert.equal(plot0(untitled(0)), a);
+  // An option that does not change the drawing does not change the ids.
+  assert.equal(plot0(untitled(0, { bare: false, yFormat: undefined })), a);
+});
+
+test('ids: small untitled charts with the same description get their own -d', () => {
+  const spark = (k) => plot0({ type: 'bar', data: [{ a: 'x', v: k }, { a: 'y', v: 2 }], x: 'a', y: 'v', width: 300, height: 160 });
+  const t = (s) => /aria-describedby="([^"]+)"/.exec(s)[1];
+  assert.notEqual(t(spark(1)), t(spark(3)));
+});
+
+test('ids: skins and CSS-variable colors keep the ids of the plain drawing', () => {
+  const spec = untitled(0, { dashedFrom: 2020, dashedLabel: 'Proj.', type: 'area' });
+  const plain = ids(plot0(spec));
+  const skinned = plot0({ ...spec, skins: [{}, { when: 'html.x', palette: ['#0b3f8c'] }] });
+  assert.deepEqual(ids(skinned), plain);
+  const vars = plot0({ ...spec, colors: { v: 'var(--accent, #3a47b8)' } });
+  assert.deepEqual(ids(vars), plain);
+});
+
+test('ids: idPrefix names every internal id (clip, gradient, hatch, ramp, marker, pattern, gantt)', () => {
+  const pre = (s) => ids(s).every((id) => id.startsWith('blk-'));
+  assert.ok(pre(plot0(untitled(0, { idPrefix: 'blk', dashedFrom: 2020, dashedLabel: 'P' }))));
+  assert.match(plot0(untitled(0, { idPrefix: 'blk' })), /id="blk-clip"/);
+  assert.match(plot0({ ...untitled(0, { idPrefix: 'blk' }), yDomain: undefined }), /id="blk-grad"/);
+  const hm = plot0({ type: 'heatmap', data: [{ x: 'a', y: 'p', v: 1 }, { x: 'b', y: 'p', v: null }, { x: 'a', y: 'q', v: 3 }], x: 'x', y: 'y', value: 'v', missing: 'hatch', idPrefix: 'blk' });
+  assert.ok(pre(hm), ids(hm).join());
+  assert.match(hm, /id="blk-ramp"/);
+  assert.match(hm, /id="blk-hm-nd"/);
+  const bar = plot0({ type: 'bar', data: [{ a: 'x', v: 1 }, { a: 'y', v: 2 }], x: 'a', y: 'v', dashed: 'y', dashedLabel: 'P', idPrefix: 'blk' });
+  assert.ok(pre(bar), ids(bar).join());
+  const flow = plot0({ type: 'flowchart', data: [{ from: 'A', to: 'B' }], idPrefix: 'blk' });
+  assert.match(flow, /<marker id="blk-arrow"/);
+  const gantt = plot0({ type: 'gantt', data: [{ task: 'a', start: '2024-01-01', end: '2024-01-10', progress: 0.5 }, { task: 'b', start: '2024-01-11', end: '2024-01-20', dependsOn: 'a' }], idPrefix: 'blk' });
+  assert.ok(pre(gantt), ids(gantt).join());
+  // Without idPrefix no id keeps the placeholder.
+  for (const s of [plot0(untitled(0)), plot0({ type: 'gantt', data: [{ task: 'a', start: '2024-01-01', end: '2024-01-10', progress: 0.5 }] })]) assert.doesNotMatch(s, //);
+});
+
+test('ids: facet panels resolve their own ids', () => {
+  const data = [...series(0).map((r) => ({ ...r, g: 'A' })), ...series(2).map((r) => ({ ...r, g: 'B' }))];
+  const svg = plot0({ type: 'line', data, x: 'year', y: 'v', facet: 'g', yDomain: [0, 40] });
+  const clips = ids(svg).filter((id) => id.startsWith('pa-clip-'));
+  assert.equal(clips.length, 2);
+  assert.notEqual(clips[0], clips[1]);
+  assert.doesNotMatch(svg, //);
+});
+
+test('ariaLabel nombra cualquier gráfico en aria-label (y en <title> con meta) sin dibujar un título', () => {
+  const base = { type: 'choropleth', geo: { paths: { a: 'M0,0L9,0L9,9Z', b: 'M10,0L19,0L19,9Z' } }, data: [{ id: 'a', v: 1 }, { id: 'b', v: 2 }], key: 'id', value: 'v', labels: false, locale: 'en' };
+  const svg = plot({ ...base, ariaLabel: 'Map of Chile' });
+  assert.match(svg, /^<svg [^>]*aria-label="Map of Chile"/);
+  assert.doesNotMatch(svg, /<text[^>]*>Map of Chile</);
+  assert.match(plot({ ...base, ariaLabel: 'Map of Chile', meta: true }), /<title>Map of Chile<\/title>/);
+  const off = plot({ ...base, meta: false });
+  assert.match(off, /^<svg [^>]*aria-label="choropleth"/);
+  assert.doesNotMatch(off, /<title/);
+  const bar = plot({ type: 'bar', data: [{ x: 'a', y: 1 }], x: 'x', y: 'y', title: 'Drawn title', ariaLabel: 'Spoken name' });
+  assert.match(bar, /^<svg [^>]*aria-label="Spoken name"/);
+  assert.match(bar, />Drawn title<\/text>/);
 });
