@@ -359,14 +359,14 @@ Un punto por fila, apilados por tramo (Wilkinson): un histograma en que cada cos
 | `focus` | Ruta a la que entrar, p. ej. `["Mining"]`. En el navegador lo hace un clic en un grupo o en su clave de la leyenda (la categoría llena todo el gráfico), y la ruta de navegación o Esc te devuelven. |
 | `exclude` | Grupos del nivel 1 que se dejan fuera; el resto llena el plano y las proporciones se recalculan. En el navegador lo hace Shift + clic en una clave de la leyenda. |
 | `showValues` | Agrega los valores a las etiquetas. |
+| `groupTitles` | Un título sobre el bloque de cada grupo: su nombre y su participación en el total (y su valor con `showValues`), en seminegrita, sobre el fondo arriba del bloque. `true` titula el primer nivel visible, una lista de profundidades (`[1, 2]`) esos niveles, `false` ninguno. Por omisión `"auto"`: títulos del primer nivel sólo donde el color no basta para distinguir a los grupos (`colorBy: "change"`, `highlight`, más grupos que colores en la paleta, así que algunos caen en gris, `legend: false`, o dentro de un grupo con `focus`, cuyos subgrupos comparten su color); si no, los nombran el color y la leyenda. El título se dibuja sólo si el bloque mide al menos 56 px de ancho y tres títulos de alto; un grupo más chico cuyas teselas no llevan nombre lo lleva dentro del bloque, y los más pequeños lo dejan en el tooltip. El área del título se suma a la del grupo y no se le quita a sus teselas: cada tesela sigue midiendo su valor a una sola escala. |
 | `colorBy` | `"change"` colorea los rectángulos según el % de cambio respecto del período de comparación (crecimiento en tonos fríos, caída en cálidos); `"label"` colorea por elemento un treemap de un solo nivel. |
 | `tileLabels` | `"wrap"`: un nombre largo va en las líneas que permita el alto de la tesela, con su participación debajo siempre que quepa a algún tamaño; si no, el nombre solo; como último recurso se recorta con «…». Por defecto `"auto"`: el nombre sólo si cabe entero. Una participación bajo 0,05 % se escribe «<0,1%», nunca «0%». |
 | `shareOf` | Con `focus`: qué participación escribe cada tesela, `"group"` (por defecto), `"total"` o `"both"` («53% · 11% del total»). Si la cifra no cabe, una más corta en vez de ninguna: `"both"` pasa a la del grupo y `"total"` a la cifra sola (el tooltip dice de qué es). |
-| `shade` | Pasos sutiles de luminosidad dentro de cada categoría. Desactivado por defecto: un color sólido por categoría. |
 | `compareData` | Filas de un período anterior para calcular cambios sin `time`. |
 | `hole`, `centerValue`, `centerLabel` | Centro del sunburst. |
 
-Las áreas son exactas: no hay franjas de encabezado que le quiten espacio a un grupo. Las categorías se distinguen por un color sólido, una separación de 4 px entre grupos del nivel 1 (2 px y 1 px en niveles más profundos) y la leyenda, que muestra la proporción de cada grupo. Con `time`, cada rectángulo también muestra su cambio respecto del período anterior (▲ 12%). Los colores pertenecen al grupo del nivel 1 y se calculan sobre el árbol completo y todos los períodos, así que nunca cambian al entrar en un grupo ni al mover el deslizador.
+Las áreas son exactas: la franja del título de un grupo se suma a su área y no se le quita a sus teselas. Cada grupo del nivel 1 se lee como un bloque: sus teselas comparten un color sólido (sin degradé ni transparencia), un canal ancho del color del fondo (6 px; 4 px bajo 560 px de ancho) lo separa de los otros grupos y canales finos de 1,5 px separan sus teselas (2 px entre subgrupos más profundos); la leyenda muestra la proporción de cada grupo. El tooltip dice la ruta completa (Minería › Cobre), la participación en el total y en el grupo. Con `time`, cada rectángulo también muestra su cambio respecto del período anterior (▲ 12%). Los colores pertenecen al grupo del nivel 1 y se calculan sobre el árbol completo y todos los períodos, así que nunca cambian al entrar en un grupo ni al mover el deslizador.
 
 ### `pyramid` (`populationpyramid`)
 
@@ -588,7 +588,7 @@ Algunas cifras todavía no son firmes. En vez de un color nuevo (que se lee como
 | `dashedFrom` | En un eje de tiempo (`line`, `area`, `bar`): el primer x proyectado. La línea pasa a discontinua desde el último punto firme, los puntos proyectados son huecos, las áreas apiladas se achuran con el color de cada serie y una banda suave con `dashedLabel` marca el tramo. |
 | `dashedLabel` | Qué significa: "Proyección", "Preliminar", "Estimación". Es la entrada de la leyenda (pasa el puntero para iluminar solo las formas discontinuas), la etiqueta de la banda y una línea en el tooltip. Por defecto es "Estimado"/"Estimate"; `lint` sugiere fijarlo. |
 
-Esto sigue el consejo de Chart.js de usar patrones (como hace `patternomaly`) y `segment.borderDash` para los tramos proyectados, de modo que la distinción nunca depende solo del color.
+Tramas y trazos punteados marcan lo que no es una cifra firme, de modo que la distinción nunca depende solo del color.
 
 ## Redes y flujos
 

@@ -487,8 +487,8 @@ function checkOptions(spec, { type, data, fields, err, warn, sug, L }) {
   if (typeof spec.rowLine === 'string') enumCheck('rowLine', spec.rowLine, ['dashed'], 'true, false, "dashed"');
   if (typeof spec.clamp === 'string') enumCheck('clamp', spec.clamp, ['always'], 'true, false, "always"');
   if (spec.tileLabels !== undefined) enumCheck('tileLabels', spec.tileLabels, ['auto', 'wrap'], '"auto", "wrap"');
-  if (spec.groupTitles !== undefined && typeof spec.groupTitles !== 'boolean' && !(Array.isArray(spec.groupTitles) && spec.groupTitles.every((d) => Number.isInteger(d) && d >= 1))) {
-    err('enum-groupTitles', L('`groupTitles` es true o una lista de profundidades (1 = primer nivel).', '`groupTitles` is true or a list of depths (1 = first level).'), 'groupTitles: [1, 2]');
+  if (spec.groupTitles !== undefined && typeof spec.groupTitles !== 'boolean' && spec.groupTitles !== 'auto' && !(Array.isArray(spec.groupTitles) && spec.groupTitles.every((d) => Number.isInteger(d) && d >= 1))) {
+    err('enum-groupTitles', L('`groupTitles` es "auto", true, false o una lista de profundidades (1 = primer nivel).', '`groupTitles` is "auto", true, false or a list of depths (1 = first level).'), 'groupTitles: [1, 2]');
   }
   if (spec.shareOf !== undefined) enumCheck('shareOf', spec.shareOf, ['group', 'total', 'both'], '"group", "total", "both"');
   if (spec.lineWidths !== undefined && (typeof spec.lineWidths !== 'object' || Array.isArray(spec.lineWidths) || Object.values(spec.lineWidths).some((v) => !(+v > 0)))) {

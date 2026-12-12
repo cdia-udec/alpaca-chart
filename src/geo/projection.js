@@ -45,7 +45,7 @@ function conic(rot, center, [p0, p1], k = 1, [tx, ty] = [0, 0]) {
 
 /**
  * EE. UU. compuesto: 48 estados contiguos en Albers y recuadros para Alaska
- * (a 0,35×), Hawái y Puerto Rico abajo, como en d3 / d3-composite-projections.
+ * (a 0,35×), Hawái y Puerto Rico abajo.
  * Cada punto va al recuadro de su territorio (las geometrías no cruzan).
  */
 export function albersUsa() {

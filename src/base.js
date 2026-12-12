@@ -276,7 +276,7 @@ export function timeValues(spec) {
 }
 
 /**
- * `time` (estilo d3plus): en gráficos que no tienen el tiempo en el eje x,
+ * `time`: en gráficos que no tienen el tiempo en el eje x,
  * muestra un solo periodo (`timeValue`, por defecto el último). El periodo se
  * agrega a la bajada; en el navegador, render() suma un slider con "play".
  */

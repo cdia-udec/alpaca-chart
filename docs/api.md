@@ -100,6 +100,19 @@ The HTML of the Alpaca loader (a `<div role="status">`, ready for `innerHTML`) f
 
 `render()` shows it on its own while a map downloads by URL; the spec's `loading: false` turns that off (`loading: "spinner"` or a text picks the kind or the label).
 
+#### Live example
+
+The icon (`kind: "alpaca"`) and the spinner on the light ground and in the dark theme. The button shows the loader for 1.5 s and then draws the chart in its place, as a page does once its data arrives. The spinner and the status line take the page's text color, so they read in either theme; with `prefers-reduced-motion` they stand still, and screen readers hear the label (`role="status"`). Outside the site, see it in the [examples gallery](https://cdia-udec.github.io/alpaca-chart/examples/#loader).
+
+```js
+const el = document.getElementById('chart');
+// while the data loads (or { kind: 'spinner' })
+el.innerHTML = loader({ label: 'Loading data…', locale: 'en' });
+const data = await fetch('/sales.json').then((r) => r.json());
+// the chart replaces the loader
+render(el, { type: 'bar', data, x: 'region', y: 'sales' });
+```
+
 ### `toHTML(specs, opts?)`
 
 A self-contained HTML page with one or more interactive charts. Only the library modules the page needs are inlined (its chart types and map geometries), and shared data goes in once.

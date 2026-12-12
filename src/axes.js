@@ -131,7 +131,7 @@ export function calendarSteps(unit, every = 1) {
 export const ticksWidth = (ticks, fmt, size = SIZES.axis) => Math.max(0, ...ticks.map((t) => measure(fmt(t), size)));
 
 // ── Eje y "interior": la etiqueta va sobre su línea de grilla, dentro del
-// área de trazado (estilo FT / Datawrapper). Ahorra el margen izquierdo.
+// área de trazado. Ahorra el margen izquierdo.
 // Uso: margen = yAxisMargin(...); dibuja yGrid(...) antes de las marcas y
 // yTickLabels(...) después, para que queden legibles sobre los datos.
 

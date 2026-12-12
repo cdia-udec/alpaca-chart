@@ -7,6 +7,7 @@ import { plot, lint, bundleSource } from '../src/index.js';
 import { attachSource } from '../src/interact.js';
 import { FONT_CSS } from '../src/theme.js';
 import { gallery, ORDER, SECTIONS_EN, NOTES_EN, slug, esc, snippet } from './gallery.js';
+import { loaderDemo, loaderSnippet, loaderText, LOADER_JS } from './loader-demo.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 mkdirSync(join(here, 'svg'), { recursive: true });
@@ -27,6 +28,16 @@ for (const ex of gallery) {
   <header><h2>${esc((NOTES_EN[ex.id] || [ex.nameEn || ex.name])[0])}</h2><p>${esc((NOTES_EN[ex.id] || [, ex.noteEn || ex.note])[1]).replace(/`([^`]+)`/g, '<code>$1</code>')}</p></header>
   <figure class="pa" data-id="${ex.id}">${svg}</figure>
   <details><summary>Show code</summary><pre><code>${esc(snippet(ex.spec))}</code></pre></details>
+</article>` });
+}
+
+// La tarjeta del loader (no es un gráfico: no va en la lista de specs).
+{
+  const t = loaderText('en');
+  cards.push({ section: 'Configuración', html: `<article class="card" id="loader">
+  <header><h2>${esc(t.name)}</h2><p>${esc(t.note).replace(/`([^`]+)`/g, '<code>$1</code>')}</p></header>
+  ${loaderDemo('en')}
+  <details><summary>Show code</summary><pre><code>${esc(loaderSnippet('en'))}</code></pre></details>
 </article>` });
 }
 
@@ -95,6 +106,7 @@ ${cards.filter((c) => c.section === sec).map((c) => c.html).join('\n')}
 <footer>All data in this gallery is illustrative. Chart text uses the default Spanish (Chile) locale; set <code>locale: "en"</code> for English formats. Hover for values, drag the time sliders, and click a treemap or sunburst group to drill down. The page follows your system's light or dark mode.</footer>
 </div>
 <script>${(bundleSource() + '\n' + bundleSource('alpaca-chart-geo.js')).replace(/<\/(script)/gi, '<\\/$1')}</script>
+<script>${LOADER_JS}</script>
 <script type="application/json" id="pa-specs">${JSON.stringify(specsJSON).replace(/</g, '\\u003c')}</script>
 <script>
 (function () {

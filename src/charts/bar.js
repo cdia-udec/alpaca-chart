@@ -260,8 +260,7 @@ export function bar(spec, theme) {
       xbands.push(g({ class: 'pa-xband' }, parts));
     }
     body.unshift(...xbands);
-    // Ancho de barra relativo a la banda (≈ 60 % del paso, como Chart.js y
-    // ECharts): con pocas categorías las barras no quedan como palitos entre
+    // Ancho de barra relativo a la banda (≈ 60 % del paso): con pocas categorías las barras no quedan como palitos entre
     // grandes huecos. `barWidth` lo fija; theme.marks.barMax es el piso.
     const capW = spec.barWidth || (stack ? Math.min(120, Math.max(maxBar * 1.4, xb.step * 0.6))
       : k === 1 ? Math.min(120, Math.max(maxBar, xb.step * 0.6)) : Math.max(maxBar, Math.min(56, (xb.step * 0.7) / k)));

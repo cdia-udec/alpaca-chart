@@ -48,6 +48,12 @@ export const partsGallery = [
     spec: { type: 'treemap', title: 'El cobre por sí solo explica el 54% de las exportaciones', subtitle: 'Exportaciones por sector, subsector y producto, miles de millones de US$', source: SRC, data: exportaciones3, path: ['sector', 'subsector', 'producto'], value: 'valor' },
   },
   {
+    id: 'treemap-titulos',
+    name: 'Treemap con títulos de grupo',
+    note: '`groupTitles: true` escribe el nombre y la participación de cada sector sobre su bloque (con `showValues`, también su valor). Cada sector es un bloque de un color separado por un canal ancho; un sector chico lleva el nombre dentro y al pasar el puntero por uno los demás se atenúan.',
+    spec: { type: 'treemap', title: 'La minería pesa más que los otros cuatro sectores juntos', subtitle: 'Exportaciones por sector y producto, miles de millones de US$', source: SRC, data: exportaciones3, path: ['sector', 'producto'], value: 'valor', groupTitles: true, showValues: true },
+  },
+  {
     id: 'treemap-foco',
     name: 'Treemap con foco (drill-down)',
     note: '`focus: ["Agro"]` muestra solo esa rama, con migas de pan para volver. En el navegador, un clic en un grupo hace lo mismo.',

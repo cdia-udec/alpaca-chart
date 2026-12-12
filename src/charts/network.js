@@ -247,7 +247,7 @@ function repelBH(nodes, strength, minD2, theta = 0.9) {
   }
 }
 
-/** Fuerzas (velocity Verlet simplificado, al estilo d3-force). Unidades ≈ px. */
+/** Fuerzas (velocity Verlet simplificado). Unidades ≈ px. */
 function forceLayout(nodes, edges, byId, { iterations = 320, spacing = 40, pin = null, rotate = true, wide = true } = {}) {
   const n = nodes.length;
   // Posiciones iniciales en filotaxis (deterministas), agrupadas por grupo.
@@ -688,7 +688,7 @@ export function network(spec, theme) {
   // `edgeOpacity` / `edgeWidth`: un número fijo, o [mín, máx] según el valor (√ para el ancho).
   const pair = (v) => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
   const eOp = spec.edgeOpacity, eW = spec.edgeWidth;
-  // Curvatura al estilo ECharts (0,3); en la grilla, más suave para no salirse de las filas.
+  // Curvatura 0,3; en la grilla, más suave para no salirse de las filas.
   const curv = spec.curveness !== undefined && spec.curveness !== null && spec.curveness !== '' && Number.isFinite(+spec.curveness) ? +spec.curveness : layout === 'grid' ? 0.18 : layout === 'preset' ? 0.15 : 0.3;
   const P = (x, y) => `${f1(x)},${f1(y)}`;
   const linkG = [];
