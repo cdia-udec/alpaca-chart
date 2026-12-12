@@ -295,12 +295,19 @@ function forceLayout(nodes, edges, byId, { iterations = 320, spacing = 40, pin =
     }
     // Gravedad suave hacia el centro (mantiene juntos los componentes sueltos).
     for (const p of nodes) { p.vx -= p.x * 0.02 * alpha; p.vy -= p.y * 0.02 * alpha; }
-    for (const p of nodes) { p.vx *= 0.6; p.vy *= 0.6; p.x += p.vx; p.y += p.vy; }
+    let moved = 0;
+    for (const p of nodes) {
+      p.vx *= 0.6; p.vy *= 0.6; p.x += p.vx; p.y += p.vy;
+      const m = Math.abs(p.vx) + Math.abs(p.vy);
+      if (m > moved) moved = m;
+    }
     if (pin) { pin.x = 0; pin.y = 0; pin.vx = 0; pin.vy = 0; }
     // Colisión por radio (grilla uniforme: solo pares vecinos).
     collide(nodes, 'x', 'y', 3, cell, 2);
     if (pin) { pin.x = 0; pin.y = 0; }
     alpha -= alpha * decay;
+    // Parada temprana: el enfriamiento ya casi no mueve nada.
+    if (alpha < 0.005 || moved < 0.01) break;
   }
   // Rota la red para que su eje principal siga el lado largo del área (sin foco).
   if (rotate && !pin) {
