@@ -11,7 +11,7 @@ import { measure, truncate } from './text.js';
 import { isEn } from './i18n.js';
 
 /** Resuelve los campos de ruta y valor desde el spec (path | group+label | label | x). */
-export function hierarchyFields(spec, data) {
+function hierarchyFields(spec, data) {
   const fields = fieldsOf(data);
   const cats = fields.filter((f) => fieldKind(data, f) === 'category');
   let path = spec.path ? [].concat(spec.path) : null;

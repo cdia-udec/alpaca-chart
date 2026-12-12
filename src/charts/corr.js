@@ -84,7 +84,7 @@ function pValue(r, n) {
 }
 
 /** Campos numéricos a correlacionar: `vars`, `y: [...]` o todas las medidas. */
-export function corrVars(spec, data) {
+function corrVars(spec, data) {
   const list = spec.vars ?? (Array.isArray(spec.y) ? spec.y : null);
   if (list) {
     for (const f of list) requireField(data, f, 'vars');

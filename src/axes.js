@@ -223,7 +223,7 @@ export function quietCorner(points, inner, w, h = 14, pad = 8) {
 export const xBaseline = (inner, theme) => el('line', { x1: inner.x, x2: inner.x + inner.w, y1: inner.y + inner.h + 0.5, y2: inner.y + inner.h + 0.5, stroke: theme.axis });
 
 /** Trazo de grilla y base según el tema (theme.grid { dash, width }, theme.axis { width }). */
-export function gridAttrs(theme, base = false) {
+function gridAttrs(theme, base = false) {
   const st = base ? theme.axisStyle : theme.gridStyle;
   const w = st && Number.isFinite(+st.width) ? +st.width : 1;
   const dash = !base && st && st.dash && /^[\d.\s,]+$/.test(String(st.dash)) ? String(st.dash) : null;

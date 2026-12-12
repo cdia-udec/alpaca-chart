@@ -532,7 +532,7 @@ function describePointmap({ pts, n, provider, world, hueF, keys, sizeF, valueF, 
 const unesc = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const hostOf = (u) => { try { return new URL(u, 'https://x.invalid/').host.toLowerCase(); } catch { return ''; } };
 /** Las teselas de OpenStreetMap no se descargan en lote (política de uso de tile.openstreetmap.org). */
-export const refusesPrefetch = (u) => /(^|\.)openstreetmap\.(org|fr|de)$/.test(hostOf(u));
+const refusesPrefetch = (u) => /(^|\.)openstreetmap\.(org|fr|de)$/.test(hostOf(u));
 
 function toBase64(buf) {
   const bytes = new Uint8Array(buf);

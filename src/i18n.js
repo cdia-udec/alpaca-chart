@@ -77,7 +77,7 @@ export function detectLocale(texts) {
 }
 
 /** Idioma del documento en el navegador (`<html lang>` o el del sistema), o null. */
-export function browserLocale() {
+function browserLocale() {
   // Solo en un navegador: Node 21+ también define `navigator`, y el SVG del servidor no debe depender de él.
   if (typeof document === 'undefined') return null;
   try {
@@ -91,7 +91,7 @@ export function browserLocale() {
  * Textos de un spec que delatan su idioma: título, bajada, fuente, nombres de
  * columna y algunas categorías.
  */
-export function specTexts(spec, data) {
+function specTexts(spec, data) {
   const out = [spec.title, spec.subtitle, spec.source, spec.dashedLabel];
   for (const c of [].concat(Array.isArray(spec.columns) ? spec.columns : [])) {
     if (typeof c === 'string') out.push(c);

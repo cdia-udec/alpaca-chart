@@ -17,7 +17,7 @@ import { dashedMatcher, fromTest, hatcher, dashedAttrs, dashedDefaultLabel, DASH
 import { isEn } from '../i18n.js';
 import { dodge1D } from '../labels.js';
 
-export function prepareLine(spec) {
+function prepareLine(spec) {
   let data = ensureData(spec);
   let series = seriesField(spec);
   let y = spec.y;
@@ -760,7 +760,7 @@ function spansOf(spec, m, focus, dashedSeries, locale) {
   return vals.map((v, i) => ({ from: pts[i].x, to: pts[i + 1].x, label: (v > 0 ? '+' : '') + f(v) + unit }));
 }
 
-export function describeLine(m, fmt, xFmt, locale = 'es', mark = 'line') {
+function describeLine(m, fmt, xFmt, locale = 'es', mark = 'line') {
   const en = isEn(locale);
   const parts = m.lines.slice(0, 6).map((l) => {
     const pts = l.points.filter((p) => Number.isFinite(p.v ?? p.y));

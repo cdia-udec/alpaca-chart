@@ -360,7 +360,7 @@ export { PlotError };
 // ── Opciones: nombres desconocidos, valores fuera de catálogo ─────────────
 // Solo avisan (warnings) salvo cuando el valor no puede funcionar (errors).
 
-export const KNOWN_TYPES = new Set([...TYPES, 'pointmap']);
+const KNOWN_TYPES = new Set([...TYPES, 'pointmap']);
 
 /**
  * Opciones de primer nivel que el código lee y que no están en el schema

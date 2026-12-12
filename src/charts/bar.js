@@ -16,7 +16,7 @@ import { dashedMatcher, fromTest, hatcher, dashedAttrs, dashedDefaultLabel } fro
 import { ctx } from '../context.js';
 import { isEn } from '../i18n.js';
 
-export function prepareBar(spec) {
+function prepareBar(spec) {
   let data = ensureData(spec);
   let series = seriesField(spec);
   let y = spec.y;
@@ -444,7 +444,7 @@ function textColor(fill, theme) {
   return l > 150 ? (theme.mode === 'dark' ? '#082959' : theme.ink) : '#FFFFFF';
 }
 
-export function describeBar(m, fmt, locale = 'es') {
+function describeBar(m, fmt, locale = 'es') {
   const en = isEn(locale);
   const totals = m.cats.map((c) => [c, m.total(c)]);
   if (!totals.length) return '';
