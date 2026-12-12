@@ -5,13 +5,13 @@ import { ensureData, fieldsOf, fieldKind, uniq, num, PlotError, toRows, seriesFi
 import { inferType, TYPES, normalizeType } from './infer.js';
 import { validatePalette } from './palette.js';
 import { themeFor, themes, palettes, ramps, isColor, familyNames, familyOf } from './theme.js';
-import { resolveColorScale, colorScaleNames, RAINBOW } from './colorscales.js';
+import { resolveColorScale, colorScaleNames, RAINBOW, binnedScale, withMidClass } from './colorscales.js';
 import { schema } from './schema.js';
 import { parseDate } from './format.js';
-import { binnedScale, withMidClass } from './colorscales.js';
 import { autoLocale } from './i18n.js';
 import { COLUMN_TYPES, columnType } from './charts/table.js';
 import { VIEW_ID } from './viewcss.js';
+import { NETWORK_LAYOUTS, NETWORK_ALIASES, TILE_PROVIDERS, TILE_FAMILY, TILE_ALIASES } from './enums.js';
 
 /** El índice registra aquí un dibujo de prueba (para revisar coincidencias de mapas). */
 let RENDER_PROBE = null;
@@ -363,25 +363,17 @@ export { PlotError };
 export const KNOWN_TYPES = new Set([...TYPES, 'pointmap']);
 
 /**
- * Opciones de primer nivel que el código lee además de las del schema
+ * Opciones de primer nivel que el código lee y que no están en el schema
  * (alias, atajos, opciones avanzadas e internas). Mejor de más que de menos:
  * un nombre válido marcado como desconocido confunde al agente.
  */
 const EXTRA_OPTIONS = `
-  ageOrder aggregate annotate antarctica axisInside background bandwidth barHeight barWidth bars bw_adjust bwAdjust
-  cellHeight center centerLabel centerValue change changeDomain clip cmap col colWrap col_wrap collapsed collapsible
-  color colorScale colormap commonNorm common_norm compareData compareField compareLabel complementary controls
-  critical criticalColor cumulative current curveness cut densityNorm diverging dodge domain edgeLabel element
-  endLabels exclude facetOrder fontFamily fontImport fontScale frac grid hole hueOrder invert iterations jitter join
-  labelOrientation labelScale labelValues labelsFor lane lanes lat latitude legend legendPosition legendTitle level
-  lineWidth lng lon longitude maxRadius maxSlices mean missing nodeId nodeLabel nodeWidth note orient orientation
-  other padding panelGap panelHeight panelLabels playInterval radius region ribbonColor rug scatter shareX shareY sharex
-  showMeans showValues sides size sizeFormat sizeTitle source_field span swimlanes territories thickness thresholds
-  tileOpacity tileStyle tiles tilesKey todayColor truncate unit valueDomain valueFormat valueScale weekends word
-  xFormat yFormat yTicks zoom curveness exclude colorScale filters kpis charts updated primary layout
-  after area good minLength sizeKey x2
-  orderBy perPage paginate stacked totalLabel
-  id name description notes meta alt $schema comment
+  ageOrder antarctica axisInside barHeight bw_adjust change changeDomain colWrap col_wrap commonNorm common_norm
+  compareField controls current densityNorm edgeLabel element fontFamily fontImport fontScale frac grid invert join
+  labelScale labelValues lane lanes latitude legendPosition level lineWidth lng longitude mean note other panelGap
+  panelLabels region scatter shareX shareY sides sizeFormat sizeTitle source_field span swimlanes territories truncate
+  valueFormat valueScale word filters kpis charts updated primary after area good minLength sizeKey x2 orderBy perPage
+  paginate stacked id name description notes meta alt $schema comment
 `.trim().split(/\s+/);
 
 let KNOWN_OPTIONS = null;
@@ -422,8 +414,8 @@ const FORMAT_TYPES = ['number', 'compact', 'percent', 'currency', 'integer', 'ye
 const SCALES = ['linear', 'log'];
 const CURVES = ['linear', 'smooth', 'step'];
 const LEGEND_POS = ['top', 'bottom', 'left', 'right', 'arriba', 'abajo', 'izquierda', 'derecha'];
-const NETWORK_LAYOUTS = ['force', 'circular', 'circle', 'radial', 'concentric', 'clusters', 'tree', 'grid', 'ring', 'cluster', 'groups', 'hierarchy', 'concentrico', 'arbol', 'árbol', 'grilla', 'fuerzas', 'preset', 'fixed', 'fija', 'posiciones'];
-const TILES = ['osm', 'esri-gray', 'esri-dark', 'carto-light', 'carto-dark', 'mapbox-light', 'mapbox-dark', 'esri', 'carto', 'mapbox', 'none', 'openstreetmap', 'esri-light', 'esri-grey', 'positron', 'dark-matter', 'darkmatter'];
+const NETWORK_LAYOUT_NAMES = [...NETWORK_LAYOUTS, 'preset', ...Object.keys(NETWORK_ALIASES)];
+const TILES = [...Object.keys(TILE_PROVIDERS), ...Object.keys(TILE_FAMILY), 'none', ...Object.keys(TILE_ALIASES)];
 const THEME_KEYS = 'extends mode name surface background ink text lede muted grid axis tint tint2 dim other link accent categorical sequential diverging status font type marks axes layout tooltip radius barRadius'.split(' ');
 const PALETTE_NAMES = () => [...Object.keys(palettes), ...Object.values(colorScaleNames()).flat()];
 const MAPS = new Set(['choropleth', 'symbolmap', 'pointmap']);
@@ -500,7 +492,7 @@ function checkOptions(spec, { type, data, fields, err, warn, sug, L }) {
   }
   if (type === 'dendrogram' && typeof spec.size === 'string' && spec.orientation === 'vertical') sug('dendrogram-size-vertical', L('En un dendrograma vertical el peso (`size`) va sólo en el tooltip.', 'In a vertical dendrogram the weight (`size`) only goes to the tooltip.'), L('Usa `orientation: "horizontal"` para ver las barras de peso.', 'Use `orientation: "horizontal"` to see the weight bars.'));
   if (type === 'sankey' && spec.relax !== undefined && spec.relax !== null && typeof spec.relax !== 'boolean' && !(typeof spec.relax === 'number' && spec.relax > 0)) err('enum-relax', L('`relax` es true o la distancia en px entre rótulos.', '`relax` is true or the distance in px between labels.'), 'relax: true | 31');
-  if (type === 'network' && spec.layout !== undefined) enumCheck('layout', String(spec.layout).toLowerCase(), NETWORK_LAYOUTS, '"force", "circular", "radial", "concentric", "clusters", "tree", "grid", "preset"');
+  if (type === 'network' && spec.layout !== undefined) enumCheck('layout', String(spec.layout).toLowerCase(), NETWORK_LAYOUT_NAMES, '"force", "circular", "radial", "concentric", "clusters", "tree", "grid", "preset"');
   if (type === 'corr' && spec.method !== undefined) enumCheck('method', String(spec.method).toLowerCase(), ['pearson', 'spearman']);
   if (type === 'corr' && typeof spec.triangle === 'string') enumCheck('triangle', spec.triangle, ['lower', 'full']);
   if (type === 'corr' && spec.alpha !== undefined && !(+spec.alpha > 0 && +spec.alpha < 1)) err('corr-alpha', L('`alpha` es un nivel de significancia entre 0 y 1.', '`alpha` is a significance level between 0 and 1.'), 'alpha: 0.05');

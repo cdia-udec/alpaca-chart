@@ -10,10 +10,9 @@ import { niceDomain, linear, log, logDomain, timeTicks, dateUnit, niceStep, intS
 import { readable, halo, seriesColors } from '../theme.js';
 import { ensureData, inferXY, requireField, melt, uniq, aggregate, num, fieldKind, xValue, humanize, PlotError, highlightSet, push, seriesField } from '../data.js';
 import { objList, xLabels, calendarSteps, refLinesY, yAxisMargin, yAxisTop, yGrid, yTickLabels, isInside } from '../axes.js';
-import { createFrame } from '../frame.js';
+import { createFrame, chartId } from '../frame.js';
 import { ctx } from '../context.js';
 import { meanCI, mean, sd, extent } from '../stats.js';
-import { chartId } from '../frame.js';
 import { dashedMatcher, fromTest, hatcher, dashedAttrs, dashedDefaultLabel, DASH } from '../dashed.js';
 import { isEn } from '../i18n.js';
 import { dodge1D } from '../labels.js';

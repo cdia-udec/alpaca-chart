@@ -15,15 +15,14 @@ import { measure, truncate } from '../text.js';
 import { makeFormat } from '../format.js';
 import { colorMap } from '../theme.js';
 import { ctx } from '../context.js';
+import { NETWORK_LAYOUTS, NETWORK_ALIASES as ALIAS } from '../enums.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, pick, push } from '../data.js';
 import { createFrame } from '../frame.js';
 import { isEn } from '../i18n.js';
 
 const GOLDEN = 2.399963229728653;
 
-/** Disposiciones disponibles (`layout`). `circle` es alias de `circular`. */
-export const NETWORK_LAYOUTS = ['force', 'circular', 'radial', 'concentric', 'clusters', 'tree', 'grid'];
-const ALIAS = { circle: 'circular', ring: 'circular', cluster: 'clusters', groups: 'clusters', hierarchy: 'tree', concentrico: 'concentric', arbol: 'tree', 'árbol': 'tree', grilla: 'grid', fuerzas: 'force', fixed: 'preset', fija: 'preset', posiciones: 'preset' };
+export { NETWORK_LAYOUTS };
 export function layoutName(v) {
   const s = String(v ?? 'force').toLowerCase();
   const k = ALIAS[s] ?? s;
