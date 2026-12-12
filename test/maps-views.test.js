@@ -65,12 +65,14 @@ test('orientation "landscape" lays a tall paths map on its side, north on the le
 });
 
 // ── Trazos compactos ─────────────────────────────────────────────────────
-test('pathPrecision / simplify: relative, rounded, smaller; the default paths do not change', () => {
+test('pathPrecision / simplify: compact by default, smaller; null restores absolute paths', () => {
   const plain = plot(base);
+  const abs = plot({ ...base, pathPrecision: null });
   const tight = plot({ ...base, pathPrecision: 0, simplify: 0.5 });
-  assert.ok(tight.length < plain.length);
+  assert.ok(tight.length < plain.length && plain.length < abs.length);
   assert.match(attr(regions(tight)[0], 'd'), /^M\d+,\d+l[-\d .]+z$/);
-  assert.doesNotMatch(plain, /d="M[^"]*l/); // sin opciones: absolutas, como siempre
+  assert.match(attr(regions(plain)[0], 'd'), /^M[\d.]+,[\d.]+l[-\d .]+z$/); // sin opciones: relativas, a décimas
+  assert.doesNotMatch(abs, /d="M[^"]*l/); // pathPrecision: null → absolutas, como antes
   assert.equal(plot(base), plain);
   // La simplificación quita puntos casi alineados y deja los vértices.
   const proj = identity();
@@ -86,8 +88,8 @@ test('fitTo "mainland" frames on what is not cut off by sea', () => {
   const near = pathsToFeatures({ paths: { ...strip.paths, edge: sq(9, 40, 30) } }); // grande, pero toca a su vecino
   assert.equal(mainlandBox(near.features)[2], 39);
   assert.equal(mainlandBox(fc.features.slice(0, 3)), null);
-  const framed = plot({ ...base, geo: island, fitTo: 'mainland' });
-  const all = plot({ ...base, geo: island });
+  const framed = plot({ ...base, geo: island, fitTo: 'mainland', pathPrecision: null });
+  const all = plot({ ...base, geo: island, pathPrecision: null });
   const w = (svg, id) => { const d = attr(regions(svg).find((t) => attr(t, 'data-key') === id), 'd'); const xs = [...d.matchAll(/[ML]([\d.-]+),/g)].map((m) => +m[1]); return Math.max(...xs) - Math.min(...xs); };
   assert.ok(w(framed, 'c0') > 3 * w(all, 'c0')); // la isla sale del encuadre: el país se agranda
 });
@@ -217,11 +219,11 @@ test('world: microstates become dots, only with data unless "all"', () => {
   assert.match(off, /Unmatched: SG, MLT/);
   const on = plot({ ...wbase, data, microstates: true });
   assert.doesNotMatch(on, /Unmatched/);
-  const dots = regions(on).filter((t) => /a2\.5,2\.5 0 1,0/.test(attr(t, 'd')));
+  const dots = regions(on).filter((t) => /a2\.5[, ]2\.5 0 1[, ]0/.test(attr(t, 'd')));
   assert.deepEqual(dots.map((t) => attr(t, 'data-key')).sort(), ['MLT', 'SG']);
   assert.match(on, /data-tip="Singapore\n4/);
   const all = plot({ ...wbase, data, microstates: 'all', pointRadius: 3 });
-  assert.ok(regions(all).filter((t) => /a3,3 0 1,0/.test(attr(t, 'd'))).length > 60);
+  assert.ok(regions(all).filter((t) => /a3[, ]3 0 1[, ]0/.test(attr(t, 'd'))).length > 60);
   // Una línea llega al punto del microestado.
   const lk = plot({ ...wbase, data, microstates: true, links: [{ from: 'CL', to: 'SG', value: 3 }] });
   assert.match(lk, /data-key="CL→SG"/);

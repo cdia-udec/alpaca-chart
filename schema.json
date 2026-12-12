@@ -779,10 +779,13 @@
       }
     },
     "pathPrecision": {
-      "type": "integer",
+      "type": [
+        "integer",
+        "null"
+      ],
       "minimum": 0,
       "maximum": 3,
-      "description": "sankey: decimals of the link paths (default 2). Maps: decimals of the drawn path coordinates, in pixels. Setting it (or `simplify`) writes compact paths: relative commands, rounded to this grid (default 1). About half the bytes of the default paths."
+      "description": "sankey: decimals of the link paths (default 2). Maps: decimals of the drawn path coordinates, in pixels (default 1): paths are compact, relative commands rounded to this grid, about 40% fewer bytes than absolute ones. `null` writes the old absolute paths."
     },
     "simplify": {
       "type": "number",
