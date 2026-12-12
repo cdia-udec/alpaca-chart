@@ -134,12 +134,63 @@ function forNearPairs(nodes, X, Y, cell, fn) {
   }
 }
 
-/** Separa nodos encimados (radio + `extra`), en las coordenadas X, Y. */
-function collide(nodes, X, Y, extra, cell) {
-  forNearPairs(nodes, X, Y, cell, (p, q) => {
-    const dx = q[X] - p[X], dy = q[Y] - p[Y], min = p.r + q.r + extra, d2 = dx * dx + dy * dy;
-    if (d2 < min * min) { const d = Math.sqrt(d2) || 1e-6, s = ((min - d) / d) * 0.5; p[X] -= dx * s; p[Y] -= dy * s; q[X] += dx * s; q[Y] += dy * s; }
-  });
+// Búferes de la grilla y de coordenadas, reutilizados entre llamadas (solo crecen).
+const gridBuf = { head: new Int32Array(0), next: new Int32Array(0), gx: new Int32Array(0), gy: new Int32Array(0), xs: new Float64Array(0), ys: new Float64Array(0), rs: new Float64Array(0) };
+function gridBuffers(n, cells) {
+  const b = gridBuf;
+  if (b.next.length < n) {
+    const m = Math.max(n, b.next.length * 2);
+    b.next = new Int32Array(m); b.gx = new Int32Array(m); b.gy = new Int32Array(m);
+    b.xs = new Float64Array(m); b.ys = new Float64Array(m); b.rs = new Float64Array(m);
+  }
+  if (b.head.length < cells) b.head = new Int32Array(Math.max(cells, b.head.length * 2));
+  return b;
+}
+
+/**
+ * Separa nodos encimados (radio + `extra`), en las coordenadas X, Y, `passes`
+ * veces. Copia las coordenadas a arreglos tipados una vez y recorre la grilla
+ * en el mismo orden que forNearPairs (mismo resultado, sin cierres ni accesos
+ * por nombre en el bucle interno).
+ */
+function collide(nodes, X, Y, extra, cell, passes = 1) {
+  const n = nodes.length;
+  const b = gridBuffers(n, 0);
+  const xs = b.xs, ys = b.ys, rs = b.rs;
+  for (let i = 0; i < n; i++) { const p = nodes[i]; xs[i] = p[X]; ys[i] = p[Y]; rs[i] = p.r; }
+  for (let pass = 0; pass < passes; pass++) collidePass(n, xs, ys, rs, extra, cell);
+  for (let i = 0; i < n; i++) { const p = nodes[i]; p[X] = xs[i]; p[Y] = ys[i]; }
+}
+
+function collidePass(n, xs, ys, rs, extra, cell) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < n; i++) { const x = xs[i], y = ys[i]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  cell = Math.max(cell, Math.sqrt(((x1 - x0 + 1) * (y1 - y0 + 1)) / 4e5));
+  const W = Math.floor((x1 - x0) / cell) + 1, H = Math.floor((y1 - y0) / cell) + 1;
+  const b = gridBuffers(n, W * H);
+  const head = b.head, next = b.next, gx = b.gx, gy = b.gy;
+  head.fill(-1, 0, W * H);
+  for (let i = n - 1; i >= 0; i--) {
+    const cx = Math.floor((xs[i] - x0) / cell), cy = Math.floor((ys[i] - y0) / cell);
+    gx[i] = cx; gy[i] = cy;
+    const c = cy * W + cx;
+    next[i] = head[c]; head[c] = i;
+  }
+  for (let i = 0; i < n; i++) {
+    const cy0 = Math.max(0, gy[i] - 1), cy1 = Math.min(H - 1, gy[i] + 1);
+    const cx0 = Math.max(0, gx[i] - 1), cx1 = Math.min(W - 1, gx[i] + 1);
+    const ri = rs[i];
+    for (let cy = cy0; cy <= cy1; cy++)
+      for (let cx = cx0; cx <= cx1; cx++)
+        for (let j = head[cy * W + cx]; j !== -1; j = next[j]) {
+          if (j <= i) continue;
+          const dx = xs[j] - xs[i], dy = ys[j] - ys[i], min = ri + rs[j] + extra, d2 = dx * dx + dy * dy;
+          if (d2 < min * min) {
+            const d = Math.sqrt(d2) || 1e-6, s = ((min - d) / d) * 0.5;
+            xs[i] -= dx * s; ys[i] -= dy * s; xs[j] += dx * s; ys[j] += dy * s;
+          }
+        }
+  }
 }
 
 /** Repulsión Barnes–Hut: cada celda lejana actúa como una sola masa en su centroide. */
@@ -247,7 +298,7 @@ function forceLayout(nodes, edges, byId, { iterations = 320, spacing = 40, pin =
     for (const p of nodes) { p.vx *= 0.6; p.vy *= 0.6; p.x += p.vx; p.y += p.vy; }
     if (pin) { pin.x = 0; pin.y = 0; pin.vx = 0; pin.vy = 0; }
     // Colisión por radio (grilla uniforme: solo pares vecinos).
-    for (let pass = 0; pass < 2; pass++) collide(nodes, 'x', 'y', 3, cell);
+    collide(nodes, 'x', 'y', 3, cell, 2);
     if (pin) { pin.x = 0; pin.y = 0; }
     alpha -= alpha * decay;
   }
@@ -483,7 +534,7 @@ function shrinkToFit(nodes) {
 
 function separate(nodes, area, passes = 6) {
   const cell = 2 * Math.max(...nodes.map((q) => q.r)) + 2;
-  for (let pass = 0; pass < passes; pass++) collide(nodes, 'px', 'py', 1.5, cell);
+  collide(nodes, 'px', 'py', 1.5, cell, passes);
   for (const n of nodes) {
     n.px = Math.max(area.x + n.r + 1, Math.min(area.x + area.w - n.r - 1, n.px));
     n.py = Math.max(area.y + n.r + 1, Math.min(area.y + area.h - n.r - 1, n.py));
