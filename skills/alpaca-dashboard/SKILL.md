@@ -64,6 +64,55 @@ Save a `board.json` in the scratchpad. It is a `safeDashboard` spec:
   same color in every chart.
 - `locale: "en"` for English formats (the default is Spanish, `1.234,5`).
 
+### A board, or a story
+
+Pick the shape from what the person needs:
+
+- **A board** (the spec above): numbers to check at a glance, a monitor, a scorecard. KPIs on top,
+  the main chart wide, the rest in balanced rows.
+- **A story**, like an Our World in Data article: when the page has to explain what changed, where
+  and why it matters, or goes out alone to readers who were not in the conversation. Add `intro`
+  and `sections`:
+
+```json
+{
+  "locale": "en",
+  "title": "Ñuble is the fastest-growing region in the south",
+  "subtitle": "Sales by month, region and channel, 2024–2025, CLP millions",
+  "source": "Commercial ERP",
+  "data": [ ... ],
+  "intro": "Southern sales grew 19% in 2025. The rise was uneven: Ñuble grew 37% …",
+  "kpis": [ ... ],
+  "filters": ["region", "channel"],
+  "sections": [
+    { "title": "Ñuble grew 37% in 2025, faster than any other region",
+      "text": "All four regions sell more than a year ago, but Ñuble started lower …",
+      "charts": [{ "type": "line", "x": "month", "y": "sales", "series": "region", "highlight": "Ñuble",
+                   "title": "Monthly sales by region", "subtitle": "CLP millions" }] },
+    { "title": "Online is the only channel growing strongly",
+      "text": "Stores and wholesale grow little.",
+      "insight": "The online share went from 32% in 2024 to 36% in 2025.",
+      "charts": [{ "type": "bar", "x": "channel", "y": "sales", "series": "year",
+                   "title": "Sales by channel and year", "about": "Net of returns." }] }
+  ]
+}
+```
+
+- Each section `title` is a **finding, as a sentence**, checked against the data, not a label
+  ("Online is the only channel growing strongly", not "Channels"). `text` is one or two short
+  paragraphs of plain text; `insight` is one sentence in a callout. 1–3 charts per section, 3–5
+  sections.
+- Every chart becomes a card with **Chart / Table / Sources** tabs (they work without
+  JavaScript) and SVG/CSV downloads. Its `title` and `subtitle` go above it as text: give each a
+  `subtitle` with the unit. `about` adds a longer note to its Sources tab. A chart's own `source`
+  shows under it; the page `source` appears once at the end.
+- `insights`: your own sentences (`["…", "…"]`) for the key-insights box at the top, or `true` to
+  compute a few one-line findings from the data (the largest change, the leader and its share, a
+  map's extremes). They are computed, not invented, but read them before publishing: drop any that
+  is true yet beside the point. With no `intro` or section text, story mode computes them by
+  itself; `false` turns them off.
+- In a board, `"tabs": true` gives every chart the same tabs and downloads.
+
 Charts that need a different table each (results by state, a history, a ranking) carry their own
 `data`; then there is no shared `data` and no `filters`.
 
@@ -78,8 +127,8 @@ the request before writing a new spec, and build it to see the result:
 | File | Shows |
 |---|---|
 | `us-midterms-2026.json` | English. Fixed KPIs with absolute changes, a history bar with one `highlight`, two US maps colored by a text result with `colors` pinned per party, a `dumbbell`, a paginated `table`. |
-| `chile-desempleo-juvenil.json` | Spanish. A long monthly series with three groups, KPIs with sparklines (`trend`), two `dumbbell`s with `diff`, a Chile `choropleth`, an `area`, one chart with its own `source`. |
-| `neurips-2026.json` | English. A wide table (`y: ["Submissions", "Accepted"]`), `span` to set widths, a ranking with `highlight`, a two-level `treemap`, a text `table`. |
+| `chile-desempleo-juvenil.json` | Spanish, **a story**: `intro`, four `sections` with a headline and text each, a callout `insight`, chart cards with tabs. A long monthly series with three groups, KPIs with sparklines (`trend`), two `dumbbell`s with `diff`, a Chile `choropleth`, an `area`, one chart with its own `source`. |
+| `neurips-2026.json` | English, a board with `"tabs": true`. A wide table (`y: ["Submissions", "Accepted"]`), `span` to set widths, a ranking with `highlight`, a two-level `treemap`, a text `table`. |
 
 ## 2. Build the page
 
@@ -142,6 +191,8 @@ el.innerHTML = alpacaChart.loader({ kind: 'spinner' });           // six triangl
 
 - The script exited 0 and printed `✓ <file> · N kB` (well under 16 MB; maps add ~185 kB).
 - Every chart answers one question and has 5 series or fewer, or a `highlight`.
+- In a story, every section headline is a sentence with a finding, and every computed insight
+  still says something worth reading.
 - Every number in a title or KPI matches the data, and the `source` names where it came from.
 - Numbers use the person's locale.
 - If you can, open the page and look at it in light and dark (`<html data-theme="dark">`).
