@@ -5,7 +5,7 @@ import { tipper } from '../tooltip.js';
 import { el, g, text, arcPath } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, shareFmt } from '../format.js';
-import { colorMap, textOn, halo } from '../theme.js';
+import { textOn, halo, seriesColors } from '../theme.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet } from '../data.js';
 import { createFrame, chartId } from '../frame.js';
 import { dashedMatcher, hatcher, dashedDefaultLabel, DASH } from '../dashed.js';
@@ -50,9 +50,9 @@ export function donut(spec, theme) {
   }
   const total = slices.reduce((a, b) => a + b.v, 0);
   const fmt = makeFormat(spec.format, locale, slices.map((s) => s.v));
-  const cmap = colorMap(slices.filter((s) => !s.other).map((s) => s.k), theme, spec.colors);
   const hl = highlightSet(spec);
-  const colorOf = (s) => (s.other ? theme.other : hl && !hl.has(s.k) ? theme.dim : cmap.get(s.k));
+  const sc = seriesColors({ spec, theme, keys: slices.filter((s) => !s.other).map((s) => s.k), hl, single: false });
+  const colorOf = (s) => (s.other ? theme.other : sc.colorOf(s.k));
   const share = shareFmt(locale);
   const pct = (v) => share(v, total);
   // Segmentos punteados: rayado del mismo color (p. ej. una parte estimada).

@@ -5,8 +5,8 @@ import { el, g, text, dotLayer } from '../svg.js';
 import { measure } from '../text.js';
 import { makeFormat } from '../format.js';
 import { linear, log } from '../scale.js';
-import { colorMap } from '../theme.js';
-import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet, colorField, colorLiteral } from '../data.js';
+import { seriesColors } from '../theme.js';
+import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet, colorField } from '../data.js';
 import { gridX, ticksWidth, refLinesY, refLinesX, yAxisMargin, yAxisTop, yGrid, yTickLabels, quietCorner, isInside, xBaseline, axisTitles, axisDomain, tickFmt } from '../axes.js';
 import { createFrame, SIZES, chartId } from '../frame.js';
 import { extent, sum } from '../stats.js';
@@ -50,11 +50,12 @@ export function scatter(spec, theme) {
     );
   }
   const keys = series ? uniq(pts.map((p) => p.k)) : [''];
-  const cmap = colorMap(keys, theme, spec.colors);
   const hl = highlightSet(spec);
   const focus = (p) => !hl || hl.has(p.name) || hl.has(p.k);
+  // El foco es por punto (nombre o serie): los colores de serie van sin atenuar.
+  const { cmap, colorOf: seriesColor } = seriesColors({ spec, theme, keys, single: !series });
   // Un punto nombrado en `colors` (p. ej. el destacado, en el acento) lleva ese color.
-  const colorOf = (p) => (!focus(p) ? theme.dim : (p.name && spec.colors?.[p.name]) || (series ? cmap.get(p.k) : colorLiteral(spec) ?? theme.categorical[0]));
+  const colorOf = (p) => (!focus(p) ? theme.dim : (p.name && spec.colors?.[p.name]) || seriesColor(p.k));
 
   const fx = makeFormat(spec.xFormat, locale, pts.map((p) => p.x));
   const fy = makeFormat(spec.yFormat ?? spec.format, locale, pts.map((p) => p.y));

@@ -67,3 +67,14 @@ test('pct y deltaPct: porcentajes con locale, signo y decimales', async () => {
   assert.equal(deltaPct(-0.25, 'es', { signed: true }), '−25%');
   assert.equal(deltaPct(0, 'es', { signed: true }), '0%');
 });
+
+test('hist atenúa con highlight; ecdf y hist de un grupo usan el color pedido', async () => {
+  const { themeFor } = await import('../src/theme.js');
+  const dim = themeFor({}).dim;
+  const rows = Array.from({ length: 40 }, (_, i) => ({ v: (i * 7) % 23, g: i % 2 ? 'a' : 'b' }));
+  const a = plot({ type: 'hist', data: rows, x: 'v', hue: 'g' });
+  const b = plot({ type: 'hist', data: rows, x: 'v', hue: 'g', highlight: 'a' });
+  assert.ok(!a.includes(dim) || a.split(dim).length < b.split(dim).length);
+  assert.ok(b.includes(`fill="${dim}"`), 'el grupo no destacado va atenuado');
+  for (const type of ['ecdf', 'hist', 'kde']) assert.ok(plot({ type, data: rows, x: 'v', color: '#ff0000' }).includes('#ff0000'), type);
+});

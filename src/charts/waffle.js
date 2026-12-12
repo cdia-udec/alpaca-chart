@@ -10,7 +10,7 @@ import { tipper } from '../tooltip.js';
 import { sum } from '../stats.js';
 import { el, g } from '../svg.js';
 import { makeFormat, pct } from '../format.js';
-import { colorMap } from '../theme.js';
+import { seriesColors } from '../theme.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, highlightSet } from '../data.js';
 import { createFrame } from '../frame.js';
 import { isEn } from '../i18n.js';
@@ -55,9 +55,8 @@ export function waffle(spec, theme) {
 
   const fmt = makeFormat(spec.format ?? 'integer', locale, [...tot.values()]);
   const share = (v) => pct((v / total) * 100, locale, { decimals: 1, trim: true });
-  const cmap = colorMap(keys, theme, spec.colors);
   const hl = highlightSet(spec);
-  const colorOf = (k) => (hl && !hl.has(k) ? theme.dim : cmap.get(k));
+  const { colorOf } = seriesColors({ spec, theme, keys, hl, single: false });
   const unitTxt = unit === 1 ? '' : en ? `1 square = ${fmt(unit)}` : `1 cuadro = ${fmt(unit)}`;
   const legend = spec.legend === false ? [] : [
     ...keys.map((k) => ({ label: `${k} · ${fmt(tot.get(k))}`, color: colorOf(k), shape: 'square', value: k })),

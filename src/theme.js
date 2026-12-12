@@ -28,6 +28,7 @@ export const ALPACA = {
 import { resolveColorScale, interpolate, sample } from './colorscales.js';
 import { parseRgb, isColor, lin, gam, unit, rgbToHex, luminance, contrast } from './rgb.js';
 import { FAMILIES, MUTED_CHROMA } from './families.js';
+import { colorLiteral } from './data.js';
 export { parseRgb };
 
 // Tokens no cromáticos, compartidos por ambos temas y configurables por JSON.
@@ -385,4 +386,17 @@ export function fontSpec(font) {
   if (/[,'"]/.test(f)) return { family: f };
   const url = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@400;500;600;700&display=swap`;
   return { family: `'${f}', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`, import: url };
+}
+
+/**
+ * Color de cada serie: los `colors` fijados y luego la paleta en orden; con
+ * `highlight` (`hl`, un Set) las demás van atenuadas. Una serie única (`single`,
+ * por defecto si hay una sola clave) lleva `colors[clave]`, el `color` literal
+ * del spec o el primer color. Devuelve { cmap, colorOf(clave) }.
+ */
+export function seriesColors({ spec, theme, keys, hl = null, single = keys.length <= 1 }) {
+  const cmap = colorMap(keys, theme, spec.colors);
+  const one = (k) => (spec.colors && spec.colors[k]) || colorLiteral(spec) || theme.categorical[0];
+  const colorOf = (k) => (hl && !hl.has(k) ? theme.dim : single ? one(k) : cmap.get(k));
+  return { cmap, colorOf };
 }

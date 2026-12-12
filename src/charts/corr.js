@@ -7,7 +7,7 @@
 import { el, g, text, tip, barPath, dotLayer, polyline } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
-import { ramp, textOn, colorMap, readable, halo } from '../theme.js';
+import { ramp, textOn, readable, halo, seriesColors } from '../theme.js';
 import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError } from '../data.js';
 import { createFrame } from '../frame.js';
 import { leaves, elbows } from '../tree.js';
@@ -345,8 +345,7 @@ export function pairplot(spec, theme) {
   const hk = data.map((row) => (hue ? String(row[hue] ?? '') : ''));
   const keys = hue ? uniq(hk) : [''];
   const K = keys.length;
-  const cmap = colorMap(keys, theme, spec.colors);
-  const colorOf = (key) => (K === 1 ? (spec.colors && spec.colors['']) || theme.categorical[0] : cmap.get(key));
+  const { colorOf } = seriesColors({ spec, theme, keys });
   const legend = K > 1 && spec.legend !== false ? keys.map((key) => ({ label: key, color: colorOf(key) })) : [];
 
   const frame = createFrame(spec, theme, { height: 640 });

@@ -4,7 +4,7 @@ import { el, g, text, tip } from '../svg.js';
 import { measure, wrap } from '../text.js';
 import { makeFormat, pct } from '../format.js';
 import { niceDomain, niceStep, linear } from '../scale.js';
-import { colorMap, halo } from '../theme.js';
+import { halo, seriesColors } from '../theme.js';
 import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, aggregate, PlotError, highlightSet, push, colorField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { isEn } from '../i18n.js';
@@ -68,10 +68,9 @@ export function radar(spec, theme) {
   const ringFmt = norm ? (v) => pct(v * 100, locale) : fmt.tick(dom.step);
 
   // Colores y foco
-  const cmap = colorMap(seriesKeys, theme, spec.colors);
   const hl = highlightSet(spec);
   const focus = (s) => !hl || hl.has(s);
-  const colorOf = (s) => (focus(s) ? (seriesKeys.length === 1 ? cmap.get(s) || theme.categorical[0] : cmap.get(s)) : theme.dim);
+  const { colorOf } = seriesColors({ spec, theme, keys: seriesKeys, hl });
   const legend = seriesKeys.length > 1 ? seriesKeys.map((s) => ({ label: s, color: colorOf(s), shape: 'square' })) : [];
 
   const frame = createFrame(spec, theme, { height: (spec.width || 720) < 560 ? Math.round((spec.width || 720) * 0.95 + 170) : 460 });

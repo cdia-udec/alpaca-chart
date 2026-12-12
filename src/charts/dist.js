@@ -4,7 +4,7 @@
 import { el, g, text, tip, barPath, hitsAny, polyline } from '../svg.js';
 import { measure } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
-import { colorMap, halo } from '../theme.js';
+import { halo, seriesColors } from '../theme.js';
 import { ensureData, requireField, fieldsOf, fieldKind, humanize, PlotError, highlightSet } from '../data.js';
 import { yAxisMargin, yAxisTop, yGrid, yTickLabels, gridX, ticksWidth, xBaseline, hueField, groupValues, axisDomain, tickFmt, axisTitles } from '../axes.js';
 import { createFrame, chartId } from '../frame.js';
@@ -130,10 +130,11 @@ export function hist(spec, theme) {
   }
   const kdeMax = kdes ? extent(kdes.flatMap((k) => k.map((p) => p[1])))[1] : 0;
 
-  const cmap = colorMap(groups.map((gr) => gr.key), theme, spec.colors);
   const single = K === 1;
-  const colorOf = (gi) => (single ? (spec.colors && spec.colors[groups[0].key]) || theme.categorical[0] : cmap.get(groups[gi].key));
-  const legend = !single && spec.legend !== false ? groups.map((gr) => ({ label: gr.key, color: cmap.get(gr.key), shape: 'square' })) : [];
+  // `highlight` atenúa los demás grupos (antes el histograma lo ignoraba).
+  const sc = seriesColors({ spec, theme, keys: groups.map((gr) => gr.key), hl: highlightSet(spec) });
+  const colorOf = (gi) => sc.colorOf(groups[gi].key);
+  const legend = !single && spec.legend !== false ? groups.map((gr, gi) => ({ label: gr.key, color: colorOf(gi), shape: 'square' })) : [];
 
   const frame = createFrame(spec, theme, { height: 400 });
   const area = frame.layout(legend);
@@ -299,9 +300,9 @@ export function kde(spec, theme) {
     }
   }
   const yMax = extent(curves.flatMap((c) => c.map((p) => p[1])))[1];
-  const cmap = colorMap(groups.map((gr) => gr.key), theme, spec.colors);
   const hl = highlightSet(spec);
-  const colorOf = (k) => (hl && !hl.has(groups[k].key) ? theme.dim : K === 1 ? (spec.colors && spec.colors[groups[0].key]) || theme.categorical[0] : cmap.get(groups[k].key));
+  const sc = seriesColors({ spec, theme, keys: groups.map((gr) => gr.key), hl });
+  const colorOf = (k) => sc.colorOf(groups[k].key);
   const legend = K > 1 && spec.legend !== false ? groups.map((gr, k) => ({ label: gr.key, color: colorOf(k), shape: spec.fill === false ? 'line' : 'square' })) : [];
 
   const frame = createFrame(spec, theme, { height: 380 });
@@ -389,9 +390,10 @@ export function ecdf(spec, theme) {
   if (!groups.length) throw noNumbers(field, en, isLog);
   const all = groups.flatMap((gr) => gr.values);
   const K = groups.length;
-  const cmap = colorMap(groups.map((gr) => gr.key), theme, spec.colors);
   const hl = highlightSet(spec);
-  const colorOf = (k) => (hl && !hl.has(groups[k].key) ? theme.dim : K === 1 ? theme.categorical[0] : cmap.get(groups[k].key));
+  // Con un solo grupo, `colors` también vale (antes el ecdf lo ignoraba).
+  const sc = seriesColors({ spec, theme, keys: groups.map((gr) => gr.key), hl });
+  const colorOf = (k) => sc.colorOf(groups[k].key);
   const legend = K > 1 && spec.legend !== false ? groups.map((gr, k) => ({ label: gr.key, color: colorOf(k), shape: 'line' })) : [];
   const frame = createFrame(spec, theme, { height: 380 });
   const area = frame.layout(legend);

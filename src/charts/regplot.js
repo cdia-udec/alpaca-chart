@@ -3,7 +3,7 @@
 import { el, g, text, tip, barPath, dotLayer, polyline } from '../svg.js';
 import { measure } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
-import { colorMap, readable, halo } from '../theme.js';
+import { readable, halo, seriesColors } from '../theme.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, uniq, humanize, PlotError, highlightSet } from '../data.js';
 import { yAxisMargin, yAxisTop, yGrid, yTickLabels, gridX, quietCorner, xBaseline, hueField, axisDomain, tickFmt, axisTitles } from '../axes.js';
 import { createFrame, chartId } from '../frame.js';
@@ -76,10 +76,9 @@ export function regplot(spec, theme) {
   const en = isEn(spec.locale);
   const locale = spec.locale || 'es';
   const K = keys.length;
-  const cmap = colorMap(keys, theme, spec.colors);
   const hl = highlightSet(spec);
   const focusKey = (k) => !hl || hl.has(k);
-  const colorOf = (k) => (!focusKey(k) ? theme.dim : K === 1 ? (spec.colors && spec.colors[k]) || theme.categorical[0] : cmap.get(k));
+  const { colorOf } = seriesColors({ spec, theme, keys, hl });
   const legend = K > 1 && spec.legend !== false ? keys.map((k) => ({ label: k, color: colorOf(k) })) : [];
   const frame = createFrame(spec, theme, { height: 440 });
   const area = frame.layout(legend);
@@ -250,8 +249,7 @@ export function jointplot(spec, theme) {
   const en = isEn(spec.locale);
   const locale = spec.locale || 'es';
   const K = keys.length;
-  const cmap = colorMap(keys, theme, spec.colors);
-  const colorOf = (k) => (K === 1 ? (spec.colors && spec.colors[k]) || theme.categorical[0] : cmap.get(k));
+  const { colorOf } = seriesColors({ spec, theme, keys });
   const legend = K > 1 && spec.legend !== false ? keys.map((k) => ({ label: k, color: colorOf(k) })) : [];
   const frame = createFrame(spec, theme, { height: 520 });
   const area = frame.layout(legend);

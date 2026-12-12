@@ -19,7 +19,7 @@ import { tipper } from '../tooltip.js';
 import { el, g, text } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, parseDate } from '../format.js';
-import { colorMap } from '../theme.js';
+import { seriesColors } from '../theme.js';
 import { ensureData, requireField, uniq, num, fieldKind, inferXY, PlotError, highlightSet } from '../data.js';
 import { createFrame } from '../frame.js';
 import { xLabels } from '../axes.js';
@@ -68,9 +68,8 @@ export function alluvial(spec, theme) {
   const weight = (s) => periods.reduce((a, p) => a + sh(s, p), 0);
   const given = Array.isArray(spec.order) ? spec.order.map(String).filter((s) => all.includes(s)) : [];
   const order = [...given, ...all.filter((s) => !given.includes(s)).sort((a, b) => weight(b) - weight(a) || (a < b ? -1 : 1))];
-  const cmap = colorMap(order, theme, spec.colors);
   const hl = highlightSet(spec);
-  const colorOf = (s) => (hl && !hl.has(s) ? theme.dim : cmap.get(s));
+  const { cmap, colorOf } = seriesColors({ spec, theme, keys: order, hl, single: false });
 
   const fmt = makeFormat(spec.format, locale, [...val.values()]);
   const pctF = typeof spec.shareFormat === 'function' ? spec.shareFormat : null;
