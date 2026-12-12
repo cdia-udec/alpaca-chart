@@ -48,30 +48,30 @@ Scatter, bubble, regplot, residplot, jointplot, strip y swarm la usan automátic
 
 ## Legible para LLM y buscadores
 
-Un LLM, un buscador o un lector de pantalla leen el SVG como texto, de arriba abajo. Cada gráfico pone primero lo que dice y después cómo se dibuja:
+Los buscadores indexan páginas HTML, no el interior de un SVG; por eso el gráfico no crece por omisión. Lo que todo SVG ya trae le basta a un LLM que lo lee como texto: un `aria-label` con el nombre del gráfico (el `title`, el `ariaLabel` o un nombre generado de la descripción, en vez del tipo `"bar"`) y el `<desc>` con el resumen que devuelve `describe(spec)`, ambos antes del CSS y de la geometría.
+
+La indexación pasa en las páginas. `toHTML()` y `dashboard()` ponen el resumen en el HTML como texto y los datos en el `<head>` como JSON-LD (abajo). Para llevar el mismo bloque dentro de un SVG suelto (un archivo que le pasarás a un modelo, por ejemplo), pídelo con `meta: true`:
 
 ```xml
 <svg … role="img" aria-label="Biobío lidera las ventas" aria-describedby="pa…-d">
   <title>Biobío lidera las ventas</title>
-  <desc id="pa…-d">Gráfico de barras de ventas en 2 categorías. Mayor: Biobío con 1.240,5 (56%)…</desc>
+  <desc id="pa…-d">Gráfico de barras de ventas en 2 categorías. Mayor: Biobío con 1.240,5 (56 %)…</desc>
   <metadata class="pa-meta" data-type="application/ld+json">{"@context":"https://schema.org","@type":"Dataset","name":"Biobío lidera las ventas","variableMeasured":["ventas"],"distribution":{"@type":"DataDownload","encodingFormat":"text/csv","contentSize":"2 rows","text":"region,ventas\nBiobío,1240.5\nÑuble,980"}}</metadata>
   <style>…</style> … geometría …
 ```
 
-- **`<title>`**: el `title`, el `ariaLabel` o un nombre generado de la descripción ("Gráfico de barras de ventas en 2 categorías"). Un gráfico sin título lleva ese mismo nombre en `aria-label` en vez del tipo a secas (`"bar"`). La capa del navegador (`render()`, `toHTML`, dashboards) quita el `<title>` al poner su tooltip, para que el nativo no salga encima. Las sparklines y los rieles (`spark`, `rail`) viven en celdas de tabla y no llevan `<title>`.
-- **`<desc>`**: el resumen que devuelve `describe(spec)`, como antes.
-- **`<metadata>`**: un `Dataset` de schema.org en JSON-LD, con los datos como CSV en `distribution.text`. Sólo los campos que usa el gráfico (`x`, `y`, `series`, `value`, `path`…; todos si el spec no nombra ninguno), valores crudos (`1240.5`, no `1.240,5`; fechas en ISO), hasta 50 filas y 4.000 caracteres, con `contentSize` diciendo cuántas filas hay y cuántas van. Las columnas de enlaces (`href`) y los valores `javascript:` no van. La descripción no se repite: es el `<desc>` de al lado.
+- **`<title>`**: el nombre del gráfico. La capa del navegador (`render()`, `toHTML`, dashboards) lo quita al poner su propio tooltip, así que el nativo nunca aparece encima. Spark y rail no lo llevan.
+- **`<metadata>`**: un `Dataset` de schema.org en JSON-LD, con los datos como CSV en `distribution.text`: sólo los campos que usa el gráfico, valores crudos (`1240.5`, no `1.240,5`; fechas en ISO), hasta 50 filas y 4.000 caracteres, con `contentSize` diciendo cuántas filas hay y cuántas van. Las columnas de enlaces (`href`) y los valores `javascript:` no van. En el JSON, `<`, `>` y `&` van escapados: ningún dato cierra el elemento, un `<script>` o una sección CDATA.
 
-Por qué este formato: JSON-LD es el formato de datos estructurados que leen los buscadores y `Dataset` es el tipo de schema.org que indexan para tablas; CSV es el texto de tabla más compacto y el que los modelos leen con más seguridad; todo es texto plano en los primeros ~700 bytes, antes del CSS y de la geometría. En el JSON, `<`, `>` y `&` van como `<`, `>`, `&`: ningún dato cierra el elemento, un `<script>` o una sección CDATA, y el texto es JSON válido tal cual y después de leerlo como XML.
-
-Costo, en los 97 gráficos de la galería: una mediana de 885 bytes (7,7 %) por SVG, 4,1 % sobre el total; en mapas, menos de 1 % (van los valores, no la geometría). Antes la galería no tenía `<title>` ni datos legibles por máquina (los valores sólo aparecían formateados dentro de los tooltips), y en los mapas más pesados 85–90 % de los bytes eran geometría.
+Costo de `meta: true` en los 97 gráficos de la galería: una mediana de 885 bytes (7,7 %) por SVG; en mapas, menos de 1 %. Por omisión no cuesta nada.
 
 | Opción | Efecto |
 |---|---|
-| por omisión | `<title>`, `<desc>` y JSON-LD con hasta 50 filas |
-| `meta: { rows: 200 }` | más (o menos) filas; `rows: 0` deja el JSON-LD sin datos (`size` dice cuántas filas hay) |
+| por omisión | el SVG como antes, con un `aria-label` con nombre; las páginas llevan el resumen y el JSON-LD |
+| `meta: true` | además `<title>` y JSON-LD con hasta 50 filas dentro del SVG |
+| `meta: { rows: 200 }` | lo mismo con más (o menos) filas; `rows: 0` deja el JSON-LD sin datos |
 | `meta: { title: false }` | sin `<title>` (el nombre sigue en `aria-label`) |
-| `meta: false` | el SVG exactamente como antes; `configure({ meta: false })` para todos |
-| `bare: true` | nada agregado: la marca liviana para celdas sigue `aria-hidden` |
+| `meta: false` | nada: `aria-label` es el tipo y las páginas dejan el gráfico fuera de su JSON-LD; `configure({ meta: false })` para todos |
+| `bare: true` | nada: la marca liviana para celdas de tabla sigue `aria-hidden` |
 
-Las páginas de `toHTML()` llevan lo mismo en el `<head>`: `<title>` (la opción `title` o el nombre del primer gráfico), `<meta name="description">` y un `<script type="application/ld+json">` con el `Dataset` de cada gráfico (en `@graph` si son varios). Cada SVG deja su `<metadata>` (ya está en el head) y cada figura lleva un `<figcaption>` oculto a la vista con su descripción. `dashboard()` hace lo mismo, con las filas compartidas una sola vez.
+Las páginas de `toHTML()` lo llevan siempre en el `<head>`: `<title>` (la opción `title` o el nombre del primer gráfico), `<meta name="description">` y un `<script type="application/ld+json">` con el `Dataset` de cada gráfico (en `@graph` si son varios). Cada figura lleva un `<figcaption>` con su descripción: texto HTML de verdad, oculto a la vista, que leen buscadores y LLM. `dashboard()` hace lo mismo, con las filas compartidas una sola vez.

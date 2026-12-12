@@ -1,12 +1,13 @@
-// Metadatos para quien lee el SVG como texto (un LLM, un buscador, un lector
-// de pantalla): <title> con el nombre del gráfico, el <desc> que ya existe y un
-// <metadata> con JSON-LD (schema.org Dataset) que trae los datos como CSV.
-// Todo va al principio del SVG, antes del CSS y de la geometría, para que lo
-// primero que se lee sea lo que el gráfico dice y no los trazos.
+// Metadatos para quien lee el gráfico como texto (un LLM, un buscador, un
+// lector de pantalla). Los buscadores indexan el HTML, no el SVG: por eso el
+// SVG no crece por omisión (sólo su aria-label pasa del tipo, "bar", a un
+// nombre), y las páginas (toHTML, dashboard) llevan el resumen como texto en
+// un <figcaption> y el JSON-LD (schema.org Dataset, datos como CSV) en el <head>.
 //
-//   meta: false            nada de esto (el SVG queda como antes)
-//   meta: { rows: 200 }    hasta 200 filas en el CSV (por omisión 50; 0: sin datos)
+//   meta: true             además, <title> y <metadata> JSON-LD dentro del SVG
+//   meta: { rows: 200 }    igual, con hasta 200 filas en el CSV (por omisión 50; 0: sin datos)
 //   meta: { title: false } sin <title> (el nombre sigue en aria-label)
+//   meta: false            nada (ni aria-label generado ni datos en la página)
 import { esc } from './svg.js';
 import { toRows } from './data.js';
 
@@ -27,7 +28,7 @@ const NOT_FIELDS = new Set([...LINK_KEYS, 'data', 'type', 'title', 'subtitle', '
 /** Opciones de `meta` normalizadas, o null si está apagado. */
 export function metaOptions(spec) {
   const m = spec.meta;
-  if (m === false || spec.bare) return null;
+  if (!m || spec.bare) return null;
   const o = m && typeof m === 'object' ? m : {};
   const cell = CELL_TYPES.has(spec.type);
   const rows = Number.isFinite(+o.rows) && o.rows !== null && o.rows !== '' && typeof o.rows !== 'boolean' ? Math.max(0, Math.floor(+o.rows)) : cell ? 0 : META_ROWS;
@@ -153,14 +154,15 @@ export function withMeta(svg, spec) {
   if (typeof svg !== 'string') return svg;
   const root = ROOT.exec(svg);
   if (root && !spec.type) spec = { ...spec, type: (/ data-pa-type="([^"]*)"/.exec(root[0]) || [])[1] };
+  if (spec.meta === false || spec.bare || !root || / aria-hidden="true"/.test(root[0])) return svg;
   const o = metaOptions(spec);
-  if (!o || !root || / aria-hidden="true"/.test(root[0])) return svg;
   const dm = /^<desc\b[^>]*>([\s\S]*?)<\/desc>/.exec(svg.slice(root[0].length));
   const desc = dm ? unesc(dm[1]) : '';
   const name = chartName(spec, desc);
   let head = root[0];
   const untitled = (spec.title === undefined || spec.title === null || spec.title === '') && (spec.ariaLabel === undefined || spec.ariaLabel === null || spec.ariaLabel === '');
   if (untitled) head = head.replace(/ aria-label="[^"]*"/, ` aria-label="${esc(name)}"`);
+  if (!o) return head + svg.slice(root[0].length);
   // Sin `description`: el <desc> de al lado ya la dice (readMeta() la repone).
   const ld = datasetOf(spec, { name, rows: o.rows });
   const title = o.title ? `<title>${esc(name)}</title>` : '';
@@ -172,6 +174,20 @@ export function withMeta(svg, spec) {
 }
 
 const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+
+/**
+ * El JSON-LD de un gráfico para la página que lo contiene: el del SVG si lo
+ * trae (`meta: true`), o armado del spec y del <desc> del SVG. null con `meta: false`.
+ */
+export function metaOf(svg, spec) {
+  if (!spec || spec.meta === false) return null;
+  const inSvg = readMeta(svg);
+  if (inSvg) return inSvg;
+  const d = /<desc\b[^>]*>([\s\S]*?)<\/desc>/.exec(String(svg));
+  const description = d ? unesc(d[1]) : '';
+  const rows = spec.meta && typeof spec.meta === 'object' && Number.isFinite(+spec.meta.rows) ? Math.max(0, Math.floor(+spec.meta.rows)) : META_ROWS;
+  return datasetOf(spec, { name: chartName(spec, description), description, rows });
+}
 
 /** Lee el JSON-LD de un SVG (para páginas y pruebas). */
 export function readMeta(svg) {

@@ -122,8 +122,8 @@ test('colorScale breaks with closed "right", repeated and empty breaks hold in e
 test('ariaLabel names any chart in aria-label without drawing a title', () => {
   const svg = plot({ ...base, ariaLabel: 'Map of Chile' });
   assert.match(svg, /^<svg [^>]*aria-label="Map of Chile"/);
-  // <title> (src/meta.js) lleva el mismo nombre; no se dibuja como texto.
-  assert.match(svg, /<title>Map of Chile<\/title>/);
+  // Con `meta: true`, <title> (src/meta.js) lleva el mismo nombre; no se dibuja como texto.
+  assert.match(plot({ ...base, ariaLabel: 'Map of Chile', meta: true }), /<title>Map of Chile<\/title>/);
   assert.doesNotMatch(svg, /<text[^>]*>Map of Chile</);
   assert.match(plot({ ...base, meta: false }), /^<svg [^>]*aria-label="choropleth"/);
   assert.doesNotMatch(plot({ ...base, meta: false }), /<title/);

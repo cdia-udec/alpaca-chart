@@ -115,7 +115,7 @@ When someone asks for a dashboard, call `safeDashboard({ data, kpis, charts, fil
 - `plot(spec)` → SVG string. Drop it into HTML, Markdown, an `.svg` file or a PDF.
 - `toHTML([spec1, spec2])` → self-contained page with tooltips, sliders and drill-down.
 - `describe(spec)` → alt text for the chart.
-- Every SVG starts with `<title>`, `<desc>` and a schema.org `Dataset` JSON-LD with the data as CSV (≤ 50 rows), so LLMs and crawlers read the chart before its geometry; `toHTML` and dashboards put it in the `<head>`. `meta: { rows: 200 }` for more, `meta: false` for none.
+- Readable by LLMs and crawlers at no cost: every SVG names itself in `aria-label` and summarizes itself in `<desc>`; `toHTML` and dashboards add the summary as HTML text and a schema.org `Dataset` JSON-LD with the data (≤ 50 rows) in the `<head>`. `meta: true` puts `<title>` and that JSON-LD inside the SVG too (+~8%); `meta: false` for none.
 - `loader({ label?, kind?: "alpaca" | "spinner", size?, locale? })` → HTML of the Alpaca loader (the icon with light running over its facets, or the six-triangle spinner) for any wait: data that is still loading, a chart about to render. Never a generic spinner. `render()` shows it on its own while a map downloads (`loading: false` turns it off).
 - `schema` / `toolDefinition()` → JSON Schema and tool definition (Anthropic or OpenAI).
 - CLI: `npx alpaca-chart spec.json -o chart.svg`.

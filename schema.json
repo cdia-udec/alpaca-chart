@@ -239,7 +239,7 @@
       "description": "Accessible name of the chart (the `aria-label` a screen reader reads) without drawing a title; default `title`, or (with `meta` on) a name generated from the description; the chart type with `meta: false`."
     },
     "meta": {
-      "description": "What the SVG says to LLMs, crawlers and screen readers, before its CSS and geometry: <title>, <desc> and a <metadata> with schema.org Dataset JSON-LD holding the data as CSV (raw values, only the fields the chart uses). On by default: up to 50 rows. `{ rows: 200 }` more rows (0: none), `{ title: false }` no <title>; `false` turns it all off. `bare` charts never carry it.",
+      "description": "What the SVG says to LLMs, crawlers and screen readers, before its CSS and geometry: <title>, <desc> and a <metadata> with schema.org Dataset JSON-LD holding the data as CSV (raw values, only the fields the chart uses). Off by default inside the SVG (it stays as small as before; toHTML and dashboards put the summary and JSON-LD in the page). `true`: up to 50 rows; `{ rows: 200 }` more rows (0: none), `{ title: false }` no <title>; `false` also drops the generated aria-label and the page JSON-LD. `bare` charts never carry it.",
       "anyOf": [
         {
           "type": "boolean"

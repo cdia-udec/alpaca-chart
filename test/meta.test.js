@@ -1,11 +1,22 @@
-// Metadatos para LLM y buscadores (src/meta.js): <title>, <desc> y JSON-LD al principio del SVG.
+// Metadatos para LLM y buscadores (src/meta.js). Por omisión el SVG no crece (sólo
+// el aria-label); con `meta: true` lleva <title> y JSON-LD; las páginas, siempre.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plot, toHTML, dashboard, describe, configure } from '../src/index.js';
+import { plot as plot0, toHTML, dashboard, describe, configure } from '../src/index.js';
 import { readMeta } from '../src/meta.js';
 
 const rows = [{ region: 'Biobío', sales: 1240.5, url: '/b/' }, { region: 'Ñuble', sales: 980 }];
 const bar = { type: 'bar', data: rows, x: 'region', y: 'sales' };
+// Estas pruebas miran el bloque dentro del SVG: lo piden con `meta: true`.
+const plot = (s) => plot0(s.meta === undefined ? { ...s, meta: true } : s);
+
+test('meta: by default the SVG does not grow; only the aria-label gets a name', () => {
+  const d = plot0(bar);
+  assert.doesNotMatch(d, /<title|<metadata/);
+  assert.match(d, /aria-label="[^"]*barras[^"]*"/);
+  const off = plot0({ ...bar, meta: false });
+  assert.ok(d.length - off.length < 120, `${d.length} vs ${off.length}`);
+});
 // La página sin sus <script> (la biblioteca incrustada nombra <metadata> en su código).
 const noScripts = (html) => html.replace(/<script\b[\s\S]*?<\/script>/g, '');
 const metaText = (svg) => /<metadata class="pa-meta"[^>]*>([\s\S]*?)<\/metadata>/.exec(svg)[1];
@@ -69,7 +80,7 @@ test('meta: bare stays bare; cells (spark, rail) stay lean; configure({ meta: fa
   const r = plot({ type: 'rail', value: 5, min: 0, max: 10 });
   assert.doesNotMatch(r, /<title/);
   configure({ meta: false });
-  try { assert.doesNotMatch(plot(bar), /<title|<metadata/); } finally { configure(null); }
+  try { assert.doesNotMatch(plot0(bar), /<title|<metadata/); } finally { configure(null); }
   assert.match(plot(bar), /<metadata/);
 });
 

@@ -117,6 +117,7 @@ export function plot(spec) {
   if (!spec || typeof spec !== 'object') return out;
   const full = { ...DEFAULTS, ...spec };
   if (full.meta === false || full.bare) return out;
+  // Por omisión sólo cambia el aria-label; <title> y JSON-LD con `meta: true`.
   return withMeta(out, { ...full, type: typed?.type ?? full.type });
 }
 let depth = 0;

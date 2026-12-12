@@ -331,8 +331,8 @@ export interface Spec {
   ariaLabel?: string;
   /**
    * What the SVG says to LLMs, crawlers and screen readers, before its CSS and geometry: <title>, <desc> and a <metadata>
-   * with schema.org Dataset JSON-LD holding the data as CSV (raw values, only the fields the chart uses). On by default with
-   * up to 50 rows; `{ rows }` changes the cap (0: no data), `{ title: false }` drops <title>, `false` turns it all off.
+   * with schema.org Dataset JSON-LD holding the data as CSV (raw values, only the fields the chart uses). Off by default inside the SVG
+   * (toHTML and dashboards put it in the page); `true` for up to 50 rows, `{ rows }` changes the cap (0: no data), `{ title: false }` drops <title>, `false` turns it all off.
    */
   meta?: boolean | { rows?: number; title?: boolean };
   /** false: leave max-width:100% and height:auto out of the root <svg> inline style, so page CSS sizes it without !important. */

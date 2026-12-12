@@ -6,7 +6,7 @@ import { packTable } from './data.js';
 import { esc } from './svg.js';
 import { esEn as T } from './i18n.js';
 import { FONT_CSS } from './theme.js';
-import { readMeta, stripMeta, pageMeta, datasetOf } from './meta.js';
+import { metaOf, stripMeta, pageMeta, datasetOf } from './meta.js';
 
 // ── Revisión (lint) ────────────────────────────────────────────────────────
 export function lintDashboard(spec = {}) {
@@ -82,7 +82,7 @@ export function dashboard(spec) {
     try {
       const svg = core().plot({ ...p.spec, width: p.solo ? 800 : p.span >= 12 ? 1200 : p.span >= 8 ? 800 : p.span >= 6 ? 600 : 400 });
       // El JSON-LD de cada gráfico va al <head>; las filas compartidas, una sola vez.
-      const ld = readMeta(svg);
+      const ld = metaOf(svg, p.spec);
       if (ld && p.spec.data === plan.data) { delete ld.distribution; delete ld['@context']; }
       lds.push(ld);
       svgs[p.id] = stripMeta(svg);

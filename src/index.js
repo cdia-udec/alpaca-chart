@@ -28,7 +28,7 @@ import { renderDashboard, planDashboard, mountDashboard, packRows, balancedRows,
 import { dashboard, lintDashboard, safeDashboard } from './dashboard-node.js';
 import { makeFormat, formatNumber, formatCompact } from './format.js';
 import { esc } from './svg.js';
-import { readMeta, stripMeta, pageMeta } from './meta.js';
+import { metaOf, stripMeta, pageMeta } from './meta.js';
 import { pageBundle } from './page-bundle.js';
 import { loader, loaderSVG } from './loader.js';
 import { paletteAlternatives } from './skins.js';
@@ -109,7 +109,7 @@ export function toHTML(specs, { title, lang = 'es', columns = 1 } = {}) {
     : '';
   // Cada gráfico: el SVG sin su <metadata> (el JSON-LD de todos va una vez en
   // el <head>) y su descripción en un <figcaption> que no se ve pero se lee.
-  const drawn = list.map((s) => { const svg = plot(s); return { svg, ld: readMeta(svg) }; });
+  const drawn = list.map((s) => { const svg = plot(s); return { svg, ld: metaOf(svg, withDefaults(s)) }; });
   const charts = drawn.map(({ svg, ld }, i) => `<figure class="pa" id="pa-${i}"><div class="pa-host">${stripMeta(svg)}</div>${ld?.description ? `<figcaption class="pa-sr">${esc(ld.description)}</figcaption>` : ''}</figure>` + (bundle ? `<script type="application/json" id="pa-spec-${i}">${safeJSON(embed(list[i]))}</script>` : '')).join('\n');
   const head = pageMeta(drawn.map((d) => d.ld), { title, fallback: en ? 'Charts' : 'Gráficos' });
   const boot = bundle
