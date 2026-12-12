@@ -22,7 +22,7 @@
 import { tipper } from '../tooltip.js';
 import { el, g, text, linkWrap, esc } from '../svg.js';
 import { measure, truncate } from '../text.js';
-import { makeFormat, formatNumber } from '../format.js';
+import { makeFormat, pct } from '../format.js';
 import { niceDomain } from '../scale.js';
 import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, PlotError, highlightSet, push } from '../data.js';
 import { createFrame } from '../frame.js';
@@ -59,7 +59,7 @@ export function ribbon(spec, theme) {
     return { id, parts, total, label: m.label ?? id, note: m.note ?? '', href: m.href };
   });
   const fmt = makeFormat(spec.format ?? 'integer', locale, rows.map((r) => r.total));
-  const pct = (v, t) => formatNumber((100 * v) / t, 1, locale, true) + (en ? '%' : ' %');
+  const pctOf = (v, t) => pct((100 * v) / t, locale, { decimals: 1, trim: true, space: !en });
 
   const frame = createFrame(spec, theme, { height: 200 });
   const area = frame.layout([]);
@@ -140,14 +140,14 @@ export function ribbon(spec, theme) {
       const pad = 5;
       if (spec.labels !== false && RH >= 14 && measure(name, partSize, 600) + pad * 2 <= sw) {
         const two = RH >= 32;
-        const sub = share || spec.partValue === 'share' ? pct(v, r.total) : fmt(v);
+        const sub = share || spec.partValue === 'share' ? pctOf(v, r.total) : fmt(v);
         const subFits = two && measure(sub, partSize - 1) + pad * 2 <= sw;
         const by = subFits ? top + RH / 2 - 1.5 : top + RH / 2 + partSize * 0.36;
         kids.push(text(+(cx + pad).toFixed(2), +by.toFixed(2), name, { fill: ink, fontSize: partSize, fontWeight: 600 }));
         if (subFits) kids.push(text(+(cx + pad).toFixed(2), +(by + partSize + 1).toFixed(2), sub, { fill: ink, fontSize: partSize - 1, opacity: 0.86 }));
       }
       const extra = noteF && p[noteF] !== undefined && p[noteF] !== null && p[noteF] !== '' ? String(p[noteF]).split('\n') : [];
-      const dt = TT([p], name, `${fmt(v)} · ${pct(v, r.total)} ${en ? 'of' : 'de'} ${r.label}`, ...extra);
+      const dt = TT([p], name, `${fmt(v)} · ${pctOf(v, r.total)} ${en ? 'of' : 'de'} ${r.label}`, ...extra);
       out.push(linkWrap(hrefF ? p[hrefF] : undefined, g({ class: 'pa-m', 'data-tip': dt }, kids)));
       cx += w;
     });

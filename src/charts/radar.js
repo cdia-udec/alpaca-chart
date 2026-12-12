@@ -2,7 +2,7 @@
 // Formato largo { eje, valor, serie } o ancho (una fila por serie + `axes`).
 import { el, g, text, tip } from '../svg.js';
 import { measure, wrap } from '../text.js';
-import { makeFormat } from '../format.js';
+import { makeFormat, pct } from '../format.js';
 import { niceDomain, niceStep, linear } from '../scale.js';
 import { colorMap, halo } from '../theme.js';
 import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, aggregate, PlotError, highlightSet, push, colorField } from '../data.js';
@@ -65,7 +65,7 @@ export function radar(spec, theme) {
   else dom = niceDomain(Math.min(0, ...vals), Math.max(...vals), 4);
   const rings = linear(dom.min, dom.max, 0, 1).ticks(dom.step).filter((t) => t > dom.min + 1e-9 && t <= dom.max + 1e-9);
   if (!rings.length || Math.abs(rings[rings.length - 1] - dom.max) > 1e-9) rings.push(dom.max);
-  const ringFmt = norm ? (v) => Math.round(v * 100) + '%' : fmt.tick(dom.step);
+  const ringFmt = norm ? (v) => pct(v * 100, locale) : fmt.tick(dom.step);
 
   // Colores y foco
   const cmap = colorMap(seriesKeys, theme, spec.colors);

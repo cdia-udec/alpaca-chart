@@ -5,14 +5,13 @@ import { parseRgb } from '../rgb.js';
 import { el, g, text, barPath, linkWrap } from '../svg.js';
 import { tipper } from '../tooltip.js';
 import { measure, truncate } from '../text.js';
-import { makeFormat } from '../format.js';
+import { makeFormat, parseDate, formatDate, pct } from '../format.js';
 import { niceDomain, niceStep, linear, band, dateUnit } from '../scale.js';
 import { colorMap } from '../theme.js';
 import { ensureData, inferXY, requireField, melt, uniq, aggregate, num, fieldKind, humanize, highlightSet, push, colorField, colorLiteral } from '../data.js';
 import { objList, gridY, gridX, xLabels, calendarSteps, ticksWidth, refLinesY, refLinesX, groupRuns, groupBandX, groupBandY, groupBandWidth, GROUP_BAND } from '../axes.js';
 import { mean, sd, meanCI, sum } from '../stats.js';
 import { createFrame, SIZES, chartId } from '../frame.js';
-import { parseDate, formatDate } from '../format.js';
 import { dashedMatcher, fromTest, hatcher, dashedAttrs, dashedDefaultLabel } from '../dashed.js';
 import { ctx } from '../context.js';
 import { isEn } from '../i18n.js';
@@ -453,7 +452,7 @@ export function describeBar(m, fmt, locale = 'es') {
   const sum = totals.reduce((a, [, v]) => a + v, 0);
   const [hiC, hiV] = sorted[0];
   const [loC, loV] = sorted[sorted.length - 1];
-  const share = sum > 0 ? ` (${fmt.type === 'percent' ? '' : Math.round((hiV / sum) * 100) + '%'})`.replace(' ()', '') : '';
+  const share = sum > 0 ? ` (${fmt.type === 'percent' ? '' : pct((hiV / sum) * 100, locale)})`.replace(' ()', '') : '';
   const what = humanize(m.y === '__value' ? '' : m.y) || (en ? 'Value' : 'Valor');
   return en
     ? `Bar chart of ${what} across ${m.cats.length} categories. Highest: ${hiC} with ${fmt(hiV)}${share}. Lowest: ${loC} with ${fmt(loV)}.`

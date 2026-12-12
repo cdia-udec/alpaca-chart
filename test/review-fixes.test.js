@@ -55,3 +55,15 @@ test('dodge1D: guarda la separación, respeta el fondo y, si no cabe, parte desd
   // No caben: ninguno queda sobre `top` (los mapas con rótulos al costado se salían por arriba).
   assert.deepEqual(ys(dodge1D([{ y: 5 }, { y: 6 }, { y: 7 }], 20, 10, 40)), [10, 30, 50]);
 });
+
+test('pct y deltaPct: porcentajes con locale, signo y decimales', async () => {
+  const { pct, deltaPct } = await import('../src/format.js');
+  assert.equal(pct(12.5, 'es', { decimals: 1 }), '12,5%');
+  assert.equal(pct(12.0, 'en', { decimals: 1, trim: true }), '12%');
+  assert.equal(pct(-3, 'es', { signed: true }), '−3%');
+  assert.equal(pct(7.25, 'es', { decimals: 1, space: true }), '7,3 %');
+  assert.equal(deltaPct(0.054, 'en'), '5.4%');
+  assert.equal(deltaPct(-0.25, 'es'), '25%');
+  assert.equal(deltaPct(-0.25, 'es', { signed: true }), '−25%');
+  assert.equal(deltaPct(0, 'es', { signed: true }), '0%');
+});
