@@ -60,7 +60,7 @@ export function salesDashboard(locale = 'es') {
 }
 
 /**
- * El mismo tablero como artículo (al estilo de Our World in Data): un titular
+ * El mismo tablero como artículo: un titular
  * con el hallazgo, una entrada, lo principal calculado de los datos y tres
  * secciones, cada una con su titular, su párrafo y sus gráficos en tarjetas
  * con pestañas Gráfico / Tabla / Fuentes. Todas las cifras salen de los datos.

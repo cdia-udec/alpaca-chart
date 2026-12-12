@@ -1,4 +1,4 @@
-// Tableros que se leen como un artículo (al estilo de Our World in Data):
+// Tableros que se leen como un artículo:
 // secciones con un titular que dice un hallazgo, un párrafo, y sus gráficos
 // en tarjetas con pestañas Gráfico / Tabla / Fuentes.
 //

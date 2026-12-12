@@ -73,7 +73,7 @@ Estos valores por defecto vienen de la práctica del diseño de dashboards: *Inf
 
 ## Modo artículo: un dashboard que se lee como un reportaje
 
-Un dashboard responde "¿cómo vamos?" de un vistazo. A veces la página tiene que explicar: qué cambió, dónde y por qué importa, como un artículo de Our World in Data o un reportaje de datos de un diario. Agrega `intro` y `sections` y la misma llamada arma la página como artículo:
+Un dashboard responde "¿cómo vamos?" de un vistazo. A veces la página tiene que explicar: qué cambió, dónde y por qué importa, como un reportaje de datos. Agrega `intro` y `sections` y la misma llamada arma la página como artículo:
 
 ```js
 dashboard({

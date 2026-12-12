@@ -70,7 +70,7 @@ Pick the shape from what the person needs:
 
 - **A board** (the spec above): numbers to check at a glance, a monitor, a scorecard. KPIs on top,
   the main chart wide, the rest in balanced rows.
-- **A story**, like an Our World in Data article: when the page has to explain what changed, where
+- **A story**, like a data article: when the page has to explain what changed, where
   and why it matters, or goes out alone to readers who were not in the conversation. Add `intro`
   and `sections`:
 

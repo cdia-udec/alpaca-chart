@@ -73,7 +73,7 @@ These defaults come from dashboard design practice: Stephen Few's *Information D
 
 ## Story mode: a dashboard that reads like an article
 
-A dashboard answers "how are we doing?" at a glance. Sometimes the page has to explain instead: what changed, where, and why it matters, the way an Our World in Data article or a newspaper data story does. Add `intro` and `sections` and the same call lays the page out as an article:
+A dashboard answers "how are we doing?" at a glance. Sometimes the page has to explain instead: what changed, where, and why it matters, the way a data story does. Add `intro` and `sections` and the same call lays the page out as an article:
 
 ```js
 dashboard({
