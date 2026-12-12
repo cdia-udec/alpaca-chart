@@ -5,10 +5,9 @@ import { measure } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
 import { colorMap, readable, halo } from '../theme.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, uniq, humanize, PlotError, highlightSet } from '../data.js';
-import { yAxisMargin, yAxisTop, yGrid, yTickLabels, gridX, quietCorner, xBaseline } from '../axes.js';
+import { yAxisMargin, yAxisTop, yGrid, yTickLabels, gridX, quietCorner, xBaseline, hueField, axisDomain, tickFmt, axisTitles } from '../axes.js';
 import { createFrame, chartId } from '../frame.js';
 import { polyfit, lowess, histogram, kde as kdeEst, extent } from '../stats.js';
-import { hueField, axisDomain, tickFmt, axisTitles } from './dist.js';
 import { isEn } from '../i18n.js';
 
 const dec = (v, locale, d = 2) => formatNumber(v, d, locale);

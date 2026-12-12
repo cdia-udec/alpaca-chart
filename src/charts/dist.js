@@ -4,17 +4,15 @@
 import { el, g, text, tip, barPath, hitsAny, polyline } from '../svg.js';
 import { measure } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
-import { niceDomain, niceStep, linear, log, logDomain, intStep } from '../scale.js';
 import { colorMap, halo } from '../theme.js';
-import { ensureData, requireField, num, fieldsOf, fieldKind, uniq, humanize, PlotError, highlightSet, colorField } from '../data.js';
-import { yAxisMargin, yAxisTop, yGrid, yTickLabels, gridX, ticksWidth, xBaseline } from '../axes.js';
+import { ensureData, requireField, fieldsOf, fieldKind, humanize, PlotError, highlightSet } from '../data.js';
+import { yAxisMargin, yAxisTop, yGrid, yTickLabels, gridX, ticksWidth, xBaseline, hueField, groupValues, axisDomain, tickFmt, axisTitles } from '../axes.js';
 import { createFrame, chartId } from '../frame.js';
-import { ctx } from '../context.js';
-import { histogram as binValues, kde as kdeEst, scottBandwidth, ecdf as ecdfEst, quantile, finite, median, extent } from '../stats.js';
+import { histogram as binValues, kde as kdeEst, scottBandwidth, ecdf as ecdfEst, quantile, median, extent } from '../stats.js';
 import { isEn } from '../i18n.js';
 
-// ── Utilidades compartidas (también las usa regplot.js) ───────────────────
-
+// Las utilidades de ejes compartidas viven en axes.js; se reexportan por compatibilidad.
+export { hueField, groupValues, axisDomain, tickFmt, axisTitles };
 
 /** Prólogo común de hist, kde y ecdf: datos, campo medido, hue, idioma y escala log. */
 function prologue(spec, horizontal = false) {
@@ -39,69 +37,6 @@ function noNumbers(field, en, isLog) {
   return en
     ? new PlotError(`No numeric values in \`${field}\`${logNote}.`, `\`${field}\` must hold numbers (empty, null and text values are skipped), or pick another field with x: "field".`)
     : new PlotError(`No hay valores numéricos en \`${field}\`${logNote}.`, `\`${field}\` debe tener números (se omiten vacíos, nulos y textos), o elige otro campo con x: "campo".`);
-}
-
-/** Campo de grupo: `hue` (seaborn), `series` o `color` (si no es un hex). */
-export function hueField(spec) {
-  const h = spec.hue ?? spec.series ?? colorField(spec);
-  return h || null;
-}
-
-/** Agrupa valores numéricos de `field` por grupo. Devuelve [{ key, values }]. */
-export function groupValues(data, field, hue) {
-  const keys = hue ? uniq(data.map((r) => String(r[hue]))) : [''];
-  const m = new Map(keys.map((k) => [k, []]));
-  for (const r of data) {
-    const v = num(r[field]);
-    if (!Number.isFinite(v)) continue;
-    m.get(hue ? String(r[hue]) : '').push(v);
-  }
-  return keys.map((k) => ({ key: k, values: m.get(k) })).filter((gr) => gr.values.length);
-}
-
-/**
- * Dominio de un eje numérico (lineal o log), con override `[min, max]`.
- * Devuelve { min, max, step, isLog, ticks, scale(r0, r1) }.
- */
-export function axisDomain(values, { domain, type, count = 5, zero = false, nice = true, integer = false } = {}) {
-  const fin = finite(values);
-  if (type === 'log') {
-    const pos = fin.filter((v) => v > 0);
-    const d = domain ? { min: domain[0], max: domain[1] } : logDomain(...extent(pos));
-    const ticks = log(d.min, d.max, 0, 1).ticks();
-    return { min: d.min, max: d.max, step: null, isLog: true, ticks, scale: (r0, r1) => log(d.min, d.max, r0, r1) };
-  }
-  let [lo, hi] = fin.length ? extent(fin) : [0, 1];
-  if (zero) { lo = Math.min(0, lo); hi = Math.max(0, hi); }
-  let d;
-  if (domain) {
-    const step = niceStep(domain[1] - domain[0], count);
-    d = { min: domain[0], max: domain[1], step };
-  } else if (nice === 'tight') {
-    // Ajustado a los datos (+4%): aprovecha el espacio en dispersión y regresión.
-    const span = hi - lo || Math.abs(hi) || 1;
-    const a = zero && lo >= 0 ? Math.max(0, lo - span * 0.04) : lo - span * 0.04;
-    d = { min: a, max: hi + span * 0.04, step: niceStep(span * 1.08, count) };
-  } else if (!nice) {
-    d = { min: lo, max: hi === lo ? lo + 1 : hi, step: niceStep((hi === lo ? 1 : hi - lo), count) };
-  } else d = niceDomain(lo, hi, count, { integer });
-  // Sin pasos de 2,5: con decimales redondeados se leen mal (2,5 → "3").
-  const mag = 10 ** Math.floor(Math.log10(d.step));
-  if (Math.abs(d.step / mag - 2.5) < 1e-9) d.step = 2 * mag;
-  // Conteos: paso entero (nunca marcas en 0,5).
-  if (integer) d.step = intStep(d.step);
-  const ticks = linear(d.min, d.max, 0, 1).ticks(d.step);
-  return { min: d.min, max: d.max, step: d.step, isLog: false, ticks, scale: (r0, r1) => linear(d.min, d.max, r0, r1) };
-}
-
-/** Formateador de marcas para un eje (lineal o log). */
-export const tickFmt = (fmt, ax) => (ax.isLog ? fmt : fmt.tick(ax.step, ax.ticks));
-
-/** Títulos de eje horizontales: y arriba a la izquierda, x abajo a la derecha. */
-export function axisTitles(body, theme, area, inner, { x, y }) {
-  const size = theme.type?.axis ?? 11.5;
-  if (y) body.push(text(area.x, area.y + 10, y, { fill: theme.lede, fontSize: size + 0.5, fontWeight: 500 }));
-  if (x) body.push(text(inner.x + inner.w, inner.y + inner.h + 22 + 16 * ctx.textScale, x, { fill: theme.lede, fontSize: size + 0.5, fontWeight: 500, textAnchor: 'end' }));
 }
 
 /** Escala log10 → valor, para bins en espacio logarítmico. */

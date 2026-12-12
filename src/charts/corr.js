@@ -13,7 +13,7 @@ import { createFrame } from '../frame.js';
 import { leaves, elbows } from '../tree.js';
 import { ctx } from '../context.js';
 import { pearson, polyfit, histogram, kde as kdeEst, extent } from '../stats.js';
-import { hueField, axisDomain, tickFmt } from './dist.js';
+import { hueField, axisDomain, tickFmt } from '../axes.js';
 import { isEn } from '../i18n.js';
 
 

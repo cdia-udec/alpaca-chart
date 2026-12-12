@@ -4,14 +4,13 @@ import { tipper } from '../tooltip.js';
 import { el, g, text, dotLayer, hitsAny } from '../svg.js';
 import { measure } from '../text.js';
 import { makeFormat } from '../format.js';
-import { niceDomain, niceStep, linear, log, logDomain } from '../scale.js';
+import { linear, log } from '../scale.js';
 import { colorMap, halo } from '../theme.js';
 import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet, colorField, colorLiteral } from '../data.js';
-import { gridX, ticksWidth, refLinesY, refLinesX, yAxisMargin, yAxisTop, yGrid, yTickLabels, quietCorner, isInside, xBaseline } from '../axes.js';
+import { gridX, ticksWidth, refLinesY, refLinesX, yAxisMargin, yAxisTop, yGrid, yTickLabels, quietCorner, isInside, xBaseline, axisTitles, axisDomain, tickFmt } from '../axes.js';
 import { createFrame, SIZES, chartId } from '../frame.js';
 import { extent, sum } from '../stats.js';
 import { ctx } from '../context.js';
-import { axisTitles } from './dist.js';
 import { isEn } from '../i18n.js';
 
 /** Muestra pareja de ~n filas (inferir tipos de campo sin recorrer 50 mil filas). */
@@ -64,16 +63,12 @@ export function scatter(spec, theme) {
   const frame = createFrame(spec, theme, { height: 460 });
   const area = frame.layout(legend);
 
-  const ex = extent(pts.map((p) => p.x));
-  const ey = extent(pts.map((p) => p.y));
-  if (spec.xDomain) ex.splice(0, 2, ...spec.xDomain);
-  if (spec.yDomain) ey.splice(0, 2, ...spec.yDomain);
-  const dx = xLog ? logDomain(...ex) : spec.xDomain ? { min: ex[0], max: ex[1], step: niceStep(ex[1] - ex[0], Math.max(3, Math.round(area.w / 110))) } : niceDomain(ex[0], ex[1], Math.max(3, Math.round(area.w / 110)));
-  const dy = yLog ? logDomain(...ey) : spec.yDomain ? { min: ey[0], max: ey[1], step: niceStep(ey[1] - ey[0], Math.max(3, Math.round(area.h / 70))) } : niceDomain(ey[0], ey[1], Math.max(3, Math.round(area.h / 70)));
+  const dx = axisDomain(pts.map((p) => p.x), { type: xLog ? 'log' : undefined, domain: spec.xDomain, count: Math.max(3, Math.round(area.w / 110)) });
+  const dy = axisDomain(pts.map((p) => p.y), { type: yLog ? 'log' : undefined, domain: spec.yDomain, count: Math.max(3, Math.round(area.h / 70)) });
   if (spec._domains) { spec._domains.x = [dx.min, dx.max]; spec._domains.y = [dy.min, dy.max]; }
-  const yTicks = (yLog ? log(dy.min, dy.max, 0, 1) : linear(dy.min, dy.max, 0, 1)).ticks(dy.step);
-  const ytf = yLog ? fy : fy.tick(dy.step, yTicks);
-  const xtf = xLog ? fx : fx.tick(dx.step, linear(dx.min, dx.max, 0, 1).ticks(dx.step));
+  const yTicks = dy.ticks;
+  const ytf = tickFmt(fy, dy);
+  const xtf = tickFmt(fx, dx);
   const leftM = yAxisMargin(yTicks, ytf, theme);
   const top = area.y + 18 + yAxisTop(theme);
   const inner = { x: area.x + leftM, y: top, w: area.w - leftM - 8, h: area.y + area.h - top - 44 };
@@ -89,7 +84,7 @@ export function scatter(spec, theme) {
   if (isInside(theme, undefined) && (!spec.xDomain || spec._xShared)) {
     const axisSize = SIZES.axis;
     const kk = 5 * Math.max(1, ctx.textScale * 0.8);
-    const yT = yS.ticks(dy.step);
+    const yT = yTicks;
     const boxes = yT.map((t) => { const base = Math.round(yS(t)) + 0.5 - kk; return { w: ticksWidth([t], ytf, theme.type?.axis ?? axisSize), y0: base - (theme.type?.axis ?? axisSize) * 0.75, y1: base + 1 }; });
     const xS0 = (xLog ? log : linear)(dx.min, dx.max, inner.x + bp, inner.x + inner.w - bp);
     const wMax = Math.max(0, ...boxes.map((b) => b.w));
@@ -105,8 +100,8 @@ export function scatter(spec, theme) {
   const xS = (xLog ? log : linear)(dx.min, dx.max, inner.x + bp + xPad, inner.x + inner.w - bp);
 
   const body = [];
-  body.push(yGrid(yS.ticks(dy.step), yS, inner, theme, { baseline: NaN }));
-  body.push(gridX(xS.ticks(dx.step), xS, inner, theme, xtf, { baseline: NaN }));
+  body.push(yGrid(yTicks, yS, inner, theme, { baseline: NaN }));
+  body.push(gridX(dx.ticks, xS, inner, theme, xtf, { baseline: NaN }));
   body.push(xBaseline(inner, theme));
   // Títulos de ejes: horizontales, nunca rotados (`xLabel`/`yLabel: false` los quita).
   axisTitles(body, theme, area, inner, { x: spec.xLabel ?? humanize(x), y: spec.yLabel ?? humanize(y) });
@@ -194,7 +189,7 @@ export function scatter(spec, theme) {
     }
   }
 
-  body.push(yTickLabels(yS.ticks(dy.step), yS, inner, theme, ytf));
+  body.push(yTickLabels(yTicks, yS, inner, theme, ytf));
 
   // Etiquetas selectivas: las que pide el agente o las N mayores.
   if (labelF && spec.labels !== false) {
