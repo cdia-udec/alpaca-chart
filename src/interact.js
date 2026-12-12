@@ -102,8 +102,8 @@ export function attach(root) {
   const mapOverlay = document.createElementNS(NS, 'g');
   mapOverlay.setAttribute('pointer-events', 'none');
   if (zoomG) zoomG.appendChild(mapOverlay);
-  // Red: al pasar sobre un nodo se encienden sus vecinos y sus aristas (como
-  // emphasis.focus: 'adjacency' de ECharts); el resto se apaga.
+  // Red: al pasar sobre un nodo se encienden sus vecinos y sus aristas ; el
+  // resto se apaga.
   let extraOn = [];
   const adjacency = (node) => {
     extraOn.forEach((n) => n.classList.remove('pa-on'));

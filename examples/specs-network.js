@@ -201,8 +201,8 @@ export const networkGallery = [
     id: 'red-personajes',
     name: 'Red de personajes',
     nameEn: 'Character network',
-    note: 'Al estilo del grafo de *Los miserables* de ECharts: conexiones curvas del color del personaje de origen, nodos con área ∝ escenas compartidas y nombres sin choques (se rotulan los mayores; el resto, en el tooltip). `curveness` ajusta la curva (0 = rectas).',
-    noteEn: 'In the style of the ECharts *Les Misérables* graph: curved links in the color of the source character, node area ∝ shared scenes and non-overlapping names (the largest are labeled; the rest are in the tooltip). `curveness` sets the bend (0 = straight).',
+    note: 'Conexiones curvas del color del personaje de origen, nodos con área ∝ escenas compartidas y nombres sin choques (se rotulan los mayores; el resto, en el tooltip). `curveness` ajusta la curva (0 = rectas).',
+    noteEn: 'Curved links in the color of the source character, node area ∝ shared scenes and non-overlapping names (the largest are labeled; the rest are in the tooltip). `curveness` sets the bend (0 = straight).',
     spec: {
       type: 'network',
       title: `${elencoTop} comparte escena con ${elencoDeg} personajes, más que nadie`,

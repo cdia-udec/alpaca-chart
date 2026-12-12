@@ -46,8 +46,10 @@ export function loader({ kind = 'alpaca', size, label, locale = 'es', color } = 
   const text = label ?? (/^en/i.test(String(locale)) ? 'Loading…' : 'Cargando…');
   const spin = kind === 'spinner';
   const tint = typeof color === 'string' && /^(#[0-9a-f]{3,8}|[a-z]+|rgba?\([\d\s.,%]+\))$/i.test(color) ? color : null;
+  // Sin `color`, la línea hereda el color del texto de la página (legible en
+  // el tema claro y en el oscuro); bajo el ícono va un poco más suave.
   const lab = label
-    ? `<span style="font:12px/16px ${MONO.replace(/"/g, "'")};color:${tint || (spin ? 'inherit' : ALPACA.inkSoft)}">${esc(text)}</span>`
+    ? `<span style="font:12px/16px ${MONO.replace(/"/g, "'")};color:${tint || 'inherit'}${tint || spin ? '' : ';opacity:.72'}">${esc(text)}</span>`
     : `<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">${esc(text)}</span>`;
   const box = spin
     ? `display:inline-flex;align-items:center;gap:8px;position:relative${tint ? `;color:${tint}` : ''}`

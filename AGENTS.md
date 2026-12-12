@@ -34,7 +34,7 @@ A starting point; any type that fits is fine. `?` = optional. seaborn names work
 | Distribution | `hist` (`kde: true`), `kde`, `ecdf`, `dotplot` | `x`, `hue?` |
 | Distribution by category | `box`, `violin`, `strip`, `swarm` | `x` category, `y`, `hue?` |
 | Profile | `radar` | `axis`, `value`, `series` (≤ 4) |
-| Part-to-whole | `donut` / `pie` (≤ 6), `waffle`, `treemap` / `sunburst` | `label`, `value` · `path: [lvl1, lvl2]`, `value` |
+| Part-to-whole | `donut` / `pie` (≤ 6), `waffle`, `treemap` / `sunburst` | `label`, `value` · `path: [lvl1, lvl2]`, `value`, `groupTitles?` |
 | Many parts per row / shifting composition | `ribbon` / `alluvial` | `row`, `label`, `value` / `x`, `y`, `series` |
 | Grid of magnitudes | `heatmap` | `x`, `y`, `value` |
 | Clusters | `dendrogram` | `id`, `parent` or `linkage` + `labels`, `cut?` |

@@ -44,7 +44,7 @@ The [interactive gallery](https://cdia-udec.github.io/alpaca-chart/examples/), 9
 
 ## Why
 
-Agents are good at data and bad at charts: dual axes, 12-slice pies, overlapping labels. alpaca-chart takes drawing decisions out of the agent's hands. The rules come from data-visualization teaching for management (Wilke's *Fundamentals of Data Visualization*, the Data Viz Catalogue, the Atlas of Economic Complexity) and are written into the code:
+Agents are good at data and bad at charts: dual axes, 12-slice pies, overlapping labels. alpaca-chart takes drawing decisions out of the agent's hands. Its rules of good practice are written into the code:
 
 - **Only what you ask for.** `data` and the fields are a whole chart; title, subtitle and source are optional, and `describe` writes the alt text either way.
 - **One axis.** There is no dual axis; `index: true` rebases series to 100 and `facet` draws panels on a shared scale.

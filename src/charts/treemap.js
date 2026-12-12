@@ -1,7 +1,8 @@
-// Treemap de varios niveles (estilo Atlas de Complejidad Económica / d3plus).
-// Color por grupo de primer nivel, variación sutil de luminosidad en niveles
-// más profundos, encabezados de grupo cuando hay espacio y etiquetas que solo
-// aparecen si caben. Drill-down: data-drill + spec.focus.
+// Treemap de varios niveles. Cada grupo de primer nivel es un bloque de un
+// solo color sólido (sus teselas lo comparten, sin degradé ni transparencia),
+// separado del resto por un canal ancho del color del fondo;
+// dentro, canales finos. Título del grupo arriba del bloque cuando hay lugar,
+// etiquetas que sólo aparecen si caben. Drill-down: data-drill + spec.focus.
 import { tipper } from '../tooltip.js';
 import { el, g, text, linkWrap, json } from '../svg.js';
 import { measure, wrap, truncate } from '../text.js';
@@ -51,14 +52,18 @@ export function squarify(items, x, y, w, h) {
   return out;
 }
 
-// Separación entre hermanos según la profundidad visible (1 = primer nivel).
-// Separación por nivel: más aire entre categorías, menos dentro de ellas.
-const GAP = (d) => (d <= 1 ? 4 : d === 2 ? 2 : 1);
+// Separación entre hermanos: un canal ancho entre grupos de primer nivel
+// (el fondo hace de borde, sin trazos), uno fino entre subgrupos y casi nada
+// entre las teselas de un mismo grupo; así el grupo se lee como un bloque.
+// Un treemap de un solo nivel conserva sus 4 px.
+const gapFor = (kids, d, narrow) => (!kids.some((c) => c.children.length) ? (d <= 1 ? 4 : 1.5) : d <= 1 ? (narrow ? 4 : 6) : 2);
 
 // `groupTitles`: la franja con el nombre de un grupo. Alto por profundidad
-// visible (1 = primer nivel) y el mínimo de caja para dibujarla.
+// visible (1 = primer nivel). Se dibuja sólo si el grupo es bastante más alto
+// que ella (la franja no se come el grupo): si no, el nombre va dentro del
+// grupo cuando sus teselas no tienen etiqueta, o queda en el tooltip.
 const BAND = (d) => (d <= 1 ? 20 : 17);
-const bandFits = (w, h, bh) => w >= 56 && h >= bh * 2.4;
+const bandFits = (w, h, bh) => w >= 56 && h >= bh * 3;
 
 /**
  * Squarify de grupos que llevan una franja de título arriba. La franja no se le
@@ -191,14 +196,27 @@ export function treemap(spec, theme) {
   // quepa, y si ni así, recortado con «…»; por defecto, sólo si cabe entero.
   const wrapMode = spec.tileLabels === 'wrap';
   // `groupTitles`: true = el primer nivel visible; una lista = esas
-  // profundidades (1 = primer nivel). Sólo grupos (nodos con hijos).
-  const bandDepths = new Set(spec.groupTitles === true ? [1] : Array.isArray(spec.groupTitles) ? spec.groupTitles.map(Number) : []);
+  // profundidades (1 = primer nivel); false = nunca. Por omisión ("auto"), el
+  // primer nivel lleva título cuando el color no basta para reconocer a los
+  // grupos: color por variación, `highlight` (el resto va en gris), grupos que
+  // caen en el gris de «Otros», sin leyenda, o dentro de un grupo (`focus`),
+  // donde todos sus subgrupos comparten el color del padre.
+  const gt = spec.groupTitles ?? 'auto';
+  const colorBlind = byChange || !!hl || root.children.some((c) => c.folded) || spec.legend === false || focus.path.length > 0;
+  const bandDepths = new Set(gt === true || (gt === 'auto' && colorBlind) ? [1] : Array.isArray(gt) ? gt.map(Number) : []);
   const bandOf = (d) => (bandDepths.has(d) ? BAND(d) : 0);
+  const narrow = area.w < 560;
+  const leafFill = (n) => (dim(n) ? theme.dim : byChange ? changeColor(changeOf(n)) : n.color);
+  /** La hoja más grande bajo un nodo: la que squarify deja arriba a la izquierda. */
+  const firstLeaf = (n) => (n.children.length ? firstLeaf(n.children[0]) : n);
+  // Título: nombre y participación (y el valor con `showValues`); la cifra se
+  // cae antes que el nombre y el nombre se recorta con «…» sólo si no cabe solo.
+  const titleText = (n) => [share(n.value, total), spec.showValues ? fmt(n.value) : null].filter(Boolean).join(' · ');
 
   function drawLeaf(n, x, y, w, h, relDepth) {
     if (w < 0.6 || h < 0.6) return '';
     const ch = showChange ? changeOf(n) : null;
-    const fill = dim(n) ? theme.dim : byChange ? changeColor(ch) : n.color;
+    const fill = leafFill(n);
     const rx = Math.max(0, Math.min(R - 1, w / 6, h / 6));
     const parts = [el('rect', { x, y, width: w, height: h, rx, fill })];
     const extra = [spec.showValues ? fmt(n.value) : null, ch !== null ? pctTxt(ch) : null].filter(Boolean).join(' · ');
@@ -210,37 +228,49 @@ export function treemap(spec, theme) {
   function drawNode(n, x, y, w, h, relDepth) {
     // Hoja visible (sin hijos o al fondo de la jerarquía mostrada).
     if (!n.children.length) return drawLeaf(n, x, y, w, h, relDepth);
-    // Sin franja de título por omisión; con `groupTitles`, la franja se suma
-    // al área del grupo (squarifyBanded): el área de sus teselas sigue siendo su valor.
-    // La categoría se reconoce por su color sólido, el espacio entre grupos y la leyenda.
+    // Con título, la franja se suma al área del grupo (squarifyBanded): el
+    // área de sus teselas sigue siendo su valor.
     const parts = [];
     let iy = y, ih = h;
     const bh = bandOf(relDepth);
-    if (bh && bandFits(w, h, bh)) {
-      // El título del grupo, sobre el fondo y no sobre una tesela: nombre y
-      // participación, recortado con «…» si no cabe.
-      const fs = relDepth <= 1 ? 12.5 : 11.5;
-      const sh = share(n.value, total);
+    const banded = bh && bandFits(w, h, bh);
+    if (banded) {
+      // El título, sobre el fondo y no sobre una tesela.
+      // Un bloque ancho lleva el título un poco más grande.
+      const fs = relDepth <= 1 ? (w >= 220 ? 14 : 12.5) : 11.5;
+      const sub = titleText(n);
       const room = w - 4;
-      const full = measure(`${n.name}  ${sh}`, fs, 600) <= room;
+      const full = measure(`${n.name}  ${sub}`, fs, 600) <= room;
       const name = full ? n.name : truncate(n.name, room, fs, 600);
-      const label = [text(x + 1, y + bh - 6, name, { fill: theme.ink, fontSize: fs, fontWeight: 600 })];
-      if (full) label.push(text(x + 1 + measure(n.name, fs, 600) + 6, y + bh - 6, sh, { fill: theme.muted, fontSize: fs - 1 }));
+      const muted = dim(n);
+      const label = [text(x + 1, y + bh - 6, name, { fill: muted ? theme.muted : theme.ink, fontSize: fs, fontWeight: 600 })];
+      if (full) label.push(text(x + 1 + measure(n.name, fs, 600) + 6, y + bh - 6, sub, { fill: theme.muted, fontSize: fs - 1 }));
       parts.push(g({ class: 'pa-band', 'data-tip': relDepth === 1 ? undefined : tipFor(n) }, label));
       iy += bh; ih -= bh;
     }
-    const gap = GAP(relDepth + 1);
+    const gap = gapFor(n.children, relDepth + 1, narrow);
     const childBand = n.children.some((c) => c.children.length) ? bandOf(relDepth + 1) : 0;
     const rects = squarifyBanded(n.children, x, iy, w, ih, childBand, gap);
-    for (const c of rects) parts.push(drawNode(c, c.x + gap / 2, c.y + gap / 2, c.w - gap, c.h - gap, relDepth + 1));
+    const inner = rects.map((c) => drawNode(c, c.x + gap / 2, c.y + gap / 2, c.w - gap, c.h - gap, relDepth + 1));
+    parts.push(...inner);
+    // Grupo con título pedido pero sin lugar para la franja: si ninguna de sus
+    // teselas lleva nombre, el del grupo va dentro, sobre ellas (sin capturar
+    // el puntero, así cada tesela conserva su tooltip).
+    if (bh && !banded && !inner.some((s) => s.includes('<text'))) {
+      const lab = tileLabel(n.name, titleText(n), x, y, w, h, textOn(leafFill(firstLeaf(n)), theme), null, relDepth);
+      if (lab.length) parts.push(g({ class: 'pa-glabel', 'pointer-events': 'none' }, lab));
+    }
     const drill = relDepth === 1 ? json(n.path) : undefined;
     return g({ class: relDepth === 1 ? 'pa-group' : undefined, 'data-tip': relDepth === 1 ? tipFor(n) : undefined, 'data-drill': drill, style: drill ? 'cursor:pointer' : undefined }, parts);
   }
 
-  const g1 = GAP(1);
+  const g1 = gapFor(focus.children, 1, narrow);
   const topBand = focus.children.some((c) => c.children.length) ? bandOf(1) : 0;
   const rects = squarifyBanded(focus.children, area.x - g1 / 2, area.y - g1 / 2, area.w + g1, area.h + g1, topBand, g1);
-  for (const r of rects) body.push(drawNode(r, r.x + g1 / 2, r.y + g1 / 2, r.w - g1, r.h - g1, 1));
+  const blocks = rects.map((r) => drawNode(r, r.x + g1 / 2, r.y + g1 / 2, r.w - g1, r.h - g1, 1));
+  // Con grupos, al pasar el puntero por uno los demás se atenúan (sólo CSS).
+  const grouped = focus.children.some((c) => c.children.length) && focus.children.length > 1;
+  body.push(grouped ? g({ class: 'pa-groups' }, blocks) : blocks.join(''));
 
   const leaves = [];
   (function walk(n) { if (!n.children.length) leaves.push(n); n.children.forEach(walk); })(focus);

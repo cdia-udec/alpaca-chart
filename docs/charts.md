@@ -359,15 +359,14 @@ One dot per row, stacked by bin (Wilkinson): a histogram where each thing is sti
 | `focus` | Path to drill into, e.g. `["Mining"]`. In the browser, clicking a group or its legend key does it (the category fills the whole plot) and breadcrumbs or Esc go back. |
 | `exclude` | Level-1 groups to leave out; the rest fill the plane and shares are recomputed. Shift + click on a legend key does it in the browser. |
 | `showValues` | Append values to the labels. |
-| `groupTitles` | A title band with each group's name and share on top of it: `true` for the first visible level, or a list of depths (`[1, 2]`). The band's area is added to the group's, not taken from its tiles, so every tile still measures its value at one scale. Drawn only where the group is at least 56 px wide and 2.4 bands tall; a smaller group keeps its name in the tooltip. |
+| `groupTitles` | A title over each group's block: its name and share of the total (and its value with `showValues`), semi-bold, on the background above the block. `true` titles the first visible level, a list of depths (`[1, 2]`) those levels, `false` none. Default `"auto"`: first-level titles only where color alone cannot tell the groups apart (`colorBy: "change"`, `highlight`, more groups than palette colors so some fall into gray, `legend: false`, or inside a focused group, whose subgroups share its color); otherwise the color and the legend name them. A title is drawn only where the block is at least 56 px wide and three titles tall; a smaller group whose tiles carry no labels gets its name inside the block instead, and the tiniest keep it in the tooltip. The title's area is added to the group's, not taken from its tiles, so every tile still measures its value at one scale. |
 | `tileLabels` | `"wrap"`: a long name goes on as many lines as the tile's height allows, with its share under it whenever that fits at some size; then the name alone; as a last resort it is cut with "…". Default `"auto"`: a name only when it fits whole. A share under 0.05% prints as "<0.1%", never "0%". |
 | `shareOf` | With `focus`: what share each tile prints, `"group"` (default), `"total"` or `"both"` ("53% · 11% of total"). When the figure does not fit, a shorter one instead of none: `"both"` falls back to the group share, `"total"` to the bare figure (the tooltip says what it is a share of). |
 | `colorBy` | `"change"` colors tiles by % change vs the comparison period (growth cool, decline warm); `"label"` colors a single-level treemap by item. |
-| `shade` | Subtle lightness steps inside each category. Off by default: one solid color per category. |
 | `compareData` | Rows of an earlier period to compute changes without `time`. |
 | `hole`, `centerValue`, `centerLabel` | Sunburst center. |
 
-Areas are exact: by default there are no header bands, and with `groupTitles` a group's band is added to its area rather than taken from its tiles. Categories are told apart by one solid color, a 4 px gap between level-1 groups (2 px and 1 px deeper) and the legend, which lists each group's share. With `time`, every tile also shows its change vs the previous period (▲ 12%). Colors belong to the level-1 group and are computed over the full tree and across all periods, so they never change when drilling or sliding.
+Areas are exact: a group title's band is added to the group's area rather than taken from its tiles. Each level-1 group reads as one block: its tiles share one solid color (no gradient, no transparency), a wide background-colored gutter (6 px, 4 px under 560 px wide) separates it from the other groups and thin 1.5 px gutters separate its tiles (2 px between deeper subgroups); the legend lists each group's share. Tooltips name the full path (Mining › Copper), the share of the total and of the group. With `time`, every tile also shows its change vs the previous period (▲ 12%). Colors belong to the level-1 group and are computed over the full tree and across all periods, so they never change when drilling or sliding.
 
 ### `pyramid` (`populationpyramid`)
 
@@ -589,7 +588,7 @@ Some numbers are not firm yet. Instead of a new color (which reads as a new cate
 | `dashedFrom` | On a time axis (`line`, `area`, `bar`): the first x that is projected. The line turns dashed from the last firm point, projected points are hollow, stacked areas are hatched in each series' color and a soft band with `dashedLabel` marks the stretch. |
 | `dashedLabel` | What it means: "Projection", "Preliminary", "Estimate". It is the legend entry (hover it to light up only the dashed shapes), the band label and a line in the tooltip. Defaults to "Estimado"/"Estimate"; `lint` suggests setting it. |
 
-This follows the Chart.js advice of using patterns (as `patternomaly` does) and `segment.borderDash` for projected stretches, so the distinction never depends on color alone.
+Patterns and dashed strokes mark what is not a firm number, so the distinction never depends on color alone.
 
 ## Networks and flows
 

@@ -126,7 +126,7 @@ export function line(spec, theme, variant = 'line') {
     );
 
   // Apilado (áreas), opcionalmente al 100%. Positivos y negativos se apilan por
-  // separado desde cero (como `stackStrategy: 'samesign'` de ECharts).
+  // separado desde cero.
   if (stack) {
     const tot = new Map(xsAll.map((xv) => [xv, 0]));
     for (const l of m.lines) for (const p of l.points) if (Number.isFinite(p.y)) tot.set(p.x, tot.get(p.x) + Math.abs(p.y));

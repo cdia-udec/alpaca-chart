@@ -81,6 +81,42 @@ test('treemap groupTitles: un título por grupo y áreas proporcionales entre gr
   assert.ok(k.length >= 4 && Math.max(...k) / Math.min(...k) < 1.12, `px² por unidad: ${k}`);
 });
 
+test('treemap groupTitles "auto" (por omisión): títulos sólo cuando el color no distingue a los grupos', () => {
+  const data = [];
+  const groups = { A: [40, 25, 10], B: [30, 12, 8], C: [20, 6, 4], D: [9, 6], E: [8, 2] };
+  for (const [g, vals] of Object.entries(groups)) vals.forEach((v, i) => data.push({ g, m: `${g}${i}`, v }));
+  const spec = { type: 'treemap', data, path: ['g', 'm'], value: 'v', width: 720, height: 480 };
+  const bands = (s) => count(plot({ ...spec, ...s }), /class="pa-band"/g);
+  assert.equal(bands({}), 0, 'cinco grupos con su color y leyenda: sin títulos');
+  assert.ok(bands({ highlight: 'A' }) >= 3, 'highlight: el resto va en gris');
+  assert.ok(bands({ colorBy: 'change', compareData: data.map((d) => ({ ...d, v: d.v * 0.9 })) }) >= 3, 'color por variación');
+  assert.ok(bands({ legend: false }) >= 3, 'sin leyenda');
+  assert.equal(bands({ highlight: 'A', groupTitles: false }), 0, 'false los apaga siempre');
+  const six = [...data, { g: 'F', m: 'F0', v: 7 }, { g: 'F', m: 'F1', v: 3 }];
+  assert.ok(count(plot({ ...spec, data: six }), /class="pa-band"/g) >= 3, 'un sexto grupo cae en el gris de Otros');
+  // Dentro de un grupo, los subgrupos comparten el color del padre: llevan título.
+  const deep = data.map((d) => ({ ...d, s: d.m.endsWith('0') ? 'uno' : 'dos' }));
+  assert.ok(count(plot({ ...spec, data: deep, path: ['g', 's', 'm'], focus: ['A'] }), /class="pa-band"/g) >= 2);
+  assert.equal(safePlot({ ...spec, groupTitles: 'auto' }).ok, true);
+  assert.equal(safePlot({ ...spec, groupTitles: 'yes' }).ok, false);
+});
+
+test('treemap con grupos: título con el valor, nombre dentro de un grupo chico y atenuar al pasar el puntero', () => {
+  const data = [];
+  for (let i = 0; i < 10; i++) data.push({ g: 'Grande', m: 'G' + i, v: 100 + i });
+  for (let i = 0; i < 8; i++) data.push({ g: 'Chico', m: 'Un elemento con nombre largo ' + i, v: 8 });
+  const svg = plot({ type: 'treemap', data, path: ['g', 'm'], value: 'v', width: 480, groupTitles: true, showValues: true });
+  assert.match(svg, /class="pa-band"[^]*?>Grande<[^]*?% · 1\.045</, 'nombre, participación y valor');
+  // «Chico» no tiene lugar para la franja y sus teselas no llevan nombre: el del grupo va dentro, sin tapar tooltips.
+  assert.match(svg, /<g class="pa-glabel" pointer-events="none">[^]*?>Chico</);
+  // Cada grupo es un bloque que se puede abrir; al pasar sobre uno, los demás se atenúan.
+  assert.match(svg, /<g class="pa-groups">/);
+  assert.doesNotMatch(svg, /pa-group:hover|fill-opacity/); // color sólido, sin atenuar grupos
+  assert.equal(count(svg, /class="pa-group"[^>]*data-drill/g), 2);
+  // Canal ancho entre grupos y fino entre teselas: un treemap sin grupos no lleva la regla.
+  assert.doesNotMatch(plot({ type: 'treemap', data, label: 'm', value: 'v' }), /pa-groups/);
+});
+
 // ── donut / pie ────────────────────────────────────────────────────────────
 test('dona: agrupa en Otros, etiquetas exteriores con guía, media dona y pie', () => {
   const data = Array.from({ length: 9 }, (_, i) => ({ k: 'Cat ' + i, v: 10 - i }));
@@ -316,9 +352,6 @@ test('treemap: color sólido por categoría y variación vs periodo anterior', a
   assert.match(svg, /vs 2024/); // en el tooltip
   const ch = plot({ type: 'treemap', data: d, path: ['sector', 'producto'], value: 'valor', time: 'año', colorBy: 'change' });
   assert.match(ch, /Variación vs 2024/);
-  const shaded = plot({ type: 'treemap', data: d.filter((r) => r.año === 2025), path: ['sector', 'producto'], value: 'valor', shade: true });
-  const f2 = [...shaded.matchAll(/data-tip="Minería › [^"]*"><rect[^>]*fill="(#[0-9A-F]{6})"/gi)].map((m) => m[1]);
-  assert.ok(new Set(f2).size > 1);
 });
 
 test('squarify conserva el área total', () => {

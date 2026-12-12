@@ -100,6 +100,19 @@ El HTML del loader de Alpaca (un `<div role="status">`, listo para `innerHTML`) 
 
 `render()` lo muestra solo mientras descarga un mapa por URL; `loading: false` en el spec lo apaga (`loading: "spinner"` o un texto eligen el tipo o la etiqueta).
 
+#### Ejemplo en vivo
+
+El ícono (`kind: "alpaca"`) y el spinner sobre el suelo claro y en el tema oscuro. El botón muestra el loader 1,5 s y luego dibuja el gráfico en su lugar, como hace una página cuando llegan sus datos. El spinner y la línea de estado toman el color del texto de la página, así que se leen en ambos temas; con `prefers-reduced-motion` quedan quietos, y los lectores de pantalla oyen la etiqueta (`role="status"`). Fuera del sitio, míralo en la [galería de ejemplos](https://cdia-udec.github.io/alpaca-chart/es/examples/#loader).
+
+```js
+const el = document.getElementById('chart');
+// mientras llegan los datos (o { kind: 'spinner' })
+el.innerHTML = loader({ label: 'Cargando datos…' });
+const data = await fetch('/ventas.json').then((r) => r.json());
+// el gráfico reemplaza al loader
+render(el, { type: 'bar', data, x: 'region', y: 'ventas' });
+```
+
 ### `toHTML(specs, opts?)`
 
 Una página HTML autocontenida con uno o más gráficos interactivos. Incluye solo los módulos de la biblioteca que la página necesita (sus tipos de gráfico y geometrías), y los datos compartidos van una sola vez.

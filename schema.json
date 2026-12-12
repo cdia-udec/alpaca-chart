@@ -1999,7 +1999,7 @@
     },
     "time": {
       "type": "string",
-      "description": "Time field (d3plus-style): shows one period at a time (the latest by default, or `timeValue`). Add `slider: true` only when the person asks to move through periods."
+      "description": "Time field: shows one period at a time (the latest by default, or `timeValue`). Add `slider: true` only when the person asks to move through periods."
     },
     "timeValue": {
       "description": "Period to show when `time` is set."
@@ -2098,10 +2098,6 @@
         "label"
       ],
       "description": "treemap: \"change\" colors tiles by % change vs the comparison period (diverging, growth cool / decline warm); \"label\" colors a single-level treemap by item."
-    },
-    "shade": {
-      "type": "boolean",
-      "description": "treemap/sunburst: subtle lightness steps inside each category (default false: one solid color per category)."
     },
     "xRange": {
       "type": "array",
@@ -3033,10 +3029,13 @@
       "description": "treemap: \"auto\" (default) writes a name only when it fits whole with its share; \"wrap\" also writes it on two or three lines without the share, and as a last resort truncated with \"…\"."
     },
     "groupTitles": {
-      "description": "treemap: a title band (name and share) on top of each group: true for the first visible level, or a list of depths (1 = first level). The band is added to the group's area, so tiles stay exact.",
+      "description": "treemap: a title (name and share) on top of each group: true for the first visible level, a list of depths (1 = first level), or false. Default \"auto\": first-level titles only when color alone cannot tell the groups apart (colorBy \"change\", highlight, groups folded into gray, legend false, or inside a focused group). The band is added to the group's area, so tiles stay exact; a group too small for it gets its name inside.",
       "anyOf": [
         {
           "type": "boolean"
+        },
+        {
+          "const": "auto"
         },
         {
           "type": "array",

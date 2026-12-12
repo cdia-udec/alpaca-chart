@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 446" width="720" height="446" role="img" aria-label="La minería pesa más que los otros cuatro sectores juntos" aria-describedby="parj2v9d-d" font-family="&#39;Geist&#39;, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif" class="pa-chart" data-pa-type="treemap" data-pa-mode="light" data-pa-lang="es" data-pa-top="72" style="max-width:100%;height:auto;font-variant-numeric:lining-nums"><desc id="parj2v9d-d">Treemap de valor en 2 niveles, total 93,1. Mayores: Cobre 54%, Salmón 7%, Litio 6,7%.</desc><style>.pa-m{transition:opacity .15s ease}.pa-focus .pa-m{opacity:.28}.pa-focus .pa-m.pa-on{opacity:1}@media (prefers-reduced-motion:reduce){.pa-m{transition:none}}.pa-chart:focus-visible{outline:2px solid #2E5297;outline-offset:2px}</style><rect width="720" height="446" fill="#F4F8F7"/><g class="pa-header"><text x="0" y="27.8" fill="#082959" font-size="22" font-weight="600" letter-spacing="-0.01em">La minería pesa más que los otros cuatro sectores juntos</text><text x="0" y="53.5" fill="#55657D" font-size="14.5">Exportaciones por sector y producto, miles de millones de US$</text><g class="pa-legend"><g class="pa-key" data-color="#2E5297" data-value="Minería" style="cursor:pointer"><rect x="-3" y="69" width="98.84" height="19" rx="4" fill="transparent"/><rect x="0" y="73.5" width="10" height="10" rx="2.5" fill="#2E5297"/><text x="16" y="83" fill="#55657D" font-size="12.5">Minería 70%</text></g><g class="pa-key" data-color="#7BB7DA" data-value="Agro" style="cursor:pointer"><rect x="105.84" y="69" width="74.96" height="19" rx="4" fill="transparent"/><rect x="108.84" y="73.5" width="10" height="10" rx="2.5" fill="#7BB7DA"/><text x="124.84" y="83" fill="#55657D" font-size="12.5">Agro 9%</text></g><g class="pa-key" data-color="#1D777B" data-value="Acuicultura" style="cursor:pointer"><rect x="190.8" y="69" width="125.36" height="19" rx="4" fill="transparent"/><rect x="193.8" y="73.5" width="10" height="10" rx="2.5" fill="#1D777B"/><text x="209.8" y="83" fill="#55657D" font-size="12.5">Acuicultura 7,7%</text></g><g class="pa-key" data-color="#9D99C2" data-value="Industria" style="cursor:pointer"><rect x="326.16" y="69" width="110.53" height="19" rx="4" fill="transparent"/><rect x="329.16" y="73.5" width="10" height="10" rx="2.5" fill="#9D99C2"/><text x="345.16" y="83" fill="#55657D" font-size="12.5">Industria 7,2%</text></g><g class="pa-key" data-color="#435A73" data-value="Forestal" style="cursor:pointer"><rect x="446.68" y="69" width="107.9" height="19" rx="4" fill="transparent"/><rect x="449.68" y="73.5" width="10" height="10" rx="2.5" fill="#435A73"/><text x="465.68" y="83" fill="#55657D" font-size="12.5">Forestal 6,1%</text></g></g></g><g class="pa-body"><g class="pa-groups"><g class="pa-group" data-tip="Minería
+65,1 · 70% del total" data-drill='["Minería"]' style="cursor:pointer"><g class="pa-band"><text x="1" y="110" fill="#082959" font-size="14" font-weight="600">Minería</text><text x="59.04" y="110" fill="#6B7A90" font-size="13">70% · 65,1</text></g><g class="pa-m" data-tip="Minería › Cobre
+50,1 · 54% del total
+77% de Minería"><rect x="0.75" y="116.75" width="377.41" height="302.5" rx="2" fill="#2E5297"/><text x="8.75" y="140.59" fill="#FFFFFF" font-size="18" font-weight="600">Cobre</text><text x="8.75" y="158.63" fill="#FFFFFF" font-size="14.04" opacity="0.86">54% · 50,1</text></g><g class="pa-m" data-tip="Minería › Litio
+6,2 · 6,7% del total
+9,5% de Minería"><rect x="379.66" y="116.75" width="111.95" height="124.15" rx="2" fill="#2E5297"/><text x="387.66" y="136.96" fill="#FFFFFF" font-size="13.87" font-weight="600">Litio</text><text x="387.66" y="151.77" fill="#FFFFFF" font-size="10.82" opacity="0.86">6,7% · 6,2</text></g><g class="pa-m" data-tip="Minería › Molibdeno
+3,1 · 3,3% del total
+4,8% de Minería"><rect x="379.66" y="242.4" width="111.95" height="61.33" rx="2" fill="#2E5297"/><text x="387.66" y="259.2" fill="#FFFFFF" font-size="10" font-weight="600">Molibdeno</text><text x="387.66" y="272.7" fill="#FFFFFF" font-size="9.5" opacity="0.86">3,3% · 3,1</text></g><g class="pa-m" data-tip="Minería › Hierro
+2,4 · 2,6% del total
+3,7% de Minería"><rect x="379.66" y="305.23" width="74.13" height="71.46" rx="2" fill="#2E5297"/><text x="387.66" y="322.03" fill="#FFFFFF" font-size="10" font-weight="600">Hierro</text><text x="387.66" y="335.53" fill="#FFFFFF" font-size="9.5" opacity="0.86">2,6% · 2,4</text></g><g class="pa-m" data-tip="Minería › Oro
+1,2 · 1,3% del total
+1,8% de Minería"><rect x="455.29" y="305.23" width="36.32" height="71.46" rx="2" fill="#2E5297"/><text x="460.29" y="319.03" fill="#FFFFFF" font-size="10" font-weight="600">Oro</text></g><g class="pa-m" data-tip="Minería › Yodo
+1,1 · 1,2% del total
+1,7% de Minería"><rect x="379.66" y="378.19" width="57.92" height="41.06" rx="2" fill="#2E5297"/><text x="384.66" y="391.99" fill="#FFFFFF" font-size="10" font-weight="600">Yodo</text><text x="384.66" y="405.49" fill="#FFFFFF" font-size="9.5" opacity="0.86">1,2% · 1,1</text></g><g class="pa-m" data-tip="Minería › Plata
+0,7 · 0,8% del total
+1,1% de Minería"><rect x="439.08" y="378.19" width="36.32" height="41.06" rx="2" fill="#2E5297"/><text x="444.08" y="391.99" fill="#FFFFFF" font-size="10" font-weight="600">Plata</text></g><g class="pa-m" data-tip="Minería › Sal
+0,3 · 0,3% del total
+0,5% de Minería"><rect x="476.9" y="378.19" width="14.71" height="41.06" rx="2" fill="#2E5297"/></g></g><g class="pa-group" data-tip="Agro
+8,4 · 9% del total" data-drill='["Agro"]' style="cursor:pointer"><g class="pa-band"><text x="499.35" y="110" fill="#082959" font-size="12.5" font-weight="600">Agro</text><text x="534.29" y="110" fill="#6B7A90" font-size="11.5">9% · 8,4</text></g><g class="pa-m" data-tip="Agro › Cerezas
+3,5 · 3,8% del total
+42% de Agro"><rect x="499.1" y="116.75" width="115.14" height="63.37" rx="2" fill="#7BB7DA"/><text x="507.1" y="133.59" fill="#082959" font-size="10.05" font-weight="600">Cerezas</text><text x="507.1" y="147.09" fill="#082959" font-size="9.5" opacity="0.86">3,8% · 3,5</text></g><g class="pa-m" data-tip="Agro › Vino
+1,6 · 1,7% del total
+19% de Agro"><rect x="499.1" y="181.62" width="65.15" height="50.4" rx="2" fill="#7BB7DA"/><text x="507.1" y="198.42" fill="#082959" font-size="10" font-weight="600">Vino</text><text x="507.1" y="211.92" fill="#082959" font-size="9.5" opacity="0.86">1,7% · 1,6</text></g><g class="pa-m" data-tip="Agro › Uvas
+1,2 · 1,3% del total
+14% de Agro"><rect x="499.1" y="233.52" width="65.15" height="37.42" rx="2" fill="#7BB7DA"/><text x="504.1" y="247.32" fill="#082959" font-size="10" font-weight="600">Uvas</text><text x="504.1" y="260.82" fill="#082959" font-size="9.5" opacity="0.86">1,3% · 1,2</text></g><g class="pa-m" data-tip="Agro › Arándanos
+0,8 · 0,9% del total
+9,5% de Agro"><rect x="565.75" y="181.62" width="48.49" height="33.1" rx="2" fill="#7BB7DA"/></g><g class="pa-m" data-tip="Agro › Manzanas
+0,6 · 0,6% del total
+7,1% de Agro"><rect x="565.75" y="216.22" width="48.49" height="24.45" rx="2" fill="#7BB7DA"/></g><g class="pa-m" data-tip="Agro › Nueces
+0,5 · 0,5% del total
+6% de Agro"><rect x="565.75" y="242.17" width="34.21" height="28.77" rx="2" fill="#7BB7DA"/></g><g class="pa-m" data-tip="Agro › Pisco
+0,1 · 0,1% del total
+1,2% de Agro"><rect x="601.46" y="242.17" width="12.78" height="13.64" rx="2" fill="#7BB7DA"/></g><g class="pa-m" data-tip="Agro › Almendras
+0,1 · 0,1% del total
+1,2% de Agro"><rect x="601.46" y="257.31" width="12.78" height="13.64" rx="2" fill="#7BB7DA"/></g></g><g class="pa-group" data-tip="Acuicultura
+7,2 · 7,7% del total" data-drill='["Acuicultura"]' style="cursor:pointer"><g class="pa-band"><text x="621.99" y="110" fill="#082959" font-size="12.5" font-weight="600">Acuicultura</text></g><g class="pa-m" data-tip="Acuicultura › Salmón
+6,5 · 7% del total
+90% de Acuicultura"><rect x="621.74" y="116.75" width="97.51" height="139.06" rx="2" fill="#1D777B"/><text x="629.74" y="136.81" fill="#FFFFFF" font-size="13.7" font-weight="600">Salmón</text><text x="629.74" y="151.49" fill="#FFFFFF" font-size="10.69" opacity="0.86">7% · 6,5</text></g><g class="pa-m" data-tip="Acuicultura › Trucha
+0,4 · 0,4% del total
+5,6% de Acuicultura"><rect x="621.74" y="257.31" width="55.08" height="13.64" rx="2" fill="#1D777B"/></g><g class="pa-m" data-tip="Acuicultura › Choritos
+0,3 · 0,3% del total
+4,2% de Acuicultura"><rect x="678.32" y="257.31" width="40.93" height="13.64" rx="2" fill="#1D777B"/></g></g><g class="pa-group" data-tip="Industria
+6,7 · 7,2% del total" data-drill='["Industria"]' style="cursor:pointer"><g class="pa-band"><text x="499.35" y="291.69" fill="#082959" font-size="12.5" font-weight="600">Industria</text></g><g class="pa-m" data-tip="Industria › Alimentos procesados
+3,1 · 3,3% del total
+46% de Industria"><rect x="499.1" y="298.44" width="62.17" height="102.55" rx="2" fill="#9D99C2"/></g><g class="pa-m" data-tip="Industria › Químicos
+2,6 · 2,8% del total
+39% de Industria"><rect x="562.78" y="298.44" width="51.9" height="102.55" rx="2" fill="#9D99C2"/></g><g class="pa-m" data-tip="Industria › Maquinaria
+1 · 1,1% del total
+15% de Industria"><rect x="499.1" y="402.5" width="115.58" height="16.75" rx="2" fill="#9D99C2"/><text x="504.1" y="416.3" fill="#082959" font-size="10" font-weight="600">Maquinaria</text></g></g><g class="pa-group" data-tip="Forestal
+5,7 · 6,1% del total" data-drill='["Forestal"]' style="cursor:pointer"><g class="pa-band"><text x="622.43" y="291.69" fill="#082959" font-size="12.5" font-weight="600">Forestal</text></g><g class="pa-m" data-tip="Forestal › Celulosa
+3 · 3,2% del total
+53% de Forestal"><rect x="622.18" y="298.44" width="97.07" height="62.87" rx="2" fill="#435A73"/><text x="630.18" y="315.24" fill="#FFFFFF" font-size="10" font-weight="600">Celulosa</text><text x="630.18" y="328.74" fill="#FFFFFF" font-size="9.5" opacity="0.86">3,2% · 3</text></g><g class="pa-m" data-tip="Forestal › Madera aserrada
+1,8 · 1,9% del total
+32% de Forestal"><rect x="622.18" y="362.81" width="64.21" height="56.44" rx="2" fill="#435A73"/><text x="630.18" y="379.61" fill="#FFFFFF" font-size="10" font-weight="600">Madera</text><text x="630.18" y="391.01" fill="#FFFFFF" font-size="10" font-weight="600">aserrada</text><text x="630.18" y="404.51" fill="#FFFFFF" font-size="9.5" opacity="0.86">1,9% · 1,8</text></g><g class="pa-m" data-tip="Forestal › Tableros
+0,9 · 1% del total
+16% de Forestal"><rect x="687.89" y="362.81" width="31.36" height="56.44" rx="2" fill="#435A73"/></g></g></g></g><text x="720" y="436" fill="#6B7A90" font-size="11" text-anchor="end">Fuente: datos ilustrativos</text></svg>

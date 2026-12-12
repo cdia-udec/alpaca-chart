@@ -59,6 +59,7 @@ export const NOTES_EN = {
   'caja-log': ['Box plot on a log scale', 'Amounts spanning several orders of magnitude: `xScale: "log"` on the value axis, with the points over each box.'],
   radar: ['Radar', 'Profiles on comparable axes (same 1–5 scale). Thin polygons with a soft fill; labels anchor by angle.'],
   'treemap-niveles': ['Three-level treemap', 'Sector › subsector › product with `path`. Areas are exact (no header bands), one solid color per sector, wider gaps between sectors than inside them, and a legend with each sector\'s share. Hover the legend to light up a sector.'],
+  'treemap-titulos': ['Treemap with group titles', '`groupTitles: true` writes each sector\'s name and share above its block (with `showValues`, its value too). Each sector is one colored block set apart by a wide gutter; a small sector gets its name inside, and hovering one fades the rest.'],
   'treemap-foco': ['Treemap with focus (drill-down)', '`focus: ["Agro"]` shows only that branch, keeping its colors, with breadcrumbs to go back. In the browser, a click on a group does the same.'],
   sunburst: ['Sunburst', 'The same hierarchy as rings: the inner ring is level 1 and outer rings inherit its color. Total in the center. Click to drill in.'],
   torta: ['Pie', 'Percentages inside each slice and a legend table beside it. Six parts at most.'],

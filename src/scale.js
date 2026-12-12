@@ -15,8 +15,7 @@ export const intStep = (step) => (!(step >= 1) ? 1 : Math.abs(step - 2.5) < 1e-9
 
 /**
  * Dominio "bonito": extremos redondeados al paso de las marcas.
- * `integer: true` (valores enteros, como conteos) garantiza paso ≥ 1 y sin 2,5
- * (como `minInterval: 1` de ECharts): nunca marcas en 0,5.
+ * `integer: true` (valores enteros, como conteos) garantiza paso ≥ 1 y sin 2,5: nunca marcas en 0,5.
  */
 export function niceDomain(min, max, count = 5, { integer = false } = {}) {
   const st = (span) => (integer ? intStep(niceStep(span, count)) : niceStep(span, count));

@@ -14,6 +14,7 @@ import { planDashboard, dashboardMarkup, DASH_CSS } from '../src/dashboard.js';
 import { salesStory } from '../examples/dashboard.js';
 import { homeSpecs } from '../site/home-specs.js';
 import { zip } from '../site/zip.js';
+import { loaderDemo, loaderSnippet, loaderText, LOADER_JS } from '../examples/loader-demo.js';
 import { execFileSync } from 'node:child_process';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -276,6 +277,8 @@ for (const [i, d] of DOCS.entries()) {
   const md = markdown(docSource(d), { link: docLink(d.file), afterHeading: d.slug === 'charts' ? examplesFor : () => '' });
   let html = md.html;
   if (d.title) html = html.replace(/<h1 id="[^"]*">[\s\S]*?<\/h1>/, `<h1 id="top">${esc(d.title)}</h1>`);
+  // La demo del loader va al final de su sección "Live example" (antes del próximo ###).
+  if (d.slug === 'api') html = html.replace(/(<h4 id="live-example">[\s\S]*?)(?=<h3 )/, (m) => `${m}${loaderDemo(LANG)}\n`);
   if (d.slug === 'colorscales') html = html.replace(/<p>\{\{colorscales\}\}<\/p>/, colorScaleGallery());
   if (d.slug === 'agents') html = html.replace('</h1>', `</h1>\n<p>${t(`A short guide meant to be pasted into an agent's system prompt. The same text is published as plain Markdown at <a href="../AGENTS.md">AGENTS.md</a> and <a href="../llms.txt">llms.txt</a>. To have your AI follow it on its own, <a href="../#skill">install the Agent Skill</a>.`, `Una guía breve pensada para pegarla en el prompt de sistema de un agente. El mismo texto, en inglés, está publicado como Markdown en <a href="../AGENTS.md">AGENTS.md</a> y <a href="../llms.txt">llms.txt</a>. Para que tu IA la siga sola, <a href="../#skill">instala la Agent Skill</a>.`)}</p>`);
   const prev = DOCS[i - 1], next = DOCS[i + 1];
@@ -292,7 +295,7 @@ ${html}
 ${toc.length > 1 ? `<nav class="toc" aria-label="${t('On this page', 'En esta página')}"><h4>${t('On this page', 'En esta página')}</h4><ul>${toc.map((t) => `<li><a class="l${t.level}" href="#${t.id}">${t.html}</a></li>`).join('')}</ul></nav>` : '<div></div>'}
 </div>`;
   const description = (/<p>([\s\S]*?)<\/p>/.exec(html)?.[1] || '').replace(/<[^>]+>/g, '').slice(0, 200);
-  const page = layout({ p: '../', path: `docs/${d.slug}.html`, active: 'docs', title, description, body });
+  const page = layout({ p: '../', path: `docs/${d.slug}.html`, active: 'docs', title, description, body, scripts: d.slug === 'api' ? `${libScripts('../', false)}\n<script>${LOADER_JS}</script>` : '' });
   write(`docs/${d.slug}.html`, page);
   if (i === 0) write('docs/index.html', page);
 }
@@ -310,6 +313,14 @@ ${toc.length > 1 ? `<nav class="toc" aria-label="${t('On this page', 'En esta p�
   <div class="actions"><details><summary>${t('Show spec', 'Ver spec')}</summary>${codeBlock(snippet(e.spec, { more: t('more rows', 'filas más') }))}</details></div>
   <a class="pg" href="${p}playground/#ex=${e.id}">${t('Open in playground', 'Abrir en el playground')} →</a>
 </article>`;
+  // La tarjeta del loader: no es un gráfico, así que no entra en la lista de specs.
+  const loaderCard = () => { const lt = loaderText(LANG); return `<article class="card" id="loader" data-search="${esc([lt.name, lt.note, 'loader spinner loading carga', secName('Configuración')].join(' '))}">
+  <header><h3><a href="#loader">${esc(lt.name)}</a></h3><span class="type">loader()</span></header>
+  <p class="note">${esc(lt.note).replace(/`([^`]+)`/g, '<code>$1</code>')}</p>
+  ${loaderDemo(LANG)}
+  <div class="actions"><details><summary>${t('Show code', 'Ver código')}</summary>${codeBlock(loaderSnippet(LANG))}</details></div>
+  <a class="pg" href="${p}docs/api.html#loaderopts">${t('loader() in the API reference', 'loader() en la referencia de la API')} →</a>
+</article>`; };
   const body = `<div class="wrap">
 <section class="g-head">
   <h1>${t(`${examples.length} charts, <em>all live.</em>`, `${examples.length} gráficos, <em>todos en vivo.</em>`)}</h1>
@@ -324,7 +335,7 @@ ${toc.length > 1 ? `<nav class="toc" aria-label="${t('On this page', 'En esta p�
 </div>
 ${allSecs.map((sec) => `<section class="g-sec" id="sec-${slug(sec)}"><h2>${esc(secName(sec))} <span>${examples.filter((e) => e.section === sec).length}</span></h2>
 <div class="g-grid">
-${examples.filter((e) => e.section === sec).map(card).join('\n')}
+${examples.filter((e) => e.section === sec).map(card).join('\n')}${sec === 'Configuración' ? '\n' + loaderCard() : ''}
 </div></section>`).join('\n')}
 <p class="empty" hidden>${t(`No example matches. Try another word, or <a href="${p}playground/">build your own in the playground</a>.`, `Ningún ejemplo coincide. Prueba otra palabra o <a href="${p}playground/">arma el tuyo en el playground</a>.`)}</p>
 </div>`;
@@ -332,7 +343,7 @@ ${examples.filter((e) => e.section === sec).map(card).join('\n')}
   write('examples/index.html', layout({
     p, path: 'examples/', active: 'examples', title: t('Examples', 'Ejemplos'),
     description: t(`${examples.length} live chart examples with code: bars, lines, treemaps, maps, networks, seaborn-style distributions and more.`, `${examples.length} ejemplos de gráficos en vivo con su código: barras, líneas, treemaps, mapas, redes, distribuciones al estilo seaborn y más.`),
-    body, scripts: `${libScripts(p)}\n${jsonScript('pa-specs', specs)}\n<script src="${p}assets/gallery.js"></script>`,
+    body, scripts: `${libScripts(p)}\n${jsonScript('pa-specs', specs)}\n<script src="${p}assets/gallery.js"></script>\n<script>${LOADER_JS}</script>`,
   }));
 }
 
