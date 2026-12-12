@@ -1,17 +1,17 @@
 // Revisión de un spec ANTES de dibujar: errores que impiden el gráfico y
 // sugerencias de diseño (de los cursos de visualización para la gestión).
 // Pensado para que un agente corrija su propio spec en un segundo intento.
-import { ensureData, fieldsOf, fieldKind, uniq, num, PlotError, toRows } from './data.js';
+import { ensureData, fieldsOf, fieldKind, uniq, num, PlotError, toRows, seriesField } from './data.js';
 import { inferType, TYPES, normalizeType } from './infer.js';
 import { validatePalette } from './palette.js';
 import { themeFor, themes, palettes, ramps, isColor, familyNames, familyOf } from './theme.js';
-import { resolveColorScale, colorScaleNames, RAINBOW } from './colorscales.js';
+import { resolveColorScale, colorScaleNames, RAINBOW, binnedScale, withMidClass } from './colorscales.js';
 import { schema } from './schema.js';
 import { parseDate } from './format.js';
-import { binnedScale, withMidClass } from './colorscales.js';
 import { autoLocale } from './i18n.js';
 import { COLUMN_TYPES, columnType } from './charts/table.js';
 import { VIEW_ID } from './viewcss.js';
+import { NETWORK_LAYOUTS, NETWORK_ALIASES, TILE_PROVIDERS, TILE_FAMILY, TILE_ALIASES } from './enums.js';
 
 /** El índice registra aquí un dibujo de prueba (para revisar coincidencias de mapas). */
 let RENDER_PROBE = null;
@@ -60,14 +60,14 @@ function lintSpec(spec = {}) {
     for (const ff of [].concat(f ?? [])) if (ff && !fields.includes(ff)) err('field', `El campo "${ff}" (${role}) no existe.`, `Campos disponibles: ${fields.join(', ')}`);
   };
   if (data.length) {
-    check(spec.x, 'x'); check(spec.y, 'y'); check(spec.series ?? spec.color, 'series'); if (type !== 'network') check(spec.size, 'size');
+    check(spec.x, 'x'); check(spec.y, 'y'); check(seriesField(spec), 'series'); if (type !== 'network') check(spec.size, 'size');
     if (!(type === 'rail' && typeof spec.value !== 'string')) check(spec.value, 'value'); check(spec.label, 'label'); if (!['network', 'flowchart'].includes(type)) check(spec.group, 'group'); check(spec.path, 'path');
     check(spec.from, 'from'); check(spec.to, 'to'); if (type === 'dendrogram') check(spec.sub, 'sub');
   } else if (type !== 'kpi' && !rawWords && !linkageOnly && !railOnly && !errors.length && !(type === 'network' && Array.isArray(spec.nodes) && spec.nodes.length && /^(preset|fixed|fija|posiciones)$/i.test(String(spec.layout ?? '')))) err('empty', 'No hay filas en `data`.', 'Entrega al menos una fila.');
 
   // Título, bajada y fuente son opcionales y libres: lint no opina sobre ellos.
 
-  const series = spec.series ?? spec.color;
+  const series = seriesField(spec);
   const nSeries = series && fields.includes(series) ? uniq(data.map((r) => String(r[series]))).length : Array.isArray(spec.y) ? spec.y.length : 1;
   // Colores de la paleta en uso (8 la de fábrica, 5 las familias minimalistas): desde ahí, gris.
   let nColors = 8;
@@ -146,7 +146,7 @@ function lintSpec(spec = {}) {
       const list = spec.vars ?? (Array.isArray(spec.y) ? spec.y : null);
       if (spec.vars !== undefined && !Array.isArray(spec.vars)) err('corr-vars', L('`vars` debe ser una lista de campos.', '`vars` must be a list of fields.'), 'vars: ["precio", "superficie", "antiguedad"]');
       if (Array.isArray(spec.vars)) check(spec.vars, 'vars');
-      const hueF = spec.hue ?? spec.series;
+      const hueF = seriesField(spec);
       const nums = (Array.isArray(list) ? list : fields.filter((f) => f !== hueF && f !== spec.label && fieldKind(data, f) === 'number')).filter((f) => fields.includes(f));
       if (Array.isArray(list)) for (const f of list) if (fields.includes(f) && fieldKind(data, f) !== 'number') err('corr-numeric', L(`"${f}" no es numérico: una correlación necesita medidas.`, `"${f}" is not numeric: a correlation needs measures.`), L('Quítalo de `vars`; para comparar una medida entre categorías usa `type: "box"`.', 'Drop it from `vars`; to compare a measure across categories use `type: "box"`.'));
       if (nums.length < 2) err('corr-vars', L(`Hay ${nums.length} campo(s) numérico(s): se necesitan al menos dos.`, `There are ${nums.length} numeric field(s): at least two are needed.`), L('Entrega filas con dos o más medidas, o indícalas en `vars: [...]`.', 'Pass rows with two or more measures, or list them in `vars: [...]`.'));
@@ -221,7 +221,7 @@ function lintSpec(spec = {}) {
     if (spec.dashedFrom !== undefined && !['line', 'area', 'bar', 'column', 'count'].includes(type)) warn('dashed-from-type', '`dashedFrom` solo aplica a líneas, áreas y columnas con eje de tiempo.', 'Usa `dashed` con una lista de categorías o un campo de los datos.');
   }
   if (type === 'pyramid') {
-    const sf = spec.sex ?? spec.series ?? spec.hue;
+    const sf = spec.sex ?? seriesField(spec);
     if (sf && fields.includes(sf)) { const n = uniq(data.map((r) => String(r[sf]))).length; if (n !== 2) err('pyramid-sides', `La pirámide necesita exactamente 2 grupos en "${sf}" (hay ${n}).`, 'Usa `type: "bar"` con `series` para más grupos.'); }
   }
   if (type === 'chord' && data.length && uniq(data.flatMap((r) => [r[spec.from ?? 'from'], r[spec.to ?? 'to']])).length > 16) warn('chord-many', 'Más de 16 grupos en un diagrama de cuerdas: los arcos se vuelven ilegibles.', 'Agrupa los menores en "Otros" o usa `type: "sankey"`.');
@@ -250,7 +250,7 @@ function lintSpec(spec = {}) {
     if (spec.today === undefined && ![].concat(spec.refLines ?? []).length) sug('gantt-today', 'Una línea de "hoy" dice de un vistazo qué va atrasado.', 'Agrega `today: "2026-03-12"` (o `today: true`).');
   }
   if (type === 'gantt' && data.length) {
-    const gF = spec.group ?? spec.series ?? spec.hue;
+    const gF = spec.group ?? seriesField(spec);
     if (gF && fields.includes(gF)) {
       const phases = uniq(data.map((r) => String(r[gF] ?? '')));
       if (spec.collapsed !== undefined && spec.collapsed !== true && spec.collapsed !== false) {
@@ -360,28 +360,20 @@ export { PlotError };
 // ── Opciones: nombres desconocidos, valores fuera de catálogo ─────────────
 // Solo avisan (warnings) salvo cuando el valor no puede funcionar (errors).
 
-export const KNOWN_TYPES = new Set([...TYPES, 'pointmap']);
+const KNOWN_TYPES = new Set([...TYPES, 'pointmap']);
 
 /**
- * Opciones de primer nivel que el código lee además de las del schema
+ * Opciones de primer nivel que el código lee y que no están en el schema
  * (alias, atajos, opciones avanzadas e internas). Mejor de más que de menos:
  * un nombre válido marcado como desconocido confunde al agente.
  */
 const EXTRA_OPTIONS = `
-  ageOrder aggregate annotate antarctica axisInside background bandwidth barHeight barWidth bars bw_adjust bwAdjust
-  cellHeight center centerLabel centerValue change changeDomain clip cmap col colWrap col_wrap collapsed collapsible
-  color colorScale colormap commonNorm common_norm compareData compareField compareLabel complementary controls
-  critical criticalColor cumulative current curveness cut densityNorm diverging dodge domain edgeLabel element
-  endLabels exclude facetOrder fontFamily fontImport fontScale frac grid hole hueOrder invert iterations jitter join
-  labelOrientation labelScale labelValues labelsFor lane lanes lat latitude legend legendPosition legendTitle level
-  lineWidth lng lon longitude maxRadius maxSlices mean missing nodeId nodeLabel nodeWidth note orient orientation
-  other padding panelGap panelHeight panelLabels playInterval radius region ribbonColor rug scatter shareX shareY sharex
-  showMeans showValues sides size sizeFormat sizeTitle source_field span swimlanes territories thickness thresholds
-  tileOpacity tileStyle tiles tilesKey todayColor truncate unit valueDomain valueFormat valueScale weekends word
-  xFormat yFormat yTicks zoom curveness exclude colorScale filters kpis charts updated primary layout
-  after area good minLength sizeKey x2
-  orderBy perPage paginate stacked totalLabel
-  id name description notes meta alt $schema comment
+  ageOrder antarctica axisInside barHeight bw_adjust change changeDomain colWrap col_wrap commonNorm common_norm
+  compareField controls current densityNorm edgeLabel element fontFamily fontImport fontScale frac grid invert join
+  labelScale labelValues lane lanes latitude legendPosition level lineWidth lng longitude mean note other panelGap
+  panelLabels region scatter shareX shareY sides sizeFormat sizeTitle source_field span swimlanes territories truncate
+  valueFormat valueScale word filters kpis charts updated primary after area good minLength sizeKey x2 orderBy perPage
+  paginate stacked id name description notes meta alt $schema comment
 `.trim().split(/\s+/);
 
 let KNOWN_OPTIONS = null;
@@ -422,8 +414,8 @@ const FORMAT_TYPES = ['number', 'compact', 'percent', 'currency', 'integer', 'ye
 const SCALES = ['linear', 'log'];
 const CURVES = ['linear', 'smooth', 'step'];
 const LEGEND_POS = ['top', 'bottom', 'left', 'right', 'arriba', 'abajo', 'izquierda', 'derecha'];
-const NETWORK_LAYOUTS = ['force', 'circular', 'circle', 'radial', 'concentric', 'clusters', 'tree', 'grid', 'ring', 'cluster', 'groups', 'hierarchy', 'concentrico', 'arbol', 'árbol', 'grilla', 'fuerzas', 'preset', 'fixed', 'fija', 'posiciones'];
-const TILES = ['osm', 'esri-gray', 'esri-dark', 'carto-light', 'carto-dark', 'mapbox-light', 'mapbox-dark', 'esri', 'carto', 'mapbox', 'none', 'openstreetmap', 'esri-light', 'esri-grey', 'positron', 'dark-matter', 'darkmatter'];
+const NETWORK_LAYOUT_NAMES = [...NETWORK_LAYOUTS, 'preset', ...Object.keys(NETWORK_ALIASES)];
+const TILES = [...Object.keys(TILE_PROVIDERS), ...Object.keys(TILE_FAMILY), 'none', ...Object.keys(TILE_ALIASES)];
 const THEME_KEYS = 'extends mode name surface background ink text lede muted grid axis tint tint2 dim other link accent categorical sequential diverging status font type marks axes layout tooltip radius barRadius'.split(' ');
 const PALETTE_NAMES = () => [...Object.keys(palettes), ...Object.values(colorScaleNames()).flat()];
 const MAPS = new Set(['choropleth', 'symbolmap', 'pointmap']);
@@ -500,7 +492,7 @@ function checkOptions(spec, { type, data, fields, err, warn, sug, L }) {
   }
   if (type === 'dendrogram' && typeof spec.size === 'string' && spec.orientation === 'vertical') sug('dendrogram-size-vertical', L('En un dendrograma vertical el peso (`size`) va sólo en el tooltip.', 'In a vertical dendrogram the weight (`size`) only goes to the tooltip.'), L('Usa `orientation: "horizontal"` para ver las barras de peso.', 'Use `orientation: "horizontal"` to see the weight bars.'));
   if (type === 'sankey' && spec.relax !== undefined && spec.relax !== null && typeof spec.relax !== 'boolean' && !(typeof spec.relax === 'number' && spec.relax > 0)) err('enum-relax', L('`relax` es true o la distancia en px entre rótulos.', '`relax` is true or the distance in px between labels.'), 'relax: true | 31');
-  if (type === 'network' && spec.layout !== undefined) enumCheck('layout', String(spec.layout).toLowerCase(), NETWORK_LAYOUTS, '"force", "circular", "radial", "concentric", "clusters", "tree", "grid", "preset"');
+  if (type === 'network' && spec.layout !== undefined) enumCheck('layout', String(spec.layout).toLowerCase(), NETWORK_LAYOUT_NAMES, '"force", "circular", "radial", "concentric", "clusters", "tree", "grid", "preset"');
   if (type === 'corr' && spec.method !== undefined) enumCheck('method', String(spec.method).toLowerCase(), ['pearson', 'spearman']);
   if (type === 'corr' && typeof spec.triangle === 'string') enumCheck('triangle', spec.triangle, ['lower', 'full']);
   if (type === 'corr' && spec.alpha !== undefined && !(+spec.alpha > 0 && +spec.alpha < 1)) err('corr-alpha', L('`alpha` es un nivel de significancia entre 0 y 1.', '`alpha` is a significance level between 0 and 1.'), 'alpha: 0.05');

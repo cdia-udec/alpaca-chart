@@ -5,9 +5,8 @@
 import { tipper } from '../tooltip.js';
 import { el, g, text, linkWrap } from '../svg.js';
 import { measure, wrap, truncate } from '../text.js';
-import { makeFormat } from '../format.js';
+import { makeFormat, formatNumber, signed, deltaPct } from '../format.js';
 import { textOn, ramp } from '../theme.js';
-import { formatNumber, signed } from '../format.js';
 import { humanize, ensureData, highlightSet } from '../data.js';
 import { createFrame } from '../frame.js';
 import { binnedScale } from '../colorscales.js';
@@ -117,7 +116,7 @@ export function treemap(spec, theme) {
   const changeOf = (n) => { const pv = prevMap.get(n.path.join('\u0000')); return pv > 0 ? n.value / pv - 1 : null; };
   const showChange = prevMap.size > 0 && spec.change !== false;
   const byChange = showChange && spec.colorBy === 'change';
-  const pctTxt = (c) => (c === null ? '' : `${c > 0 ? '▲' : c < 0 ? '▼' : '■'} ${formatNumber(Math.abs(c) * 100, Math.abs(c) < 0.1 ? 1 : 0, locale, true)}%`);
+  const pctTxt = (c) => (c === null ? '' : `${c > 0 ? '▲' : c < 0 ? '▼' : '■'} ${deltaPct(c, locale)}`);
   let cMax = 0;
   if (byChange) (function walk(n) { if (!n.children.length) { const c = changeOf(n); if (c !== null) cMax = Math.max(cMax, Math.abs(c)); } n.children.forEach(walk); })(focus);
   cMax = spec.changeDomain ?? (Math.ceil(Math.min(1, cMax || 0.1) * 20) / 20);

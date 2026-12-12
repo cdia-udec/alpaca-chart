@@ -8,7 +8,7 @@ import { measure, truncate } from '../text.js';
 import { makeFormat, shareFmt } from '../format.js';
 import { niceStep, linear } from '../scale.js';
 import { colorMap, readable, halo } from '../theme.js';
-import { ensureData, requireField, num, uniq, fieldsOf, fieldKind, PlotError, colorField } from '../data.js';
+import { ensureData, requireField, num, uniq, fieldsOf, fieldKind, PlotError, seriesField } from '../data.js';
 import { createFrame, chartId } from '../frame.js';
 import { esEn as T, isEn } from '../i18n.js';
 import { hatcher, dashedAttrs } from '../dashed.js';
@@ -25,7 +25,7 @@ export function pyramid(spec, theme) {
   const cats = fields.filter((f) => fieldKind(data, f) !== 'number' || /edad|age|grupo|tramo/i.test(f));
   const nums = fields.filter((f) => fieldKind(data, f) === 'number');
   const ageF = spec.age ?? spec.y ?? cats.find((f) => /edad|age|tramo|grupo/i.test(f)) ?? cats[0];
-  const sideF = spec.sex ?? spec.series ?? spec.hue ?? (colorField(spec) ?? null) ?? cats.find((f) => f !== ageF && /sexo|sex|gender|género|genero/i.test(f)) ?? cats.find((f) => f !== ageF);
+  const sideF = spec.sex ?? seriesField(spec) ?? cats.find((f) => f !== ageF && /sexo|sex|gender|género|genero/i.test(f)) ?? cats.find((f) => f !== ageF);
   const valF = spec.value ?? spec.x ?? nums.find((f) => f !== ageF && f !== sideF);
   requireField(data, ageF, 'age');
   requireField(data, sideF, 'series');
@@ -235,7 +235,7 @@ function layerModel(s, locale) {
   const cats = fields.filter((f) => fieldKind(data, f) !== 'number' || /edad|age|grupo|tramo/i.test(f));
   const nums = fields.filter((f) => fieldKind(data, f) === 'number');
   const ageF = s.age ?? s.y ?? cats.find((f) => /edad|age|tramo|grupo/i.test(f)) ?? cats[0];
-  const sideF = s.sex ?? s.series ?? s.hue ?? cats.find((f) => f !== ageF && /sexo|sex|gender|género|genero/i.test(f)) ?? cats.find((f) => f !== ageF);
+  const sideF = s.sex ?? seriesField(s) ?? cats.find((f) => f !== ageF && /sexo|sex|gender|género|genero/i.test(f)) ?? cats.find((f) => f !== ageF);
   const valF = s.value ?? s.x ?? nums.find((f) => f !== ageF && f !== sideF && f !== s.ageFrom && f !== s.ageTo && f !== s.ageEnd);
   requireField(data, ageF, 'age');
   requireField(data, sideF, 'series');

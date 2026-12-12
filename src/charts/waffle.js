@@ -9,9 +9,9 @@
 import { tipper } from '../tooltip.js';
 import { sum } from '../stats.js';
 import { el, g } from '../svg.js';
-import { makeFormat, formatNumber } from '../format.js';
-import { colorMap } from '../theme.js';
-import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, highlightSet } from '../data.js';
+import { makeFormat, pct } from '../format.js';
+import { seriesColors } from '../theme.js';
+import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, highlightSet, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { isEn } from '../i18n.js';
 
@@ -23,7 +23,7 @@ export function waffle(spec, theme) {
   const data = ensureData(spec);
   const TT = tipper(spec, data, locale);
   const fields = fieldsOf(data);
-  const series = spec.series ?? spec.hue ?? spec.label ?? spec.x ?? fields.find((f) => fieldKind(data, f) === 'category');
+  const series = seriesField(spec) ?? spec.label ?? spec.x ?? fields.find((f) => fieldKind(data, f) === 'category');
   requireField(data, series, 'series');
   const valueF = spec.value ?? (typeof spec.y === 'string' ? spec.y : null);
   if (valueF) requireField(data, valueF, 'value');
@@ -54,10 +54,9 @@ export function waffle(spec, theme) {
   const n = sum(squares);
 
   const fmt = makeFormat(spec.format ?? 'integer', locale, [...tot.values()]);
-  const share = (v) => formatNumber((v / total) * 100, 1, locale, true) + '%';
-  const cmap = colorMap(keys, theme, spec.colors);
+  const share = (v) => pct((v / total) * 100, locale, { decimals: 1, trim: true });
   const hl = highlightSet(spec);
-  const colorOf = (k) => (hl && !hl.has(k) ? theme.dim : cmap.get(k));
+  const { colorOf } = seriesColors({ spec, theme, keys, hl, single: false });
   const unitTxt = unit === 1 ? '' : en ? `1 square = ${fmt(unit)}` : `1 cuadro = ${fmt(unit)}`;
   const legend = spec.legend === false ? [] : [
     ...keys.map((k) => ({ label: `${k} · ${fmt(tot.get(k))}`, color: colorOf(k), shape: 'square', value: k })),

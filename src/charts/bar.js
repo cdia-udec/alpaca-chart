@@ -5,21 +5,20 @@ import { parseRgb } from '../rgb.js';
 import { el, g, text, barPath, linkWrap } from '../svg.js';
 import { tipper } from '../tooltip.js';
 import { measure, truncate } from '../text.js';
-import { makeFormat } from '../format.js';
+import { makeFormat, parseDate, formatDate, pct } from '../format.js';
 import { niceDomain, niceStep, linear, band, dateUnit } from '../scale.js';
 import { colorMap } from '../theme.js';
-import { ensureData, inferXY, requireField, melt, uniq, aggregate, num, fieldKind, humanize, highlightSet, push } from '../data.js';
+import { ensureData, inferXY, requireField, melt, uniq, aggregate, num, fieldKind, humanize, highlightSet, push, colorLiteral, seriesField } from '../data.js';
 import { objList, gridY, gridX, xLabels, calendarSteps, ticksWidth, refLinesY, refLinesX, groupRuns, groupBandX, groupBandY, groupBandWidth, GROUP_BAND } from '../axes.js';
 import { mean, sd, meanCI, sum } from '../stats.js';
 import { createFrame, SIZES, chartId } from '../frame.js';
-import { parseDate, formatDate } from '../format.js';
 import { dashedMatcher, fromTest, hatcher, dashedAttrs, dashedDefaultLabel } from '../dashed.js';
 import { ctx } from '../context.js';
 import { isEn } from '../i18n.js';
 
-export function prepareBar(spec) {
+function prepareBar(spec) {
   let data = ensureData(spec);
-  let series = spec.series ?? spec.hue ?? spec.color;
+  let series = seriesField(spec);
   let y = spec.y;
   if (Array.isArray(y)) {
     if (y.length > 1) {
@@ -175,8 +174,9 @@ export function bar(spec, theme) {
     // highlight atenúa aunque la categoría traiga color fijo (p. ej. los comunes de un dashboard).
     if (hl && !hl.has(c)) return theme.dim;
     if (spec.colors && spec.colors[c]) return spec.colors[c];
-    if (hl) return theme.categorical[0];
-    return c === 'Otros' || c === 'Other' ? theme.other : theme.categorical[0];
+    const one = colorLiteral(spec) ?? theme.categorical[0];
+    if (hl) return one;
+    return c === 'Otros' || c === 'Other' ? theme.other : one;
   };
   const legend = multi && spec.legend !== false ? seriesKeys.map((s) => ({ label: s, color: hlSeries && !hl.has(s) ? theme.dim : cmap.get(s), shape: 'square' })) : [];
 
@@ -444,7 +444,7 @@ function textColor(fill, theme) {
   return l > 150 ? (theme.mode === 'dark' ? '#082959' : theme.ink) : '#FFFFFF';
 }
 
-export function describeBar(m, fmt, locale = 'es') {
+function describeBar(m, fmt, locale = 'es') {
   const en = isEn(locale);
   const totals = m.cats.map((c) => [c, m.total(c)]);
   if (!totals.length) return '';
@@ -452,7 +452,7 @@ export function describeBar(m, fmt, locale = 'es') {
   const sum = totals.reduce((a, [, v]) => a + v, 0);
   const [hiC, hiV] = sorted[0];
   const [loC, loV] = sorted[sorted.length - 1];
-  const share = sum > 0 ? ` (${fmt.type === 'percent' ? '' : Math.round((hiV / sum) * 100) + '%'})`.replace(' ()', '') : '';
+  const share = sum > 0 ? ` (${fmt.type === 'percent' ? '' : pct((hiV / sum) * 100, locale)})`.replace(' ()', '') : '';
   const what = humanize(m.y === '__value' ? '' : m.y) || (en ? 'Value' : 'Valor');
   return en
     ? `Bar chart of ${what} across ${m.cats.length} categories. Highest: ${hiC} with ${fmt(hiV)}${share}. Lowest: ${loC} with ${fmt(loV)}.`

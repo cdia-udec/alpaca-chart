@@ -286,7 +286,7 @@ export function plotWithVars(spec, map, draw, bare = false) {
 
 
 /** El spec de una piel: el spec sin `skins`, con el parche encima (theme se fusiona). */
-export function skinSpec(spec, patch) {
+function skinSpec(spec, patch) {
   const { skins, ...base } = spec;
   // `skins: null` también tapa unas pieles globales de configure().
   const s = { ...base, skins: null };
@@ -419,7 +419,7 @@ export function palettesToSkins(spec, names) {
 // piel: sin el CSS de las pieles se ve la primera, nunca un relleno negro.
 
 const VAR_NAME = /^var\(\s*(--[\w-]+)/;
-export const SKINS_CLASS = 'pa-skins';
+const SKINS_CLASS = 'pa-skins';
 
 // Quien recoge las reglas de las pieles mientras se dibuja (skinCSS).
 let sink = null;

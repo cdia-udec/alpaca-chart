@@ -5,12 +5,13 @@ import { tipper } from '../tooltip.js';
 import { el, g, text, arcPath } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, shareFmt } from '../format.js';
-import { colorMap, textOn, halo } from '../theme.js';
+import { textOn, halo, seriesColors } from '../theme.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet } from '../data.js';
 import { createFrame, chartId } from '../frame.js';
 import { dashedMatcher, hatcher, dashedDefaultLabel, DASH } from '../dashed.js';
 import { ctx } from '../context.js';
 import { isEn } from '../i18n.js';
+import { dodge1D } from '../labels.js';
 
 const f = (n) => n.toFixed(2);
 
@@ -49,9 +50,9 @@ export function donut(spec, theme) {
   }
   const total = slices.reduce((a, b) => a + b.v, 0);
   const fmt = makeFormat(spec.format, locale, slices.map((s) => s.v));
-  const cmap = colorMap(slices.filter((s) => !s.other).map((s) => s.k), theme, spec.colors);
   const hl = highlightSet(spec);
-  const colorOf = (s) => (s.other ? theme.other : hl && !hl.has(s.k) ? theme.dim : cmap.get(s.k));
+  const sc = seriesColors({ spec, theme, keys: slices.filter((s) => !s.other).map((s) => s.k), hl, single: false });
+  const colorOf = (s) => (s.other ? theme.other : sc.colorOf(s.k));
   const share = shareFmt(locale);
   const pct = (v) => share(v, total);
   // Segmentos punteados: rayado del mismo color (p. ej. una parte estimada).
@@ -162,10 +163,7 @@ export function donut(spec, theme) {
     const items = geo.map((q) => ({ q, side: Math.cos(q.mid) >= 0 ? 1 : -1, y: cy + (R + 14) * Math.sin(q.mid) }));
     const yMin = area.y + 8, yMax = half ? cy - 4 : area.y + area.h - 4;
     for (const side of [1, -1]) {
-      const col = items.filter((it) => it.side === side).sort((m, n) => m.y - n.y);
-      for (let i = 0; i < col.length; i++) col[i].y = Math.max(col[i].y, i ? col[i - 1].y + lh : yMin);
-      for (let i = col.length - 1; i >= 0; i--) col[i].y = Math.min(col[i].y, i < col.length - 1 ? col[i + 1].y - lh : yMax);
-      for (let i = 0; i < col.length; i++) col[i].y = Math.max(col[i].y, i ? col[i - 1].y + lh : yMin);
+      dodge1D(items.filter((it) => it.side === side).sort((m, n) => m.y - n.y), lh, yMin, yMax);
     }
     for (const it of items) {
       const { q, side } = it;

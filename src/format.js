@@ -245,3 +245,17 @@ export function shareFmt(locale) {
 
 /** Con signo: «+3», «−3», «0» (el menos tipográfico). */
 export const signed = (f) => (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + f(Math.abs(v));
+
+// ── Porcentajes sueltos ─────────────────────────────────────────────────────
+
+/**
+ * Un valor ya en puntos porcentuales (0–100) como «12%» / «12,5%».
+ * `signed` antepone «+»/«−»; `space` deja «12 %» (la convención francesa y española en tablas).
+ */
+export function pct(v, locale = 'es', { decimals = 0, trim = false, signed = false, space = false } = {}) {
+  const sign = signed ? (v > 0 ? '+' : v < 0 ? '−' : '') : '';
+  return sign + formatNumber(signed ? Math.abs(v) : v, decimals, locale, trim) + (space ? ' %' : '%');
+}
+
+/** Una variación (fracción: 0,12 = 12 %) como «12%», con 1 decimal bajo el 10 %; `signed` antepone el signo. */
+export const deltaPct = (c, locale = 'es', { signed = false } = {}) => pct(signed ? c * 100 : Math.abs(c) * 100, locale, { decimals: Math.abs(c) < 0.1 ? 1 : 0, trim: true, signed });

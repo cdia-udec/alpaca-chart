@@ -323,7 +323,7 @@ function compareText(locale) {
 }
 
 /** Orden actual: `sortBy` (campo o etiqueta) y `sort` ("desc"/"asc"). También `sort: "-ventas"`. */
-export function sortState(spec, cols) {
+function sortState(spec, cols) {
   let by = spec.sortBy ?? spec.orderBy;
   let dir = spec.sortOrder ?? (['asc', 'desc'].includes(spec.sort) ? spec.sort : undefined);
   if (by === undefined && typeof spec.sort === 'string' && !['asc', 'desc', 'none', 'alpha', 'start'].includes(spec.sort)) {

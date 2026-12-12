@@ -2,7 +2,7 @@
 // el gráfico. Valor, variación con flecha y texto, tendencia y meta.
 import { el, g, text, tip, polyline } from '../svg.js';
 import { truncate, measure } from '../text.js';
-import { makeFormat, formatNumber } from '../format.js';
+import { makeFormat, formatNumber, deltaPct } from '../format.js';
 import { num } from '../data.js';
 import { createFrame } from '../frame.js';
 import { ctx } from '../context.js';
@@ -59,7 +59,7 @@ export function kpi(spec, theme) {
       const color = good === null ? theme.lede : good ? theme.status.good : theme.status.critical;
       const arrow = flat ? '■' : up ? '▲' : '▼';
       const dstr = isPct
-        ? (up ? '+' : flat ? '' : '−') + formatNumber(Math.abs(delta) * 100, Math.abs(delta) < 0.1 ? 1 : 0, locale, true) + '%'
+        ? deltaPct(delta, locale, { signed: true })
         : (up ? '+' : flat ? '' : '−') + fmt(Math.abs(delta));
       parts.push(text(cx + P, y, `${arrow} ${dstr}`, { fill: color, fontSize: 13, fontWeight: 600 }));
       const period = it.period ?? it.deltaLabel;

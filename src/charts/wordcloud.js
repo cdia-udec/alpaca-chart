@@ -16,7 +16,7 @@
 // · Con texto crudo, cuenta palabras quitando las vacías (es/en).
 import { g, text, tip } from '../svg.js';
 import { measure } from '../text.js';
-import { makeFormat, formatNumber } from '../format.js';
+import { makeFormat, pct } from '../format.js';
 import { colorMap, ramp } from '../theme.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, PlotError, push, colorField } from '../data.js';
 import { createFrame } from '../frame.js';
@@ -106,7 +106,7 @@ export function wordcloud(spec, theme) {
   // ── Marco y color ───────────────────────────────────────────────────────
   const groups = groupF ? [...new Set(words.map((w) => w.group))] : [];
   const cmap = groups.length ? colorMap(groups, theme, spec.colors) : null;
-  const legend = groups.map((gname) => ({ label: gname, color: cmap.get(gname), shape: 'square' }));
+  const legend = spec.legend === false ? [] : groups.map((gname) => ({ label: gname, color: cmap.get(gname), shape: 'square' }));
   const frame = createFrame(spec, theme, { height: 460 });
   const area = frame.layout(legend);
   const vmax = words[0].value, vmin = words[words.length - 1].value;
@@ -161,7 +161,7 @@ export function wordcloud(spec, theme) {
   const body = L.placed.map((w) => {
     const color = colorOf(w, w.t);
     const dim = hl && !hl.has(w.text.toLowerCase());
-    const share = total ? ` · ${formatNumber((100 * w.value) / total, (100 * w.value) / total < 10 ? 1 : 0, locale)}%` : '';
+    const share = total ? ` · ${pct((100 * w.value) / total, locale, { decimals: (100 * w.value) / total < 10 ? 1 : 0 })}` : '';
     return text(w.x, w.y + w.bh * 0.3, w.text, {
       class: 'pa-m', fill: dim ? theme.dim : hl ? theme.categorical[1] : color, fontSize: w.size, fontWeight: w.weight, textAnchor: 'middle',
       letterSpacing: w.size > 30 ? '-0.02em' : null, 'data-color': color, 'data-tip': tip(w.text, `${fmt(w.value)} ${valueF ? humanize(valueF).toLowerCase() : ''}${share}`.trim(), w.group),

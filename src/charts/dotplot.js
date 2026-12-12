@@ -13,7 +13,7 @@ import { makeFormat } from '../format.js';
 import { colorMap, readable } from '../theme.js';
 import { niceDomain, linear } from '../scale.js';
 import { extent, MAX_BINS } from '../stats.js';
-import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, PlotError, highlightSet } from '../data.js';
+import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, PlotError, highlightSet, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { xLabels } from '../axes.js';
 import { isEn } from '../i18n.js';
@@ -25,7 +25,7 @@ export function dotplot(spec, theme) {
   const fields = fieldsOf(data);
   const x = spec.x ?? spec.value ?? fields.find((f) => fieldKind(data, f) === 'number') ?? fields[0];
   requireField(data, x, 'x');
-  const series = spec.series ?? spec.hue ?? null;
+  const series = seriesField(spec);
   if (series) requireField(data, series, 'series');
   const labelF = typeof spec.label === 'string' ? spec.label : null;
   if (labelF) requireField(data, labelF, 'label');

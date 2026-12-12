@@ -21,7 +21,7 @@ export function extent(vs) {
   return [lo, hi];
 }
 
-export function variance(vs) {
+function variance(vs) {
   const n = vs.length;
   if (n < 2) return 0;
   const m = mean(vs);
@@ -39,7 +39,7 @@ export function quantile(sorted, p) {
 export const median = (vs) => quantile([...vs].sort((a, b) => a - b), 0.5);
 
 /** Cuantil de la normal estándar (Acklam). */
-export function zQuantile(p) {
+function zQuantile(p) {
   const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
   const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
   const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
@@ -53,7 +53,7 @@ export function zQuantile(p) {
 }
 
 /** Cuantil de la t de Student (expansión de Cornish-Fisher; exacta a ~1e-3 para df ≥ 3). */
-export function tQuantile(df, p = 0.975) {
+function tQuantile(df, p = 0.975) {
   if (df <= 0) return NaN;
   if (df === 1) return Math.tan(Math.PI * (p - 0.5));
   if (df === 2) { const a = 4 * p * (1 - p); return (2 * p - 1) * Math.sqrt(2 / a); }
@@ -133,7 +133,7 @@ export function scottBandwidth(vs) {
 
 const extentOf = extent;
 /** Sobre este número de valores, la KDE usa binning lineal. */
-export const KDE_BIN_MIN = 2048;
+const KDE_BIN_MIN = 2048;
 
 /**
  * Densidad por kernel gaussiano. Devuelve [[x, densidad], ...] en una grilla.

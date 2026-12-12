@@ -8,7 +8,7 @@
 import { themeFor, colorMap, deepMerge, isColor, fontSpec, allowFontHosts, familyNames } from './theme.js';
 import { withContext } from './context.js';
 import { autoLocale, isEn } from './i18n.js';
-import { ensureData, PlotError, fieldKind, fieldsOf, uniq, num, toRows, blank } from './data.js';
+import { ensureData, PlotError, fieldKind, fieldsOf, uniq, num, toRows, blank, colorField, entityField } from './data.js';
 import { facet } from './facet.js';
 import { resolveIds } from './frame.js';
 import { withMeta } from './meta.js';
@@ -62,7 +62,7 @@ export function resolve(spec = {}) {
   const s = withDefaults(spec);
   // refLines / annotations: un objeto suelto vale como lista de uno.
   for (const k of ['refLines', 'annotations']) if (s[k] != null && !Array.isArray(s[k]) && typeof s[k] === 'object') s[k] = [s[k]];
-  if (s.color && !s.series && typeof s.color === 'string' && !s.color.startsWith('#')) s.series = s.color;
+  if (!s.series && colorField(s)) s.series = s.color;
   let type = s.type && s.type !== 'auto' ? String(s.type).trim().toLowerCase() : null;
   if (type) {
     const [t, extra] = normalizeType(type);
@@ -290,12 +290,6 @@ function applyTime(s) {
   return { ...s, data, colors: stableColors(s, all), subtitle: s.subtitle ? `${s.subtitle} · ${label}` : label, _time: { field: s.time, value: cur, values: vals }, _prev };
 }
 
-/** Campo que define las entradas de la leyenda (series, primer nivel, grupo…). */
-function legendField(s) {
-  if (Array.isArray(s.path) && s.path.length) return s.path[0];
-  return s.series ?? s.hue ?? s.group ?? (['donut', 'pie'].includes(s.type) ? s.label ?? s.x : null) ?? (s.type === 'treemap' || s.type === 'sunburst' ? s.label ?? s.x : null);
-}
-
 /**
  * `exclude: ["Maule"]` (o shift + clic en la leyenda): quita esas entradas y
  * recalcula ejes, participaciones y layout con lo que queda. Los colores no
@@ -311,7 +305,7 @@ function applyExclude(s) {
     const cmap = colorMap(s.y, themeFor(s), s.colors);
     return { ...s, y: keep, colors: { ...Object.fromEntries(cmap), ...(s.colors || {}) }, _excluded: s.y.filter((k) => ex.includes(String(k))) };
   }
-  const f = legendField(s);
+  const f = entityField(s);
   if (!f || s.items) return s;
   const all = ensureData(s);
   if (!all.length || !(f in all[0])) return s;
@@ -326,8 +320,8 @@ function applyExclude(s) {
  * slider, "Minería" sigue siendo índigo aunque cambie su tamaño o su orden.
  */
 function stableColors(s, all) {
-  const idf = s.series ?? s.hue ?? (Array.isArray(s.path) ? s.path[0] : null) ?? s.group ?? s.from
-    ?? (['donut', 'pie'].includes(s.type) ? s.label ?? s.x : null);
+  // En flujos (sankey), el nodo de origen.
+  const idf = entityField(s) ?? s.from;
   if (!idf || !all.length || !(idf in all[0])) return s.colors;
   const vf = s.value ?? (typeof s.y === 'string' ? s.y : null);
   const tot = new Map();

@@ -14,11 +14,12 @@ import { measure } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
 import { colorMap, ramp, hexToRgb, mix } from '../theme.js';
 import { isHex } from '../rgb.js';
-import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet } from '../data.js';
+import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet, findField, LON_NAMES, LAT_NAMES } from '../data.js';
 import { createFrame, chartId } from '../frame.js';
 import { getGeo, registeredGeo } from '../geo/registry.js';
 import { pathD, rings } from '../geo/projection.js';
 import { esEn as T, isEn } from '../i18n.js';
+import { TILE_PROVIDERS, TILE_FAMILY as FAMILY, TILE_ALIASES as ALIASES } from '../enums.js';
 
 const RAD = Math.PI / 180;
 const MAX_LAT = 85.0511287798;
@@ -41,25 +42,8 @@ const lonOf = (x) => x * 360 - 180;
 const latOf = (y) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) / RAD;
 
 // ── Proveedores de teselas ──────────────────────────────────────────────────
-const OSM_ATTR = '© OpenStreetMap contributors';
-/**
- * Mapas base con nombre. `dark` dice si las teselas ya vienen oscuras (el
- * filtro "muted" las invierte solo cuando no calzan con el tema). `{r}` es el
- * sufijo @2x de las teselas retina; `{key}`, la clave o token.
- */
-export const TILE_PROVIDERS = {
-  osm: { name: 'OpenStreetMap', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: OSM_ATTR, link: 'https://www.openstreetmap.org/copyright', maxZoom: 19 },
-  'esri-gray': { name: 'Esri Light Gray Canvas', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', attribution: 'Esri, HERE, Garmin, © OpenStreetMap contributors', link: 'https://www.esri.com/en-us/legal/terms/full-master-agreement', maxZoom: 16, keyParam: 'token' },
-  'esri-dark': { name: 'Esri Dark Gray Canvas', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', attribution: 'Esri, HERE, Garmin, © OpenStreetMap contributors', link: 'https://www.esri.com/en-us/legal/terms/full-master-agreement', maxZoom: 16, dark: true, keyParam: 'token' },
-  // CARTO pide una clave gratuita (carto.com/basemaps/apikey): sin ella, las teselas traen una marca de agua.
-  'carto-light': { name: 'CARTO Positron', url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', subdomains: 'abcd', retina: true, attribution: '© OpenStreetMap contributors © CARTO', link: 'https://carto.com/attributions', maxZoom: 20, needsKey: true, keyParam: 'key', keyHelp: 'carto.com/basemaps/apikey' },
-  'carto-dark': { name: 'CARTO Dark Matter', url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', subdomains: 'abcd', retina: true, attribution: '© OpenStreetMap contributors © CARTO', link: 'https://carto.com/attributions', maxZoom: 20, dark: true, needsKey: true, keyParam: 'key', keyHelp: 'carto.com/basemaps/apikey' },
-  'mapbox-light': { name: 'Mapbox Light', url: 'https://api.mapbox.com/styles/v1/mapbox/light-v11/tiles/256/{z}/{x}/{y}@2x?access_token={key}', attribution: '© Mapbox © OpenStreetMap', link: 'https://www.mapbox.com/about/maps/', maxZoom: 22, needsKey: true, keyHelp: 'account.mapbox.com' },
-  'mapbox-dark': { name: 'Mapbox Dark', url: 'https://api.mapbox.com/styles/v1/mapbox/dark-v11/tiles/256/{z}/{x}/{y}@2x?access_token={key}', attribution: '© Mapbox © OpenStreetMap', link: 'https://www.mapbox.com/about/maps/', maxZoom: 22, needsKey: true, dark: true, keyHelp: 'account.mapbox.com' },
-};
-// Atajos: el claro o el oscuro según el tema.
-const FAMILY = { esri: 'esri', carto: 'carto', mapbox: 'mapbox' };
-const ALIASES = { openstreetmap: 'osm', 'esri-light': 'esri-gray', 'esri-grey': 'esri-gray', positron: 'carto-light', 'dark-matter': 'carto-dark', darkmatter: 'carto-dark' };
+// Catálogo en src/enums.js (lo comparte lint).
+export { TILE_PROVIDERS };
 
 const safeUrl = (u) => typeof u === 'string' && (/^(https?:)?\/\//i.test(u.trim()) || /^\.{0,2}\/(?!\/)/.test(u.trim()));
 
@@ -197,8 +181,8 @@ export function pointmap(spec, theme) {
   const fields = fieldsOf(data);
   const find = (re) => fields.find((f) => re.test(f));
   const named = (v) => (typeof v === 'string' && fields.includes(v) ? v : null);
-  const lonF = spec.lon ?? spec.lng ?? spec.longitude ?? find(/^(lon|lng|long|longitude|longitud)$/i) ?? named(spec.x);
-  const latF = spec.lat ?? spec.latitude ?? find(/^(lat|latitude|latitud)$/i) ?? named(spec.y);
+  const lonF = spec.lon ?? spec.lng ?? spec.longitude ?? findField(fields, LON_NAMES) ?? named(spec.x);
+  const latF = spec.lat ?? spec.latitude ?? findField(fields, LAT_NAMES) ?? named(spec.y);
   if (!lonF || !latF) {
     throw new PlotError(
       T(locale, 'Un mapa de puntos necesita longitud y latitud.', 'A point map needs longitude and latitude.'),
@@ -548,7 +532,7 @@ function describePointmap({ pts, n, provider, world, hueF, keys, sizeF, valueF, 
 const unesc = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const hostOf = (u) => { try { return new URL(u, 'https://x.invalid/').host.toLowerCase(); } catch { return ''; } };
 /** Las teselas de OpenStreetMap no se descargan en lote (política de uso de tile.openstreetmap.org). */
-export const refusesPrefetch = (u) => /(^|\.)openstreetmap\.(org|fr|de)$/.test(hostOf(u));
+const refusesPrefetch = (u) => /(^|\.)openstreetmap\.(org|fr|de)$/.test(hostOf(u));
 
 function toBase64(buf) {
   const bytes = new Uint8Array(buf);

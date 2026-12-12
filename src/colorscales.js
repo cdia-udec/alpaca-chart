@@ -105,8 +105,8 @@ export const QUALITATIVE = {
 };
 // Kind drives defaults: diverging maps center on `mid`; qualitative maps are
 // rejected as continuous scales; misc rainbow maps get a lint warning.
-export const DIVERGING = new Set('PiYG PRGn BrBG PuOr RdGy RdBu RdYlBu RdYlGn Spectral coolwarm bwr seismic'.split(' '));
-export const CYCLIC = new Set('twilight twilight_shifted hsv'.split(' '));
+const DIVERGING = new Set('PiYG PRGn BrBG PuOr RdGy RdBu RdYlBu RdYlGn Spectral coolwarm bwr seismic'.split(' '));
+const CYCLIC = new Set('twilight twilight_shifted hsv'.split(' '));
 export const RAINBOW = new Set('jet rainbow gist_rainbow hsv nipy_spectral gist_ncar gist_stern'.split(' '));
 
 // ── Interpolación en OKLab ─────────────────────────────────────────────────
