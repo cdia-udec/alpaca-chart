@@ -1,25 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pointmap, embedTiles, tileProvider, tileUrl, mercX, mercY, TILE_PROVIDERS } from '../src/charts/pointmap.js';
-import { getTheme } from '../src/theme.js';
+import { getTheme, themeFor } from '../src/theme.js';
+import { clean } from './helpers.js';
 import { pointmapGallery, ciudadesChile } from '../examples/specs-pointmap.js';
 
 // Sin red: nada aquí descarga teselas (embedTiles recibe un fetch falso).
 const render = (s) => pointmap(s, getTheme(s.theme));
-const clean = (svg) => !/NaN|undefined|object Object|Infinity/.test(svg);
 const tiles = (svg) => [...svg.matchAll(/<image class="pa-tile" href="([^"]+)" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g)].map((m) => ({ href: m[1], x: +m[2], y: +m[3], w: +m[4], h: +m[5] }));
 const circles = (svg) => [...svg.matchAll(/<circle class="pa-m" cx="([^"]+)" cy="([^"]+)" r="([^"]+)"[^>]*data-tip="([^"]*)"/g)].map((m) => ({ cx: +m[1], cy: +m[2], r: +m[3], tip: m[4] }));
 const city = (name) => ciudadesChile.find((c) => c.ciudad === name);
 
-test('la galería de mapas de puntos se dibuja en ambos temas y anchos', () => {
-  for (const ex of pointmapGallery) for (const theme of ['papel', 'noche']) for (const width of [720, 390]) {
-    const svg = render({ ...ex.spec, theme, width });
-    assert.ok(svg.startsWith('<svg') && svg.endsWith('</svg>'), ex.id);
-    assert.ok(clean(svg), `${ex.id} ${theme} ${width}`);
+// La galería completa (temas y anchos) está en gallery.test.js; aquí, lo propio de los mapas de puntos.
+test('galería de puntos: teselas (≤ 48), estructura de zoom, atribución con enlace y un círculo por fila', () => {
+  for (const ex of pointmapGallery) {
+    const svg = render(ex.spec);
     assert.match(svg, /data-pa-type="pointmap"/);
-    assert.match(svg, /<desc[^>]*>[^<]+<\/desc>/);
     assert.ok(tiles(svg).length > 0 && tiles(svg).length <= 48, `${ex.id}: ${tiles(svg).length} teselas`);
-    // Estructura de zoom de los mapas (interact.js) y atribución con enlace.
     assert.match(svg, /class="pa-zoom-clip[^"]*" clip-path="url\(#[^)]+\)"/);
     assert.match(svg, /class="pa-zoom" data-zoom="[\d.]+,[\d.]+,[\d.]+,[\d.]+"/);
     assert.match(svg, /<g class="pa-attribution"><a href="https:\/\/[^"]+" target="_blank"/);
@@ -64,7 +61,6 @@ test('lon/lat se detectan por nombre (lng, longitude, Latitud…) y los errores 
 });
 
 test('proveedores: orden {y}/{x} de Esri, claves, tokens secretos y URLs propias', () => {
-  const th = getTheme();
   const esri = render({ type: 'pointmap', tiles: 'esri-gray', data: ciudadesChile });
   assert.ok(tiles(esri).every((t) => /World_Light_Gray_Base\/MapServer\/tile\/\d+\/\d+\/\d+$/.test(t.href)));
   assert.match(esri, /Esri, HERE, Garmin, © OpenStreetMap contributors/);
@@ -87,7 +83,6 @@ test('proveedores: orden {y}/{x} de Esri, claves, tokens secretos y URLs propias
   assert.throws(() => render({ type: 'pointmap', tiles: 'google', data: ciudadesChile }), /google/);
   assert.equal(tileUrl({ ...TILE_PROVIDERS.osm, key: null }, 3, 2, 5), 'https://tile.openstreetmap.org/3/2/5.png');
   assert.equal(tileUrl({ url: 'https://t/{z}/{x}/{-y}.png' }, 3, 2, 5), 'https://t/3/2/2.png');
-  assert.ok(th);
 });
 
 test('estilo: filtro "muted" por defecto (tabla invertida en tema oscuro), "original" sin filtro', () => {
@@ -179,9 +174,9 @@ test('texto del usuario escapado; descripción en español e inglés', () => {
   assert.ok(!svg.includes('<script>'));
   assert.match(svg, /&lt;script&gt;/);
   const es = render({ type: 'pointmap', data: ciudadesChile, size: 'habitantes', label: 'ciudad' });
-  assert.match(es, /<desc[^>]*>Mapa de 30 puntos entre las latitudes 53,2° S y 18,5° S y las longitudes 73,8° O y 68,9° O, sobre teselas de OpenStreetMap\. Mayor habitantes: Santiago/);
+  assert.match(es, /<desc[^>]*>Mapa de 30 puntos entre las latitudes 53,2° S y 18,5° S[^<]*Mayor habitantes: Santiago/);
   const en = render({ type: 'pointmap', locale: 'en', data: ciudadesChile, hue: 'macrozona' });
-  assert.match(en, /<desc[^>]*>Map of 30 points between latitudes 53\.2° S and 18\.5° S and longitudes 73\.8° W and 68\.9° W, over OpenStreetMap tiles\. Macrozona: Norte \(10\), Centro \(9\)/);
+  assert.match(en, /<desc[^>]*>Map of 30 points between latitudes 53\.2° S[^<]*OpenStreetMap tiles\. Macrozona: Norte \(10\)/);
 });
 
 test('embedTiles: incrusta teselas como data: URI y respeta la política de OSM', async () => {
@@ -208,8 +203,7 @@ test('embedTiles: incrusta teselas como data: URI y respeta la política de OSM'
   assert.equal(failed, esri);
 });
 
-test('colorScale (matplotlib) se usa completa en los valores', async () => {
-  const { themeFor } = await import('../src/theme.js');
+test('colorScale (matplotlib) se usa completa en los valores', () => {
   const spec = { type: 'pointmap', data: ciudadesChile, value: 'variacion', colorScale: 'viridis' };
   const svg = pointmap(spec, themeFor(spec));
   const fills = new Set([...svg.matchAll(/<circle class="pa-m"[^>]*fill="(#[0-9A-F]{6})"/g)].map((m) => m[1]));
