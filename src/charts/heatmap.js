@@ -125,7 +125,7 @@ export function heatmap(spec, theme) {
   const reserve = towardRight ? Math.max(0, maxLab * Math.abs(cos) - cw0 / 2) : 0;
   const inner = { x: area.x + gW + yW, y: area.y + (top ? headH : 0), w: area.w - gW - yW - (reserve > 1 ? reserve : 0), h: area.h - headH - gH };
   const below = top ? (gH ? 4 : 0) : headH;
-  const cw = inner.w / xs.length, ch = Math.min(inner.h / ys.length - LH, spec.cellHeight ?? 56);
+  const cw = inner.w / xs.length, ch = Math.min(inner.h / ys.length - LH, spec.cellHeight ?? (spec._aspect ? Infinity : 56));
   inner.h = (ch + LH) * ys.length;
   // Borde superior de la celda de la fila j (bajo su nombre, con `above`).
   const rowY = (j) => inner.y + j * (ch + LH) + LH;

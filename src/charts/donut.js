@@ -69,11 +69,16 @@ export function donut(spec, theme) {
 
   const frame = createFrame(spec, theme, { height: half ? 320 : 380 });
   const area = frame.layout([]);
-  const narrow = area.w < 470;
+  // Con `aspect` en un formato alto (reel, 4:5; o una media dona en uno
+  // cuadrado) la tabla va bajo la dona: al lado la dejaría chica.
+  const tall = !!spec._aspect && (spec._aspect.vertical || area.h > area.w * (half ? 0.6 : 1.05));
+  const narrow = area.w < 470 || tall;
   // Etiquetas exteriores solo si dejan un radio digno; si no, tabla-leyenda.
   if (mode === 'outside') {
     const lw = Math.min(area.w * 0.3, Math.max(...slices.map((s) => measure(s.k, 12.5) + 6 + measure(pct(s.v), 12.5, 600))));
     if ((area.w - 2 * (lw + 30)) / 2 < Math.min(90, area.h / 2 - 10)) mode = 'auto';
+    // En un formato alto, rótulos afuera dejarían una dona chica en medio del aire.
+    else if (tall && (area.w - 2 * (lw + 30)) / 2 < area.w * 0.3) mode = 'auto';
   }
   const outside = mode === 'outside';
   const table = mode === 'auto' || mode === 'legend' || mode === 'inside';
@@ -94,8 +99,16 @@ export function donut(spec, theme) {
     cy = half ? area.y + Math.min(area.h - 40, R + 14) : area.y + area.h / 2;
   } else if (table && narrow) {
     R = half ? Math.min(area.w / 2 - 4, 170) : Math.min(area.w / 2 - 4, 150);
+    // Con `aspect` el alto está dado: la dona crece hasta lo que deja la tabla
+    // y el conjunto (dona + tabla) va centrado en el alto.
+    const gapT = half ? 50 : 22, tableH = slices.length * rowH;
+    let off = 0;
+    if (spec._aspect) {
+      R = Math.max(60, Math.min(area.w / 2 - 4, (area.h - tableH - gapT - 12) / (half ? 1 : 2)));
+      off = Math.max(0, (area.h - ((half ? R : 2 * R) + 4 + gapT + tableH)) / 2);
+    }
     cx = area.x + area.w / 2;
-    cy = half ? area.y + R + 4 : area.y + R + 4;
+    cy = area.y + off + R + 4;
     tx = area.x;
     ty = (half ? cy + 50 : cy + R + 22);
     if (spec.height === undefined) frame.setHeight(ty + slices.length * rowH + frame.chrome);

@@ -219,7 +219,8 @@ export function flowchart(spec, theme) {
   // Alto final.
   const contentBottom = TB ? u0 + contentU : Math.max(...laneBand.map((b) => b[1]));
   const extraBack = !TB ? roomR : 0;
-  if (spec.height === undefined) {
+  // Con `aspect` también: el diagrama mide lo que mide y el formato lo encuadra.
+  if (spec.height === undefined || spec._aspect) {
     frame.setHeight(contentBottom + extraBack + 8 + frame.chrome);
     area = { ...area, h: frame.bottom - area.y };
   }

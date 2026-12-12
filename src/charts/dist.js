@@ -12,6 +12,7 @@ import { createFrame, chartId } from '../frame.js';
 import { ctx } from '../context.js';
 import { histogram as binValues, kde as kdeEst, scottBandwidth, ecdf as ecdfEst, quantile, finite, median, extent } from '../stats.js';
 import { isEn } from '../i18n.js';
+import { aspectTicks } from '../aspect.js';
 
 // ── Utilidades compartidas (también las usa regplot.js) ───────────────────
 
@@ -206,7 +207,7 @@ export function hist(spec, theme) {
   const M = theme.marks || {};
   const vMax = Math.max(extent(tops)[1], kdeMax);
   const valueOverride = horizontal ? spec.xDomain : spec.yDomain;
-  const vAx = axisDomain([0, vMax], { domain: multiple === 'fill' ? [0, 1] : valueOverride, count: Math.max(3, Math.round((horizontal ? area.w / 110 : area.h / 64))), zero: true, integer: stat === 'count' && multiple !== 'fill' });
+  const vAx = axisDomain([0, vMax], { domain: multiple === 'fill' ? [0, 1] : valueOverride, count: aspectTicks(spec, Math.max(3, Math.round((horizontal ? area.w / 110 : area.h / 64)))), zero: true, integer: stat === 'count' && multiple !== 'fill' });
   const binDom = dom ? [dom[0], dom[1]] : [bins[0].x0, bins[bins.length - 1].x1];
   const clipId = chartId(spec, 'clip-h');
   const writeDomains = (bin, val) => { if (spec._domains && typeof spec._domains === 'object') { spec._domains[horizontal ? 'y' : 'x'] = bin; spec._domains[horizontal ? 'x' : 'y'] = val; } };
@@ -374,7 +375,7 @@ export function kde(spec, theme) {
   const M = theme.marks || {};
   const fx = makeFormat(spec.xFormat ?? spec.format, locale, all);
   const fy = multiple === 'fill' || spec.cumulative ? makeFormat({ type: 'percent', scale: 100 }, locale) : makeFormat(spec.yFormat, locale, [yMax]);
-  const vAx = axisDomain([0, yMax], { domain: multiple === 'fill' ? [0, 1] : spec.yDomain, zero: true, count: Math.max(3, Math.round(area.h / 70)) });
+  const vAx = axisDomain([0, yMax], { domain: multiple === 'fill' ? [0, 1] : spec.yDomain, zero: true, count: aspectTicks(spec, Math.max(3, Math.round(area.h / 70))) });
   const ticksF = tickFmt(fy, vAx);
   const rugH = spec.rug ? 10 : 0;
   // Con relleno al 100% el área cubre todo: etiquetas del eje y por fuera.

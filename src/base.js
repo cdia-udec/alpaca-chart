@@ -14,6 +14,7 @@ import { resolveIds } from './frame.js';
 import { parseDate } from './format.js';
 import { inferType, TYPES, normalizeType } from './infer.js';
 import { resolveColorScale } from './colorscales.js';
+import { applyAspect, fitAspect } from './aspect.js';
 import { expandSkins, mergeSkins, cssVars, plotWithVars, paletteAlternatives, palettesToSkins, collectSkins, skinRules } from './skins.js';
 
 // Los tipos se registran al importarse (src/types/*.js); el núcleo los trae todos.
@@ -134,6 +135,8 @@ export function plot(spec) {
     return mergeSkins(specs.map(plot), whens);
   }
   let s = resolve(spec);
+  // `aspect`: ancho y alto del formato (16:9, reel…) antes de dibujar.
+  s = applyAspect(s);
   s = applyTime(s);
   s = applyExclude(s);
   const theme = themeFor(s);
@@ -144,7 +147,9 @@ export function plot(spec) {
     if (s.facet || s.col) return resolveIds(facet(s, theme, (p) => resolveIds(RENDERERS[s.type](p, themeFor(p)))));
     return resolveIds(RENDERERS[s.type](s, theme));
   });
-  return s.inlineSize === false ? dropInlineSize(out) : out;
+  // Con `aspect`, la proporción es exacta aunque el contenido no haya cabido.
+  const fitted = s._aspect ? fitAspect(out, s._aspect.width, s._aspect.height) : out;
+  return s.inlineSize === false ? dropInlineSize(fitted) : fitted;
 }
 
 // Tipos donde `highlight` no es un color de serie: en los mapas es un anillo

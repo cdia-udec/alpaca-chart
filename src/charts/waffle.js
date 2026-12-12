@@ -65,11 +65,13 @@ export function waffle(spec, theme) {
   ];
 
   const frame = createFrame(spec, theme, { height: 300 });
-  const area = frame.layout(legend);
+  let area = frame.layout(legend);
   const cols = Math.max(1, Math.round(+spec.columns || (n <= 100 ? 10 : n <= 200 ? 20 : 25)));
   const rowsN = Math.ceil(n / cols);
   const gap = theme.marks?.gap ?? 2;
-  const cell = Math.max(3, Math.min(spec.cellSize ?? 22, area.w / cols, spec.height !== undefined ? area.h / rowsN : Infinity));
+  // Con `aspect` los cuadros crecen hasta llenar el formato y la grilla va al centro.
+  const cell = Math.max(3, Math.min(spec.cellSize ?? (spec._aspect ? Infinity : 22), area.w / cols, spec.height !== undefined ? area.h / rowsN : Infinity));
+  if (spec._aspect) area = { ...area, x: area.x + (area.w - cols * cell) / 2, y: area.y + (area.h - rowsN * cell) / 2 };
   const s = cell - gap;
   // `cellRadius`: el radio de las esquinas en px (0 = cuadros rectos); por
   // omisión el de las barras del tema, con un tope de un cuarto del cuadro.

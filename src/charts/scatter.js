@@ -12,6 +12,7 @@ import { createFrame, SIZES, chartId } from '../frame.js';
 import { extent, sum } from '../stats.js';
 import { ctx } from '../context.js';
 import { isEn } from '../i18n.js';
+import { aspectTicks } from '../aspect.js';
 
 /** Muestra pareja de ~n filas (inferir tipos de campo sin recorrer 50 mil filas). */
 const sampleRows = (data, n = 200) => (data.length <= n ? data : Array.from({ length: n }, (_, i) => data[Math.floor((i * (data.length - 1)) / (n - 1))]));
@@ -68,7 +69,7 @@ export function scatter(spec, theme) {
   if (spec.xDomain) ex.splice(0, 2, ...spec.xDomain);
   if (spec.yDomain) ey.splice(0, 2, ...spec.yDomain);
   const dx = xLog ? logDomain(...ex) : spec.xDomain ? { min: ex[0], max: ex[1], step: niceStep(ex[1] - ex[0], Math.max(3, Math.round(area.w / 110))) } : niceDomain(ex[0], ex[1], Math.max(3, Math.round(area.w / 110)));
-  const dy = yLog ? logDomain(...ey) : spec.yDomain ? { min: ey[0], max: ey[1], step: niceStep(ey[1] - ey[0], Math.max(3, Math.round(area.h / 70))) } : niceDomain(ey[0], ey[1], Math.max(3, Math.round(area.h / 70)));
+  const dy = yLog ? logDomain(...ey) : spec.yDomain ? { min: ey[0], max: ey[1], step: niceStep(ey[1] - ey[0], aspectTicks(spec, Math.max(3, Math.round(area.h / 70)))) } : niceDomain(ey[0], ey[1], aspectTicks(spec, Math.max(3, Math.round(area.h / 70))));
   if (spec._domains) { spec._domains.x = [dx.min, dx.max]; spec._domains.y = [dy.min, dy.max]; }
   const yTicks = (yLog ? log(dy.min, dy.max, 0, 1) : linear(dy.min, dy.max, 0, 1)).ticks(dy.step);
   const ytf = yLog ? fy : fy.tick(dy.step, yTicks);

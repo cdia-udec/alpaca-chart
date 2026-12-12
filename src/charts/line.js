@@ -16,6 +16,7 @@ import { meanCI, mean, sd, extent } from '../stats.js';
 import { chartId } from '../frame.js';
 import { dashedMatcher, fromTest, hatcher, dashedAttrs, dashedDefaultLabel, DASH } from '../dashed.js';
 import { isEn } from '../i18n.js';
+import { aspectTicks } from '../aspect.js';
 
 export function prepareLine(spec) {
   let data = ensureData(spec);
@@ -236,7 +237,7 @@ export function line(spec, theme, variant = 'line') {
   // Escala y
   // Valores enteros (conteos): nunca marcas en 0,5.
   const intY = !pct && !spec.index && rawY.length > 0 && rawY.every(Number.isInteger);
-  const nd = yLog ? logDomain(ymin, ymax) : spec.yDomain ? { min: ymin, max: ymax, step: niceStep(ymax - ymin, Math.max(3, Math.round(area.h / 64))) } : niceDomain(ymin, ymax, Math.max(3, Math.round(area.h / 64)), { integer: intY });
+  const nd = yLog ? logDomain(ymin, ymax) : spec.yDomain ? { min: ymin, max: ymax, step: niceStep(ymax - ymin, aspectTicks(spec, Math.max(3, Math.round(area.h / 64)))) } : niceDomain(ymin, ymax, aspectTicks(spec, Math.max(3, Math.round(area.h / 64))), { integer: intY });
   const yTicksArr = (yLog ? log(nd.min, nd.max, 0, 1) : linear(nd.min, nd.max, 0, 1)).ticks(nd.step);
   // `yFormat`: las marcas del eje y, aparte de `format` (rótulos finales y tooltip).
   const axisFmt = spec.yFormat !== undefined ? makeFormat(spec.yFormat, locale, rawY) : fmt;

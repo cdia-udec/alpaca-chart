@@ -12,6 +12,7 @@ import { binnedScale, withMidClass } from './colorscales.js';
 import { autoLocale } from './i18n.js';
 import { COLUMN_TYPES, columnType } from './charts/table.js';
 import { VIEW_ID } from './viewcss.js';
+import { parseAspect, NO_ASPECT } from './aspect.js';
 
 /** El índice registra aquí un dibujo de prueba (para revisar coincidencias de mapas). */
 let RENDER_PROBE = null;
@@ -295,6 +296,13 @@ function lintSpec(spec = {}) {
     if (data.length > 0 && data.length <= 3 && nCols <= 2) sug('table-tiny', L('Una tabla de pocas cifras dice más como indicadores.', 'A table with so few numbers works better as indicators.'), L('Usa `type: "kpi"` con `items`.', 'Use `type: "kpi"` with `items`.'));
   }
   if (type === 'kpi' && ![].concat(spec.items || spec.data || []).length) err('items', 'El KPI necesita `items`.', 'items: [{ label: "Ventas", value: 1250, delta: 0.12, period: "vs 2025" }]');
+
+  // `aspect`: un formato que no se reconoce, o que no manda (ancho y alto dados, tablas).
+  if (spec.aspect !== undefined && spec.aspect !== null && spec.aspect !== false) {
+    if (!parseAspect(spec.aspect)) warn('aspect', L(`\`aspect: ${JSON.stringify(spec.aspect)}\` no es un formato: se ignora.`, `\`aspect: ${JSON.stringify(spec.aspect)}\` is not a format: it is ignored.`), L('Usa "16:9", "4:3", "1:1", "4:5", "9:16" / "reel", un "W:H" o un número (ancho / alto).', 'Use "16:9", "4:3", "1:1", "4:5", "9:16" / "reel", any "W:H", or a number (width / height).'));
+    else if (NO_ASPECT.has(type)) warn('aspect-ignored', L(`\`${type}\` se mide por su contenido: \`aspect\` se ignora.`, `\`${type}\` is sized by its content: \`aspect\` is ignored.`), L('Quita `aspect`, o fija `width`.', 'Drop `aspect`, or set `width`.'));
+    else if (+spec.width > 0 && +spec.height > 0) warn('aspect-ignored', L('Con `width` y `height`, `aspect` se ignora.', 'With both `width` and `height`, `aspect` is ignored.'), L('Deja `aspect` con `width` (o `height`) solo, o quita `aspect`.', 'Keep `aspect` with `width` (or `height`) alone, or drop `aspect`.'));
+  }
 
   checkOptions(spec, { type, data, fields, err, warn, sug, L });
 
