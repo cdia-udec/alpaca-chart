@@ -34,7 +34,8 @@ export function prepareLine(spec) {
   requireField(data, x, 'x');
   requireField(data, y, 'y');
   if (series) requireField(data, series, 'series');
-  const kind = fieldKind(data, x);
+  // inferXY ya clasificó cada campo: no se vuelve a recorrer (ni a leer fechas).
+  const kind = inf.kinds[x] ?? fieldKind(data, x);
   const cats = kind === 'category' ? uniq(data.map((r) => String(r[x]))) : null;
   const seriesKeys = series ? uniq(data.map((r) => String(r[series]))) : [humanize(y) || 'Serie'];
 
