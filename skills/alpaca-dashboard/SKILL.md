@@ -3,7 +3,7 @@ name: alpaca-dashboard
 description: Build a dashboard as a claude.ai Artifact with alpaca-chart, in the Alpaca style (navy and ice-blue, Geist, magenta only for what is highlighted, the Alpaca loader while data loads). Use this skill whenever the user asks for a dashboard, tablero, panel de indicadores, KPI page, scorecard, metrics or monitoring page to view or share, from data in the conversation, a file, a database or a connected source, even if they do not say "artifact" or "skill". It covers the spec, the offline build, live data and publishing. Not for one chart (use the alpaca-chart skill) or a dashboard that belongs in the user's codebase.
 license: MIT
 metadata:
-  version: "0.14.1"
+  version: "0.15.0"
   repository: https://github.com/cdia-udec/alpaca-chart
 ---
 

@@ -356,6 +356,7 @@ One dot per row, stacked by bin (Wilkinson): a histogram where each thing is sti
 | `focus` | Path to drill into, e.g. `["Mining"]`. In the browser, clicking a group or its legend key does it (the category fills the whole plot) and breadcrumbs or Esc go back. |
 | `exclude` | Level-1 groups to leave out; the rest fill the plane and shares are recomputed. Shift + click on a legend key does it in the browser. |
 | `showValues` | Append values to the labels. |
+| `groupTitles` | A title band with each group's name and share on top of it: `true` for the first visible level, or a list of depths (`[1, 2]`). The band's area is added to the group's, not taken from its tiles, so every tile still measures its value at one scale. Drawn only where the group is at least 56 px wide and 2.4 bands tall; a smaller group keeps its name in the tooltip. |
 | `tileLabels` | `"wrap"`: a long name goes on as many lines as the tile's height allows, with its share under it whenever that fits at some size; then the name alone; as a last resort it is cut with "…". Default `"auto"`: a name only when it fits whole. A share under 0.05% prints as "<0.1%", never "0%". |
 | `shareOf` | With `focus`: what share each tile prints, `"group"` (default), `"total"` or `"both"` ("53% · 11% of total"). When the figure does not fit, a shorter one instead of none: `"both"` falls back to the group share, `"total"` to the bare figure (the tooltip says what it is a share of). |
 | `colorBy` | `"change"` colors tiles by % change vs the comparison period (growth cool, decline warm); `"label"` colors a single-level treemap by item. |
@@ -363,7 +364,7 @@ One dot per row, stacked by bin (Wilkinson): a histogram where each thing is sti
 | `compareData` | Rows of an earlier period to compute changes without `time`. |
 | `hole`, `centerValue`, `centerLabel` | Sunburst center. |
 
-Areas are exact: there are no header bands taking space from a group. Categories are told apart by one solid color, a 4 px gap between level-1 groups (2 px and 1 px deeper) and the legend, which lists each group's share. With `time`, every tile also shows its change vs the previous period (▲ 12%). Colors belong to the level-1 group and are computed over the full tree and across all periods, so they never change when drilling or sliding.
+Areas are exact: by default there are no header bands, and with `groupTitles` a group's band is added to its area rather than taken from its tiles. Categories are told apart by one solid color, a 4 px gap between level-1 groups (2 px and 1 px deeper) and the legend, which lists each group's share. With `time`, every tile also shows its change vs the previous period (▲ 12%). Colors belong to the level-1 group and are computed over the full tree and across all periods, so they never change when drilling or sliding.
 
 ### `pyramid` (`populationpyramid`)
 

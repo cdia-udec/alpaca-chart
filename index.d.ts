@@ -402,6 +402,8 @@ export interface Spec {
   lineWidths?: Record<string, number>;
   /** treemap: "wrap" writes long names on as many lines as the tile's height allows, with the share under them whenever it fits at some size; then the name alone; then truncated with "…". */
   tileLabels?: 'auto' | 'wrap';
+  /** treemap: a title band on each group: true (first level) or depths (1 = first). Added to the group's area. */
+  groupTitles?: boolean | number[];
   /** treemap with `focus`: the share each tile prints — of the group (default), of the whole, or both. When it does not fit, a shorter one: "both" falls back to the group share, "total" to the bare figure. */
   shareOf?: 'group' | 'total' | 'both';
   xScale?: 'linear' | 'log';

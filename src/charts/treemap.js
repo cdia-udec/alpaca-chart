@@ -56,6 +56,41 @@ export function squarify(items, x, y, w, h) {
 // Separación por nivel: más aire entre categorías, menos dentro de ellas.
 const GAP = (d) => (d <= 1 ? 4 : d === 2 ? 2 : 1);
 
+// `groupTitles`: la franja con el nombre de un grupo. Alto por profundidad
+// visible (1 = primer nivel) y el mínimo de caja para dibujarla.
+const BAND = (d) => (d <= 1 ? 20 : 17);
+const bandFits = (w, h, bh) => w >= 56 && h >= bh * 2.4;
+
+/**
+ * Squarify de grupos que llevan una franja de título arriba. La franja no se le
+ * resta a sus teselas: su área se suma al peso del grupo, así el interior de
+ * cada grupo sigue midiendo su valor a la misma escala que el resto (las áreas
+ * siguen siendo exactas). El ancho de la franja depende del rectángulo que el
+ * grupo recibe y el rectángulo, del peso: unas pocas pasadas bastan.
+ */
+function squarifyBanded(items, x, y, w, h, bh, gap) {
+  if (!bh) return squarify(items, x, y, w, h);
+  const extra = new Map(items.map((c) => [c, 0]));
+  let rects = [];
+  for (let pass = 0; pass < 6; pass++) {
+    const weighted = items.map((c) => ({ node: c, value: c.value + extra.get(c) }));
+    const tot = weighted.reduce((a, b) => a + b.value, 0);
+    if (!(tot > 0)) return [];
+    // escala del interior: el área sin franjas sobre la suma de los valores
+    rects = squarify(weighted, x, y, w, h);
+    const bandArea = rects.reduce((a, r) => a + (bandFits(r.w - gap, r.h - gap, bh) ? (r.w - gap) * bh : 0), 0);
+    const k = (w * h - bandArea) / items.reduce((a, c) => a + c.value, 0);
+    let moved = 0;
+    for (const r of rects) {
+      const e = bandFits(r.w - gap, r.h - gap, bh) && k > 0 ? ((r.w - gap) * bh) / k : 0;
+      moved = Math.max(moved, Math.abs(e - extra.get(r.node)));
+      extra.set(r.node, e);
+    }
+    if (moved < 1e-6 * tot) break;
+  }
+  return rects.map((r) => ({ ...r.node, x: r.x, y: r.y, w: r.w, h: r.h }));
+}
+
 export function treemap(spec, theme) {
   const locale = spec.locale || 'es';
   const en = isEn(locale);
@@ -156,6 +191,10 @@ export function treemap(spec, theme) {
   // `tileLabels: "wrap"`: el nombre en dos o tres líneas aunque la cifra no
   // quepa, y si ni así, recortado con «…»; por defecto, sólo si cabe entero.
   const wrapMode = spec.tileLabels === 'wrap';
+  // `groupTitles`: true = el primer nivel visible; una lista = esas
+  // profundidades (1 = primer nivel). Sólo grupos (nodos con hijos).
+  const bandDepths = new Set(spec.groupTitles === true ? [1] : Array.isArray(spec.groupTitles) ? spec.groupTitles.map(Number) : []);
+  const bandOf = (d) => (bandDepths.has(d) ? BAND(d) : 0);
 
   function drawLeaf(n, x, y, w, h, relDepth) {
     if (w < 0.6 || h < 0.6) return '';
@@ -172,19 +211,36 @@ export function treemap(spec, theme) {
   function drawNode(n, x, y, w, h, relDepth) {
     // Hoja visible (sin hijos o al fondo de la jerarquía mostrada).
     if (!n.children.length) return drawLeaf(n, x, y, w, h, relDepth);
-    // Sin bandas de encabezado: el área de cada grupo es exactamente su valor.
+    // Sin franja de título por omisión; con `groupTitles`, la franja se suma
+    // al área del grupo (squarifyBanded): el área de sus teselas sigue siendo su valor.
     // La categoría se reconoce por su color sólido, el espacio entre grupos y la leyenda.
     const parts = [];
-    const iy = y, ih = h;
+    let iy = y, ih = h;
+    const bh = bandOf(relDepth);
+    if (bh && bandFits(w, h, bh)) {
+      // El título del grupo, sobre el fondo y no sobre una tesela: nombre y
+      // participación, recortado con «…» si no cabe.
+      const fs = relDepth <= 1 ? 12.5 : 11.5;
+      const sh = share(n.value, total);
+      const room = w - 4;
+      const full = measure(`${n.name}  ${sh}`, fs, 600) <= room;
+      const name = full ? n.name : truncate(n.name, room, fs, 600);
+      const label = [text(x + 1, y + bh - 6, name, { fill: theme.ink, fontSize: fs, fontWeight: 600 })];
+      if (full) label.push(text(x + 1 + measure(n.name, fs, 600) + 6, y + bh - 6, sh, { fill: theme.muted, fontSize: fs - 1 }));
+      parts.push(g({ class: 'pa-band', 'data-tip': relDepth === 1 ? undefined : tipFor(n) }, label));
+      iy += bh; ih -= bh;
+    }
     const gap = GAP(relDepth + 1);
-    const rects = squarify(n.children, x, iy, w, ih);
+    const childBand = n.children.some((c) => c.children.length) ? bandOf(relDepth + 1) : 0;
+    const rects = squarifyBanded(n.children, x, iy, w, ih, childBand, gap);
     for (const c of rects) parts.push(drawNode(c, c.x + gap / 2, c.y + gap / 2, c.w - gap, c.h - gap, relDepth + 1));
     const drill = relDepth === 1 ? JSON.stringify(n.path) : undefined;
     return g({ class: relDepth === 1 ? 'pa-group' : undefined, 'data-tip': relDepth === 1 ? tipFor(n) : undefined, 'data-drill': drill, style: drill ? 'cursor:pointer' : undefined }, parts);
   }
 
   const g1 = GAP(1);
-  const rects = squarify(focus.children, area.x - g1 / 2, area.y - g1 / 2, area.w + g1, area.h + g1);
+  const topBand = focus.children.some((c) => c.children.length) ? bandOf(1) : 0;
+  const rects = squarifyBanded(focus.children, area.x - g1 / 2, area.y - g1 / 2, area.w + g1, area.h + g1, topBand, g1);
   for (const r of rects) body.push(drawNode(r, r.x + g1 / 2, r.y + g1 / 2, r.w - g1, r.h - g1, 1));
 
   const leaves = [];
