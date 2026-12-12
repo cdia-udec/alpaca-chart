@@ -25,6 +25,23 @@ export const f1 = (v) => r1(v).toString();
 /** Trazo `M x,y L x,y…` de puntos [x, y], con `digits` decimales. */
 export const polyline = (pts, digits = 2) => pts.map(([x, y], i) => (i ? 'L' : 'M') + x.toFixed(digits) + ',' + y.toFixed(digits)).join('');
 
+// ── JSON en atributos ───────────────────────────────────────────────────────
+// Entre comillas simples el JSON no necesita escapar sus comillas dobles (6 bytes
+// cada una). Lo que sí rompería el atributo o el XML (< > & ' y los no-caracteres
+// U+FFFE/U+FFFF) solo puede ir dentro de cadenas JSON, donde \u00XX vale lo mismo:
+// JSON.parse(getAttribute(…)) devuelve el valor original sin decodificar nada.
+const JSON_UNSAFE = /[<>&'\uFFFE\uFFFF]/g, JSON_NEEDS = /[<>&'\uFFFE\uFFFF]/;
+const jsonEsc = (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0');
+const jsonText = (obj) => {
+  const s = JSON.stringify(obj) ?? 'null';
+  return JSON_NEEDS.test(s) ? s.replace(JSON_UNSAFE, jsonEsc) : s;
+};
+/** Valor JSON para un atributo de `el()`: sale entre comillas simples, sin &quot;. */
+class JsonValue { constructor(text) { this.text = text; } }
+export const json = (obj) => new JsonValue(jsonText(obj));
+/** Atributo ` name='{…}'` listo para concatenar, con el JSON escapado como en `json()`. */
+export const jsonAttr = (name, obj) => ` ${name}='${jsonText(obj)}'`;
+
 const ATTR_ALIAS = { className: 'class' };
 const KEEP_CASE = new Set(['viewBox', 'preserveAspectRatio', 'gradientUnits', 'gradientTransform', 'patternUnits', 'patternTransform', 'patternContentUnits', 'clipPathUnits', 'refX', 'refY', 'markerWidth', 'markerHeight', 'markerUnits', 'textLength', 'lengthAdjust', 'startOffset']);
 
@@ -50,6 +67,7 @@ export function el(tag, attrs = {}, children) {
     const v = attrs[k];
     if (v === undefined || v === null || v === false) continue;
     const name = attrName(k);
+    if (typeof v === 'object' && v instanceof JsonValue) { s += ` ${name}='${v.text}'`; continue; }
     // Escala de texto global: todo font-size numérico se multiplica aquí.
     // Un ancho o alto negativo (lienzo diminuto) es un error en SVG: se deja en 0.
     const val = typeof v === 'number' ? r2(k === 'fontSize' ? v * ctx.textScale : (k === 'width' || k === 'height') && v < 0 ? 0 : v) : v;
@@ -141,9 +159,7 @@ export function dotLayer(circles, { threshold = 1500, maxTips = 20000 } = {}) {
     const arc = `a${R} ${R} 0 1 0 ${W} 0 ${R} ${R} 0 1 0 ${-W} 0`;
     return el('path', { d: d.join(arc) + arc, fill: attrs.fill, fillOpacity: attrs.fillOpacity, stroke: attrs.stroke && attrs.stroke !== 'none' ? attrs.stroke : null, strokeWidth: attrs.stroke && attrs.stroke !== 'none' ? Math.min(+attrs.strokeWidth || 1, 0.75) : null });
   });
-  // data-near va entre comillas simples: el JSON no necesita escapar sus comillas dobles (6 bytes cada una).
-  const json = JSON.stringify({ c: pal, p: near }).replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
-  const hover = `<rect class="pa-near" x="${r2(x0)}" y="${r2(y0)}" width="${r2(Math.max(1, x1 - x0))}" height="${r2(Math.max(1, y1 - y0))}" fill="transparent" data-near='${json}'/>`;
+  const hover = `<rect class="pa-near" x="${r2(x0)}" y="${r2(y0)}" width="${r2(Math.max(1, x1 - x0))}" height="${r2(Math.max(1, y1 - y0))}" fill="transparent"${jsonAttr('data-near', { c: pal, p: near })}/>`;
   return g({ class: 'pa-dense' }, [...paths, hover]);
 }
 

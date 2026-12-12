@@ -3,7 +3,7 @@
 // Etiquetas SIEMPRE al final de cada línea: si chocan se separan y una línea
 // guía fina las une con su punto. El eje y va por dentro para ganar ancho.
 import { tipper } from '../tooltip.js';
-import { el, g, text, polyline, barPath } from '../svg.js';
+import { el, g, text, polyline, barPath, json } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, formatDate, parseDate, formatNumber } from '../format.js';
 import { niceDomain, linear, log, logDomain, timeTicks, dateUnit, niceStep, intStep, halfUnit } from '../scale.js';
@@ -642,7 +642,7 @@ export function line(spec, theme, variant = 'line') {
       if (t) body.push(el('rect', { class: 'pa-col', x: +xa.toFixed(2), y: inner.y, width: +Math.max(0, xb - xa).toFixed(2), height: inner.h, fill: 'transparent', 'data-tip': t }));
     });
   } else {
-    body.push(el('rect', { class: 'pa-cross', x: inner.x - 4, y: inner.y, width: inner.w + 8, height: inner.h, fill: 'transparent', 'data-cross': JSON.stringify(cross), 'data-y0': inner.y, 'data-y1': inner.y + inner.h }));
+    body.push(el('rect', { class: 'pa-cross', x: inner.x - 4, y: inner.y, width: inner.w + 8, height: inner.h, fill: 'transparent', 'data-cross': json(cross), 'data-y0': inner.y, 'data-y1': inner.y + inner.h }));
   }
 
   const desc = describeLine(m, fmt, xFmt, locale, cols ? 'column' : loose ? 'dot' : 'line');

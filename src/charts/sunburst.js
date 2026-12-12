@@ -2,7 +2,7 @@
 // anillo interior es el primer nivel (color por categoría); los exteriores
 // heredan el color con pasos sutiles de luminosidad. Total al centro.
 import { sum } from '../stats.js';
-import { el, g, text, tip, arcPath } from '../svg.js';
+import { el, g, text, tip, arcPath, json } from '../svg.js';
 import { measure } from '../text.js';
 import { makeFormat } from '../format.js';
 import { textOn } from '../theme.js';
@@ -70,7 +70,7 @@ export function sunburst(spec, theme) {
     const fill = dim(n) ? theme.dim : n.color;
     const parent = n.parent && n.parent.depth > 0 ? n.parent : null;
     const t = tip(n.path.join(SEP), `${fmt(n.value)} · ${share(n.value, grand)} ${en ? 'of total' : 'del total'}`, parent ? `${share(n.value, parent.value)} ${en ? 'of' : 'de'} ${parent.name}` : '');
-    const drill = n.children.length ? JSON.stringify(n.path) : undefined;
+    const drill = n.children.length ? json(n.path) : undefined;
     body.push(el('path', {
       class: 'pa-m', d: arcPath(cx, cy, a.r0, a.r1, a.a0, a.a1), fill,
       stroke: theme.surface, strokeWidth: Math.min(sep, 1.75), strokeLinejoin: 'round',
@@ -114,7 +114,7 @@ export function sunburst(spec, theme) {
   let bigSize = Math.min(30, r0 * 0.46);
   while (bigSize > 12 && measure(big, bigSize, 600) > r0 * 1.7) bigSize -= 1;
   const small = spec.centerLabel ?? (focus.path.length ? focus.name : en ? 'Total' : 'Total');
-  const up = focus.path.length ? JSON.stringify(focus.path.slice(0, -1)) : undefined;
+  const up = focus.path.length ? json(focus.path.slice(0, -1)) : undefined;
   body.push(g({ class: 'pa-center', 'data-drill': up, style: up ? 'cursor:pointer' : undefined }, [
     el('circle', { cx, cy, r: Math.max(0, r0 - 2), fill: theme.surface }),
     text(cx, cy + bigSize * 0.3, big, { fill: theme.ink, fontSize: bigSize, fontWeight: 600, textAnchor: 'middle' }),
