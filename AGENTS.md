@@ -79,6 +79,7 @@ seaborn names work (`histplot`, `kdeplot`, `boxplot`, `violinplot`, `lmplot`, `s
 - `xScale` / `yScale: "log"`.
 - `table`: more than 15 rows paginate in tens (`pageSize`), phones get one card per row, and the browser adds sort, search and paging. Use `good: "down"` on costs so ▲ turns red, `progress` with `target: "budget"` for spent vs budget, and `total: true` for a totals row.
 - `theme: "noche"` or a JSON object (`{ extends, categorical, type, marks, font }`); `palette: [...]` for your own colors.
+- `aspect: "16:9" | "4:3" | "1:1" | "4:5" | "reel"` (or `"W:H"`, or a number): the whole SVG in that exact proportion (16:9 → 960×540, reel → 540×960), the plot filling what is left. Vertical formats adapt for a phone (bigger text, legend on top, labels above bars). Only when the person asks for a format (a slide, a post, a story); `table` and `kpi` ignore it.
 - `font: "Poppins"` and `textScale: 1.5` (presentation mode); `configure({ font, textScale })` sets them for every chart.
 - `network` + `focus: "node id"`: center a node and highlight its neighbors.
 - Your own map: `geo: <GeoJSON or TopoJSON>`; the matching property is found for you (`featureKey` to force it). Add `markers: [{ lon, lat, label }]`, `layers: [{ geo, label }]` for rivers or routes, and `fitTo: ["Biobío"]` or a `[lonMin, latMin, lonMax, latMax]` box to zoom.

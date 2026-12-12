@@ -13,6 +13,7 @@ import { extent, sum } from '../stats.js';
 import { ctx } from '../context.js';
 import { placePointLabels } from '../labels.js';
 import { isEn } from '../i18n.js';
+import { aspectTicks } from '../aspect.js';
 
 /** Muestra pareja de ~n filas (inferir tipos de campo sin recorrer 50 mil filas). */
 const sampleRows = (data, n = 200) => (data.length <= n ? data : Array.from({ length: n }, (_, i) => data[Math.floor((i * (data.length - 1)) / (n - 1))]));
@@ -66,7 +67,7 @@ export function scatter(spec, theme) {
   const area = frame.layout(legend);
 
   const dx = axisDomain(pts.map((p) => p.x), { type: xLog ? 'log' : undefined, domain: spec.xDomain, count: Math.max(3, Math.round(area.w / 110)) });
-  const dy = axisDomain(pts.map((p) => p.y), { type: yLog ? 'log' : undefined, domain: spec.yDomain, count: Math.max(3, Math.round(area.h / 70)) });
+  const dy = axisDomain(pts.map((p) => p.y), { type: yLog ? 'log' : undefined, domain: spec.yDomain, count: aspectTicks(spec, Math.max(3, Math.round(area.h / 70))) });
   if (spec._domains) { spec._domains.x = [dx.min, dx.max]; spec._domains.y = [dy.min, dy.max]; }
   const yTicks = dy.ticks;
   const ytf = tickFmt(fy, dy);

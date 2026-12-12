@@ -137,7 +137,9 @@ function setup(spec, theme, m, extent, { type, zero = false, dodge = true, rowSt
   } else {
     // `yLabelPosition: 'above'`: el nombre de cada fila va sobre ella (el eje
     // se queda con todo el ancho, para un teléfono).
-    const above = spec.yLabelPosition === 'above' && !!m.cat;
+    // Con `aspect` vertical (reel, 4:5), nombres largos también van arriba.
+    const longNames = !!m.cat && Math.max(...m.cats.map((c) => measure(c, axisSize + 0.5))) > area.w * 0.3;
+    const above = (spec.yLabelPosition === 'above' || (spec.yLabelPosition === undefined && !!spec._aspect?.vertical && longNames)) && !!m.cat;
     // strip/swarm (`tight`): cada fila es una franja de `rowHeight` con el
     // nombre arriba y los puntos debajo; el nombre se pega a sus puntos.
     const tightAbove = above && tight;
@@ -156,9 +158,11 @@ function setup(spec, theme, m, extent, { type, zero = false, dodge = true, rowSt
     // filas; el alto total no cambia, la banda de 30 px pasa de abajo a arriba.
     const xTop = spec.xLabelPosition === 'top';
     const xtH = xTitle ? 20 : 0;
+    // A la derecha, la mitad de la última marca del eje (va centrada en el borde).
+    const rM = Math.max(10, measure(String(fmt(hi)), axisSize) / 2 + 2);
     inner = xTop
-      ? { x: area.x + gW + labelW, y: area.y + 26 + xtH, w: area.w - gW - labelW - 10, h: area.h - 30 - xtH }
-      : { x: area.x + gW + labelW, y: area.y + 4, w: area.w - gW - labelW - 10, h: area.h - 30 - xtH };
+      ? { x: area.x + gW + labelW, y: area.y + 26 + xtH, w: area.w - gW - labelW - rM, h: area.h - 30 - xtH }
+      : { x: area.x + gW + labelW, y: area.y + 4, w: area.w - gW - labelW - rM, h: area.h - 30 - xtH };
     if (above && !tightAbove) { inner.y += 14; inner.h -= 14; }
     if (isLog) { nd = dom ? { min: dom[0], max: dom[1] } : logDomain(lo, hi); ticks = log(nd.min, nd.max, 0, 1).ticks(); tickFmt = fmt; }
     else { const cnt = Math.max(4, Math.round(inner.w / 100)); nd = dom ? { min: dom[0], max: dom[1], step: niceStep(dom[1] - dom[0], cnt) } : niceDomain(lo, hi, cnt); ticks = linear(nd.min, nd.max, 0, 1).ticks(nd.step).filter((t) => t >= nd.min - 1e-9 && t <= nd.max + 1e-9); tickFmt = fmt.tick(nd.step); }

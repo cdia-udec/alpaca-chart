@@ -77,6 +77,7 @@ Los nombres de seaborn funcionan (`histplot`, `kdeplot`, `boxplot`, `violinplot`
 - `xScale` / `yScale: "log"`.
 - `table`: con más de 15 filas se pagina de a diez (`pageSize`), en teléfonos cada fila se muestra como una tarjeta y el navegador agrega orden, búsqueda y paginación. Usa `good: "down"` en los costos para que ▲ se vuelva rojo, `progress` con `target: "budget"` para el gasto frente al presupuesto y `total: true` para una fila de totales.
 - `theme: "noche"` o un objeto JSON (`{ extends, categorical, type, marks, font }`); `palette: [...]` para tus propios colores.
+- `aspect: "16:9" | "4:3" | "1:1" | "4:5" | "reel"` (o `"W:H"`, o un número): el SVG entero en esa proporción exacta (16:9 → 960×540, reel → 540×960) y el trazado llena lo que queda. Los formatos verticales se adaptan al teléfono (texto más grande, leyenda arriba, etiquetas sobre las barras). Solo cuando la persona pide un formato (una lámina, un post, una historia); `table` y `kpi` lo ignoran.
 - `font: "Poppins"` y `textScale: 1.5` (modo presentación); `configure({ font, textScale })` los define para todos los gráficos.
 - `network` + `focus: "node id"`: centra un nodo y destaca sus vecinos.
 - Tu propio mapa: `geo: <GeoJSON or TopoJSON>`; la propiedad que coincide se busca sola (`featureKey` para forzarla). Agrega `markers: [{ lon, lat, label }]`, `layers: [{ geo, label }]` para ríos o rutas, y `fitTo: ["Biobío"]` o una caja `[lonMin, latMin, lonMax, latMax]` para hacer zoom.

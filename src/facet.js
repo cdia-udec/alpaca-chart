@@ -42,17 +42,33 @@ export function facet(spec, theme, renderOne) {
   // Columnas pedidas, pero nunca paneles más angostos que el mínimo de un gráfico
   // (240 px, ver createFrame): más angostos se montarían unos sobre otros.
   const fit = Math.max(1, Math.floor((area.w + gap) / (240 + gap)));
-  const want = (typeof spec.columns === 'number' ? spec.columns : undefined) ?? spec.colWrap ?? spec.col_wrap ?? Math.max(1, Math.floor((area.w + gap) / 230));
-  const cols = Math.max(1, Math.min(keys.length, want, fit));
+  const asked = (typeof spec.columns === 'number' ? spec.columns : undefined) ?? spec.colWrap ?? spec.col_wrap;
+  const want = asked ?? Math.max(1, Math.floor((area.w + gap) / 230));
+  let cols = Math.max(1, Math.min(keys.length, want, fit));
+  // Con `aspect` el alto total está dado: las columnas que dejan paneles más
+  // cerca de 3:2 (y menos huecos en la última fila) y el alto que llena el formato.
+  const A = spec._aspect;
+  const availH = A ? A.height - area.y - frame.chrome : 0;
+  // Las columnas pedidas mandan si caben; si no (un reel angosto), se eligen.
+  if (A && !(asked !== undefined && asked <= fit)) {
+    let best = Infinity;
+    for (let c = 1; c <= Math.min(keys.length, fit); c++) {
+      const r = Math.ceil(keys.length / c);
+      const w = (area.w - gap * (c - 1)) / c, h = (availH - gap * (r - 1)) / r;
+      if (h <= 0) continue;
+      const score = Math.abs(Math.log(w / h / 1.5)) + 0.25 * (r * c - keys.length);
+      if (score < best) { best = score; cols = c; }
+    }
+  }
   const pw = (area.w - gap * (cols - 1)) / cols;
-  let ph = spec.panelHeight ?? Math.round(Math.min(300, Math.max(160, pw * 0.66)));
   const rows = Math.ceil(keys.length / cols);
+  let ph = spec.panelHeight ?? (A ? Math.max(100, Math.floor((availH - gap * (rows - 1)) / rows)) : Math.round(Math.min(300, Math.max(160, pw * 0.66))));
 
   const panelTheme = { ...theme, type: { ...(theme.type || {}), title: Math.min(13.5, theme.type?.title ?? 13.5), titleWeight: 600 } };
   const multiSeries = nSeries > 1;
   const base = {
     ...spec, facet: undefined, col: undefined, title: undefined, subtitle: undefined, source: undefined, refLines: spec.refLines,
-    width: Math.floor(pw), height: ph, padding: 0, colors, legend: false, theme: panelTheme, palette: undefined,
+    width: Math.floor(pw), height: ph, padding: 0, aspect: undefined, _aspect: undefined, colors, legend: false, theme: panelTheme, palette: undefined,
     labels: spec.panelLabels ?? (multiSeries && LINE_LIKE.has(spec.type) ? false : spec.labels),
   };
   const subsets = keys.map((k) => data.filter((r) => fv(r) === k));
@@ -144,7 +160,9 @@ export function facet(spec, theme, renderOne) {
   const heightOf = (svg) => +((/^<svg\b[^>]*?\sheight="([\d.]+)"/.exec(svg) || [])[1]) || ph;
   const rowH = Array.from({ length: rows }, (_, r) => Math.max(ph, ...svgs.slice(r * cols, (r + 1) * cols).map(heightOf)));
   const rowY = rowH.map((_, r) => area.y + rowH.slice(0, r).reduce((a, h) => a + h + gap, 0));
-  frame.setHeight(area.y + rowH.reduce((a, h) => a + h, 0) + (rows - 1) * gap + frame.chrome);
+  const needH = area.y + rowH.reduce((a, h) => a + h, 0) + (rows - 1) * gap + frame.chrome;
+  // Con `aspect`, el alto del formato (lo que sobre de redondear queda abajo).
+  frame.setHeight(A && needH <= A.height ? A.height : needH);
   const body = svgs.map((svg, i) => {
     const c = i % cols, r = Math.floor(i / cols);
     const px = area.x + c * (pw + gap), py = rowY[r];

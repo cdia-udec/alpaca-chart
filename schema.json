@@ -3904,6 +3904,17 @@
       "type": "number",
       "description": "Multiplies every text size (1.5, 2…); the layout is recomputed so nothing overlaps. Aliases: fontScale, labelScale. configure({ textScale }) sets it for every chart."
     },
+    "aspect": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "description": "Fixed proportion of the whole SVG (title, legend and source included): \"16:9\" (960×540), \"4:3\" (800×600), \"1:1\" (720×720), \"4:5\" feed post (640×800), \"9:16\" / \"reel\" / \"story\" (540×960), any \"W:H\", or a number (width / height). `width` alone sets the width, `height` alone the height; with both, they win. Vertical formats read on a phone: larger text, legend on top, long labels above horizontal bars. Ignored by table, kpi, spark and rail."
+    },
     "width": {
       "type": "number",
       "description": "Width in px (default 720; render() uses the container width)."

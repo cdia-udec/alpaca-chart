@@ -173,6 +173,8 @@ export type ThemeInput = 'papel' | 'noche' | 'light' | 'dark' | (string & {}) | 
  */
 export type ColorScale = string | string[] | { name?: string; colors?: string[]; reverse?: boolean; mid?: number; breaks?: number[]; closed?: 'left' | 'right' };
 export type LegendPosition = 'top' | 'bottom' | 'left' | 'right';
+/** Named proportions for `aspect`. */
+export type AspectPreset = '16:9' | '4:3' | '1:1' | '4:5' | '9:16' | 'reel' | 'story' | 'square' | 'feed' | 'wide';
 export type TileProvider = 'osm' | 'esri-gray' | 'esri-dark' | 'carto-light' | 'carto-dark' | 'mapbox-light' | 'mapbox-dark';
 export type NetworkLayout = 'force' | 'circular' | 'radial' | 'concentric' | 'clusters' | 'tree' | 'grid' | 'circle' | 'preset';
 
@@ -549,6 +551,14 @@ export interface Spec {
   cmap?: ColorScale;
   colormap?: ColorScale;
   locale?: Locale;
+  /**
+   * Fixed proportion of the whole SVG (title, legend and source included):
+   * "16:9" (960×540), "4:3" (800×600), "1:1" (720×720), "4:5" (640×800),
+   * "9:16" / "reel" / "story" (540×960), any "W:H", or width / height as a number.
+   * `width` or `height` alone scales it; both together win over `aspect`.
+   * Ignored by table, kpi, spark and rail.
+   */
+  aspect?: AspectPreset | `${number}:${number}` | number;
   width?: number;
   height?: number;
   padding?: Padding;

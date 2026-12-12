@@ -584,7 +584,7 @@ function dotPainter(gid) {
   };
 }
 
-function drawMarkers(mk, proj, theme, fmt0, placed, paint) {
+function drawMarkers(mk, proj, theme, fmt0, placed, paint, W = Infinity) {
   const dots = [], labs = [];
   const hl = halo(theme);
   const k = mk.precision === null ? null : 10 ** mk.precision;
@@ -606,7 +606,8 @@ function drawMarkers(mk, proj, theme, fmt0, placed, paint) {
   if (mk.labels) for (const m of mk.items) {
     if (m.label === undefined || m.label === null || m.label === '') continue;
     const w = measure(String(m.label), 11, 600);
-    const hit = (box) => hitsAny(box, placed);
+    // Un rótulo que se saldría del lienzo (`W`, su ancho) cuenta como choque.
+    const hit = (box) => box[0] < 0 || box[2] > W || hitsAny(box, placed);
     // A la derecha del punto; si choca, a la izquierda; si no, encima.
     const cands = [
       { box: [m.x + m.r + 3, m.y - 8, m.x + m.r + 6 + w, m.y + 8], x: m.x + m.r + 4, y: m.y + 4, anchor: 'start' },
@@ -978,8 +979,10 @@ function baseChart(spec, theme, kind, views = null) {
   // Columna de siglas para estados chicos (EE. UU.): se reserva a la derecha.
   const callouts = kind === 'choropleth' && !tall && spec.labels !== false ? m.features.filter((f) => f.properties?.callout && f.properties?.abbr) : [];
   const fsC = Math.max(8.5, Math.min(11, (area.w * 0.9) / 62));
+  // Lo que la columna ocupa a la derecha del mapa: 14 de aire, 18 del cuadro
+  // (con su separación), la sigla, 4 y el valor (ver abbrLabels).
   const calloutW = callouts.length
-    ? 18 + Math.max(...callouts.map((f) => measure(f.properties.abbr, fsC, 600) + (kind === 'choropleth' && m.values.has(f) ? measure(fmt(m.values.get(f)), fsC) + 4 : 0)))
+    ? 34 + Math.max(...callouts.map((f) => measure(f.properties.abbr, fsC, 600) + (kind === 'choropleth' && m.values.has(f) ? measure(fmt(m.values.get(f)), fsC) + 4 : 0)))
     : 0;
   // Mapa ancho: el alto se ajusta al ancho si el agente no fijó `height`.
   if (!tall && spec.height === undefined) {
@@ -1415,9 +1418,9 @@ export function choropleth(spec0, theme0) {
     views.forEach((V, i) => {
       const Mi = i ? markerList(V.spec, V.theme, locale) : markers;
       V.placed = [...placed];
-      if (Mi && Mi.items.length) layer.push(g({ class: `pv${i}` }, drawMarkers(Mi, proj, V.theme, V.fmt, V.placed, paint)));
+      if (Mi && Mi.items.length) layer.push(g({ class: `pv${i}` }, drawMarkers(Mi, proj, V.theme, V.fmt, V.placed, paint, frame.width)));
     });
-  } else if (markers) layer.push(...drawMarkers(markers, proj, theme, fmt, placed, paint));
+  } else if (markers) layer.push(...drawMarkers(markers, proj, theme, fmt, placed, paint, frame.width));
   const after = [];
   /** Rótulos de una vista: columna (mapas altos), siglas o etiquetas sobre el mapa. */
   const labelParts = (its, mv, sp, fm, th, boxes) => {
@@ -1547,7 +1550,7 @@ export function symbolMap(spec, theme) {
   const paint = dotPainter(gid);
   if (links) layer.push(drawLinks(links, proj, theme, fmt, locale, paint));
   layer.push(g({ class: 'pa-symbols' }, circles));
-  if (markers) layer.push(...drawMarkers(markers, proj, theme, fmt, [], paint));
+  if (markers) layer.push(...drawMarkers(markers, proj, theme, fmt, [], paint, frame.width));
   // Leyenda de tamaños (tres círculos anidados) en la esquina libre.
   const sizes = [maxV, maxV / 4, maxV / 16].map((v) => ({ v, r: Math.sqrt(v / maxV) * rMax }));
   const lx = tall ? proj.bounds.x + proj.bounds.w + 26 : area.x + 4, ly = tall ? area.y + area.h - 4 : area.y + area.h - 4;
