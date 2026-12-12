@@ -312,7 +312,7 @@ export const schema = {
     yDomain: { type: 'array', items: { type: 'number' }, description: 'Fixed value-axis domain [min, max].' },
     valueDomain: numPair('box/violin/strip/swarm/point/radar: fixed value-axis domain [min, max] whatever the orientation.'),
     orient: { type: 'string', enum: ['v', 'h'], description: 'box/violin/strip/swarm/point: "v" vertical or "h" horizontal (same as `horizontal`).' },
-    zero: { type: 'boolean', description: 'line: force (or prevent) a y axis starting at zero. dumbbell: true puts 0 on the value axis.' },
+    zero: { type: 'boolean', description: 'line: force (or prevent) a y axis starting at zero. dumbbell: true puts 0 on the value axis. spark: true puts 0 in the scale and the fill starts at 0.' },
     xLabel: { type: 'string', description: 'x-axis title.' },
     yLabel: { type: 'string', description: 'y-axis title (drawn horizontally above the axis).' },
     format: formatSpec('Value format: "number" | "compact" | "percent" | "currency" | "integer", or { type, prefix, suffix, decimals (0–20), currency }.'),

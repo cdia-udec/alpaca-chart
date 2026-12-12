@@ -2158,7 +2158,7 @@
     },
     "zero": {
       "type": "boolean",
-      "description": "line: force (or prevent) a y axis starting at zero. dumbbell: true puts 0 on the value axis."
+      "description": "line: force (or prevent) a y axis starting at zero. dumbbell: true puts 0 on the value axis. spark: true puts 0 in the scale and the fill starts at 0."
     },
     "xLabel": {
       "type": "string",

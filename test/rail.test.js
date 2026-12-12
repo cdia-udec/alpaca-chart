@@ -248,3 +248,14 @@ test('table missingLabel: a missing value prints the label in its cell and toolt
   assert.ok(texts(plot({ ...spec, missingLabel: 's/d', width: 300, cards: true })).includes('s/d'));
   assert.equal(lint({ ...spec, missingLabel: 'sin dato' }).warnings.filter((w) => w.code === 'unknown-option').length, 0);
 });
+
+test('rail: a taller rail grows its marks to fill the box (up to 1.5×)', () => {
+  const base = { type: 'rail', data: [{ v: 12, min: 3, max: 30, q1: 8, q3: 16, med: 11, r: 14 }], value: 'v', min: 'min', max: 'max', band: ['q1', 'q3'], median: 'med', refs: [{ field: 'r', label: 'R' }] };
+  const r = (svg) => +/<circle [^>]*r="([\d.]+)"/.exec(svg)[1];
+  const refSpan = (svg) => Math.max(...[...svg.matchAll(/<line x1="[\d.]+" x2="[\d.]+" y1="([\d.]+)" y2="([\d.]+)" stroke="[^"]+" stroke-width="2"/g)].map((m) => +m[2] - +m[1]));
+  const s18 = plot(base), s24 = plot({ ...base, height: 24 }), s40 = plot({ ...base, height: 40 });
+  assert.equal(r(s18), 4.5);
+  assert.equal(refSpan(s18), 16);
+  assert.ok(r(s24) === 6 && Math.abs(refSpan(s24) - 21.33) < 0.02, 'at 24 px, 4/3 of the 18-px marks');
+  assert.equal(r(s40), 6.75, 'capped at 1.5×');
+});

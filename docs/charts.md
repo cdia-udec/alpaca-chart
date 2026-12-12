@@ -102,12 +102,14 @@ plot({ type: 'line', data, x: 'year', y: 'population', series: 'figure', mark: '
 
 ### `spark` (`sparkline`)
 
-The shape of one series, on its own min–max scale (no zero): it answers "how did it move", and the number next to it says "how much". No axes, grid, labels, legend or title drawn (the title stays in `aria-label` for screen readers), and no minimum size, so it fits a table cell: `width: 108, height: 26`. A dot marks the last value; a missing value is a gap. One invisible strip per x carries the tooltip.
+The shape of one series, on its own min–max scale (no zero): it answers "how did it move", and the number next to it says "how much". No axes, grid, labels, legend or title drawn (the title stays in `aria-label` for screen readers), and no minimum size, so it fits a table cell: `width: 108, height: 26`. A dot marks the last value; a missing value is a gap. One invisible strip per x carries the tooltip. The line fills the whole box: the only inset is half the stroke, plus the end dot's radius on the side where the dot sits (it touches the right edge; above and below only when the last value is near the top or bottom), so no blank band is left around it.
 
 | Option | Meaning |
 |---|---|
 | `series` | A few lines on one shared scale. |
-| `fill` | Soft wash under the line (`true` or an opacity). |
+| `fill` | Soft wash under the line (`true` or an opacity), down to the bottom edge; to the zero line when the series crosses 0. |
+| `zero` | `true` puts 0 in the scale (the wash then starts at 0): for a magnitude whose level matters, not only its shape. |
+| `padding` | Air around the drawing (none by default), on top of the stroke inset. |
 | `dot`, `dotRadius`, `lineWidth` | End dot (`dot: false` hides it) and stroke. |
 | `yDomain` | Fix the scale (e.g. to compare sparklines in a column). |
 
@@ -132,7 +134,7 @@ plot({ type: 'rail', data: [row], value: 'chile', min: 'lo', max: 'hi', band: ['
 | `fallback` | A row with no `min`/`max` and no `domain` has no rail: it prints its figure (`"value"`, default) or nothing (`"none"`), never a lone dot. |
 | `valueLabel`, `minLabel`, `maxLabel`, `bandLabel`, `medianLabel` | Names in the tooltip (text or a field of the row). With `minLabel`/`maxLabel` the tooltip lists both ends ("Lowest · Colchane: 7.1") instead of "Range: a–b". |
 | `color`, `colors` | The dot's colour; `colors: { rail, band, median, ref, value, bandStroke }` per part (`bandStroke` outlines the band with 1 px, inside it). Any colour may be `var(--x, #fallback)`, and `skins` work as in any chart. |
-| `railWidth`, `halo` | Thickness of the min–max line in px (default 2 at 18 px tall); `halo: false` drops the ring in the background colour around the dot (and the value chevron). |
+| `railWidth`, `halo` | Thickness of the min–max line in px (default 2 at 18 px tall; above 18 px every part grows with the height, up to 1.5× at 27 px, so a taller rail fills its box); `halo: false` drops the ring in the background colour around the dot (and the value chevron). |
 | `outsideLabel` | How the tooltip says a value or reference falls past a clipped end (default "beyond the scale" / «fuera de la escala»), e.g. «más allá de la comuna más alta». |
 | `format`, `dotRadius`, `tooltip`, `title` | A format (a function from JS), the dot size, extra tooltip fields (`tooltip: { omit: ["Scale"] }` drops one default line by name), and the tooltip heading (also the `aria-label`). Without a `title` the first line ("Value: 12.3") comes first in `data-tip`, so a host that reads `data-tip` as "heading\nlines" (like PuroChile's `Tip`) shows it as the heading. |
 | `bare` | The light SVG for a page that repeats the rail in every row: ~0.7 KB with its tooltip instead of ~2 KB. See [Light marks](themes.md#light-marks-bare). |

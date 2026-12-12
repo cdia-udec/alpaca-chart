@@ -37,3 +37,44 @@ test('spark: fill, aliases, skins, determinism', () => {
   assert.equal(plot({ type: 'spark', data, x: 'y', y: 'v' }), plot({ type: 'spark', data, x: 'y', y: 'v' }));
   assert.equal(safePlot({ type: 'spark', data, x: 'y', y: 'v' }).ok, true);
 });
+
+// Los números de un atributo `d` (sólo M/L absolutos) como pares [x, y].
+const pts = (d) => [...d.matchAll(/([\d.-]+),([\d.-]+)/g)].map((m) => [+m[1], +m[2]]);
+const strokeD = (svg) => /<path d="([^"]+)" fill="none"/.exec(svg)[1];
+
+test('spark: the line fills the box, inset only by half the stroke and the end dot', () => {
+  const rising = [1, 2, 3, 4, 5, 6].map((x) => ({ x, v: x * x }));
+  for (const [width, height] of [[60, 16], [108, 26], [200, 40], [320, 60]]) {
+    const svg = plot({ type: 'spark', data: rising, x: 'x', y: 'v', width, height });
+    const p = pts(strokeD(svg));
+    const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
+    const lw = 1.75, r = lw + 0.9;
+    assert.ok(Math.abs(Math.min(...xs) - lw / 2) < 0.02, `left edge at half the stroke (${width}×${height})`);
+    assert.ok(Math.abs(Math.max(...xs) - (width - r)) < 0.02, 'right: the end dot just fits');
+    assert.ok(Math.abs(Math.max(...ys) - (height - lw / 2)) < 0.02, 'the minimum sits on the bottom edge');
+    assert.ok(Math.abs(Math.min(...ys) - r) < 0.02, 'the maximum (the last value) leaves room for the dot');
+  }
+  // A last value in the middle: the dot needs no room above or below, the line touches both edges.
+  const mid = [3, 9, 1, 8, 5].map((v, x) => ({ x, v }));
+  const ys = pts(strokeD(plot({ type: 'spark', data: mid, x: 'x', y: 'v', width: 108, height: 26 }))).map((q) => q[1]);
+  assert.ok(Math.abs(Math.min(...ys) - 0.875) < 0.02 && Math.abs(Math.max(...ys) - 25.125) < 0.02);
+  // `padding` is air around the drawing.
+  const padded = pts(strokeD(plot({ type: 'spark', data: mid, x: 'x', y: 'v', width: 108, height: 26, padding: 4 })));
+  assert.ok(Math.abs(padded[0][0] - 4.875) < 0.02);
+});
+
+test('spark: the fill reaches the bottom edge, or the zero line when the series crosses 0', () => {
+  const pos = [3, 9, 1, 8, 5].map((v, x) => ({ x, v }));
+  const fillD = (svg) => /<path d="([^"]+)" fill="[^"]+" fill-opacity/.exec(svg)[1];
+  const a = pts(fillD(plot({ type: 'spark', data: pos, x: 'x', y: 'v', fill: true, width: 108, height: 26 })));
+  assert.equal(Math.max(...a.map((q) => q[1])), 26, 'no blank band under the wash');
+  const neg = [3, -2, -5, 1, 4].map((v, x) => ({ x, v }));
+  const svgN = plot({ type: 'spark', data: neg, x: 'x', y: 'v', fill: true, width: 108, height: 26 });
+  const base = pts(fillD(svgN))[0][1];
+  assert.ok(base > 6 && base < 20, 'the base is the zero line, inside the box');
+  // `zero: true`: 0 enters the scale, and the base is the bottom.
+  const z = plot({ type: 'spark', data: pos, x: 'x', y: 'v', fill: true, zero: true, width: 108, height: 26 });
+  const zs = pts(strokeD(z)).map((q) => q[1]);
+  assert.ok(Math.max(...zs) < 23.5, 'the minimum (1) no longer sits on the floor');
+  assert.match(z, /aria-describedby/);
+});

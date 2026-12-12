@@ -102,12 +102,14 @@ plot({ type: 'line', data, x: 'año', y: 'población', series: 'cifra', mark: 'c
 
 ### `spark` (`sparkline`)
 
-La forma de una serie, en su propia escala de mínimo a máximo (sin cero): responde «cómo se movió», y la cifra de al lado dice «cuánto». Sin ejes, grilla, rótulos, leyenda ni título dibujados (el título queda en `aria-label` para lectores de pantalla) y sin tamaño mínimo, así que cabe en una celda: `width: 108, height: 26`. Un punto marca el último valor; un valor faltante es un hueco. Una franja invisible por x lleva el tooltip.
+La forma de una serie, en su propia escala de mínimo a máximo (sin cero): responde «cómo se movió», y la cifra de al lado dice «cuánto». Sin ejes, grilla, rótulos, leyenda ni título dibujados (el título queda en `aria-label` para lectores de pantalla) y sin tamaño mínimo, así que cabe en una celda: `width: 108, height: 26`. Un punto marca el último valor; un valor faltante es un hueco. Una franja invisible por x lleva el tooltip. La línea llena la caja entera: sólo se descuenta medio trazo, más el radio del punto final del lado donde cae (toca el borde derecho; arriba y abajo, sólo si el último valor está cerca del techo o del piso), así que no queda una franja vacía alrededor.
 
 | Opción | Significado |
 |---|---|
 | `series` | Unas pocas líneas en una misma escala. |
-| `fill` | Un lavado suave bajo la línea (`true` o una opacidad). |
+| `fill` | Un lavado suave bajo la línea (`true` o una opacidad), hasta el borde de abajo; hasta la línea del cero si la serie lo cruza. |
+| `zero` | `true` mete el 0 en la escala (el lavado parte del 0): para una magnitud cuyo nivel importa, no sólo su forma. |
+| `padding` | Aire alrededor del dibujo (ninguno por defecto), además del margen del trazo. |
 | `dot`, `dotRadius`, `lineWidth` | El punto final (`dot: false` lo oculta) y el trazo. |
 | `yDomain` | Fija la escala (p. ej. para comparar sparklines de una columna). |
 
@@ -132,7 +134,7 @@ plot({ type: 'rail', data: [fila], value: 'chile', min: 'lo', max: 'hi', band: [
 | `fallback` | Una fila sin `min`/`max` ni `domain` no tiene riel: escribe su cifra (`"value"`, por defecto) o nada (`"none"`), nunca un punto suelto. |
 | `valueLabel`, `minLabel`, `maxLabel`, `bandLabel`, `medianLabel` | Nombres en el tooltip (texto o un campo de la fila). Con `minLabel`/`maxLabel` el tooltip lista los dos extremos («Más bajo · Colchane: 7,1») en vez de «Rango: a–b». |
 | `color`, `colors` | El color del punto; `colors: { rail, band, median, ref, value, bandStroke }` por parte (`bandStroke` bordea la banda con 1 px, por dentro). Cualquier color puede ser `var(--x, #respaldo)`, y `skins` funciona como en cualquier gráfico. |
-| `railWidth`, `halo` | Grosor de la línea mín–máx en px (2 a 18 px de alto, por defecto); `halo: false` quita el anillo del color del fondo alrededor del punto (y del chevrón del valor). |
+| `railWidth`, `halo` | Grosor de la línea mín–máx en px (2 a 18 px de alto, por defecto; sobre 18 px todas las partes crecen con el alto, hasta 1,5× a 27 px, para que un riel más alto llene su caja); `halo: false` quita el anillo del color del fondo alrededor del punto (y del chevrón del valor). |
 | `outsideLabel` | Cómo dice el tooltip que un valor o una referencia cae pasado un extremo recortado (por defecto «fuera de la escala» / "beyond the scale"), p. ej. «más allá de la comuna más alta». |
 | `format`, `dotRadius`, `tooltip`, `title` | Un formato (una función desde JS), el tamaño del punto, campos extra del tooltip (`tooltip: { omit: ["Escala"] }` quita una línea de las de siempre por su nombre) y su encabezado (también el `aria-label`). Sin `title`, la primera línea («Valor: 12,3») va primera en el `data-tip`, y un anfitrión que lee el `data-tip` como «encabezado\nlíneas» (como el `Tip` de PuroChile) la muestra de encabezado. |
 | `bare` | El SVG liviano para una página que repite el riel en cada fila: ~0,7 KB con su tooltip en vez de ~2 KB. Ver [Marcas livianas](themes.md#marcas-livianas-bare). |
