@@ -12,7 +12,7 @@ import { createFrame, SIZES, chartId } from '../frame.js';
 import { extent, sum } from '../stats.js';
 import { ctx } from '../context.js';
 import { placePointLabels } from '../labels.js';
-import { isEn } from '../i18n.js';
+import { esEn as T, isEn } from '../i18n.js';
 import { aspectTicks } from '../aspect.js';
 
 /** Muestra pareja de ~n filas (inferir tipos de campo sin recorrer 50 mil filas). */
@@ -44,10 +44,10 @@ export function scatter(spec, theme) {
     .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && (!xLog || p.x > 0) && (!yLog || p.y > 0));
   if (!pts.length) {
     const which = !data.some((r) => Number.isFinite(num(r[x]))) ? x : y;
-    const logNote = xLog || yLog ? (en ? ' (on a log scale only values > 0 count)' : ' (en escala log solo cuentan valores > 0)') : '';
+    const logNote = xLog || yLog ? T(locale, ' (en escala log solo cuentan valores > 0)', ' (on a log scale only values > 0 count)') : '';
     throw new PlotError(
-      en ? `No points to plot: \`${which}\` has no numeric values${logNote}.` : `No hay puntos para graficar: \`${which}\` no tiene valores numéricos${logNote}.`,
-      en ? `Use numeric fields for x and y, e.g. x: "gdp", y: "life_expectancy". Fields: ${fields.join(', ')}.` : `Usa campos numéricos en x e y, p. ej. x: "pib", y: "esperanza_vida". Campos: ${fields.join(', ')}.`
+      T(locale, `No hay puntos para graficar: \`${which}\` no tiene valores numéricos${logNote}.`, `No points to plot: \`${which}\` has no numeric values${logNote}.`),
+      T(locale, `Usa campos numéricos en x e y, p. ej. x: "pib", y: "esperanza_vida". Campos: ${fields.join(', ')}.`, `Use numeric fields for x and y, e.g. x: "gdp", y: "life_expectancy". Fields: ${fields.join(', ')}.`)
     );
   }
   const keys = series ? uniq(pts.map((p) => p.k)) : [''];

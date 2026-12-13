@@ -19,7 +19,7 @@ import { el, g, text } from '../svg.js';
 import { makeFormat } from '../format.js';
 import { ensureData, humanize } from '../data.js';
 import { createFrame } from '../frame.js';
-import { isEn } from '../i18n.js';
+import { esEn as T, isEn } from '../i18n.js';
 import { railAccessors, railAccessor, railValues, railExtent, railMarks, railTip, textOf } from '../rail.js';
 
 const F = Number.isFinite;
@@ -55,7 +55,7 @@ export function rail(spec, theme) {
   const all = railExtent(v, vals);
   const fmt = makeFormat(spec.format, locale, all);
   const s = F(v) ? fmt(v) : '';
-  const label = textOf(spec.valueLabel, row) ?? (typeof vKey === 'string' ? humanize(vKey) : en ? 'Value' : 'Valor');
+  const label = textOf(spec.valueLabel, row) ?? (typeof vKey === 'string' ? humanize(vKey) : T(locale, 'Valor', 'Value'));
   const TT = tipper(spec, data, locale);
 
   // La escala: `domain` (recortada), `clip` (mínimo–máximo) o todo lo dibujado.

@@ -31,7 +31,7 @@ function guardCells(s) {
   if (s.type === 'heatmap') {
     const nonNum = fieldsOf(s.data).filter((f) => fieldKind(s.data, f) !== 'number');
     a = str(s.x) ?? nonNum[0]; b = str(s.y) ?? nonNum.find((f) => f !== a);
-  } else if (s.type === 'radar') { a = str(s.axis) ?? str(s.x); b = str(s.hue) ?? str(s.series); } else { a = str(s.x); b = str(s.series) ?? str(s.hue) ?? str(s.group); }
+  } else if (s.type === 'radar') { a = str(s.axis) ?? str(s.x); b = str(s.hue) ?? str(s.series); } else { a = str(s.x); b = str(s.series) ?? str(s.group); }
   if (!a || !b) return;
   const A = new Set(), B = new Set();
   for (const r of s.data) if (r && typeof r === 'object') { A.add(r[a]); B.add(r[b]); }
@@ -57,12 +57,16 @@ function blankCategories(s) {
   s.data = rows.map((r) => (hit.some((f) => blank(r[f])) ? { ...r, ...Object.fromEntries(hit.filter((f) => blank(r[f])).map((f) => [f, label])) } : r));
 }
 
-/** Normaliza el spec: tipo inferido y datos como filas. */
+const OPTION_ALIASES = [['textScale', ['fontScale', 'labelScale']], ['colorScale', ['cmap', 'colormap']], ['aggregate', ['estimator']], ['series', ['hue']]];
+
+/** Normaliza el spec: tipo inferido, sinónimos de opciones y datos como filas. */
 export function resolve(spec = {}) {
   if (!spec || typeof spec !== 'object') throw new PlotError('El spec debe ser un objeto.', 'plot({ data: [...], x: "campo", y: "campo" })');
   const s = withDefaults(spec);
   // refLines / annotations: un objeto suelto vale como lista de uno.
   for (const k of ['refLines', 'annotations']) if (s[k] != null && !Array.isArray(s[k]) && typeof s[k] === 'object') s[k] = [s[k]];
+  // Sinónimos de opciones: se resuelven aquí y cada renderer lee el nombre canónico.
+  for (const [k, alts] of OPTION_ALIASES) if (s[k] === undefined) { const a = alts.find((n) => s[n] !== undefined); if (a) s[k] = s[a]; }
   if (!s.series && colorField(s)) s.series = s.color;
   let type = s.type && s.type !== 'auto' ? String(s.type).trim().toLowerCase() : null;
   if (type) {
@@ -92,7 +96,7 @@ export function resolve(spec = {}) {
     s.locale = autoLocale(s, Array.isArray(s.data) ? s.data : []);
   }
   // Colormap divergente (RdBu, coolwarm…): centrada en 0 si los datos lo cruzan; si no, en el medio.
-  const cs = resolveColorScale(s.colorScale ?? s.cmap ?? s.colormap);
+  const cs = resolveColorScale(s.colorScale);
   if (cs && cs.kind === 'diverging' && s.midpoint === undefined && s.diverging === undefined) {
     const vf = typeof s.colorScale === 'object' && s.colorScale.mid !== undefined ? null : s.value;
     if (typeof s.colorScale === 'object' && s.colorScale?.mid !== undefined) s.midpoint = +s.colorScale.mid;
@@ -158,7 +162,7 @@ function plotInner(spec, seen) {
   s = applyExclude(s);
   const theme = themeFor(s);
   s = spotlight(s, theme);
-  const textScale = Math.max(0.5, Math.min(4, +(s.textScale ?? s.fontScale ?? s.labelScale ?? 1) || 1));
+  const textScale = Math.max(0.5, Math.min(4, +(s.textScale ?? 1) || 1));
   const out = withContext({ textScale }, () => {
     // Cada dibujo (y cada panel) resuelve sus ids internos por su contenido.
     if (s.facet || s.col) return resolveIds(facet(s, theme, (p) => resolveIds(RENDERERS[s.type](p, themeFor(p)))));
@@ -304,7 +308,7 @@ function applyExclude(s) {
   const ex = s.exclude == null || s.exclude === false ? [] : [].concat(s.exclude).map(String);
   if (!ex.length) return s;
   // Tabla ancha: y: ["ingresos", "costos"] → se excluyen columnas.
-  if (Array.isArray(s.y) && !s.series && !s.hue) {
+  if (Array.isArray(s.y) && !s.series) {
     const keep = s.y.filter((k) => !ex.includes(String(k)));
     if (!keep.length || keep.length === s.y.length) return s;
     const cmap = colorMap(s.y, themeFor(s), s.colors);

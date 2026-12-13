@@ -1,13 +1,14 @@
 // Radar (araña): perfil de una o más series en varios ejes comparables.
 // Formato largo { eje, valor, serie } o ancho (una fila por serie + `axes`).
-import { el, g, text, tip } from '../svg.js';
+import { el, g, text } from '../svg.js';
+import { tipper } from '../tooltip.js';
 import { measure, wrap } from '../text.js';
 import { makeFormat, pct } from '../format.js';
 import { niceDomain, niceStep, linear } from '../scale.js';
 import { halo, seriesColors } from '../theme.js';
 import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, aggregate, PlotError, highlightSet, push, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
-import { isEn } from '../i18n.js';
+import { esEn as T, isEn } from '../i18n.js';
 
 export function radar(spec, theme) {
   const data = ensureData(spec);
@@ -25,7 +26,7 @@ export function radar(spec, theme) {
     axes.forEach((a) => requireField(data, a, 'axes'));
     const labelF = spec.label ?? series ?? fields.find((f) => kinds[f] === 'category' && !axes.includes(f));
     if (labelF) requireField(data, labelF, 'label');
-    seriesKeys = data.map((r, i) => (labelF ? String(r[labelF]) : `${en ? 'Series' : 'Serie'} ${i + 1}`));
+    seriesKeys = data.map((r, i) => (labelF ? String(r[labelF]) : `${T(locale, 'Serie', 'Series')} ${i + 1}`));
     data.forEach((r, i) => values.set(seriesKeys[i], new Map(axes.map((a) => [a, num(r[a])]))));
     series = labelF;
   } else {
@@ -53,6 +54,8 @@ export function radar(spec, theme) {
       : new PlotError(`No hay valores numéricos en \`${vf}\`.`, 'El radar necesita un número por eje y serie (se omiten vacíos, nulos y valores no finitos).');
   }
   const fmt = makeFormat(spec.format, locale, raw);
+  const TT = tipper(spec, data, locale);
+  const tip = (s, ...lines) => TT(series ? { [series]: s } : [], s, ...lines);
 
   // Normalización por eje (cada eje a 0–1 según su máximo).
   const axisMax = new Map(axes.map((a) => [a, Math.max(...seriesKeys.map((s) => values.get(s).get(a)).filter(Number.isFinite), 0)]));
@@ -149,9 +152,9 @@ export function radar(spec, theme) {
     const best = axes.map((a) => [a, val(s, a)]).filter(([, v]) => Number.isFinite(v)).sort((p, q) => q[1] - p[1]);
     if (!best.length) return '';
     const b = best[0], w = best[best.length - 1];
-    return en ? `${s}: strongest on ${b[0]}, weakest on ${w[0]}.` : `${s}: más alto en ${b[0]}, más bajo en ${w[0]}.`;
+    return T(locale, `${s}: más alto en ${b[0]}, más bajo en ${w[0]}.`, `${s}: strongest on ${b[0]}, weakest on ${w[0]}.`);
   });
-  const warn = seriesKeys.length > 4 ? (en ? ' More than 4 series overlap; consider highlight.' : ' Más de 4 series se superponen; considera highlight.') : '';
-  const desc = (en ? `Radar chart with ${n} axes and ${seriesKeys.length} series${norm ? ' (each axis normalized to its maximum)' : ''}. ` : `Gráfico de radar con ${n} ejes y ${seriesKeys.length} series${norm ? ' (cada eje normalizado a su máximo)' : ''}. `) + parts.join(' ') + warn;
+  const warn = seriesKeys.length > 4 ? T(locale, ' Más de 4 series se superponen; considera highlight.', ' More than 4 series overlap; consider highlight.') : '';
+  const desc = T(locale, `Gráfico de radar con ${n} ejes y ${seriesKeys.length} series${norm ? ' (cada eje normalizado a su máximo)' : ''}. `, `Radar chart with ${n} axes and ${seriesKeys.length} series${norm ? ' (each axis normalized to its maximum)' : ''}. `) + parts.join(' ') + warn;
   return frame.finish(body, { desc, type: 'radar' });
 }

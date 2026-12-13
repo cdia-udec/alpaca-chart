@@ -15,7 +15,8 @@
 // navegador un clic en la fila la abre o la cierra (data-group /
 // data-collapsed). `critical: true` marca la ruta crítica y, en planes de
 // hasta 120 días, los fines de semana van sombreados (`weekends: false`).
-import { el, g, text, tip } from '../svg.js';
+import { el, g, text } from '../svg.js';
+import { tipper } from '../tooltip.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, parseDate, formatDate, formatNumber, pct } from '../format.js';
 import { timeTicks, niceStep, linear } from '../scale.js';
@@ -36,6 +37,7 @@ export function gantt(spec, theme) {
   const locale = spec.locale || 'es';
   const en = isEn(locale);
   const data = ensureData(spec);
+  const TT = tipper(spec, data, locale);
   if (!data.length) throw new PlotError(T(locale, 'La carta Gantt no tiene tareas.', 'The Gantt chart has no tasks.'), 'data: [{ task: "Diseño", start: "2026-03-02", end: "2026-03-20" }]');
   const fields = fieldsOf(data);
   const kind = Object.fromEntries(fields.map((f) => [f, fieldKind(data, f)]));
@@ -346,7 +348,7 @@ export function gantt(spec, theme) {
         prog !== null ? pctOf(prog) : null].filter(Boolean).join(' · ');
       const hint = collapsible ? (r.collapsed ? T(locale, 'Clic para expandir', 'Click to expand') : T(locale, 'Clic para contraer', 'Click to collapse')) : null;
       parts.push(g({ class: 'pa-m', opacity: hl && !hl.has(r.name) ? 0.35 : null, 'data-color': r.color }, sum));
-      headers.push(g({ class: 'pa-gh', 'data-group': r.name, 'data-collapsed': r.collapsed ? 'true' : 'false', 'data-tip': tip(r.name, range, counts, hint) }, parts));
+      headers.push(g({ class: 'pa-gh', 'data-group': r.name, 'data-collapsed': r.collapsed ? 'true' : 'false', 'data-tip': TT({ [groupF]: r.name }, r.name, range, counts, hint) }, parts));
       if (geo) pos.set('\u0001' + r.name, geo);
       y += h;
       continue;
@@ -370,7 +372,7 @@ export function gantt(spec, theme) {
       if (hasNext && px - s - 6 - measure(lab, 11) > inner.x) parts.push(text(px - s - 5, cy + 4, lab, { fill: theme.lede, fontSize: 11, textAnchor: 'end' }));
       else if (px + s + 6 + measure(lab, 11) < inner.x + inner.w) parts.push(text(px + s + 5, cy + 4, lab, { fill: theme.lede, fontSize: 11 }));
       else parts.push(text(px - s - 5, cy + 4, lab, { fill: theme.lede, fontSize: 11, textAnchor: 'end' }));
-      marks.push(g({ class: 'pa-m', opacity, 'data-task': t.name, 'data-color': color, 'data-tip': tip(...tipLines) }, parts));
+      marks.push(g({ class: 'pa-m', opacity, 'data-task': t.name, 'data-color': color, 'data-tip': TT([t.row], ...tipLines) }, parts));
       pos.set(t.name, { x0: px - s, x1: px + s, cy, h: s * 2, ms: true, px });
     } else {
       const xa = x(t.start), xb = Math.max(xa + 3, x(t.end));
@@ -378,7 +380,7 @@ export function gantt(spec, theme) {
       const by = cy - bh / 2, w = xb - xa, rx = Math.min(theme.marks?.barRadius ?? 4, bh / 2, w / 2);
       const parts = barParts({ xa, xb, by, bh, rx, cy, color, progress: t.progress, dashed: dashedT, clipId: `${gid}-c${t.i}`, out: hasOut.has(t.name) });
       if (crit) parts.push(el('rect', { x: xa - 1, y: by - 1, width: w + 2, height: bh + 2, rx: rx + 1, fill: 'none', stroke: critColor, strokeWidth: 1.5 }));
-      marks.push(g({ class: 'pa-m', opacity, 'data-task': t.name, 'data-color': color, 'data-tip': tip(...tipLines) }, parts));
+      marks.push(g({ class: 'pa-m', opacity, 'data-task': t.name, 'data-color': color, 'data-tip': TT([t.row], ...tipLines) }, parts));
       pos.set(t.name, { x0: xa, x1: xb, cy, h: bh });
     }
     y += h;
@@ -442,14 +444,14 @@ export function gantt(spec, theme) {
       ? T(locale, ` Todas las fases contraídas: ${list}.`, ` All phases collapsed: ${list}.`)
       : T(locale, ` ${collapsedSet.size === 1 ? 'Fase contraída' : 'Fases contraídas'}: ${list}.`, ` ${collapsedSet.size === 1 ? 'Collapsed phase' : 'Collapsed phases'}: ${list}.`);
   }
-  if (longest) desc += en ? ` Longest: ${longest.name} (${lenText(longest)}).` : ` Más larga: ${longest.name} (${lenText(longest)}).`;
-  if (ms.length) desc += en ? ` Milestones: ${ms.slice(0, 4).map((t) => `${t.name} (${fmtDay(t.start, false)})`).join(', ')}.` : ` Hitos: ${ms.slice(0, 4).map((t) => `${t.name} (${fmtDay(t.start, false)})`).join(', ')}.`;
+  if (longest) desc += T(locale, ` Más larga: ${longest.name} (${lenText(longest)}).`, ` Longest: ${longest.name} (${lenText(longest)}).`);
+  if (ms.length) desc += T(locale, ` Hitos: ${ms.slice(0, 4).map((t) => `${t.name} (${fmtDay(t.start, false)})`).join(', ')}.`, ` Milestones: ${ms.slice(0, 4).map((t) => `${t.name} (${fmtDay(t.start, false)})`).join(', ')}.`);
   if (critical.size) {
     const chain = [...tasks].filter((t) => critical.has(t.name)).sort((a, b) => a.start - b.start || a.end - b.end).map((t) => t.name);
     desc += T(locale, ` Ruta crítica: ${chain.join(' → ')}.`, ` Critical path: ${chain.join(' → ')}.`);
   }
   const avg = progressOf(tasks);
-  if (avg !== null) desc += en ? ` Overall progress: ${pctOf(avg)}.` : ` Avance total: ${pctOf(avg)}.`;
+  if (avg !== null) desc += T(locale, ` Avance total: ${pctOf(avg)}.`, ` Overall progress: ${pctOf(avg)}.`);
   const arrow = (id, fill) => el('marker', { id, viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 7, markerHeight: 7, orient: 'auto' }, el('path', { d: 'M0,0.8L7,4L0,7.2Z', fill }));
   const defs = arrow(arrowId, theme.muted) + (critOut.length ? arrow(critArrowId, critColor) : '') + H.defs();
   return frame.finish(body, { desc, type: 'gantt', defs });

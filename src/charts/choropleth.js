@@ -1575,13 +1575,12 @@ export function symbolMap(spec, theme) {
 }
 
 function describeExtras(markers, layers, locale, links) {
-  const en = isEn(locale);
   let s = '';
-  if (links?.items.length) s += en ? ` ${links.items.length} lines${links.label ? ` (${links.label})` : ''}.` : ` ${links.items.length} líneas${links.label ? ` (${links.label})` : ''}.`;
-  if (links?.unmatched.length) s += en ? ` Lines with an unknown end: ${links.unmatched.slice(0, 6).join(', ')}.` : ` Líneas con un extremo desconocido: ${links.unmatched.slice(0, 6).join(', ')}.`;
-  if (markers?.items.length) s += en ? ` ${markers.items.length} markers${markers.legend ? ` (${markers.legend})` : ''}.` : ` ${markers.items.length} marcadores${markers.legend ? ` (${markers.legend})` : ''}.`;
+  if (links?.items.length) s += T(locale, ` ${links.items.length} líneas${links.label ? ` (${links.label})` : ''}.`, ` ${links.items.length} lines${links.label ? ` (${links.label})` : ''}.`);
+  if (links?.unmatched.length) s += T(locale, ` Líneas con un extremo desconocido: ${links.unmatched.slice(0, 6).join(', ')}.`, ` Lines with an unknown end: ${links.unmatched.slice(0, 6).join(', ')}.`);
+  if (markers?.items.length) s += T(locale, ` ${markers.items.length} marcadores${markers.legend ? ` (${markers.legend})` : ''}.`, ` ${markers.items.length} markers${markers.legend ? ` (${markers.legend})` : ''}.`);
   const named = layers.filter((L) => L.label).map((L) => L.label);
-  if (named.length) s += en ? ` Layers: ${named.join(', ')}.` : ` Capas: ${named.join(', ')}.`;
+  if (named.length) s += T(locale, ` Capas: ${named.join(', ')}.`, ` Layers: ${named.join(', ')}.`);
   return s;
 }
 
@@ -1591,8 +1590,8 @@ function describeMap(m, fmt, locale, what) {
     const cnt = new Map();
     for (const v of m.values.values()) cnt.set(v, (cnt.get(v) || 0) + 1);
     const parts = m.categories.map((c) => `${c} (${cnt.get(c)})`).join(', ');
-    let s = en ? `${what} of ${humanize(m.valueF)} across ${m.values.size} areas: ${parts}.` : `${what} de ${humanize(m.valueF).toLowerCase()} en ${m.values.size} territorios: ${parts}.`;
-    if (m.unmatched.length) s += en ? ` Unmatched: ${m.unmatched.slice(0, 8).join(', ')}.` : ` Sin coincidencia: ${m.unmatched.slice(0, 8).join(', ')}.`;
+    let s = T(locale, `${what} de ${humanize(m.valueF).toLowerCase()} en ${m.values.size} territorios: ${parts}.`, `${what} of ${humanize(m.valueF)} across ${m.values.size} areas: ${parts}.`);
+    if (m.unmatched.length) s += T(locale, ` Sin coincidencia: ${m.unmatched.slice(0, 8).join(', ')}.`, ` Unmatched: ${m.unmatched.slice(0, 8).join(', ')}.`);
     return s;
   }
   if (!m.ranked.length) return `${what}.`;
@@ -1600,6 +1599,6 @@ function describeMap(m, fmt, locale, what) {
   let s = en
     ? `${what} of ${humanize(m.valueF)} across ${m.values.size} areas. Highest: ${nameOf(hiF, locale)} (${fmt(hiV)}). Lowest: ${nameOf(loF, locale)} (${fmt(loV)}).`
     : `${what} de ${humanize(m.valueF).toLowerCase()} en ${m.values.size} territorios. Mayor: ${nameOf(hiF, locale)} (${fmt(hiV)}). Menor: ${nameOf(loF, locale)} (${fmt(loV)}).`;
-  if (m.unmatched.length) s += en ? ` Unmatched: ${m.unmatched.slice(0, 8).join(', ')}.` : ` Sin coincidencia: ${m.unmatched.slice(0, 8).join(', ')}.`;
+  if (m.unmatched.length) s += T(locale, ` Sin coincidencia: ${m.unmatched.slice(0, 8).join(', ')}.`, ` Unmatched: ${m.unmatched.slice(0, 8).join(', ')}.`);
   return s;
 }

@@ -2,7 +2,8 @@
 // simplificado), carriles opcionales por unidad, formas por tipo y
 // conectores ortogonales con esquinas suaves que no atraviesan nodos.
 import { sum } from '../stats.js';
-import { el, g, text, tip } from '../svg.js';
+import { el, g, text } from '../svg.js';
+import { tipper } from '../tooltip.js';
 import { measure, wrap, truncate } from '../text.js';
 import { colorMap, readable, textOn, mix } from '../theme.js';
 import { ensureData, uniq, PlotError } from '../data.js';
@@ -21,11 +22,12 @@ export function flowchart(spec, theme) {
   const tf = spec.to ?? (edgeRows[0] && ('to' in edgeRows[0] ? 'to' : 'target' in edgeRows[0] ? 'target' : 'to'));
   const lf = spec.edgeLabel ?? 'label';
   const nodeRows = spec.nodes ? ensureData({ data: spec.nodes }) : [];
+  const TT = tipper(spec, nodeRows, locale);
   const idF = spec.id ?? 'id';
   const nodes = new Map();
   for (const r of nodeRows) {
     const id = String(r[idF] ?? r.label);
-    nodes.set(id, { id, label: String(r.label ?? r.name ?? id), type: String(r.type || 'process').toLowerCase(), lane: r.lane ?? r[spec.lane] ?? null, group: r.group ?? r[spec.group] ?? null, detail: r.detail ?? r.description ?? '' });
+    nodes.set(id, { id, row: r, label: String(r.label ?? r.name ?? id), type: String(r.type || 'process').toLowerCase(), lane: r.lane ?? r[spec.lane] ?? null, group: r.group ?? r[spec.group] ?? null, detail: r.detail ?? r.description ?? '' });
   }
   const edges = [];
   for (const r of edgeRows) {
@@ -370,7 +372,7 @@ export function flowchart(spec, theme) {
     const ty0 = y + n.h / 2 - (n.lines.length * n.lh) / 2 + n.lh * 0.74;
     const texts = n.lines.map((l, i) => text(x + n.w / 2, ty0 + i * n.lh, l, { fill: tcol, fontSize: n.fs, fontWeight: bold, textAnchor: 'middle' }));
     const kind = { start: T(locale, 'Inicio', 'Start'), end: T(locale, 'Fin', 'End'), decision: T(locale, 'Decisión', 'Decision'), data: T(locale, 'Dato', 'Data'), note: T(locale, 'Nota', 'Note'), process: T(locale, 'Paso', 'Step') }[n.type] || '';
-    nodeParts.push(g({ class: 'pa-m', 'data-tip': tip(n.label, n.detail, [kind, n.lane, n.group].filter(Boolean).join(' · ')) }, [shape, ...texts]));
+    nodeParts.push(g({ class: 'pa-m', 'data-tip': TT(n.row ? [n.row] : [], n.label, n.detail, [kind, n.lane, n.group].filter(Boolean).join(' · ')) }, [shape, ...texts]));
   }
   body.push(g({ class: 'pa-nodes' }, nodeParts));
   body.push(g({}, labelParts));

@@ -8,37 +8,28 @@ import { measure, truncate } from '../text.js';
 import { makeFormat, parseDate, formatDate, pct } from '../format.js';
 import { niceDomain, niceStep, linear, band, dateUnit } from '../scale.js';
 import { colorMap } from '../theme.js';
-import { ensureData, inferXY, requireField, melt, uniq, aggregate, num, fieldKind, humanize, highlightSet, push, colorLiteral, seriesField } from '../data.js';
+import { wideRows, inferXY, requireField, uniq, aggregate, num, fieldKind, humanize, highlightSet, push, colorLiteral } from '../data.js';
 import { objList, gridY, gridX, xLabels, calendarSteps, ticksWidth, refLinesY, refLinesX, groupRuns, groupBandX, groupBandY, groupBandWidth, GROUP_BAND } from '../axes.js';
 import { mean, sd, meanCI, sum } from '../stats.js';
 import { createFrame, SIZES, chartId } from '../frame.js';
 import { dashedMatcher, fromTest, hatcher, dashedAttrs, dashedDefaultLabel } from '../dashed.js';
 import { ctx } from '../context.js';
-import { isEn } from '../i18n.js';
+import { esEn as T, isEn } from '../i18n.js';
 import { aspectTicks } from '../aspect.js';
 
 function prepareBar(spec) {
-  let data = ensureData(spec);
-  let series = seriesField(spec);
-  let y = spec.y;
-  if (Array.isArray(y)) {
-    if (y.length > 1) {
-      data = melt(data, spec.x, y, '__series', '__value', spec.labelsFor || {});
-      series = '__series';
-      y = '__value';
-    } else y = y[0];
-  }
-  const inf = inferXY({ ...spec, y }, data);
+  const { data, series, y: wy } = wideRows(spec);
+  const inf = inferXY({ ...spec, y: wy }, data);
   const x = inf.x;
-  const counting = (spec.aggregate ?? spec.estimator) === 'count';
-  y = y || (counting ? null : inf.y);
+  const counting = spec.aggregate === 'count';
+  const y = wy || (counting ? null : inf.y);
   requireField(data, x, 'x');
   if (!counting) requireField(data, y, 'y');
   if (series) requireField(data, series, 'series');
   const kind = fieldKind(data, x);
   // Estimador: suma por defecto; con `ci`/`errorbar` → media ± intervalo (seaborn barplot).
   const errorbar = spec.errorbar ?? (spec.ci === true || typeof spec.ci === 'number' ? 'ci' : null);
-  const how = spec.aggregate ?? spec.estimator ?? (errorbar ? 'mean' : 'sum');
+  const how = spec.aggregate ?? (errorbar ? 'mean' : 'sum');
   const level = typeof spec.ci === 'number' ? (spec.ci > 1 ? spec.ci / 100 : spec.ci) : 0.95;
   const key = (c, s) => c + '\u0000' + s;
   const buckets = new Map();
@@ -186,7 +177,7 @@ export function bar(spec, theme) {
   const H = hatcher(theme, chartId(spec, 'hatch'));
   const dm = dashedMatcher(spec, m.data, m.x, m.series);
   // Tooltip: las filas de la marca (su categoría y, si hay, su serie).
-  const T = tipper(spec, m.data, locale);
+  const TT = tipper(spec, m.data, locale);
   // `href: "campo"` (barras horizontales): el nombre de cada categoría enlaza.
   const hrefOf = (c) => (spec.href ? (m.data.find((r) => String(r[m.x]) === c) || {})[spec.href] : undefined);
   const key = (c, i) => ({ [m.x]: c, ...(m.series && i !== undefined ? { [m.series]: seriesKeys[i] } : {}) });
@@ -284,14 +275,14 @@ export function bar(spec, theme) {
           if (s.vv > 0) h -= gap; else { top += gap; h -= gap; }
           const outer = s.vv > 0 ? i === lastPos : i === lastNeg;
           const d = barPath(x0, top, w, Math.max(0, h), s.vv > 0 ? 'up' : 'down', outer ? RAD : 0);
-          parts.push(g({ class: 'pa-m', 'data-tip': T(key(c, i), c, `${seriesKeys[i]}: ${vf(c, i, pct ? s.vv : s.v)}`, dl(c, i)) }, [el('path', { d, ...paint(c, i) })]));
+          parts.push(g({ class: 'pa-m', 'data-tip': TT(key(c, i), c, `${seriesKeys[i]}: ${vf(c, i, pct ? s.vv : s.v)}`, dl(c, i)) }, [el('path', { d, ...paint(c, i) })]));
         });
         if (showLabels && !pct) {
           const t = m.total(c);
           const ty = t >= 0 ? yS(Math.max(0, ...sg.map((s) => s.to))) - 7 : yS(Math.min(0, ...sg.map((s) => s.to))) + 15;
           parts.push(text(bx + bw / 2, ty, fmt(t), { fill: theme.ink, fontSize: SIZES.label, fontWeight: 600, textAnchor: 'middle' }));
         }
-        body.push(g({ 'data-tip': T(key(c), c, ...sg.map((s, i) => `${seriesKeys[i]}: ${vf(c, i, pct ? s.vv : s.v)}` + (isDashed(c, i) && dm ? ` (${dashedLabel})` : '')), pct ? '' : `Total: ${fmt(m.total(c))}`, from && from(xNum(c)) ? dashedLabel : '') }, [hit, ...parts]));
+        body.push(g({ 'data-tip': TT(key(c), c, ...sg.map((s, i) => `${seriesKeys[i]}: ${vf(c, i, pct ? s.vv : s.v)}` + (isDashed(c, i) && dm ? ` (${dashedLabel})` : '')), pct ? '' : `Total: ${fmt(m.total(c))}`, from && from(xNum(c)) ? dashedLabel : '') }, [hit, ...parts]));
       } else {
         const w = Math.min(capW, (bw - 2 * (k - 1)) / k);
         const groupW = w * k + 2 * (k - 1);
@@ -303,7 +294,7 @@ export function bar(spec, theme) {
           const d = barPath(bxI, top, w, h, v >= 0 ? 'up' : 'down', RAD);
           const er0 = m.errs.get(c)?.[i];
           const label = (multi ? `${seriesKeys[i]}: ${vf(c, i, v)}` : vf(c, i, v)) + (er0 ? ` (IC ${fmt(er0[0])}–${fmt(er0[1])})` : '');
-          parts.push(g({ class: 'pa-m', 'data-tip': T(key(c, i), c, label, dl(c, i)) }, [
+          parts.push(g({ class: 'pa-m', 'data-tip': TT(key(c, i), c, label, dl(c, i)) }, [
             el('rect', { x: bxI - 1, y: inner.y, width: w + 2, height: inner.h, fill: 'transparent' }),
             el('path', { d, ...paint(c, i) }),
             errBar(m.errs.get(c)?.[i], (e) => [bxI + w / 2, yS(e)], true, theme),
@@ -395,13 +386,13 @@ export function bar(spec, theme) {
           const lab = pct ? fmt(s.vv) : '';
           const fits = lab && measure(lab, 11, 600) + 10 < w;
           const hatched = isDashed(c, i);
-          parts.push(g({ class: 'pa-m', 'data-tip': T(key(c, i), c, `${seriesKeys[i]}: ${vf(c, i, pct ? s.vv : s.v)}`, dl(c, i)) }, [
+          parts.push(g({ class: 'pa-m', 'data-tip': TT(key(c, i), c, `${seriesKeys[i]}: ${vf(c, i, pct ? s.vv : s.v)}`, dl(c, i)) }, [
             el('path', { d, ...paint(c, i) }),
             fits ? text(left + 6, y0b + h / 2 + 4, lab, { fill: hatched ? theme.ink : textColor(fill, theme), fontSize: 11, fontWeight: 600, ...(hatched ? { stroke: theme.surface, strokeWidth: 3, paintOrder: 'stroke' } : {}) }) : '',
           ]));
         });
         if (showLabels && !pct) parts.push(text(xS(Math.max(0, ...sg.map((s) => s.to))) + 7, by + bh / 2 + 4.5, fmt(m.total(c)), { fill: theme.ink, fontSize: SIZES.label, fontWeight: 600 }));
-        body.push(g({ 'data-tip': T(key(c), c, ...sg.map((s, i) => `${seriesKeys[i]}: ${vf(c, i, pct ? s.vv : s.v)}` + (isDashed(c, i) ? ` (${dashedLabel})` : ''))) }, parts));
+        body.push(g({ 'data-tip': TT(key(c), c, ...sg.map((s, i) => `${seriesKeys[i]}: ${vf(c, i, pct ? s.vv : s.v)}` + (isDashed(c, i) ? ` (${dashedLabel})` : ''))) }, parts));
       } else {
         const h = Math.min(multi ? Math.max(16, barH / k) : barH, (bh - 2 * (k - 1)) / k);
         const groupH = h * k + 2 * (k - 1);
@@ -413,7 +404,7 @@ export function bar(spec, theme) {
           const er = m.errs.get(c)?.[i];
           const erTxt = er ? ` (IC ${fmt(er[0])}–${fmt(er[1])})` : '';
           if (spec.missingMark && m.isMissing(c, i) && (multi || !showLabels)) parts.push(text(x0 + 5, yy + h / 2 + 4, String(spec.missingMark), { fill: theme.muted, fontSize: 10.5 }));
-          parts.push(g({ class: 'pa-m', 'data-tip': T(key(c, i), c, (multi ? `${seriesKeys[i]}: ` : '') + vf(c, i, v) + erTxt, dl(c, i)) }, [el('path', { d, ...paint(c, i) }), errBar(er, (e) => [xS(e), yy + h / 2], false, theme)]));
+          parts.push(g({ class: 'pa-m', 'data-tip': TT(key(c, i), c, (multi ? `${seriesKeys[i]}: ` : '') + vf(c, i, v) + erTxt, dl(c, i)) }, [el('path', { d, ...paint(c, i) }), errBar(er, (e) => [xS(e), yy + h / 2], false, theme)]));
           if (showLabels && !multi) {
             parts.push(text(v >= 0 ? xv + 7 : xv - 7, yy + h / 2 + 4.5, vf(c, i, v), { fill: strong ? theme.ink : theme.muted, fontSize: SIZES.label, fontWeight: strong ? 600 : 400, textAnchor: v >= 0 ? 'start' : 'end' }));
           }
@@ -492,7 +483,7 @@ function describeBar(m, fmt, locale = 'es') {
   const [hiC, hiV] = sorted[0];
   const [loC, loV] = sorted[sorted.length - 1];
   const share = sum > 0 ? ` (${fmt.type === 'percent' ? '' : pct((hiV / sum) * 100, locale)})`.replace(' ()', '') : '';
-  const what = humanize(m.y === '__value' ? '' : m.y) || (en ? 'Value' : 'Valor');
+  const what = humanize(m.y === '__value' ? '' : m.y) || T(locale, 'Valor', 'Value');
   return en
     ? `Bar chart of ${what} across ${m.cats.length} categories. Highest: ${hiC} with ${fmt(hiV)}${share}. Lowest: ${loC} with ${fmt(loV)}.`
     : `Gráfico de barras de ${what.toLowerCase()} en ${m.cats.length} categorías. Mayor: ${hiC} con ${fmt(hiV)}${share}. Menor: ${loC} con ${fmt(loV)}.`;

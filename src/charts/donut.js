@@ -10,7 +10,7 @@ import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, PlotError
 import { createFrame, chartId } from '../frame.js';
 import { dashedMatcher, hatcher, dashedDefaultLabel, DASH } from '../dashed.js';
 import { ctx } from '../context.js';
-import { isEn } from '../i18n.js';
+import { esEn as T } from '../i18n.js';
 import { dodge1D } from '../labels.js';
 
 const f = (n) => n.toFixed(2);
@@ -25,7 +25,6 @@ export function donut(spec, theme) {
   requireField(data, labelF, 'label');
   requireField(data, valueF, 'value');
   const locale = spec.locale || 'es';
-  const en = isEn(locale);
   const isPie = spec.thickness !== undefined && spec.thickness >= 1;
   const half = !!spec.half;
 
@@ -37,7 +36,7 @@ export function donut(spec, theme) {
     sums.set(k, (sums.get(k) || 0) + v);
   }
   // Sin ningún valor positivo no hay nada que repartir: error claro en vez de un anillo vacío con "0".
-  if (!sums.size) throw new PlotError(en ? `No positive values in \`${valueF}\`.` : `No hay valores positivos en \`${valueF}\`.`, en ? 'A donut or pie needs at least one value greater than 0 (zero, negative and empty values are skipped).' : 'La dona o torta necesita al menos un valor mayor que 0 (se omiten ceros, negativos y vacíos).');
+  if (!sums.size) throw new PlotError(T(locale, `No hay valores positivos en \`${valueF}\`.`, `No positive values in \`${valueF}\`.`), T(locale, 'La dona o torta necesita al menos un valor mayor que 0 (se omiten ceros, negativos y vacíos).', 'A donut or pie needs at least one value greater than 0 (zero, negative and empty values are skipped).'));
   let slices = [...sums.entries()].map(([k, v]) => ({ k, v }));
   if ((spec.sort ?? 'desc') === 'desc') slices.sort((a, b) => b.v - a.v);
   const max = spec.maxSlices ?? 6;
@@ -46,7 +45,7 @@ export function donut(spec, theme) {
     const keep = new Set(sorted.slice(0, max - 1).map((s) => s.k));
     const rest = slices.filter((s) => !keep.has(s.k));
     slices = slices.filter((s) => keep.has(s.k));
-    slices.push({ k: en ? 'Other' : 'Otros', v: rest.reduce((a, b) => a + b.v, 0), other: true });
+    slices.push({ k: T(locale, 'Otros', 'Other'), v: rest.reduce((a, b) => a + b.v, 0), other: true });
   }
   const total = slices.reduce((a, b) => a + b.v, 0);
   const fmt = makeFormat(spec.format, locale, slices.map((s) => s.v));
@@ -232,8 +231,8 @@ export function donut(spec, theme) {
     });
   }
 
-  const kind = isPie ? (en ? 'Pie chart' : 'Gráfico de torta') : en ? 'Donut chart' : 'Gráfico de dona';
-  const desc = `${kind} ${en ? 'of' : 'de'} ${humanize(valueF).toLowerCase()}. ` + slices.map((s) => `${s.k} ${pct(s.v)}`).join(', ') + '.';
+  const kind = isPie ? T(locale, 'Gráfico de torta', 'Pie chart') : T(locale, 'Gráfico de dona', 'Donut chart');
+  const desc = `${kind} ${T(locale, 'de', 'of')} ${humanize(valueF).toLowerCase()}. ` + slices.map((s) => `${s.k} ${pct(s.v)}`).join(', ') + '.';
   return frame.finish(body, { desc, type: isPie ? 'pie' : 'donut', defs: H.defs() });
 }
 

@@ -1,6 +1,7 @@
 // Regresión al estilo seaborn: regplot / lmplot (puntos + ajuste + banda de
 // confianza), residplot (residuos) y jointplot (dispersión con marginales).
-import { el, g, text, tip, barPath, dotLayer, polyline } from '../svg.js';
+import { el, g, text, barPath, dotLayer, polyline } from '../svg.js';
+import { tipper } from '../tooltip.js';
 import { measure } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
 import { readable, halo, seriesColors } from '../theme.js';
@@ -8,7 +9,7 @@ import { ensureData, requireField, num, fieldsOf, fieldKind, uniq, humanize, Plo
 import { yAxisMargin, yAxisTop, yGrid, yTickLabels, gridX, quietCorner, xBaseline, hueField, axisDomain, tickFmt, axisTitles } from '../axes.js';
 import { createFrame, chartId } from '../frame.js';
 import { polyfit, lowess, histogram, kde as kdeEst, extent } from '../stats.js';
-import { isEn } from '../i18n.js';
+import { esEn as T, isEn } from '../i18n.js';
 import { placePointLabels } from '../labels.js';
 
 const dec = (v, locale, d = 2) => formatNumber(v, d, locale);
@@ -28,7 +29,7 @@ function readPoints(spec, data, { needY = true } = {}) {
   const xLog = spec.xScale === 'log' || (spec.logx && spec.xScale === undefined);
   const yLog = spec.yScale === 'log';
   const pts = data
-    .map((r) => ({ x: num(r[x]), y: num(r[y]), k: hue ? String(r[hue]) : '', name: labelF ? String(r[labelF] ?? '') : '' }))
+    .map((r) => ({ x: num(r[x]), y: num(r[y]), k: hue ? String(r[hue]) : '', name: labelF ? String(r[labelF] ?? '') : '', row: r }))
     .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && (!xLog || p.x > 0) && (!yLog || p.y > 0));
   if (!pts.length) {
     const log = xLog || yLog;
@@ -37,7 +38,11 @@ function readPoints(spec, data, { needY = true } = {}) {
       : new PlotError(`Ninguna fila tiene valores numéricos en \`${x}\` y \`${y}\`${log ? ' (> 0 para escala log)' : ''}.`, `Revisa que \`x\` e \`y\` sean medidas con números${log ? ', o quita la escala log' : ''}; para comparar una medida entre categorías usa \`type: "box"\`.`);
   }
   const keys = hue ? uniq(pts.map((p) => p.k)) : [''];
-  return { x, y, hue, labelF, pts, keys, xLog, yLog };
+  // Tooltips (opciones `tooltip`): de un punto, con su fila; de un grupo, con las de su `hue`.
+  const TT = tipper(spec, data, spec.locale || 'es');
+  const tipRow = (p, ...lines) => TT([p.row], ...lines);
+  const tipKey = (k, ...lines) => TT(hue && k ? { [hue]: k } : [], ...lines);
+  return { x, y, hue, labelF, pts, keys, xLog, yLog, tipRow, tipKey };
 }
 
 /** Ajuste de un grupo: devuelve { line: [[x,y]], band: [[x,lo,hi]] | null, r2, n }. */
@@ -125,7 +130,7 @@ export function regplot(spec, theme) {
     const dots = order.filter((p) => visible(p, xS, yS, inner)).map((p) => ({
       class: 'pa-m', cx: xS(p.x), cy: yS(p.y), r, fill: colorOf(p.k), fillOpacity: K === 1 ? (M.dotOpacity ?? 0.85) * 0.75 : M.dotOpacity ?? 0.85,
       stroke: pts.length > 400 ? 'none' : theme.surface, strokeWidth: 1.25,
-      'data-tip': tip(p.name || p.k || '', `${humanize(P.x)}: ${fx(p.x)}`, `${humanize(P.y)}: ${fy(p.y)}`, p.name && p.k ? p.k : ''),
+      'data-tip': P.tipRow(p, p.name || p.k || '', `${humanize(P.x)}: ${fx(p.x)}`, `${humanize(P.y)}: ${fy(p.y)}`, p.name && p.k ? p.k : ''),
     }));
     body.push(g({ class: 'pa-points' }, dotLayer(dots)));
   }
@@ -134,7 +139,7 @@ export function regplot(spec, theme) {
     const f = fits[i];
     const c = K === 1 && spec.scatter !== false ? theme.ink : colorOf(k);
     const stats = f.r2 !== null ? `R² = ${dec(f.r2, locale)} · n = ${formatNumber(f.n, 0, locale)}` : `n = ${formatNumber(f.n, 0, locale)}`;
-    body.push(g({ class: 'pa-m', 'data-tip': tip(k || (en ? 'Fit' : 'Ajuste'), spec.lowess ? 'LOWESS' : (spec.order ?? 1) > 1 ? (en ? `Polynomial (order ${spec.order})` : `Polinomio (orden ${spec.order})`) : en ? 'Linear fit' : 'Ajuste lineal', stats) }, [
+    body.push(g({ class: 'pa-m', 'data-tip': P.tipKey(k, k || T(spec.locale, 'Ajuste', 'Fit'), spec.lowess ? 'LOWESS' : (spec.order ?? 1) > 1 ? T(spec.locale, `Polinomio (orden ${spec.order})`, `Polynomial (order ${spec.order})`) : T(spec.locale, 'Ajuste lineal', 'Linear fit'), stats) }, [
       el('path', { d: L(f.line), fill: 'none', stroke: 'transparent', strokeWidth: 12, clipPath: `url(#${clipId})` }),
       el('path', { d: L(f.line), fill: 'none', stroke: c, strokeWidth: focusKey(k) ? (M.lineWidth ?? 2) + 0.25 : 1.5, strokeLinecap: 'round', strokeLinejoin: 'round', opacity: K === 1 ? 0.9 : 1, clipPath: `url(#${clipId})` }),
     ]));
@@ -198,7 +203,6 @@ function pointLabels(pts, spec, xS, yS, r, inner, theme, P) {
 export function residplot(spec, theme) {
   const data = ensureData(spec);
   const P = readPoints(spec, data);
-  const en = isEn(spec.locale);
   const locale = spec.locale || 'es';
   const fxv = (v) => (spec.logx ? Math.log10(v) : v);
   const fit = polyfit(P.pts.map((p) => fxv(p.x)), P.pts.map((p) => p.y), { order: spec.order ?? 1 });
@@ -222,16 +226,16 @@ export function residplot(spec, theme) {
   const body = [yGrid(yAx.ticks, yS, inner, theme, { baseline: NaN })];
   const y0 = Math.round(yS(0)) + 0.5;
   body.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: y0, y2: y0, stroke: theme.ink, strokeWidth: 1.25, opacity: 0.6 }));
-  body.push(g({}, dotLayer(res.map((p) => ({ class: 'pa-m', cx: xS(p.x), cy: yS(p.r), r, fill: theme.categorical[0], fillOpacity: (M.dotOpacity ?? 0.85) * 0.8, stroke: theme.surface, strokeWidth: 1.25, 'data-tip': tip(p.name, `${humanize(P.x)}: ${fx(p.x)}`, `${en ? 'Residual' : 'Residuo'}: ${fy(p.r)}`) })))));
+  body.push(g({}, dotLayer(res.map((p) => ({ class: 'pa-m', cx: xS(p.x), cy: yS(p.r), r, fill: theme.categorical[0], fillOpacity: (M.dotOpacity ?? 0.85) * 0.8, stroke: theme.surface, strokeWidth: 1.25, 'data-tip': P.tipRow(p, p.name, `${humanize(P.x)}: ${fx(p.x)}`, `${T(spec.locale, 'Residuo', 'Residual')}: ${fy(p.r)}`) })))));
   if (spec.lowess) {
     const lw = lowess(res.map((p) => p.x), res.map((p) => p.r));
     body.push(el('path', { d: polyline(lw.map(([a, b]) => [xS(a), yS(b)])), fill: 'none', stroke: theme.categorical[1], strokeWidth: M.lineWidth ?? 2 }));
   }
   body.push(gridX(xAx.ticks, xS, inner, theme, tickFmt(fx, xAx), { lines: false }));
   body.push(yTickLabels(yAx.ticks, yS, inner, theme, yt));
-  axisTitles(body, theme, area, inner, { x: spec.xLabel ?? humanize(P.x), y: spec.yLabel === false ? null : spec.yLabel ?? (en ? 'Residual' : 'Residuo') });
+  axisTitles(body, theme, area, inner, { x: spec.xLabel ?? humanize(P.x), y: spec.yLabel === false ? null : spec.yLabel ?? T(spec.locale, 'Residuo', 'Residual') });
   const sdv = Math.sqrt(res.reduce((a, p) => a + p.r * p.r, 0) / Math.max(1, res.length - 2));
-  const desc = en ? `Residuals of ${humanize(P.y)} on ${humanize(P.x)} (${res.length} points). Residual standard error ${fy(sdv)}.` : `Residuos de ${humanize(P.y).toLowerCase()} sobre ${humanize(P.x).toLowerCase()} (${formatNumber(res.length, 0, locale)} puntos). Error estándar residual ${fy(sdv)}.`;
+  const desc = T(spec.locale, `Residuos de ${humanize(P.y).toLowerCase()} sobre ${humanize(P.x).toLowerCase()} (${formatNumber(res.length, 0, locale)} puntos). Error estándar residual ${fy(sdv)}.`, `Residuals of ${humanize(P.y)} on ${humanize(P.x)} (${res.length} points). Residual standard error ${fy(sdv)}.`);
   return frame.finish(body, { desc, type: 'residplot' });
 }
 
@@ -314,13 +318,13 @@ export function jointplot(spec, theme) {
         const a0 = xS(ix(b.x0)) + 1, a1 = xS(ix(b.x1)) - 1;
         const h = (cx[gi][i] / mx) * topBox.h;
         if (h <= 0 || a1 <= a0) return;
-        body.push(el('path', { class: 'pa-m', d: barPath(a0, topBox.y + topBox.h - h, a1 - a0, h, 'up', 2), fill: c, fillOpacity: op, 'data-tip': tip(`${fx(ix(b.x0))} – ${fx(ix(b.x1))}`, `${keys[gi] ? keys[gi] + ': ' : ''}${cx[gi][i]}`) }));
+        body.push(el('path', { class: 'pa-m', d: barPath(a0, topBox.y + topBox.h - h, a1 - a0, h, 'up', 2), fill: c, fillOpacity: op, 'data-tip': P.tipKey(keys[gi], `${fx(ix(b.x0))} – ${fx(ix(b.x1))}`, `${keys[gi] ? keys[gi] + ': ' : ''}${cx[gi][i]}`) }));
       });
       by.forEach((b, i) => {
         const a0 = yS(iy(b.x1)) + 1, a1 = yS(iy(b.x0)) - 1;
         const w = (cy[gi][i] / my) * rightBox.w;
         if (w <= 0 || a1 <= a0) return;
-        body.push(el('path', { class: 'pa-m', d: barPath(rightBox.x, a0, w, a1 - a0, 'right', 2), fill: c, fillOpacity: op, 'data-tip': tip(`${fy(iy(b.x0))} – ${fy(iy(b.x1))}`, `${keys[gi] ? keys[gi] + ': ' : ''}${cy[gi][i]}`) }));
+        body.push(el('path', { class: 'pa-m', d: barPath(rightBox.x, a0, w, a1 - a0, 'right', 2), fill: c, fillOpacity: op, 'data-tip': P.tipKey(keys[gi], `${fy(iy(b.x0))} – ${fy(iy(b.x1))}`, `${keys[gi] ? keys[gi] + ': ' : ''}${cy[gi][i]}`) }));
       });
     });
   }
@@ -336,7 +340,7 @@ export function jointplot(spec, theme) {
       body.push(el('path', { d: L(f.line), fill: 'none', stroke: K === 1 ? theme.ink : colorOf(k), strokeWidth: M.lineWidth ?? 2, opacity: 0.9 }));
     });
   }
-  body.push(g({}, dotLayer(pts.filter((p) => visible(p, xS, yS, inner)).map((p) => ({ class: 'pa-m', cx: xS(p.x), cy: yS(p.y), r, fill: colorOf(p.k), fillOpacity: M.dotOpacity ?? 0.85, stroke: pts.length > 400 ? 'none' : theme.surface, strokeWidth: 1.25, 'data-tip': tip(p.name || p.k, `${humanize(P.x)}: ${fx(p.x)}`, `${humanize(P.y)}: ${fy(p.y)}`, p.name && p.k ? p.k : '') })))));
+  body.push(g({}, dotLayer(pts.filter((p) => visible(p, xS, yS, inner)).map((p) => ({ class: 'pa-m', cx: xS(p.x), cy: yS(p.y), r, fill: colorOf(p.k), fillOpacity: M.dotOpacity ?? 0.85, stroke: pts.length > 400 ? 'none' : theme.surface, strokeWidth: 1.25, 'data-tip': P.tipRow(p, p.name || p.k, `${humanize(P.x)}: ${fx(p.x)}`, `${humanize(P.y)}: ${fy(p.y)}`, p.name && p.k ? p.k : '') })))));
   body.push(pointLabels(pts, spec, xS, yS, r, inner, theme, P));
   body.push(gridX(xAx.ticks, xS, inner, theme, tickFmt(fx, xAx), { lines: false }));
   body.push(yTickLabels(yAx.ticks, yS, inner, theme, yt));

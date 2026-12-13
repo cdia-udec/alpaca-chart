@@ -18,7 +18,7 @@ import { ctx } from '../context.js';
 import { NETWORK_LAYOUTS, NETWORK_ALIASES as ALIAS } from '../enums.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, pick, push } from '../data.js';
 import { createFrame } from '../frame.js';
-import { isEn } from '../i18n.js';
+import { esEn as T, isEn } from '../i18n.js';
 
 const GOLDEN = 2.399963229728653;
 
@@ -387,48 +387,48 @@ function treeRoot(nodes, pin) {
  */
 function radialLayout(nodes, edges, byId, { pin, gap }) {
   const root = treeRoot(nodes, pin);
-  const T = spanningTree(nodes, edges, byId, root);
-  const L = Math.max(1, T.leaves);
+  const st = spanningTree(nodes, edges, byId, root);
+  const L = Math.max(1, st.leaves);
   const levels = [];
-  for (const n of nodes) if (T.depth.has(n.id)) (levels[T.depth.get(n.id)] ||= []).push(n);
+  for (const n of nodes) if (st.depth.has(n.id)) (levels[st.depth.get(n.id)] ||= []).push(n);
   const R = [0];
   const rmax = (list) => Math.max(0, ...(list || []).map((n) => n.r));
   for (let d = 1; d < levels.length; d++) {
-    const list = levels[d].sort((a, b) => T.pos.get(a.id) - T.pos.get(b.id));
+    const list = levels[d].sort((a, b) => st.pos.get(a.id) - st.pos.get(b.id));
     const cap = (L * (2 * rmax(list) + gap)) / (2 * Math.PI);
     let need = 0;
     for (let i = 0; i < list.length; i++) {
       const p = list[i], q = list[(i + 1) % list.length];
       if (p === q) break;
-      let da = ((T.pos.get(q.id) - T.pos.get(p.id)) * 2 * Math.PI) / L;
+      let da = ((st.pos.get(q.id) - st.pos.get(p.id)) * 2 * Math.PI) / L;
       if (da <= 0) da += 2 * Math.PI;
       need = Math.max(need, Math.min(cap, (p.r + q.r + gap) / Math.min(da, Math.PI)));
     }
     R[d] = Math.max(R[d - 1] + rmax(levels[d - 1]) + rmax(list) + gap * 3, need);
   }
   for (const n of nodes) {
-    if (!T.depth.has(n.id)) continue;
-    const a = -Math.PI / 2 + (2 * Math.PI * T.pos.get(n.id)) / L, rr = R[T.depth.get(n.id)];
+    if (!st.depth.has(n.id)) continue;
+    const a = -Math.PI / 2 + (2 * Math.PI * st.pos.get(n.id)) / L, rr = R[st.depth.get(n.id)];
     n.x = rr * Math.cos(a); n.y = rr * Math.sin(a);
   }
   // Inalcanzables: un anillo exterior.
-  const Rout = R[R.length - 1] + rmax(levels[levels.length - 1]) + rmax(T.rest) + gap * 3;
-  T.rest.forEach((n, i) => {
-    const a = -Math.PI / 2 + (2 * Math.PI * (i + 0.5)) / T.rest.length;
+  const Rout = R[R.length - 1] + rmax(levels[levels.length - 1]) + rmax(st.rest) + gap * 3;
+  st.rest.forEach((n, i) => {
+    const a = -Math.PI / 2 + (2 * Math.PI * (i + 0.5)) / st.rest.length;
     n.x = Rout * Math.cos(a); n.y = Rout * Math.sin(a);
   });
-  return T;
+  return st;
 }
 
 /** Árbol plano: profundidad en un eje, hojas en el otro. */
 function treeLayout(nodes, edges, byId, { pin, wide }) {
   const root = treeRoot(nodes, pin);
-  const T = spanningTree(nodes, edges, byId, root);
-  const L = Math.max(1, T.leaves);
+  const st = spanningTree(nodes, edges, byId, root);
+  const L = Math.max(1, st.leaves);
   const put = (n, depth, along) => { if (wide) { n.x = depth; n.y = along; } else { n.x = along; n.y = depth; } };
-  for (const n of nodes) if (T.depth.has(n.id)) put(n, T.depth.get(n.id), T.pos.get(n.id));
-  T.rest.forEach((n, i) => put(n, T.maxDepth + 1, T.rest.length > 1 ? (i * (L - 1)) / (T.rest.length - 1) : (L - 1) / 2));
-  return T;
+  for (const n of nodes) if (st.depth.has(n.id)) put(n, st.depth.get(n.id), st.pos.get(n.id));
+  st.rest.forEach((n, i) => put(n, st.maxDepth + 1, st.rest.length > 1 ? (i * (L - 1)) / (st.rest.length - 1) : (L - 1) / 2));
+  return st;
 }
 
 /** Anillos por peso: el mayor (o el foco) al centro; dentro de cada anillo, por grupo. */
@@ -574,7 +574,7 @@ export function network(spec, theme) {
   const fmt = makeFormat(spec.format, locale, nodes.map((n) => n.w));
   const fmtE = makeFormat(spec.format, locale, edges.map((e) => e.v));
 
-  const legend = hasGroups && spec.legend !== false ? groups.map((k) => ({ label: k || (en ? 'No group' : 'Sin grupo'), color: cmap.get(k) })) : [];
+  const legend = hasGroups && spec.legend !== false ? groups.map((k) => ({ label: k || T(locale, 'Sin grupo', 'No group'), color: cmap.get(k) })) : [];
   const W = spec.width || 720;
   // El círculo rotula hacia afuera en todas direcciones: con muchos nodos pide más alto.
   const tall = layout === 'circular' && nodes.length > 30;
@@ -744,8 +744,8 @@ export function network(spec, theme) {
   for (const n of [...nodes].sort((a, b) => (on(a) - on(b)) || b.r - a.r || (a.id < b.id ? -1 : 1))) {
     const lines = [n.label];
     if (hasGroups && n.group) lines.push(n.group);
-    lines.push(`${en ? 'Connections' : 'Conexiones'}: ${n.deg}`);
-    lines.push(`${n.size !== null ? (en ? 'Size' : 'Tamaño') : en ? 'Weighted degree' : 'Grado ponderado'}: ${fmt(n.w)}`);
+    lines.push(`${T(locale, 'Conexiones', 'Connections')}: ${n.deg}`);
+    lines.push(`${n.size !== null ? T(locale, 'Tamaño', 'Size') : T(locale, 'Grado ponderado', 'Weighted degree')}: ${fmt(n.w)}`);
     const isF = focusNode && n.id === focusNode.id;
     const tipN = TN(nodeRows.get(String(n.id)) || [], ...lines);
     const href = spec.href && n.row ? n.row[spec.href] : undefined;

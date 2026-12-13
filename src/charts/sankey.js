@@ -25,7 +25,7 @@ import { measure, truncate, wrap } from '../text.js';
 import { makeFormat } from '../format.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError } from '../data.js';
 import { createFrame } from '../frame.js';
-import { isEn } from '../i18n.js';
+import { esEn as T, isEn } from '../i18n.js';
 import { spreadLabels } from '../labels.js';
 
 export function sankey(spec, theme) {
@@ -187,7 +187,7 @@ export function sankey(spec, theme) {
 
   const body = [];
   const linkG = [];
-  const T = tipper(spec, data, locale);
+  const TT = tipper(spec, data, locale);
   if (stages) cols.forEach((c, i) => {
     if (!stages[i]) return;
     const x = i === 0 ? colX(0) + NW : i === cols.length - 1 ? colX(i) : colX(i) + NW / 2;
@@ -204,7 +204,7 @@ export function sankey(spec, theme) {
     const ya = R(l.y0), yb = R(l.y1), yc = R(l.y1 + w), yd = R(l.y0 + w);
     const d = `M${x0},${ya}C${xm},${ya} ${xm},${yb} ${x1},${yb}L${x1},${yc}C${xm},${yc} ${xm},${yd} ${x0},${yd}Z`;
     const share = l.sn.value ? Math.round((l.v / l.sn.value) * 100) : 0;
-    linkG.push(el('path', { class: 'pa-m', d, fill: linkColor(l), fillOpacity: theme.link, 'data-key': `${l.s}→${l.t}`, 'data-tip': T({ [from]: l.s, [to]: l.t }, `${l.sn.name} → ${l.tn.name}`, `${fmt(l.v)} · ${share}% ${en ? 'of' : 'de'} ${l.sn.name}`) }));
+    linkG.push(el('path', { class: 'pa-m', d, fill: linkColor(l), fillOpacity: theme.link, 'data-key': `${l.s}→${l.t}`, 'data-tip': TT({ [from]: l.s, [to]: l.t }, `${l.sn.name} → ${l.tn.name}`, `${fmt(l.v)} · ${share}% ${T(locale, 'de', 'of')} ${l.sn.name}`) }));
   }
   body.push(g({ class: 'pa-links' }, linkG));
   // Rótulos separados (`relax`): una posición por nodo, columna por columna.
@@ -270,10 +270,10 @@ export function sankey(spec, theme) {
     } else if (n.h >= 8 || c.length < 12) {
       parts.push(text(lx, cy + 4, truncate(label(n), maxW, 12, 500), { fill: theme.ink, fontSize: 12, fontWeight: 500, textAnchor: anchor, ...hl }));
     }
-    body.push(g({ 'data-key': n.id, 'data-tip': T([], n.name, fmt(n.value), n.sub !== undefined && n.sub !== null && String(n.sub) !== fmt(n.value) ? String(n.sub) : '', n.tipText ? String(n.tipText) : '') }, parts));
+    body.push(g({ 'data-key': n.id, 'data-tip': TT([], n.name, fmt(n.value), n.sub !== undefined && n.sub !== null && String(n.sub) !== fmt(n.value) ? String(n.sub) : '', n.tipText ? String(n.tipText) : '') }, parts));
   }
   const top = [...links].sort((a, b) => b.v - a.v).slice(0, 3).map((l) => `${l.sn.name} → ${l.tn.name} (${fmt(l.v)})`).join('; ');
-  const desc = en ? `Sankey diagram with ${nodes.size} nodes and ${links.length} flows. Largest flows: ${top}.` : `Diagrama de Sankey con ${nodes.size} nodos y ${links.length} flujos. Mayores flujos: ${top}.`;
+  const desc = T(locale, `Diagrama de Sankey con ${nodes.size} nodos y ${links.length} flujos. Mayores flujos: ${top}.`, `Sankey diagram with ${nodes.size} nodes and ${links.length} flows. Largest flows: ${top}.`);
   return frame.finish(body, { desc, type: 'sankey' });
 }
 

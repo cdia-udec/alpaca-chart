@@ -5,7 +5,8 @@
 // minigráfico, avance contra la meta, estado). En pantallas angostas cada fila
 // se vuelve una tarjeta. Las filas se paginan; en el navegador, render()
 // agrega orden por columna, búsqueda y paso de página.
-import { el, g, text, tip, linkWrap, polyline } from '../svg.js';
+import { el, g, text, linkWrap, polyline } from '../svg.js';
+import { tipper } from '../tooltip.js';
 import { measure, truncate, wrap } from '../text.js';
 import { makeFormat, formatDate, parseDate, currencyPrefix, signed } from '../format.js';
 import { ensureData, fieldsOf, fieldKind, num, uniq, humanize, PlotError, aggregate } from '../data.js';
@@ -345,6 +346,7 @@ export function table(spec, theme) {
   const locale = spec.locale || 'es';
   const lang = langOf(locale);
   const all = ensureData(spec).map((r, i) => ({ ...r, __i: i }));
+  const TT = tipper(spec, all, locale);
   const { cols, labelF, W } = prepareColumns(spec, all, theme, locale);
   if (!cols.length) throw new PlotError('La tabla no tiene columnas.', 'Pasa filas con campos, o `columns: ["region", "ventas"]`.');
   const X = ctx.textScale;
@@ -780,7 +782,7 @@ export function table(spec, theme) {
       if (isHL(r)) parts.push(el('rect', { x: tableX, y: y + 5, width: 3, height: h - 10, rx: 1.5, fill: accent }));
       made2.forEach((m, k) => {
         const c = cols[k];
-        parts.push(g({ role: c.isLabel ? 'rowheader' : 'cell', 'data-tip': m.tip ? tip(label ? String(r[labelF] ?? '') : '', m.tip) : null }, m.out));
+        parts.push(g({ role: c.isLabel ? 'rowheader' : 'cell', 'data-tip': m.tip ? TT([r], label ? String(r[labelF] ?? '') : '', m.tip) : null }, m.out));
       });
       tableRows.push(g(rowAttrs(r, i), parts));
       y += h;
@@ -852,7 +854,7 @@ export function table(spec, theme) {
         const boxW = cc.type === 'progress' || cc.type === 'bar' || cc.type === 'range' ? Math.min(area.w - keyW, cc.valueW + 8 + (cc.type === 'range' ? 140 : 110)) : area.w - keyW;
         const vx = area.x + area.w - boxW - P, vw = boxW + 2 * P;
         const m = cell(cc, r, vx, vw, rowTop, LH + 2 * padY, { total, hl: hlr, chip: true });
-        parts.push(g({ role: 'cell', 'data-tip': m.tip ? tip(titleS, m.tip) : null }, m.out));
+        parts.push(g({ role: 'cell', 'data-tip': m.tip ? TT([r], titleS, m.tip) : null }, m.out));
         cy += lineH;
       }
       cy += CP - 4;

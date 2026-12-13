@@ -10,7 +10,7 @@ import { niceStep, linear } from '../scale.js';
 import { colorMap, readable, halo } from '../theme.js';
 import { ensureData, requireField, num, uniq, fieldsOf, fieldKind, PlotError, seriesField } from '../data.js';
 import { createFrame, chartId } from '../frame.js';
-import { esEn as T, isEn } from '../i18n.js';
+import { esEn as T } from '../i18n.js';
 import { hatcher, dashedAttrs } from '../dashed.js';
 import { viewSelectorOf, viewCSS, checkViews } from '../viewcss.js';
 
@@ -163,12 +163,11 @@ export function pyramid(spec, theme) {
   }
 
   // Descripción
-  const en = isEn(locale);
   let big = null;
   for (const a of ages) for (const s of sides) { const v = cur.get(a + '\u0000' + s) || 0; if (!big || v > big[2]) big = [a, s, v]; }
-  const desc = (en ? 'Population pyramid. ' : 'Pirámide de población. ')
+  const desc = T(locale, 'Pirámide de población. ', 'Population pyramid. ')
     + sides.map((s) => `${s} ${share(sideTot(s))}`).join(', ') + '. '
-    + (big ? (en ? `Largest group: ${big[0]} (${big[1]}), ${fmt(pct ? big[2] / total : big[2])}.` : `Grupo más numeroso: ${big[0]} (${big[1]}), ${fmt(pct ? big[2] / total : big[2])}.`) : '');
+    + (big ? T(locale, `Grupo más numeroso: ${big[0]} (${big[1]}), ${fmt(pct ? big[2] / total : big[2])}.`, `Largest group: ${big[0]} (${big[1]}), ${fmt(pct ? big[2] / total : big[2])}.`) : '');
   return frame.finish(body, { desc, type: 'pyramid' });
 }
 
@@ -293,7 +292,6 @@ function layerModel(s, locale) {
 
 function pyramidLayers(spec, theme) {
   const locale = spec.locale || 'es';
-  const en = isEn(locale);
   const hasViews = spec.views !== undefined && spec.views !== null;
   const vs = hasViews ? checkViews(spec.views, VIEW_FIXED_PYR, locale, 'views: [{ id: "c1895", label: "1895", data: rows1895 }, { id: "c2024", label: "2024", data: rows2024 }]') : [{ id: '0', label: null, patch: {} }];
   const layers = vs.map((v) => {
@@ -473,8 +471,8 @@ function pyramidLayers(spec, theme) {
   if (shared) body.push(contour(shared));
 
   const names = layers.map((L) => L.label ?? L.id);
-  let desc = (en ? 'Population pyramid' : 'Pirámide de población') + (perYear ? (en ? ', per year of age' : ', por año de edad') : '') + '. ';
-  if (hasViews) desc += en ? `${layers.length} views: ${names.join(', ')}.` : `${layers.length} vistas: ${names.join(', ')}.`;
+  let desc = T(locale, 'Pirámide de población', 'Population pyramid') + (perYear ? T(locale, ', por año de edad', ', per year of age') : '') + '. ';
+  if (hasViews) desc += T(locale, `${layers.length} vistas: ${names.join(', ')}.`, `${layers.length} views: ${names.join(', ')}.`);
   else desc += sides.map((sd) => `${sd} ${pctTxt(layers[0].m.known.concat(layers[0].m.unknown).reduce((a, b) => a + (b.v.get(sd) || 0), 0), layers[0].m.total)}`).join(', ') + '.';
   if (!hasViews) return frame.finish(body, { desc, type: 'pyramid', defs: H.defs() });
   const ids = layers.map((L) => L.id);

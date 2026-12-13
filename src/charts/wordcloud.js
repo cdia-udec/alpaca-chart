@@ -14,14 +14,15 @@
 // · Si una palabra no cabe, se achica toda la nube; las que igual no caben
 //   se informan en la descripción, nunca se cortan.
 // · Con texto crudo, cuenta palabras quitando las vacías (es/en).
-import { g, text, tip } from '../svg.js';
+import { g, text } from '../svg.js';
+import { tipper } from '../tooltip.js';
 import { measure } from '../text.js';
 import { makeFormat, pct } from '../format.js';
 import { colorMap, ramp } from '../theme.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, PlotError, colorField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { ctx } from '../context.js';
-import { esEn as T, isEn } from '../i18n.js';
+import { esEn as T } from '../i18n.js';
 
 
 const STOP = new Set((
@@ -62,7 +63,6 @@ export function countWords(input, { locale, minLength = 3, stopwords = [] } = {}
 
 export function wordcloud(spec, theme) {
   const locale = spec.locale || 'es';
-  const en = isEn(locale);
   // ── Palabras ────────────────────────────────────────────────────────────
   let words, groupF = null, valueF = 'value';
   // `text` es un campo de los datos, o el texto mismo a contar (string o lista de strings).
@@ -77,7 +77,7 @@ export function wordcloud(spec, theme) {
     const fields = fieldsOf(data);
     const textF = spec.text ?? spec.word ?? spec.label ?? spec.x ?? fields.find((f) => /^(word|palabra|term|término|termino|text|texto|tag|keyword)$/i.test(f)) ?? fields.find((f) => fieldKind(data, f) === 'category');
     valueF = spec.value ?? spec.size ?? spec.y ?? fields.find((f) => f !== textF && fieldKind(data, f) === 'number');
-    groupF = spec.series ?? spec.hue ?? spec.group ?? (colorField(spec) ?? null);
+    groupF = spec.series ?? spec.group ?? (colorField(spec) ?? null);
     requireField(data, textF, 'text');
     if (valueF) requireField(data, valueF, 'value');
     if (groupF) requireField(data, groupF, 'series');
@@ -90,8 +90,9 @@ export function wordcloud(spec, theme) {
       // Con `series`, la misma palabra en dos grupos son dos entradas (no se funde con el primero).
       const gk = groupF ? String(r[groupF]) : null;
       const key = gk === null ? t : gk + '\u0000' + t;
-      const e = acc.get(key) || { text: t, value: 0, group: gk };
+      const e = acc.get(key) || { text: t, value: 0, group: gk, rows: [] };
       e.value += v;
+      e.rows.push(r);
       acc.set(key, e);
     }
     words = [...acc.values()];
@@ -180,20 +181,21 @@ export function wordcloud(spec, theme) {
   // Si no caben las importantes (el primer cuarto), se achica la nube entera.
   for (let k = 0.88, n = 0; n < 7 && L.firstMiss < Math.max(5, words.length / 4); k *= 0.88, n++) L = tryLayout(k);
   const fmt = makeFormat(spec.format, locale, words.map((w) => w.value));
+  const TT = tipper(spec, null, locale);
   const body = L.placed.map((w) => {
     const color = colorOf(w, w.t);
     const dim = hl && !hl.has(w.text.toLowerCase());
     const share = total ? ` · ${pct((100 * w.value) / total, locale, { decimals: (100 * w.value) / total < 10 ? 1 : 0 })}` : '';
     return text(w.x, w.y + w.bh * 0.3, w.text, {
       class: 'pa-m', fill: dim ? theme.dim : hl ? theme.categorical[1] : color, fontSize: w.size, fontWeight: w.weight, textAnchor: 'middle',
-      letterSpacing: w.size > 30 ? '-0.02em' : null, 'data-color': color, 'data-tip': tip(w.text, `${fmt(w.value)} ${valueF ? humanize(valueF).toLowerCase() : ''}${share}`.trim(), w.group),
+      letterSpacing: w.size > 30 ? '-0.02em' : null, 'data-color': color, 'data-tip': TT(w.rows || [], w.text, `${fmt(w.value)} ${valueF ? humanize(valueF).toLowerCase() : ''}${share}`.trim(), w.group),
     });
   });
   // ── Descripción ─────────────────────────────────────────────────────────
   const head = words.slice(0, 5).map((w) => `${w.text} (${fmt(w.value)})`).join(', ');
-  let desc = en ? `Word cloud of ${L.placed.length} words, sized by ${valueF ? humanize(valueF).toLowerCase() : 'frequency'}. Most frequent: ${head}.` : `Nube de ${L.placed.length} palabras, con tamaño según ${valueF ? humanize(valueF).toLowerCase() : 'frecuencia'}. Más frecuentes: ${head}.`;
+  let desc = T(locale, `Nube de ${L.placed.length} palabras, con tamaño según ${valueF ? humanize(valueF).toLowerCase() : 'frecuencia'}. Más frecuentes: ${head}.`, `Word cloud of ${L.placed.length} words, sized by ${valueF ? humanize(valueF).toLowerCase() : 'frequency'}. Most frequent: ${head}.`);
   const lost = L.miss.length + dropped;
-  if (lost) desc += en ? ` ${lost} less frequent words are not shown.` : ` No se muestran ${lost} palabras menos frecuentes.`;
+  if (lost) desc += T(locale, ` No se muestran ${lost} palabras menos frecuentes.`, ` ${lost} less frequent words are not shown.`);
   return frame.finish([g({ class: 'pa-words' }, body)], { desc, type: 'wordcloud' });
 }
 

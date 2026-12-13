@@ -13,9 +13,7 @@
 
 import { tip } from './svg.js';
 import { makeFormat } from './format.js';
-import { num, push } from './data.js';
-
-const humanize = (f) => String(f).replace(/[_-]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
+import { num, push, humanize } from './data.js';
 
 function normalize(t) {
   if (t === undefined || t === null || t === true) return null;

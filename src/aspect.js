@@ -62,7 +62,7 @@ export function applyAspect(s) {
   // Teléfono: texto más grande (si nadie fijó `textScale`) y la leyenda arriba
   // (una columna lateral le roba el ancho que no hay).
   if (vertical) {
-    if (s.textScale === undefined && s.fontScale === undefined && s.labelScale === undefined) out.textScale = r < 0.7 ? 1.3 : 1.2;
+    if (s.textScale === undefined) out.textScale = r < 0.7 ? 1.3 : 1.2;
     // El aluvial tiene su versión para teléfono: el tiempo hacia abajo.
     if (s.type === 'alluvial' && s.orientation === undefined) out.orientation = 'vertical';
     const lp = typeof s.legend === 'string' ? s.legend : s.legend && typeof s.legend === 'object' ? s.legend.position : s.legendPosition;

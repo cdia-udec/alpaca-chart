@@ -1,18 +1,19 @@
 // Indicadores (stat tiles): cuando la historia es un número, el número es
 // el gráfico. Valor, variación con flecha y texto, tendencia y meta.
-import { el, g, text, tip, polyline } from '../svg.js';
+import { el, g, text, polyline } from '../svg.js';
 import { truncate, measure } from '../text.js';
 import { makeFormat, formatNumber, deltaPct } from '../format.js';
 import { num } from '../data.js';
 import { createFrame } from '../frame.js';
 import { ctx } from '../context.js';
-import { isEn } from '../i18n.js';
+import { esEn as T } from '../i18n.js';
+import { tipper } from '../tooltip.js';
 
 export function kpi(spec, theme) {
   // Un solo indicador como objeto también vale: items: { label, value }.
   const items = [].concat(spec.items || spec.data || []).filter((it) => it && typeof it === 'object').map((it) => ({ ...it }));
   const locale = spec.locale || 'es';
-  const en = isEn(locale);
+  const TT = tipper(spec, items, locale);
   const frame = createFrame(spec, theme, { height: 200 });
   const area = frame.layout([]);
   const n = Math.max(1, items.length);
@@ -81,7 +82,7 @@ export function kpi(spec, theme) {
       const fill = ratio >= 1 ? theme.status.good : ratio >= 0.8 ? theme.categorical[0] : theme.status.critical;
       parts.push(el('rect', { x: cx + P, y, width: w, height: 6, rx: 3, fill: theme.tint2 }));
       parts.push(el('rect', { x: cx + P, y, width: Math.max(6, w * f), height: 6, rx: 3, fill }));
-      const lab = (en ? 'Target ' : 'Meta ') + fmt(t) + ' · ' + (Number.isFinite(value) ? formatNumber((value / (t || 1)) * 100, 0, locale) + '%' : '—');
+      const lab = T(locale, 'Meta ', 'Target ') + fmt(t) + ' · ' + (Number.isFinite(value) ? formatNumber((value / (t || 1)) * 100, 0, locale) + '%' : '—');
       parts.push(text(cx + P, y - 7, lab, { fill: theme.lede, fontSize: 11.5 }));
     }
 
@@ -95,7 +96,7 @@ export function kpi(spec, theme) {
       const [lx, ly] = pts[pts.length - 1];
       parts.push(el('circle', { cx: lx, cy: ly, r: 3.5, fill: theme.categorical[0], stroke: theme.tint, strokeWidth: 2 }));
     }
-    body.push(g({ 'data-tip': tip(it.label, valStr, it.period ? `${it.period}` : '') }, parts));
+    body.push(g({ 'data-tip': TT([it], it.label, valStr, it.period ? `${it.period}` : '') }, parts));
   });
   const desc = items.map((it) => `${it.label ?? ''}: ${show(it, [])}`).join('. ');
   return frame.finish(body, { desc, type: 'kpi' });

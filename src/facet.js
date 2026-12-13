@@ -7,7 +7,7 @@ import { colorMap, themeFor, readable } from './theme.js';
 import { ensureData, requireField, uniq, fieldKind, num, blank, seriesField } from './data.js';
 import { niceDomain } from './scale.js';
 import { objList } from './axes.js';
-import { isEn } from './i18n.js';
+import { esEn as T, isEn } from './i18n.js';
 
 const LINE_LIKE = new Set(['line', 'area', 'kde', 'ecdf', 'point', 'regplot', 'residplot']);
 
@@ -169,8 +169,7 @@ export function facet(spec, theme, renderOne) {
     // Panel anidado: se quita el estilo responsivo del SVG raíz del panel.
     return svg.replace(/^<svg /, `<svg x="${px.toFixed(1)}" y="${py.toFixed(1)}" `).replace(/^(<svg\b[^>]*?) style="[^"]*"/, '$1'); // sólo el de la raíz (con `bare` la raíz no lo trae y el primero sería de una marca)
   });
-  const en = isEn(spec.locale);
-  const desc = (en ? `Small multiples by ${f}: ` : `Paneles por ${f}: `) + keys.join(', ') + '.';
+  const desc = T(spec.locale, `Paneles por ${f}: `, `Small multiples by ${f}: `) + keys.join(', ') + '.';
   return frame.finish(g({ class: 'pa-facets' }, body), { desc, type: 'facet' });
 }
 

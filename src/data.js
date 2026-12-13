@@ -253,6 +253,17 @@ export function melt(data, x, ys, seriesName = '__series', valueName = '__value'
   return out;
 }
 
+/**
+ * Filas, campo de serie y campo y de un spec que puede traer `y` como lista
+ * (tabla ancha): con dos o más, se funden en `__series` / `__value`.
+ */
+export function wideRows(spec) {
+  const data = ensureData(spec), y = spec.y;
+  if (!Array.isArray(y)) return { data, series: seriesField(spec), y };
+  if (y.length < 2) return { data, series: seriesField(spec), y: y[0] };
+  return { data: melt(data, spec.x, y, '__series', '__value', spec.labelsFor || {}), series: '__series', y: '__value' };
+}
+
 export function uniq(arr) {
   const seen = new Set();
   const out = [];
@@ -289,7 +300,7 @@ export const humanize = (f) =>
     .replace(/^__.*/, '')
     .replace(/[_-]+/g, ' ')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/^\w/, (c) => c.toUpperCase());
+    .replace(/^./, (c) => c.toUpperCase());
 
 // ── Nombres de campo reconocidos ───────────────────────────────────────────
 
