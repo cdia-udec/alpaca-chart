@@ -113,7 +113,7 @@ export function dendrogram(spec, theme) {
   const SUB_LH = 13;
   const rowH = twoLines ? 34 + (subN - 1) * SUB_LH : 16;
   const frame = createFrame(spec, theme, { height: horizontal ? Math.min(twoLines ? Math.round((1400 * rowH) / 34) : 900, 80 + n * rowH) : 420 });
-  const legend = cats.length && spec.legend !== false ? cats.map((c) => ({ label: c, color: smap.get(c) })) : [];
+  const legend = cats.length ? cats.map((c) => ({ label: c, color: smap.get(c) })) : [];
   const area = frame.layout(legend);
   const leafSpan0 = horizontal ? area.h - 30 : area.w;
   let gap = leafSpan0 / n;
@@ -144,7 +144,7 @@ export function dendrogram(spec, theme) {
     ? { x: area.x, y: area.y, w: treeW !== null ? Math.max(60, Math.min(treeW, area.w - labW - groupW - weightW - 8)) : Math.max(60, area.w - labW - groupW - weightW - 8), h: n * gap }
     : { x: area.x, y: area.y + (hTitle ? 16 : 0), w: area.w - groupW, h: Math.max(60, area.h - labW - axisH - (hTitle ? 16 : 0)) };
   if (!horizontal) gap = inner.w / n;
-  if (spec.height === undefined && horizontal) frame.setHeight(inner.y + inner.h + axisH + frame.chrome);
+  if (horizontal) frame.fit(inner.y + inner.h + axisH);
 
   const leafPos = new Map(order.map((l, i) => [l, (horizontal ? inner.y : inner.x) + gap * (i + 0.5)]));
   // Raíz a la izquierda (horizontal) o arriba (vertical); hojas en el borde opuesto.

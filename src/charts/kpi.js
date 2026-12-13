@@ -28,7 +28,7 @@ export function kpi(spec, theme) {
   const X = ctx.textScale;
   const th = Math.round(118 * (0.35 + 0.65 * X) + (hasTrend ? 40 : 0) + (hasTarget ? 30 * X : 0));
   const rows = Math.ceil(n / cols);
-  if (spec.height === undefined) frame.setHeight(area.y + rows * th + (rows - 1) * gap + frame.chrome);
+  frame.fit(area.y + rows * th + (rows - 1) * gap);
 
   const body = [];
   // Mismo tamaño de cifra en todas las tarjetas (se ajusta a la más ancha).

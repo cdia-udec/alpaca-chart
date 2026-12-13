@@ -9,7 +9,7 @@ import { squarify } from './charts/treemap.js';
 import { countWords } from './charts/wordcloud.js';
 import { choropleth, symbolMap, mapSprite } from './charts/choropleth.js';
 import { pointmap, embedTiles, TILE_PROVIDERS } from './charts/pointmap.js';
-import { registerGeo, getGeo, registeredGeo, toFeatureCollection } from './geo/registry.js';
+import { registerGeo, getGeo, registeredGeo, toFeatureCollection, isGeoUrl } from './geo/registry.js';
 // Mapas incluidos (Chile por regiones, estados de EE. UU. y países del mundo): listos sin importar nada más.
 // El bundle del navegador los separa en dist/alpaca-chart-geo.js.
 import './geo/chile.js';
@@ -23,9 +23,9 @@ import { TYPES, ALIASES } from './infer.js';
 import { lint, _setProbe } from './lint.js';
 import { schema, toolDefinition, dashboardSchema } from './schema.js';
 import { attach, attachSource } from './interact.js';
-import { render, _bind, loadGeo } from './runtime.js';
-import { renderDashboard, planDashboard, mountDashboard, packRows, balancedRows, _bindDashboard } from './dashboard.js';
-import { dashboard, lintDashboard, safeDashboard } from './dashboard-node.js';
+import { render, _bind, _bindRemote, loadGeo } from './runtime.js';
+import { mountDashboard } from './dashboard.js';
+import { dashboard, lintDashboard, safeDashboard, renderDashboard, planDashboard, packRows, balancedRows, _bindDashboard } from './dashboard-node.js';
 import { makeFormat, formatNumber, formatCompact } from './format.js';
 import { esc } from './svg.js';
 import { metaOf, stripMeta, pageMeta } from './meta.js';
@@ -173,6 +173,7 @@ export function bundleSource(file = 'alpaca-chart.js') {
 }
 
 _bind(plot, resolve);
+_bindRemote({ isGeoUrl, loader });
 _bindDashboard({ plot, resolve, lint, bundleSource, pageScript, resolveDefaults: withDefaults });
 _setProbe((s) => plot(s));
 export { render, loader, loaderSVG, FONT_CSS };

@@ -16,20 +16,31 @@ import { viewSelectorOf, viewCSS, checkViews } from '../viewcss.js';
 
 const lead = (s) => { const m = /^\s*(\d+)/.exec(String(s)); return m ? +m[1] : NaN; };
 
+/** Los campos de edad, lado (sexo) y valor: los dados o los que se adivinan; `skip` no puede ser el valor. */
+function pyramidFields(s, data, skip = []) {
+  const fields = fieldsOf(data);
+  const cats = fields.filter((f) => fieldKind(data, f) !== 'number' || /edad|age|grupo|tramo/i.test(f));
+  const nums = fields.filter((f) => fieldKind(data, f) === 'number');
+  const ageF = s.age ?? s.y ?? cats.find((f) => /edad|age|tramo|grupo/i.test(f)) ?? cats[0];
+  const sideF = s.sex ?? seriesField(s) ?? cats.find((f) => f !== ageF && /sexo|sex|gender|género|genero/i.test(f)) ?? cats.find((f) => f !== ageF);
+  const valF = s.value ?? s.x ?? nums.find((f) => f !== ageF && f !== sideF && !skip.includes(f));
+  requireField(data, ageF, 'age');
+  requireField(data, sideF, 'series');
+  requireField(data, valF, 'value');
+  return { fields, ageF, sideF, valF };
+}
+
+/** Una pirámide compara exactamente dos lados. */
+function twoSides(sides, sideF, locale) {
+  if (sides.length !== 2) throw new PlotError(T(locale, `La pirámide necesita exactamente 2 grupos en "${sideF}" (hay ${sides.length}).`, `A population pyramid needs exactly 2 groups in "${sideF}" (found ${sides.length}).`), T(locale, 'Filtra los datos a dos grupos, por ejemplo hombres y mujeres.', 'Filter the data to two groups, e.g. men and women.'));
+}
+
 export function pyramid(spec, theme) {
   // Vistas (varios censos en un SVG) o tramos irregulares por año de edad: otro camino.
   if ((spec.views !== undefined && spec.views !== null) || spec.perYear === true) return pyramidLayers(spec, theme);
   const locale = spec.locale || 'es';
   const data = ensureData(spec);
-  const fields = fieldsOf(data);
-  const cats = fields.filter((f) => fieldKind(data, f) !== 'number' || /edad|age|grupo|tramo/i.test(f));
-  const nums = fields.filter((f) => fieldKind(data, f) === 'number');
-  const ageF = spec.age ?? spec.y ?? cats.find((f) => /edad|age|tramo|grupo/i.test(f)) ?? cats[0];
-  const sideF = spec.sex ?? seriesField(spec) ?? cats.find((f) => f !== ageF && /sexo|sex|gender|género|genero/i.test(f)) ?? cats.find((f) => f !== ageF);
-  const valF = spec.value ?? spec.x ?? nums.find((f) => f !== ageF && f !== sideF);
-  requireField(data, ageF, 'age');
-  requireField(data, sideF, 'series');
-  requireField(data, valF, 'value');
+  const { fields, ageF, sideF, valF } = pyramidFields(spec, data);
 
   // Comparación: otra tabla (compareData) o un valor de un campo (compare + compareField).
   // Con `time` el núcleo ya filtró los datos y entrega el periodo de comparación en _prev.
@@ -43,7 +54,7 @@ export function pyramid(spec, theme) {
   }
 
   const sides = spec.sides ?? uniq(rows.map((r) => String(r[sideF])));
-  if (sides.length !== 2) throw new PlotError(T(locale, `La pirámide necesita exactamente 2 grupos en "${sideF}" (hay ${sides.length}).`, `A population pyramid needs exactly 2 groups in "${sideF}" (found ${sides.length}).`), T(locale, 'Filtra los datos a dos grupos, por ejemplo hombres y mujeres.', 'Filter the data to two groups, e.g. men and women.'));
+  twoSides(sides, sideF, locale);
   let ages = uniq([...rows, ...(cmpRows || [])].map((r) => String(r[ageF])));
   if (ages.every((a) => Number.isFinite(lead(a)))) ages.sort((a, b) => lead(a) - lead(b));
   if (spec.ageOrder) ages = spec.ageOrder.map(String);
@@ -79,17 +90,14 @@ export function pyramid(spec, theme) {
   const cmap = colorMap(sides, theme, spec.colors);
   const colorOf = (s) => cmap.get(s);
   const cmpLabel = spec.compareLabel ?? spec._prev?.label ?? (spec.compare !== undefined ? String(spec.compare) : T(locale, 'Comparación', 'Comparison'));
-  const legend = cmp && spec.legend !== false ? [{ label: cmpLabel, color: theme.ink, shape: 'line' }] : [];
+  const legend = cmp ? [{ label: cmpLabel, color: theme.ink, shape: 'line' }] : [];
 
   const frame = createFrame(spec, theme, { height: 420 });
   let area = frame.layout(legend);
   const n = ages.length;
   const headerH = 24, axisH = 24;
   const step = spec.barHeight ? spec.barHeight + 2 : Math.max(14, Math.min(26, frame.width < 480 ? 17 : 21));
-  if (spec.height === undefined) {
-    frame.setHeight(area.y + headerH + n * step + axisH + frame.chrome);
-    area = { ...area, h: frame.bottom - area.y };
-  }
+  area = frame.fit(area.y + headerH + n * step + axisH, area);
   const ageSize = theme.type?.axis ?? 11.5;
   // Etiquetas de edad larguísimas se recortan para que las barras no queden con ancho negativo.
   const centerMax = Math.max(40, area.w * 0.4);
@@ -230,15 +238,7 @@ const VIEW_FIXED_PYR = ['type', 'width', 'height', 'title', 'subtitle', 'source'
 
 function layerModel(s, locale) {
   const data = ensureData(s);
-  const fields = fieldsOf(data);
-  const cats = fields.filter((f) => fieldKind(data, f) !== 'number' || /edad|age|grupo|tramo/i.test(f));
-  const nums = fields.filter((f) => fieldKind(data, f) === 'number');
-  const ageF = s.age ?? s.y ?? cats.find((f) => /edad|age|tramo|grupo/i.test(f)) ?? cats[0];
-  const sideF = s.sex ?? seriesField(s) ?? cats.find((f) => f !== ageF && /sexo|sex|gender|género|genero/i.test(f)) ?? cats.find((f) => f !== ageF);
-  const valF = s.value ?? s.x ?? nums.find((f) => f !== ageF && f !== sideF && f !== s.ageFrom && f !== s.ageTo && f !== s.ageEnd);
-  requireField(data, ageF, 'age');
-  requireField(data, sideF, 'series');
-  requireField(data, valF, 'value');
+  const { ageF, sideF, valF } = pyramidFields(s, data, [s.ageFrom, s.ageTo, s.ageEnd]);
   const unknownSet = new Set([].concat(s.ageUnknown ?? []).map(String));
   // `ageBounds`: "inclusive" (por defecto, el fin impreso es la última edad cumplida),
   // "touching" (el fin impreso es el comienzo del siguiente) o "auto" (inclusivo,
@@ -301,7 +301,7 @@ function pyramidLayers(spec, theme) {
   });
   const shared = spec.compareData ? layerModel({ ...spec, views: undefined, data: spec.compareData }, locale) : null;
   const sides = layers[0].m.sides;
-  if (sides.length !== 2) throw new PlotError(T(locale, `La pirámide necesita exactamente 2 grupos en "${layers[0].m.sideF}" (hay ${sides.length}).`, `A population pyramid needs exactly 2 groups in "${layers[0].m.sideF}" (found ${sides.length}).`), T(locale, 'Filtra los datos a dos grupos, por ejemplo hombres y mujeres.', 'Filter the data to two groups, e.g. men and women.'));
+  twoSides(sides, layers[0].m.sideF, locale);
   const perYear = spec.perYear === true;
   const pct = spec.percent === true || spec.format === 'percent' || spec.format?.type === 'percent';
   const models = [...layers.flatMap((L) => [L.m, L.cm]), shared].filter(Boolean);
@@ -333,7 +333,7 @@ function pyramidLayers(spec, theme) {
   const H = hatcher(theme, chartId(spec, 'dash'));
   const cmpLabel = spec.compareLabel ?? T(locale, 'Comparación', 'Comparison');
   const anyCmp = !!shared || layers.some((L) => L.cm);
-  const legend = anyCmp && spec.legend !== false ? [{ label: cmpLabel, color: theme.ink, shape: 'line' }] : [];
+  const legend = anyCmp ? [{ label: cmpLabel, color: theme.ink, shape: 'line' }] : [];
 
   const frame = createFrame(spec, theme, { height: 420 });
   let area = frame.layout(legend);
@@ -342,11 +342,8 @@ function pyramidLayers(spec, theme) {
   const capH = perYear ? 16 : 0;
   const noteH = layers.some((L) => L.m.unknown.length) ? (narrow ? 32 : 18) : 0;
   const step = spec.barHeight ? spec.barHeight + 2 : Math.max(14, Math.min(26, narrow ? 17 : 21));
-  if (spec.height === undefined) {
-    const ph = perYear ? Math.round(ageMax * (narrow ? 2.6 : 3.4)) : rows.length * step;
-    frame.setHeight(area.y + headerH + ph + axisH + capH + noteH + frame.chrome);
-    area = { ...area, h: frame.bottom - area.y };
-  }
+  const ph = perYear ? Math.round(ageMax * (narrow ? 2.6 : 3.4)) : rows.length * step;
+  area = frame.fit(area.y + headerH + ph + axisH + capH + noteH, area);
   const plotTop = area.y + headerH;
   const plotH = area.h - headerH - axisH - capH - noteH;
   const ageSize = theme.type?.axis ?? 11.5;

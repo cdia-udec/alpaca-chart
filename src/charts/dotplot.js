@@ -82,7 +82,7 @@ export function dotplot(spec, theme) {
   const refTop = refs.some((r) => r.label) ? 18 : 0;
 
   // Marco.
-  const legend = keys.length > 1 && spec.legend !== false ? keys.map((k) => ({ label: k, color: cmap.get(k), shape: 'circle' })) : [];
+  const legend = keys.length > 1 ? keys.map((k) => ({ label: k, color: cmap.get(k), shape: 'circle' })) : [];
   const frame = createFrame(spec, theme, { height: 260 });
   const area = frame.layout(legend);
   const axisH = 26;
@@ -111,7 +111,7 @@ export function dotplot(spec, theme) {
   const pad = (dd) => (dd > 6 ? 0.75 : 0.25);
   let d = fixedR !== null ? 2 * fixedR + (2 * fixedR + 1.5 > 6 ? 1.5 : 0.5) : Math.max(2, Math.min(binPx, maxD));
   if (spec.height !== undefined) d = Math.max(2, Math.min(d, (inner.h - refTop) / maxStack));
-  else { inner.h = maxStack * d + 4 + (hl && labelF ? 20 : 0) + refTop; frame.setHeight(inner.y + inner.h + axisH + frame.chrome); }
+  else { inner.h = maxStack * d + 4 + (hl && labelF ? 20 : 0) + refTop; frame.fit(inner.y + inner.h + axisH); }
   const base = inner.y + inner.h;
   const r = Math.max(1, d / 2 - pad(d));
 

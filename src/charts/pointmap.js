@@ -273,7 +273,6 @@ export function pointmap(spec, theme) {
     const one = (typeof spec.color === 'string' && !named(spec.color) && spec.color) || (spec.colors && typeof spec.colors === 'string' && spec.colors) || theme.categorical[0];
     colorOf = () => one;
   }
-  if (spec.legend === false) legend = [];
 
   const W = spec.width || 720;
   const frame = createFrame(spec, theme, { height: Math.round(W * 0.8) });
@@ -296,8 +295,7 @@ export function pointmap(spec, theme) {
   if (spec.height === undefined) {
     const aspect = spanX > tiny || spanY > tiny ? spanY / Math.max(spanX, tiny) : 0.62;
     const ratio = clamp(aspect, W < 560 ? 0.8 : 0.56, W < 560 ? 1.15 : 0.92);
-    frame.setHeight(area.y + area.w * ratio + frame.chrome);
-    area = { ...area, h: frame.bottom - area.y };
+    area = frame.fit(area.y + area.w * ratio, area);
   }
   const box = { x: area.x, y: area.y, w: area.w, h: area.h };
 

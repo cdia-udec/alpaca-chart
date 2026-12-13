@@ -77,7 +77,7 @@ export function radar(spec, theme) {
   const legend = seriesKeys.length > 1 ? seriesKeys.map((s) => ({ label: s, color: colorOf(s), shape: 'square' })) : [];
 
   const frame = createFrame(spec, theme, { height: (spec.width || 720) < 560 ? Math.round((spec.width || 720) * 0.95 + 170) : 460 });
-  let area = frame.layout(spec.legend === false ? [] : legend);
+  let area = frame.layout(legend);
 
   // Etiquetas de eje: ancho máximo y alto (hasta 2 líneas).
   const ls = (theme.type?.label ?? 12) + 0.5;
@@ -87,11 +87,8 @@ export function radar(spec, theme) {
   const labH = ls * 1.25 * Math.max(...labelLines.map((l) => l.length));
   const gapL = 10;
   let R = Math.min((area.w - 2 * (labW + gapL)) / 2, (area.h - 2 * (labH + gapL)) / 2);
-  if (spec.height === undefined) {
-    R = Math.max(60, Math.min((area.w - 2 * (labW + gapL)) / 2, spec.maxRadius ?? 210));
-    frame.setHeight(area.y + 2 * (R + labH + gapL) + 4 + frame.chrome);
-    area = { ...area, h: frame.bottom - area.y };
-  }
+  if (spec.height === undefined) R = Math.max(60, Math.min((area.w - 2 * (labW + gapL)) / 2, spec.maxRadius ?? 210));
+  area = frame.fit(area.y + 2 * (R + labH + gapL) + 4, area);
   R = Math.max(40, R);
   const cx = area.x + area.w / 2;
   const cy = area.y + area.h / 2;

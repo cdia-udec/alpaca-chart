@@ -87,13 +87,14 @@ export function createFrame(spec, theme, defaults = {}) {
     get chrome() { return padB + sourceH + (legendBottom ? legendBottom.h + 12 : 0); },
     /**
      * Dibuja la leyenda y devuelve el área de trazado restante. La leyenda va
-     * arriba por defecto (una barra de color, abajo); `legend: "top" | "bottom" | "left" | "right"` la mueve.
+     * arriba por defecto (una barra de color, abajo); `legend: "top" | "bottom" | "left" | "right"` la mueve
+     * y `legend: false` la quita (cada gráfico arma la suya sin preguntar).
      */
     layout(legend = [], opts0 = {}) {
       let ly = y;
       // El degradado de una rampa: un id del gráfico, no de sus colores (pieles).
       const opts = { rampId: chartId(spec, 'ramp'), ...opts0 };
-      const items = withExcluded(legend, spec, theme);
+      const items = spec.legend === false ? [] : withExcluded(legend, spec, theme);
       const extraBottom = Math.max(0, (XS - 1) * 22);
       // Una barra de color (continua o por clases) va abajo si nadie pidió otro
       // lugar: se lee después del dibujo, como un eje, y no empuja el trazado.
@@ -120,6 +121,15 @@ export function createFrame(spec, theme, defaults = {}) {
     },
     /** Permite a gráficos de alto automático (kpi) fijar el alto final. */
     setHeight(h) { height = h; },
+    /**
+     * Sin `height` en el spec, el alto justo para que el contenido termine en
+     * `bottom` (más el pie). Con `area`, la devuelve con el alto nuevo.
+     */
+    fit(bottom, area) {
+      if (spec.height !== undefined) return area;
+      height = bottom + frame.chrome;
+      return area && { ...area, h: frame.bottom - area.y };
+    },
     finish(body, { desc = '', type = 'chart', defs = '', role = 'img', css = '', root = null } = {}) {
       if (legendBottom) {
         const { svg } = drawLegend(legendBottom.items, pad, height - padB - sourceH - legendBottom.h - 2, innerW, theme, { ...legendBottom.opts, size: T.legend });
@@ -287,16 +297,24 @@ function drawLegend(items, x0, y0, maxW, theme, opts) {
   const TICK_ROW = 15;
   let tallRow = false;
   const newRow = () => { x = x0; y += rowH + (tallRow ? TICK_ROW : 0); rows++; tallRow = false; };
+  // El degradado de una rampa (en <defs>); devuelve su id.
+  const gradient = (it) => {
+    const gid = (opts.rampId || 'pa-ramp-' + Math.abs(hash(it.stops.join(''))).toString(36)) + (ramps++ ? '-' + ramps : '');
+    out.push(el('defs', {}, el('linearGradient', { id: gid }, it.stops.map((c, i) => el('stop', { offset: `${(i / (it.stops.length - 1)) * 100}%`, stopColor: c })))));
+    return gid;
+  };
+  // El título de una clave en fila, recortado a una parte del ancho.
+  const title = (it, share, gap) => {
+    const tw = Math.min(measure(it.title, size), maxW * share);
+    out.push(text(x, y + 10, truncate(it.title, tw, size), { fill: theme.lede, fontSize: size }));
+    x += tw + gap;
+  };
   for (const it of items) {
     // Clave escalonada (escala por clases): un cuadro por clase y los cortes
     // rotulados debajo, entre cuadro y cuadro. Ocupa dos filas.
     if (it.type === 'steps') {
       if (x > x0) newRow();
-      if (it.title) {
-        const tw = Math.min(measure(it.title, size), maxW * 0.45);
-        out.push(text(x, y + 10, truncate(it.title, tw, size), { fill: theme.lede, fontSize: size }));
-        x += tw + 10;
-      }
+      if (it.title) title(it, 0.45, 10);
       const n = it.colors.length, gap = 2;
       const w = Math.max(60, Math.min(x0 + maxW - x, Math.max(140, n * 46)));
       const sw = (w - gap * (n - 1)) / n;
@@ -320,14 +338,8 @@ function drawLegend(items, x0, y0, maxW, theme, opts) {
       // dominio numérico (`domain` + `format`) suma marcas redondas entre los
       // extremos; sin él, sólo los extremos ya escritos (`min`, `max`).
       if (x > x0 && x0 + maxW - x < 260) newRow();
-      const gid = (opts.rampId || 'pa-ramp-' + Math.abs(hash(it.stops.join(''))).toString(36)) + (ramps++ ? '-' + ramps : '');
-      const stops = it.stops.map((c, i) => el('stop', { offset: `${(i / (it.stops.length - 1)) * 100}%`, stopColor: c }));
-      out.push(el('defs', {}, el('linearGradient', { id: gid }, stops)));
-      if (it.title) {
-        const tw = Math.min(measure(it.title, size), maxW * 0.35);
-        out.push(text(x, y + 10, truncate(it.title, tw, size), { fill: theme.lede, fontSize: size }));
-        x += tw + 12;
-      }
+      const gid = gradient(it);
+      if (it.title) title(it, 0.35, 12);
       const free = x0 + maxW - x;
       const rw = Math.max(Math.min(160, free), Math.min(free, 440, Math.max(200, free * 0.62)));
       out.push(el('rect', { x, y: y + 1, width: rw, height: 10, rx: 3, fill: `url(#${gid})` }));
@@ -343,9 +355,7 @@ function drawLegend(items, x0, y0, maxW, theme, opts) {
     if (it.type === 'ramp') {
       if (vertical && x > x0) { x = x0; y += rowH; rows++; }
       const w = Math.min(220, maxW);
-      const gid = (opts.rampId || 'pa-ramp-' + Math.abs(hash(it.stops.join(''))).toString(36)) + (ramps++ ? '-' + ramps : '');
-      const stops = it.stops.map((c, i) => el('stop', { offset: `${(i / (it.stops.length - 1)) * 100}%`, stopColor: c }));
-      out.push(el('defs', {}, el('linearGradient', { id: gid }, stops)));
+      const gid = gradient(it);
       if (it.title) {
         out.push(text(x, y + 10, it.title, { fill: theme.lede, fontSize: size }));
         if (vertical) { y += rowH; rows++; } else x += measure(it.title, size) + 10;

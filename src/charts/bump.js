@@ -86,7 +86,7 @@ export function bump(spec, theme) {
   const inner = { x: area.x + leftW, y: area.y + 4, w: Math.max(40, area.w - leftW - maxW - 12), h: 0 };
   const rowH = spec.height === undefined ? 30 : Math.max(14, (area.h - 30) / rows);
   inner.h = rowH * (rows - 1);
-  if (spec.height === undefined) frame.setHeight(inner.y + inner.h + 34 + frame.chrome);
+  frame.fit(inner.y + inner.h + 34);
   const px = (i) => inner.x + (periods.length === 1 ? inner.w / 2 : (i / (periods.length - 1)) * inner.w);
   const py = (r) => inner.y + (Math.min(r, N + 1) - 1) * rowH;
 

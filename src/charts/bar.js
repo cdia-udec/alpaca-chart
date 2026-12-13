@@ -171,7 +171,7 @@ export function bar(spec, theme) {
     if (hl) return one;
     return c === 'Otros' || c === 'Other' ? theme.other : one;
   };
-  const legend = multi && spec.legend !== false ? seriesKeys.map((s) => ({ label: s, color: hlSeries && !hl.has(s) ? theme.dim : cmap.get(s), shape: 'square' })) : [];
+  const legend = multi ? seriesKeys.map((s) => ({ label: s, color: hlSeries && !hl.has(s) ? theme.dim : cmap.get(s), shape: 'square' })) : [];
 
   // Barras punteadas (estimaciones, cifras provisorias): relleno rayado + borde discontinuo.
   const H = hatcher(theme, chartId(spec, 'hatch'));
@@ -218,7 +218,8 @@ export function bar(spec, theme) {
     const ticksCount = aspectTicks(spec, Math.max(3, Math.round(area.h / 64)));
     const nd = spec.yDomain ? { min: spec.yDomain[0], max: spec.yDomain[1], step: niceStep(spec.yDomain[1] - spec.yDomain[0], ticksCount) } : niceDomain(vmin, vmax, ticksCount, { integer: allInt });
     const dom = hideAxis && !spec.yDomain ? { min: vmin, max: vmax || 1 } : nd;
-    let leftM = hideAxis ? 0 : ticksWidth(linear(nd.min, nd.max, 0, 1).ticks(nd.step), axisFmt.tick(nd.step, linear(nd.min, nd.max, 0, 1).ticks(nd.step))) + 10;
+    const ndTicks = linear(nd.min, nd.max, 0, 1).ticks(nd.step);
+    let leftM = hideAxis ? 0 : ticksWidth(ndTicks, axisFmt.tick(nd.step, ndTicks)) + 10;
     const top = showLabels ? 16 : 6;
     // Etiquetas bajo barras negativas: reserva espacio para que no pisen las categorías.
     let negPad = showLabels && vmin < 0 ? 16 : 0;
@@ -236,7 +237,7 @@ export function bar(spec, theme) {
       : { x: area.x + leftM, y: area.y + top * ctx.textScale, w: area.w - leftM, h: area.h - top * ctx.textScale - 26 * ctx.textScale - negPad - gH };
     const yS = linear(dom.min, dom.max, inner.y + inner.h, inner.y);
     const xb = band(cats, inner.x, inner.x + inner.w, { inner: multi && !stack ? 0.2 : 0.3, outer: 0.1 });
-    if (!hideAxis) body.push(gridY(yS.ticks(nd.step), yS, inner, theme, axisFmt.tick(nd.step, yS.ticks(nd.step))));
+    if (!hideAxis) body.push(gridY(ndTicks, yS, inner, theme, axisFmt.tick(nd.step, ndTicks)));
     const y0 = yS(0);
     // `xBands: [{ from, to, label }]`: tramos de categorías sombreados detrás.
     const xbands = [];
@@ -265,8 +266,7 @@ export function bar(spec, theme) {
         const w = Math.min(capW, bw);
         const x0 = bx + (bw - w) / 2;
         const sg = segs.get(c);
-        const lastPos = sg.map((s, i) => (s.vv > 0 ? i : -1)).filter((i) => i >= 0).pop();
-        const lastNeg = sg.map((s, i) => (s.vv < 0 ? i : -1)).filter((i) => i >= 0).pop();
+        const lastPos = sg.findLastIndex((s) => s.vv > 0), lastNeg = sg.findLastIndex((s) => s.vv < 0);
         sg.forEach((s, i) => {
           if (!s.vv) return;
           const ya = yS(s.from), yb = yS(s.to);
@@ -325,10 +325,7 @@ export function bar(spec, theme) {
     const baseRef = refs.find((r) => r._base);
     const capTop = baseRef ? 16 : 0;
     const needH = cats.length * step + 30 + capTop;
-    if (spec.height === undefined) {
-      frame.setHeight(area.y + needH + frame.chrome);
-      area = { ...area, h: frame.bottom - area.y };
-    }
+    area = frame.fit(area.y + needH, area);
     const hasNeg = vmin < 0;
     // Formato vertical (`aspect: "reel"`, "4:5"): una etiqueta larga no se
     // corta a la izquierda; va sobre su barra, con todo el ancho para ella.
@@ -374,8 +371,7 @@ export function bar(spec, theme) {
         const h = Math.min(barH, bh);
         const y0b = by + (bh - h) / 2;
         const sg = segs.get(c);
-        const lastPos = sg.map((s, i) => (s.vv > 0 ? i : -1)).filter((i) => i >= 0).pop();
-        const lastNeg = sg.map((s, i) => (s.vv < 0 ? i : -1)).filter((i) => i >= 0).pop();
+        const lastPos = sg.findLastIndex((s) => s.vv > 0), lastNeg = sg.findLastIndex((s) => s.vv < 0);
         sg.forEach((s, i) => {
           if (!s.vv) return;
           const xa = xS(s.from), xb2 = xS(s.to);

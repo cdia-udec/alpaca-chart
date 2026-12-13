@@ -99,7 +99,7 @@ export function flowchart(spec, theme) {
   const groupKeys = uniq(N.map((n) => n.group).filter((v) => v !== null && v !== undefined && v !== '').map(String));
   const cmap = groupKeys.length ? colorMap(groupKeys, theme, spec.colors) : null;
   const colorOf = (n) => (cmap && n.group != null ? cmap.get(String(n.group)) : null);
-  const legend = cmap && spec.legend !== false && groupKeys.length > 1 ? groupKeys.map((k) => ({ label: k, color: cmap.get(k), shape: 'square' })) : [];
+  const legend = cmap && groupKeys.length > 1 ? groupKeys.map((k) => ({ label: k, color: cmap.get(k), shape: 'square' })) : [];
 
   const frame = createFrame(spec, theme, { height: 520 });
   let area = frame.layout(legend);
@@ -243,21 +243,17 @@ export function flowchart(spec, theme) {
   for (const e of edges) {
     const s = nodes.get(e.s), t = nodes.get(e.t);
     let pts;
+    const ls = layer.get(e.s), lt = layer.get(e.t);
+    const ugS = rowStart[ls] + rowSize[ls] + gapU / 2;
+    const ugT = rowStart[lt] - gapU / 2;
     if (e.back || e.s === e.t) {
       // Sale por el hueco tras su capa, rodea por el margen y entra por arriba del destino.
       const vb = e.side < 0 ? minV - 10 - 9 * kL++ : maxV + 10 + 9 * kR++;
-      const ls = layer.get(e.s), lt = layer.get(e.t);
-      const ugS = rowStart[ls] + rowSize[ls] + gapU / 2;
-      const ugT = rowStart[lt] - gapU / 2;
-      void ugT;
       // Entra por el costado del destino que mira al margen.
       pts = [[s.u1, s.vc], [ugS, s.vc], [ugS, vb], [t.uc, vb], [t.uc, e.side < 0 ? t.v0 : t.v1]];
       routes.push({ e, pts: simplify(pts), back: true });
       continue;
     }
-    const ls = layer.get(e.s), lt = layer.get(e.t);
-    const ugS = rowStart[ls] + rowSize[ls] + gapU / 2;
-    const ugT = rowStart[lt] - gapU / 2;
     // Decisiones: la salida "principal" (siguiente capa, alineada) va abajo; las demás, por el costado.
     const fwdOut = out.get(s.id).filter((x) => !x.back && x.s !== x.t);
     const main = fwdOut.find((x) => layer.get(x.t) === ls + 1 && Math.abs(nodes.get(x.t).vc - s.vc) < 1) || null;

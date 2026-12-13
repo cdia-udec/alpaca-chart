@@ -167,7 +167,7 @@ export function gantt(spec, theme) {
   const legend = [];
   if (groups.length && !useHeaders) for (const gname of groups) legend.push({ label: gname, color: cmap.get(gname), shape: 'square' });
   if (tasks.some(isDashed) && spec.legend !== false && dashedLabel) legend.push({ label: dashedLabel, color: theme.muted, fill: H.fill(theme.muted), stroke: H.stroke(theme.muted), shape: 'square', dashed: true, key: 'dashed' });
-  if (critical.size && spec.legend !== false) legend.push({ label: T(locale, 'Ruta crítica', 'Critical path'), color: critColor, shape: 'line', key: 'critical' });
+  if (critical.size) legend.push({ label: T(locale, 'Ruta crítica', 'Critical path'), color: critColor, shape: 'line', key: 'critical' });
   const n = allRows.length;
   const rowH0 = spec.rowHeight ?? (n > 36 ? 20 : n > 22 ? 24 : 30);
   const frame = createFrame(spec, theme, { height: 200 + n * rowH0 });
@@ -177,7 +177,7 @@ export function gantt(spec, theme) {
   if (spec.height !== undefined) rowH = Math.max(14, (area.h - axisH - 6) / Math.max(1, n));
   const rowHeight = (r) => (r.type === 'group' ? rowH * (spec.groupHeaders === 'compact' ? 0.8 : 1.02) : rowH);
   const plotH = rows.reduce((a, r) => a + rowHeight(r), 0);
-  if (spec.height === undefined) frame.setHeight(area.y + axisH + plotH + 8 + frame.chrome);
+  frame.fit(area.y + axisH + plotH + 8);
   const fs = rowH < 22 ? 11 : 12.5;
   // Columna de nombres: un margen para el triángulo de las fases y las
   // tareas alineadas con el nombre de su fase.

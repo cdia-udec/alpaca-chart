@@ -16,6 +16,17 @@ export function releaseChart(root, renew = false) {
   return root.__paAbort;
 }
 
+/**
+ * Un elemento del SVG que hace de botón: Tab llega a él y responden el clic,
+ * Enter y Espacio. `role` null deja el suyo (un encabezado de columna).
+ */
+export function asButton(n, go, role = 'button') {
+  n.setAttribute('tabindex', '0');
+  if (role) n.setAttribute('role', role);
+  n.addEventListener('click', go);
+  n.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } });
+}
+
 export function attach(root) {
   if (!root || root.__pa) return;
   root.__pa = true;
@@ -49,6 +60,9 @@ export function attach(root) {
   svg.appendChild(overlay);
   let on = null;
   let pinned = null;
+  // Lo que el puntero tiene encima: la marca con su tooltip (`cur`) y, en
+  // crosshair y capas densas, el punto realzado (`overKey`) con su texto.
+  let cur = null, overKey = null, overHtml = '';
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   // Colores que llegan desde atributos de datos: solo hex o rgb() (nada que rompa el HTML).
@@ -58,16 +72,20 @@ export function attach(root) {
   // (en barras horizontales, derecha primero) y conserva el lado anterior
   // mientras siga sirviendo, para que no salte.
   let lastSide = null;
+  // El mismo contenido (el puntero sigue sobre la misma marca) no se vuelve a
+  // escribir ni a medir: cada movimiento solo recalcula la posición.
+  let tipHtml = null, tipSize = null;
   const headerBottom = (r) => {
     const t = +svg.getAttribute('data-pa-top');
     const m = svg.getScreenCTM && svg.getScreenCTM();
     return t && m ? t * m.d + m.f - r.top : 0;
   };
   const show = (html, ev, anchor, order) => {
-    tipEl.innerHTML = html;
+    if (html !== tipHtml) { tipEl.innerHTML = tipHtml = html; tipSize = null; }
     tipEl.style.opacity = '1';
     const r = root.getBoundingClientRect();
-    const w = tipEl.offsetWidth, h = tipEl.offsetHeight, G = 10, M = 4;
+    const [w, h] = tipSize || (tipSize = [tipEl.offsetWidth, tipEl.offsetHeight]);
+    const G = 10, M = 4;
     const cx = ev.clientX - r.left, cy = ev.clientY - r.top;
     let a = null;
     if (anchor && anchor.l !== undefined) a = anchor;
@@ -122,6 +140,7 @@ export function attach(root) {
     extraOn.forEach((n) => n.classList.remove('pa-on'));
     extraOn = [];
     tipEl.style.opacity = '0';
+    tipSize = null; cur = null; overKey = null;
     if (on) on.classList.remove('pa-on');
     on = null;
     overlay.innerHTML = '';
@@ -189,8 +208,10 @@ export function attach(root) {
   // Las claves de la leyenda (nombre → color): una línea «Serie: valor» de un
   // tooltip cuyo nombre es una clave lleva su muestra de color y va en el
   // bloque de claves, al pie del tooltip.
+  let keys = null;
   const keyColors = () => {
-    const m = new Map();
+    if (keys) return keys;
+    const m = (keys = new Map());
     for (const k of svg.querySelectorAll('.pa-key[data-color]')) {
       const c = k.getAttribute('data-color');
       const name = (k.getAttribute('data-value') || k.textContent || '').trim();
@@ -242,21 +263,25 @@ export function attach(root) {
     const t = ev.target;
     if (t && t.closest && t.closest('.pa-key')) return; // la leyenda maneja su propio foco
     if (t && t.classList && t.classList.contains('pa-cross')) {
-      const data = JSON.parse(t.getAttribute('data-cross'));
+      // El JSON del crosshair se lee una vez por capa; el realce y el texto, una vez por punto.
+      const data = t.__cross || (t.__cross = JSON.parse(t.getAttribute('data-cross')));
       const ref = frameOf(t);
       overlayIn(ref);
       const p = toSvg(ev, ref);
       let best = data[0];
       for (const d of data) if (Math.abs(d.x - p.x) < Math.abs(best.x - p.x)) best = d;
-      const y0 = +t.getAttribute('data-y0'), y1 = +t.getAttribute('data-y1');
-      overlay.innerHTML =
-        `<line x1="${+best.x}" x2="${+best.x}" y1="${y0}" y2="${y1}" stroke="${dark ? '#7F97B3' : '#6B7A90'}" stroke-width="1"/>` +
-        best.v.map((v) => `<circle cx="${+best.x}" cy="${+v[2]}" r="4.5" fill="${col(v[1])}" stroke="${dark ? '#082959' : '#F4F8F7'}" stroke-width="2"/>`).join('');
-      // Las series (muestra de color, nombre y valor) son el bloque de claves, al pie.
-      const rows = keyBlock([...best.v].sort((a, b) => a[2] - b[2]).map((v) => keyRow(v[1], v[0], v[3])), false);
+      if (overKey !== best) {
+        overKey = best;
+        const y0 = +t.getAttribute('data-y0'), y1 = +t.getAttribute('data-y1');
+        overlay.innerHTML =
+          `<line x1="${+best.x}" x2="${+best.x}" y1="${y0}" y2="${y1}" stroke="${dark ? '#7F97B3' : '#6B7A90'}" stroke-width="1"/>` +
+          best.v.map((v) => `<circle cx="${+best.x}" cy="${+v[2]}" r="4.5" fill="${col(v[1])}" stroke="${dark ? '#082959' : '#F4F8F7'}" stroke-width="2"/>`).join('');
+        // Las series (muestra de color, nombre y valor) son el bloque de claves, al pie.
+        overHtml = `<div style="font-weight:600;margin-bottom:4px">${esc(best.t)}</div>` + keyBlock([...best.v].sort((a, b) => a[2] - b[2]).map((v) => keyRow(v[1], v[0], v[3])), false);
+      }
       const m = ref.getScreenCTM(), rr = root.getBoundingClientRect();
       const lx = m ? best.x * m.a + m.e - rr.left : ev.clientX - rr.left, ly = ev.clientY - rr.top;
-      show(`<div style="font-weight:600;margin-bottom:4px">${esc(best.t)}</div>${rows}`, ev, { l: lx - 6, r: lx + 6, t: ly - 4, b: ly + 4 }, ['right', 'left', 'top', 'bottom']);
+      show(overHtml, ev, { l: lx - 6, r: lx + 6, t: ly - 4, b: ly + 4 }, ['right', 'left', 'top', 'bottom']);
       return;
     }
     if (t && t.classList && t.classList.contains('pa-near')) {
@@ -268,13 +293,20 @@ export function attach(root) {
       let best = null, bd = 196;
       for (const q of pts) { const d = (q[0] - p.x) ** 2 + (q[1] - p.y) ** 2; if (d < bd) { bd = d; best = q; } }
       if (!best) { hide(); return; }
-      overlay.innerHTML = `<circle cx="${+best[0]}" cy="${+best[1]}" r="6" fill="${col(best[3])}" stroke="${dark ? '#082959' : '#F4F8F7'}" stroke-width="2"/>`;
-      if (best[2]) { const m = ref.getScreenCTM(), rr = root.getBoundingClientRect(); const px = best[0] * m.a + m.e - rr.left, py = best[1] * m.d + m.f - rr.top; show(linesHtml(best[2], best[3]), ev, { l: px - 6, r: px + 6, t: py - 6, b: py + 6 }); } else tipEl.style.opacity = '0';
+      if (overKey !== best) {
+        overKey = best;
+        overlay.innerHTML = `<circle cx="${+best[0]}" cy="${+best[1]}" r="6" fill="${col(best[3])}" stroke="${dark ? '#082959' : '#F4F8F7'}" stroke-width="2"/>`;
+        overHtml = best[2] ? linesHtml(best[2], best[3]) : '';
+      }
+      if (best[2]) { const m = ref.getScreenCTM(), rr = root.getBoundingClientRect(); const px = best[0] * m.a + m.e - rr.left, py = best[1] * m.d + m.f - rr.top; show(overHtml, ev, { l: px - 6, r: px + 6, t: py - 6, b: py + 6 }); } else tipEl.style.opacity = '0';
       return;
     }
     const tg = t && t.closest ? t.closest('[data-tip]') : null;
     if (!tg) { hide(); return; }
-    const mark = tg.classList.contains('pa-m') ? tg : tg.querySelector('.pa-m') && tg.querySelectorAll('.pa-m').length === 1 ? tg.querySelector('.pa-m') : null;
+    // Sobre la misma marca, solo se mueve el tooltip: su marca, su color y su texto ya están.
+    if (cur && cur.tg === tg) { show(cur.html, ev, cur.mark || tg); return; }
+    const ms = tg.classList.contains('pa-m') ? [tg] : tg.querySelectorAll('.pa-m');
+    const mark = ms.length === 1 ? ms[0] : null;
     if (mark !== on) {
       if (on) on.classList.remove('pa-on');
       on = mark;
@@ -285,7 +317,8 @@ export function attach(root) {
         else if (on && on.tagName === 'circle') mapOverlay.innerHTML = `<circle cx="${+on.getAttribute('cx') || 0}" cy="${+on.getAttribute('cy') || 0}" r="${+on.getAttribute('r') || 0}" fill="none" stroke="${dark ? '#E6EEF6' : '#082959'}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
       } else if (on) { on.classList.add('pa-on'); svg.classList.add('pa-focus'); adjacency(on); } else svg.classList.remove('pa-focus');
     }
-    show(linesHtml(tg.getAttribute('data-tip'), markColor(mark || tg)), ev, mark || tg);
+    cur = { tg, mark, html: linesHtml(tg.getAttribute('data-tip'), markColor(mark || tg)) };
+    show(cur.html, ev, mark || tg);
   });
   // Táctil: un toque muestra el tooltip y lo deja abierto hasta otro toque fuera.
   let touchTip = false;
@@ -294,6 +327,7 @@ export function attach(root) {
     const tg = ev.target && ev.target.closest ? ev.target.closest('[data-tip]') : null;
     if (!tg) { touchTip = false; hide(); return; }
     touchTip = true;
+    cur = null;
     const mark = tg.classList.contains('pa-m') ? tg : null;
     show(linesHtml(tg.getAttribute('data-tip'), markColor(mark || tg)), ev, mark || tg);
   });
@@ -309,8 +343,8 @@ export function attach(root) {
   live.setAttribute('aria-live', 'polite');
   live.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap';
   root.appendChild(live);
-  let kIdx = -1;
-  const kMarks = () => [...svg.querySelectorAll('.pa-body [data-tip]')].filter((n) => !n.parentElement.closest('[data-tip]') && n.getAttribute('data-tip'));
+  let kIdx = -1, kList = null;
+  const kMarks = () => kList || (kList = [...svg.querySelectorAll('.pa-body [data-tip]')].filter((n) => !n.parentElement.closest('[data-tip]') && n.getAttribute('data-tip')));
   svg.addEventListener('keydown', (ev) => {
     if (ev.target !== svg) return;
     if (ev.key === 'Escape') { kIdx = -1; hide(); return; }
@@ -325,6 +359,7 @@ export function attach(root) {
     const mark = tg.classList.contains('pa-m') ? tg : tg.querySelector('.pa-m');
     if (on) on.classList.remove('pa-on');
     on = mark;
+    cur = null;
     if (!isMap && on) { on.classList.add('pa-on'); svg.classList.add('pa-focus'); }
     show(linesHtml(tg.getAttribute('data-tip'), markColor(mark || tg)), { clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 }, tg);
     live.textContent = tg.getAttribute('data-tip').replace(/\n/g, '. ');
@@ -365,17 +400,13 @@ export function attach(root) {
     svg.classList.add('pa-focus');
   };
   for (const k of svg.querySelectorAll('.pa-key')) {
-    k.setAttribute('tabindex', '0');
-    k.setAttribute('role', 'button');
     k.addEventListener('pointerenter', () => { if (!pinned) focusColor(k.getAttribute('data-color')); });
     k.addEventListener('pointerleave', () => { if (!pinned) focusColor(null); });
-    const toggle = (e) => {
+    asButton(k, (e) => {
       // render() puede tomar el clic (zoom en treemap, shift + clic = excluir).
       if (root.__paLegend && root.__paLegend(k, e || {})) return;
       pinned = pinned === k ? null : k; focusColor(pinned ? k.getAttribute('data-color') : null);
-    };
-    k.addEventListener('click', toggle);
-    k.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(e); } });
+    });
   }
 
   if (zoomG) mapZoom(root, svg, zoomG, { dark, hide });
@@ -560,5 +591,5 @@ function mapZoom(root, svg, z, { dark, hide }) {
   svg.addEventListener('pointercancel', up);
 }
 
-// Fuente autocontenida (toHTML sin bundle): attach más su ayudante de zoom.
-export const attachSource = `(function(){${mapZoom.toString()}\nreturn ${attach.toString()};})()`;
+// Fuente autocontenida (toHTML sin bundle): attach más sus ayudantes.
+export const attachSource = `(function(){${asButton.toString()}\n${mapZoom.toString()}\nreturn ${attach.toString()};})()`;

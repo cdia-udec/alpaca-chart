@@ -6,7 +6,7 @@ import { measure } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
 import { readable, halo, seriesColors } from '../theme.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, uniq, humanize, PlotError, highlightSet } from '../data.js';
-import { yAxisMargin, yAxisTop, yGrid, yTickLabels, gridX, quietCorner, xBaseline, hueField, axisDomain, tickFmt, axisTitles } from '../axes.js';
+import { yAxisMargin, yAxisTop, yGrid, yTickLabels, gridX, quietCorner, xBaseline, hueField, axisDomain, tickFmt, axisTitles, inPlot } from '../axes.js';
 import { createFrame, chartId } from '../frame.js';
 import { polyfit, lowess, histogram, kde as kdeEst, extent } from '../stats.js';
 import { esEn as T, isEn } from '../i18n.js';
@@ -15,7 +15,8 @@ import { placePointLabels } from '../labels.js';
 const dec = (v, locale, d = 2) => formatNumber(v, d, locale);
 
 /** Lee puntos (x, y, grupo, nombre) válidos para escalas log si corresponde. */
-function readPoints(spec, data, { needY = true } = {}) {
+function readPoints(spec, { needY = true } = {}) {
+  const data = ensureData(spec);
   const fields = fieldsOf(data);
   const numeric = fields.filter((f) => ['number', 'year'].includes(fieldKind(data, f)));
   const x = spec.x || numeric[0];
@@ -44,6 +45,9 @@ function readPoints(spec, data, { needY = true } = {}) {
   const tipKey = (k, ...lines) => TT(hue && k ? { [hue]: k } : [], ...lines);
   return { x, y, hue, labelF, pts, keys, xLog, yLog, tipRow, tipKey };
 }
+
+/** La banda de confianza de un ajuste como un área cerrada (`L`: puntos → trazo). */
+const bandD = (L, band) => L(band.map(([x, , hi]) => [x, hi])) + 'L' + L(band.map(([x, lo]) => [x, lo]).reverse()).slice(1) + 'Z';
 
 /** Ajuste de un grupo: devuelve { line: [[x,y]], band: [[x,lo,hi]] | null, r2, n }. */
 function fitGroup(gp, spec, { xLog, xMin, xMax, steps = 90 }) {
@@ -75,8 +79,7 @@ function fitGroup(gp, spec, { xLog, xMin, xMax, steps = 90 }) {
  * scatter (true), annotate, label + labels, xScale/yScale 'log', xDomain, yDomain.
  */
 export function regplot(spec, theme) {
-  const data = ensureData(spec);
-  const P = readPoints(spec, data);
+  const P = readPoints(spec);
   const { pts, keys, xLog, yLog } = P;
   const en = isEn(spec.locale);
   const locale = spec.locale || 'es';
@@ -84,7 +87,7 @@ export function regplot(spec, theme) {
   const hl = highlightSet(spec);
   const focusKey = (k) => !hl || hl.has(k);
   const { colorOf } = seriesColors({ spec, theme, keys, hl });
-  const legend = K > 1 && spec.legend !== false ? keys.map((k) => ({ label: k, color: colorOf(k) })) : [];
+  const legend = K > 1 ? keys.map((k) => ({ label: k, color: colorOf(k) })) : [];
   const frame = createFrame(spec, theme, { height: 440 });
   const area = frame.layout(legend);
   const M = theme.marks || {};
@@ -121,13 +124,11 @@ export function regplot(spec, theme) {
   keys.forEach((k, i) => {
     const f = fits[i];
     if (!f.band || !focusKey(k)) return;
-    const upper = f.band.map(([x, , hi]) => [x, hi]);
-    const lower = f.band.map(([x, lo]) => [x, lo]).reverse();
-    body.push(el('path', { d: L(upper) + 'L' + L(lower).slice(1) + 'Z', fill: colorOf(k), fillOpacity: M.bandOpacity ?? 0.16, clipPath: `url(#${clipId})` }));
+    body.push(el('path', { d: bandD(L, f.band), fill: colorOf(k), fillOpacity: M.bandOpacity ?? 0.16, clipPath: `url(#${clipId})` }));
   });
   if (spec.scatter !== false) {
     const order = [...pts].sort((a, b) => (focusKey(a.k) ? 1 : 0) - (focusKey(b.k) ? 1 : 0));
-    const dots = order.filter((p) => visible(p, xS, yS, inner)).map((p) => ({
+    const dots = order.filter((p) => inPlot(xS(p.x), yS(p.y), inner)).map((p) => ({
       class: 'pa-m', cx: xS(p.x), cy: yS(p.y), r, fill: colorOf(p.k), fillOpacity: K === 1 ? (M.dotOpacity ?? 0.85) * 0.75 : M.dotOpacity ?? 0.85,
       stroke: pts.length > 400 ? 'none' : theme.surface, strokeWidth: 1.25,
       'data-tip': P.tipRow(p, p.name || p.k || '', `${humanize(P.x)}: ${fx(p.x)}`, `${humanize(P.y)}: ${fy(p.y)}`, p.name && p.k ? p.k : ''),
@@ -201,8 +202,7 @@ function pointLabels(pts, spec, xS, yS, r, inner, theme, P) {
 
 /** Residuos de la regresión versus x, con línea en cero y suavizado opcional (lowess: true). */
 export function residplot(spec, theme) {
-  const data = ensureData(spec);
-  const P = readPoints(spec, data);
+  const P = readPoints(spec);
   const locale = spec.locale || 'es';
   const fxv = (v) => (spec.logx ? Math.log10(v) : v);
   const fit = polyfit(P.pts.map((p) => fxv(p.x)), P.pts.map((p) => p.y), { order: spec.order ?? 1 });
@@ -247,14 +247,13 @@ export function residplot(spec, theme) {
  * bins, ci, order, xScale/yScale 'log', xDomain, yDomain, label + labels.
  */
 export function jointplot(spec, theme) {
-  const data = ensureData(spec);
-  const P = readPoints(spec, data);
+  const P = readPoints(spec);
   const { pts, keys, xLog, yLog } = P;
   const en = isEn(spec.locale);
   const locale = spec.locale || 'es';
   const K = keys.length;
   const { colorOf } = seriesColors({ spec, theme, keys });
-  const legend = K > 1 && spec.legend !== false ? keys.map((k) => ({ label: k, color: colorOf(k) })) : [];
+  const legend = K > 1 ? keys.map((k) => ({ label: k, color: colorOf(k) })) : [];
   const frame = createFrame(spec, theme, { height: 520 });
   const area = frame.layout(legend);
   const M = theme.marks || {};
@@ -286,22 +285,19 @@ export function jointplot(spec, theme) {
   const rightBox = { x: inner.x + inner.w + gap, y: inner.y, w: mH, h: inner.h };
   const op = K > 1 ? 0.55 : 0.85;
   if (marginal === 'kde') {
-    const ex = [tx(xAx.min), tx(xAx.max)], ey = [ty(yAx.min), ty(yAx.max)];
-    const kx = groups.map((gp) => (gp.length > 1 ? kdeEst(gp.map((p) => tx(p.x)), { extent: ex, gridSize: 120 }).map(([t, d]) => [t, (d * gp.length) / pts.length]) : []));
-    const ky = groups.map((gp) => (gp.length > 1 ? kdeEst(gp.map((p) => ty(p.y)), { extent: ey, gridSize: 120 }).map(([t, d]) => [t, (d * gp.length) / pts.length]) : []));
+    // Densidad de cada grupo en el espacio de la escala, pesada por su tamaño.
+    const dens = (t, sel, ax) => groups.map((gp) => (gp.length > 1 ? kdeEst(gp.map((p) => t(sel(p))), { extent: [t(ax.min), t(ax.max)], gridSize: 120 }).map(([u, d]) => [u, (d * gp.length) / pts.length]) : []));
+    const kx = dens(tx, (p) => p.x, xAx), ky = dens(ty, (p) => p.y, yAx);
     const mx = Math.max(...kx.flat().map((p) => p[1]), 1e-12), my = Math.max(...ky.flat().map((p) => p[1]), 1e-12);
-    kx.forEach((c, i) => {
+    // Cada curva: el área hasta la base de su caja (`foot`) y el trazo encima.
+    const curve = (c, i, at, foot) => {
       if (!c.length) return;
-      const pth = polyline(c.map(([t, d]) => [xS(ix(t)), topBox.y + topBox.h - (d / mx) * topBox.h]));
-      body.push(el('path', { d: `${pth}L${xS(ix(c[c.length - 1][0])).toFixed(2)},${topBox.y + topBox.h}L${xS(ix(c[0][0])).toFixed(2)},${topBox.y + topBox.h}Z`, fill: colorOf(keys[i]), fillOpacity: (M.areaOpacity ?? 0.12) * 1.5 }));
+      const pth = polyline(c.map(at));
+      body.push(el('path', { d: `${pth}L${foot(c[c.length - 1][0])}L${foot(c[0][0])}Z`, fill: colorOf(keys[i]), fillOpacity: (M.areaOpacity ?? 0.12) * 1.5 }));
       body.push(el('path', { d: pth, fill: 'none', stroke: colorOf(keys[i]), strokeWidth: 1.75 }));
-    });
-    ky.forEach((c, i) => {
-      if (!c.length) return;
-      const pth = polyline(c.map(([t, d]) => [rightBox.x + (d / my) * rightBox.w, yS(iy(t))]));
-      body.push(el('path', { d: `${pth}L${rightBox.x},${yS(iy(c[c.length - 1][0])).toFixed(2)}L${rightBox.x},${yS(iy(c[0][0])).toFixed(2)}Z`, fill: colorOf(keys[i]), fillOpacity: (M.areaOpacity ?? 0.12) * 1.5 }));
-      body.push(el('path', { d: pth, fill: 'none', stroke: colorOf(keys[i]), strokeWidth: 1.75 }));
-    });
+    };
+    kx.forEach((c, i) => curve(c, i, ([t, d]) => [xS(ix(t)), topBox.y + topBox.h - (d / mx) * topBox.h], (t) => `${xS(ix(t)).toFixed(2)},${topBox.y + topBox.h}`));
+    ky.forEach((c, i) => curve(c, i, ([t, d]) => [rightBox.x + (d / my) * rightBox.w, yS(iy(t))], (t) => `${rightBox.x},${yS(iy(t)).toFixed(2)}`));
   } else {
     // Bins exactos dentro del dominio del eje (cantidad según Freedman–Diaconis).
     const nb = (vs) => spec.bins ?? Math.max(8, Math.min(30, histogram(vs).length));
@@ -336,11 +332,11 @@ export function jointplot(spec, theme) {
     keys.forEach((k, i) => {
       const f = fitGroup(groups[i], spec, { xLog, xMin: xAx.min, xMax: xAx.max });
       const L = (arr) => polyline(arr.map(([a, b]) => [xS(a), yS(b)]));
-      if (f.band) body.push(el('path', { d: L(f.band.map(([x, , hi]) => [x, hi])) + 'L' + L(f.band.map(([x, lo]) => [x, lo]).reverse()).slice(1) + 'Z', fill: colorOf(k), fillOpacity: M.bandOpacity ?? 0.16 }));
+      if (f.band) body.push(el('path', { d: bandD(L, f.band), fill: colorOf(k), fillOpacity: M.bandOpacity ?? 0.16 }));
       body.push(el('path', { d: L(f.line), fill: 'none', stroke: K === 1 ? theme.ink : colorOf(k), strokeWidth: M.lineWidth ?? 2, opacity: 0.9 }));
     });
   }
-  body.push(g({}, dotLayer(pts.filter((p) => visible(p, xS, yS, inner)).map((p) => ({ class: 'pa-m', cx: xS(p.x), cy: yS(p.y), r, fill: colorOf(p.k), fillOpacity: M.dotOpacity ?? 0.85, stroke: pts.length > 400 ? 'none' : theme.surface, strokeWidth: 1.25, 'data-tip': P.tipRow(p, p.name || p.k, `${humanize(P.x)}: ${fx(p.x)}`, `${humanize(P.y)}: ${fy(p.y)}`, p.name && p.k ? p.k : '') })))));
+  body.push(g({}, dotLayer(pts.filter((p) => inPlot(xS(p.x), yS(p.y), inner)).map((p) => ({ class: 'pa-m', cx: xS(p.x), cy: yS(p.y), r, fill: colorOf(p.k), fillOpacity: M.dotOpacity ?? 0.85, stroke: pts.length > 400 ? 'none' : theme.surface, strokeWidth: 1.25, 'data-tip': P.tipRow(p, p.name || p.k, `${humanize(P.x)}: ${fx(p.x)}`, `${humanize(P.y)}: ${fy(p.y)}`, p.name && p.k ? p.k : '') })))));
   body.push(pointLabels(pts, spec, xS, yS, r, inner, theme, P));
   body.push(gridX(xAx.ticks, xS, inner, theme, tickFmt(fx, xAx), { lines: false }));
   body.push(yTickLabels(yAx.ticks, yS, inner, theme, yt));
@@ -350,11 +346,5 @@ export function jointplot(spec, theme) {
     ? `Joint plot of ${humanize(P.y)} vs ${humanize(P.x)} with marginal distributions (${pts.length} points, R² ${dec(fit.r2, locale)}).`
     : `Gráfico conjunto de ${humanize(P.y).toLowerCase()} versus ${humanize(P.x).toLowerCase()} con distribuciones marginales (${formatNumber(pts.length, 0, locale)} puntos, R² ${dec(fit.r2, locale)}).`;
   return frame.finish(body, { desc, type: 'jointplot' });
-}
-
-/** Con xDomain/yDomain, los puntos fuera del rango no se dibujan fuera del área. */
-function visible(p, xS, yS, inner) {
-  const cx = xS(p.x), cy = yS(p.y);
-  return cx >= inner.x - 1 && cx <= inner.x + inner.w + 1 && cy >= inner.y - 1 && cy <= inner.y + inner.h + 1;
 }
 

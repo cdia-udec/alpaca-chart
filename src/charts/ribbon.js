@@ -160,7 +160,7 @@ export function ribbon(spec, theme) {
     body.push(g({ class: 'pa-ribbon-row', opacity: dim ? 0.32 : undefined }, out));
   });
 
-  if (spec.height === undefined) frame.setHeight(bottom + (axisOn && !share ? 26 : 6) + frame.chrome);
+  frame.fit(bottom + (axisOn && !share ? 26 : 6));
   const big = rows.reduce((a, b) => (b.total > a.total ? b : a));
   const desc = en
     ? `Ribbons: ${rows.length} rows, each split into its parts in order. Largest: ${big.label}, ${fmt(big.total)} in ${big.parts.length} parts.`

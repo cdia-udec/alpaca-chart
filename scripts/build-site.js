@@ -10,7 +10,7 @@ import { plot, lint, safePlot, resolve as resolveSpec, TYPES, colorScaleNames, r
 import { FONT_CSS } from '../src/theme.js';
 import { gallery, ORDER, nameOf, noteOf, sectionName, slug, snippet } from '../examples/gallery.js';
 import { markdown, highlight, esc } from '../site/md.js';
-import { planDashboard, dashboardMarkup, DASH_CSS } from '../src/dashboard.js';
+import { planDashboard, dashboardMarkup, DASH_CSS } from '../src/dashboard-node.js';
 import { salesStory } from '../examples/dashboard.js';
 import { homeSpecs } from '../site/home-specs.js';
 import { zip } from '../site/zip.js';

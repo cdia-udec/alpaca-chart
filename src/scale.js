@@ -107,7 +107,7 @@ export function log(d0, d1, r0, r1) {
 /** Dominio log ajustado a la secuencia 1-2-5 (sin décadas vacías). */
 export function logDomain(min, max) {
   const steps = [1, 2, 5, 10];
-  const down = (v) => { const e = Math.floor(Math.log10(v)); const m = v / 10 ** e; const k = [...steps].reverse().find((s) => s <= m + 1e-9) || 1; return k * 10 ** e; };
+  const down = (v) => { const e = Math.floor(Math.log10(v)); const m = v / 10 ** e; const k = steps.findLast((s) => s <= m + 1e-9) || 1; return k * 10 ** e; };
   const up = (v) => { const e = Math.floor(Math.log10(v)); const m = v / 10 ** e; const k = steps.find((s) => s >= m - 1e-9) || 10; return k * 10 ** e; };
   if (!Number.isFinite(min) || !(min > 0)) min = Number.isFinite(max) && max > 0 ? max / 10 : 1;
   if (!Number.isFinite(max) || !(max > 0)) max = min * 10;

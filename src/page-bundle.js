@@ -1,4 +1,4 @@
-// Páginas livianas: en vez de incrustar la biblioteca entera (~1 MB) en cada
+// Páginas livianas: en vez de incrustar la biblioteca entera (~830 kB) en cada
 // HTML de toHTML() o dashboard(), se arma un script con solo los módulos que la
 // página usa. dist/alpaca-chart.js y dist/alpaca-chart-geo.js traen cada módulo
 // marcado con su id y sus dependencias (scripts/bundle.js); aquí se toman los
@@ -39,15 +39,17 @@ export function pageBundle(specs, read, { dashboard = false } = {}) {
     parsed = { ...a, src: core, geoMods: b ? b.mods : new Map(), geo: (b && b.geo) || {} };
   }
   const P = parsed;
-  const entry = dashboard ? 'src/page-dashboard.js' : 'src/page.js';
+  const entry = dashboard ? 'page-dashboard' : 'page';
   if (!P.mods.has(entry)) return null;
   const typeEntries = new Set(), geoEntries = new Set();
+  let maps = false;
   for (const s of specs) {
     if (!s || typeof s !== 'object') continue;
     const t = Object.hasOwn(P.types, s.type) && P.types[s.type]; // hasOwn: "constructor" no es un tipo
     if (!t) return null; // un tipo que no se sabe dónde vive: mejor la biblioteca entera
     typeEntries.add(t);
     if (MAP_TYPES.has(s.type)) {
+      maps = true;
       const names = [];
       if (s.type === 'pointmap') names.push('world'); // contorno de respaldo bajo las teselas
       else if (s.geo === undefined) names.push('chile');
@@ -68,6 +70,14 @@ export function pageBundle(specs, read, { dashboard = false } = {}) {
   add(P.mods, entry);
   for (const t of typeEntries) add(P.mods, t);
   for (const g of geoEntries) add(P.geoMods, g);
-  const tail = [`global.alpacaChart = __req(${JSON.stringify(entry)});`, ...[...typeEntries, ...geoEntries].map((id) => `__req(${JSON.stringify(id)});`)];
+  const req = (id) => `__req(${JSON.stringify(id)})`;
+  const tail = [`global.alpacaChart = ${req(entry)};`];
+  // Con mapas: el registro de geometrías (las de dist/alpaca-chart-geo.js se
+  // registran en window.alpacaChart) y, para `geo` por URL, el loader.
+  if (maps) {
+    for (const id of ['geo/registry', 'loader']) add(P.mods, id);
+    tail.push(`Object.assign(global.alpacaChart, ${req('geo/registry')});`, `${req('runtime')}._bindRemote({ isGeoUrl: ${req('geo/registry')}.isGeoUrl, loader: ${req('loader')}.loader });`);
+  }
+  for (const id of [...typeEntries, ...geoEntries]) tail.push(`${req(id)};`);
   return `${P.prelude}${out.join('\n')}\n${tail.join('\n')}\n})(typeof window !== 'undefined' ? window : globalThis);\n`;
 }

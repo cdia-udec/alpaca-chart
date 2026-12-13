@@ -107,7 +107,7 @@ export function wordcloud(spec, theme) {
   // ── Marco y color ───────────────────────────────────────────────────────
   const groups = groupF ? [...new Set(words.map((w) => w.group))] : [];
   const cmap = groups.length ? colorMap(groups, theme, spec.colors) : null;
-  const legend = spec.legend === false ? [] : groups.map((gname) => ({ label: gname, color: cmap.get(gname), shape: 'square' }));
+  const legend = groups.map((gname) => ({ label: gname, color: cmap.get(gname), shape: 'square' }));
   const frame = createFrame(spec, theme, { height: 460 });
   const area = frame.layout(legend);
   const vmax = words[0].value, vmin = words[words.length - 1].value;

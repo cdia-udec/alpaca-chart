@@ -1,13 +1,11 @@
 // Navegador: render() con ancho adaptable, tooltips, slider temporal
 // (periodo con "play" o rango con vista general) y navegación por niveles
 // en treemap/sunburst. Todo se vuelve a dibujar con plot(): sin estado oculto.
-import { attach, releaseChart } from './interact.js';
+import { attach, releaseChart, asButton } from './interact.js';
 import { themeFor, FONT_CSS } from './theme.js';
-import { loader } from './loader.js';
 import { ensureData, fieldKind, uniq, num, PlotError } from './data.js';
 import { parseDate, formatDate } from './format.js';
 import { dateUnit } from './scale.js';
-import { isGeoUrl } from './geo/registry.js';
 import { words } from './i18n.js';
 import { paddingSides } from './frame.js';
 import { timeValues } from './base.js';
@@ -16,17 +14,28 @@ let plotFn = null;
 let resolveFn = null;
 /** index.js registra plot/resolve aquí (evita una importación circular). */
 export function _bind(plot, resolve) { plotFn = plot; resolveFn = resolve; }
+// Mapas por URL: la prueba de URL y el loader llegan con los mapas (index.js,
+// o la página que dibuja uno): una página sin mapas no carga ninguno de los dos.
+let remote = null;
+export function _bindRemote(r) { remote = r; }
 
 const RANGE_TYPES = new Set(['line', 'area']);
 const SNAP_EXCLUDE = new Set(['line', 'area', 'ecdf']);
 
+/** Hoja de estilo externa (una vez por URL). */
+function stylesheet(href, id) {
+  if (typeof document === 'undefined' || (id ? document.getElementById(id) : document.querySelector(`link[href="${href}"]`))) return;
+  const l = document.createElement('link');
+  if (id) l.id = id;
+  l.rel = 'stylesheet'; l.href = href;
+  document.head.appendChild(l);
+}
+/** Variables de color del tema para los controles fuera del SVG (slider, búsqueda). */
+const themeVars = (th) => `--pa-accent:${th.categorical[0]};--pa-surface:${th.surface};--pa-ink:${th.ink};--pa-muted:${th.muted};--pa-tint:${th.tint};--pa-line:${th.axis};font-family:${(th.font?.family || 'system-ui').replace(/"/g, "'")}`;
+
 function ensureAssets() {
   if (typeof document === 'undefined') return;
-  if (!document.getElementById('pa-font')) {
-    const l = document.createElement('link');
-    l.id = 'pa-font'; l.rel = 'stylesheet'; l.href = FONT_CSS;
-    document.head.appendChild(l);
-  }
+  stylesheet(FONT_CSS, 'pa-font');
   if (document.getElementById('pa-runtime-css')) return;
   const st = document.createElement('style');
   st.id = 'pa-runtime-css';
@@ -103,7 +112,7 @@ function renderRemote(host, spec, opts) {
   };
   host.setAttribute('aria-busy', 'true');
   // Mientras llega el archivo: el loader de la alpaca (spec.loading: false lo apaga).
-  if (spec.loading !== false) host.innerHTML = loader({ locale: spec.locale, label: typeof spec.loading === 'string' && spec.loading !== 'spinner' ? spec.loading : undefined, kind: spec.loading === 'spinner' ? 'spinner' : 'alpaca' });
+  if (spec.loading !== false) host.innerHTML = remote.loader({ locale: spec.locale, label: typeof spec.loading === 'string' && spec.loading !== 'spinner' ? spec.loading : undefined, kind: spec.loading === 'spinner' ? 'spinner' : 'alpaca' });
   handle.ready = loadGeo(spec.geo).then((geo) => {
     host.removeAttribute('aria-busy');
     if (dead) return handle;
@@ -120,14 +129,12 @@ function renderRemote(host, spec, opts) {
 export function render(target, spec, opts = {}) {
   const host = typeof target === 'string' ? document.querySelector(target) : target;
   if (!host) throw new PlotError('No encontré el elemento destino.', 'render("#grafico", spec) o render(elemento, spec)');
-  if (spec && typeof spec.geo === 'string' && typeof fetch !== 'undefined' && isGeoUrl(spec.geo)) return renderRemote(host, spec, opts);
+  if (spec && typeof spec.geo === 'string' && typeof fetch !== 'undefined' && remote && remote.isGeoUrl(spec.geo)) return renderRemote(host, spec, opts);
   ensureAssets();
   let state = resolveFn ? resolveFn(spec) : { ...spec };
   // Fuente propia (configure({ font }) o spec.font): se carga una sola vez.
-  const fontUrl = themeFor(state).font?.import;
-  if (fontUrl && typeof document !== 'undefined' && !document.querySelector(`link[href="${fontUrl}"]`)) {
-    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = fontUrl; document.head.appendChild(l);
-  }
+  const theme = themeFor(state);
+  if (theme.font?.import) stylesheet(theme.font.import);
   host.innerHTML = '';
   const chart = document.createElement('div');
   const ctl = document.createElement('div');
@@ -142,15 +149,14 @@ export function render(target, spec, opts = {}) {
     let n = 0;
     try { n = ensureData(state).length; } catch { n = 0; }
     if (state.search === true || n > 20) {
-      const th = themeFor(state);
       const W = words(state.locale);
       search = document.createElement('input');
       search.type = 'search'; search.className = 'pa-search';
       search.placeholder = W.search + '…'; search.setAttribute('aria-label', W.search);
       search.autocomplete = 'off'; search.spellcheck = false;
       if (state.query) search.value = state.query;
-      const icon = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><circle cx="6" cy="6" r="4.25" fill="none" stroke="${th.muted}" stroke-width="1.5"/><path d="M9.2 9.2l3.3 3.3" stroke="${th.muted}" stroke-width="1.5" stroke-linecap="round"/></svg>`;
-      search.style.cssText = `--pa-accent:${th.categorical[0]};--pa-surface:${th.surface};--pa-ink:${th.ink};--pa-muted:${th.muted};--pa-line:${th.axis};font-family:${(th.font?.family || 'system-ui').replace(/"/g, "'")};background-image:url("data:image/svg+xml,${encodeURIComponent(icon)}")`;
+      const icon = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><circle cx="6" cy="6" r="4.25" fill="none" stroke="${theme.muted}" stroke-width="1.5"/><path d="M9.2 9.2l3.3 3.3" stroke="${theme.muted}" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+      search.style.cssText = `${themeVars(theme)};background-image:url("data:image/svg+xml,${encodeURIComponent(icon)}")`;
       search.addEventListener('input', () => {
         clearTimeout(searchTimer);
         searchTimer = setTimeout(() => { state = { ...state, query: search.value.trim() || undefined, page: 1 }; draw(); }, 120);
@@ -245,32 +251,21 @@ export function render(target, spec, opts = {}) {
     if (svgNode) svgNode.classList.add('pa-live');
     // Red: clic en un nodo lo lleva al centro y destaca sus conexiones; otro clic (o Esc) vuelve.
     for (const n of chart.querySelectorAll('[data-node]')) {
-      // Solo los círculos son paradas de tabulación; las etiquetas también responden al clic.
-      if (n.tagName.toLowerCase() === 'circle') {
-        n.setAttribute('tabindex', '0');
-        n.setAttribute('role', 'button');
-        n.setAttribute('aria-label', (n.getAttribute('data-tip') || n.getAttribute('data-node')).split('\n')[0]);
-      }
       const id = n.getAttribute('data-node');
       const go = () => { state = { ...state, focus: String(state.focus) === id ? undefined : id }; draw(); };
-      n.addEventListener('click', go);
-      n.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      // Solo los círculos son paradas de tabulación; las etiquetas también responden al clic.
+      if (n.tagName.toLowerCase() !== 'circle') { n.addEventListener('click', go); continue; }
+      n.setAttribute('aria-label', (n.getAttribute('data-tip') || id).split('\n')[0]);
+      asButton(n, go);
     }
-    for (const n of chart.querySelectorAll('[data-drill]')) {
-      n.setAttribute('tabindex', '0');
-      n.setAttribute('role', 'button');
-      const go = () => { state = { ...state, focus: JSON.parse(n.getAttribute('data-drill')) }; draw(); };
-      n.addEventListener('click', go);
-      n.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-    }
+    for (const n of chart.querySelectorAll('[data-drill]')) asButton(n, () => { state = { ...state, focus: JSON.parse(n.getAttribute('data-drill')) }; draw(); });
     // Gantt: clic en una fase la pliega en una barra-resumen; otro clic la despliega.
     // Alt + clic pliega o despliega todas.
-    const groupsAll = [...chart.querySelectorAll('[data-group]')].map((n) => n.getAttribute('data-group'));
-    for (const n of chart.querySelectorAll('[data-group]')) {
+    const groups = [...chart.querySelectorAll('[data-group]')];
+    const groupsAll = groups.map((n) => n.getAttribute('data-group'));
+    for (const n of groups) {
       if (!n.querySelector('.pa-chev')) continue; // collapsible: false
       const name = n.getAttribute('data-group');
-      n.setAttribute('tabindex', '0');
-      n.setAttribute('role', 'button');
       n.setAttribute('aria-expanded', n.getAttribute('data-collapsed') === 'true' ? 'false' : 'true');
       const go = (e) => {
         let cur = state.collapsed === true ? [...groupsAll] : [].concat(state.collapsed || []).map(String);
@@ -281,8 +276,7 @@ export function render(target, spec, opts = {}) {
         const again = [...chart.querySelectorAll('[data-group]')].find((m) => m.getAttribute('data-group') === name);
         if (again && e && e.type === 'keydown') again.focus();
       };
-      n.addEventListener('click', go);
-      n.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } });
+      asButton(n, go);
     }
     // Tabla: paso de página y orden por columna (clic o Enter/Espacio; ←/→ en el paginador).
     placeSearch();
@@ -292,17 +286,14 @@ export function render(target, spec, opts = {}) {
     for (const n of chart.querySelectorAll('[data-page]')) {
       const p = +n.getAttribute('data-page');
       const arrow = n.getAttribute('data-arrow');
-      n.setAttribute('tabindex', '0');
-      n.setAttribute('role', 'button');
-      const go = (e) => {
+      asButton(n, (e) => {
         state = { ...state, page: p };
         draw();
         // Con teclado el foco sigue en el mismo botón (o en la página actual si esa flecha se apagó).
         if (e && e.type === 'keydown' && !refocusSame(arrow, p)) refocus('.pa-pg-on');
-      };
-      n.addEventListener('click', go);
+      });
+      // ←/→ recorren el paginador.
       n.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); return; }
         const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
         if (!d) return;
         const pages = [...chart.querySelectorAll('[data-page]')];
@@ -312,7 +303,6 @@ export function render(target, spec, opts = {}) {
     }
     for (const n of chart.querySelectorAll('.pa-th[data-sort]')) {
       const f = n.getAttribute('data-sort');
-      n.setAttribute('tabindex', '0');
       n.setAttribute('aria-label', `${words(state.locale).sort} ${n.textContent}`);
       // Primer clic: el orden natural (cifras de mayor a menor, texto A→Z); segundo: al revés; tercero: el orden original.
       const go = (e) => {
@@ -328,15 +318,14 @@ export function render(target, spec, opts = {}) {
         draw();
         if (e && e.type === 'keydown') refocus(`.pa-th[data-sort="${CSS.escape ? CSS.escape(f) : f}"]`);
       };
-      n.addEventListener('click', go);
-      n.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } });
+      asButton(n, go, null); // un encabezado de columna sigue siéndolo
     }
   };
   const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
 
-  const theme = themeFor(state);
+  const pad = paddingSides(state.padding ?? theme.layout?.padding);
   ctl.className = 'pa-ctl';
-  ctl.style.cssText = `--pa-accent:${theme.categorical[0]};--pa-surface:${theme.surface};--pa-ink:${theme.ink};--pa-muted:${theme.muted};--pa-tint:${theme.tint};--pa-line:${theme.axis};background:${theme.surface};padding-left:${paddingSides(state.padding ?? theme.layout?.padding).left}px;padding-right:${paddingSides(state.padding ?? theme.layout?.padding).right}px;padding-bottom:6px;font-family:${(theme.font?.family || 'system-ui').replace(/"/g, "'")}`;
+  ctl.style.cssText = `${themeVars(theme)};background:${theme.surface};padding-left:${pad.left}px;padding-right:${pad.right}px;padding-bottom:6px`;
   ctl.hidden = true;
 
   // Controles de tiempo: SOLO si se piden (`slider: true`, "buttons" o "slider").

@@ -53,7 +53,7 @@ export function dumbbell(spec, theme) {
   // Lo de cada fila, una vez (no dentro del comparador del orden).
   const rowsBy = new Map();
   for (const r of data) push(rowsBy, String(r[x]), r);
-  const ext = new Map(cats.map((c) => { const vs = valsOf(c); return [c, { hi: vs.length ? extent(vs)[1] : -Infinity, gap: vs.length > 1 ? extent(vs)[1] - extent(vs)[0] : -Infinity }]; }));
+  const ext = new Map(cats.map((c) => { const vs = valsOf(c); const [lo, hi] = vs.length ? extent(vs) : [NaN, -Infinity]; return [c, { hi, gap: vs.length > 1 ? hi - lo : -Infinity }]; }));
   const hiOf = (c) => ext.get(c).hi;
   const gapOf = (c) => ext.get(c).gap;
   // Desempate por el orden de los datos: misma entrada, mismo dibujo.
@@ -79,7 +79,7 @@ export function dumbbell(spec, theme) {
   const diffHead = typeof spec.diff === 'string' ? spec.diff : null;
 
   // Marco.
-  const legend = keys.length > 1 && spec.legend !== false ? keys.map((k) => ({ label: k, color: cmap.get(k), shape: 'circle' })) : [];
+  const legend = keys.length > 1 ? keys.map((k) => ({ label: k, color: cmap.get(k), shape: 'circle' })) : [];
   const frame = createFrame(spec, theme, { height: 120 + cats.length * 30 });
   const narrow = frame.width < 520;
   const area = frame.layout(legend);
@@ -97,7 +97,7 @@ export function dumbbell(spec, theme) {
   inner.w = Math.max(40, area.w - catW - 2 * labW - 2 * r - diffW);
   const rowH = spec.height === undefined ? (narrow ? 28 : 30) : Math.max(2 * r + 4, (area.h - head - 4 - axisH) / Math.max(1, cats.length));
   inner.h = rowH * cats.length;
-  if (spec.height === undefined) frame.setHeight(inner.y + inner.h + axisH + frame.chrome);
+  frame.fit(inner.y + inner.h + axisH);
 
   // Escala: `xDomain`, o la de los datos (con cero si `zero: true`).
   let [d0, d1] = extent(all);
@@ -160,7 +160,7 @@ export function dumbbell(spec, theme) {
       ]));
     }
     if (showLabels) {
-      const lowP = pts.find((p) => p.v === vMin), highP = [...pts].reverse().find((p) => p.v === vMax);
+      const lowP = pts.find((p) => p.v === vMin), highP = pts.findLast((p) => p.v === vMax);
       const lab = (p, x0, anchor) => text(x0, cy + vfs * 0.36, fmt(p.v), { fill: lit ? readable(cmap.get(p.s), theme) : theme.muted, fontSize: vfs, fontWeight: 600, textAnchor: anchor });
       if (pts.length > 1 && vMin !== vMax) parts.push(lab(lowP, px(vMin) - r - 5, 'end'));
       parts.push(lab(highP, px(vMax) + r + 5, 'start'));
