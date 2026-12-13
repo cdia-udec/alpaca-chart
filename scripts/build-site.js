@@ -6,11 +6,11 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { plot, lint, safePlot, resolve as resolveSpec, TYPES, colorScaleNames, resolveColorScale } from '../src/index.js';
+import { plot, lint, safePlot, loader, resolve as resolveSpec, TYPES, colorScaleNames, resolveColorScale } from '../src/index.js';
 import { FONT_CSS } from '../src/theme.js';
 import { gallery, ORDER, nameOf, noteOf, sectionName, slug, snippet } from '../examples/gallery.js';
 import { markdown, highlight, esc } from '../site/md.js';
-import { planDashboard, dashboardMarkup, DASH_CSS } from '../src/dashboard-node.js';
+import { planDashboard } from '../src/dashboard-node.js';
 import { salesStory } from '../examples/dashboard.js';
 import { homeSpecs } from '../site/home-specs.js';
 import { zip } from '../site/zip.js';
@@ -257,7 +257,7 @@ function examplesFor(level, text) {
 const sidebar = (cur) => {
   const groups = [...new Set(DOCS.map((d) => d.group))];
   return `<aside class="side" aria-label="${t('Documentation', 'Documentación')}">${groups.map((g) => `<h4>${g}</h4><ul>${DOCS.filter((d) => d.group === g).map((d) => `<li><a href="${d.slug}.html"${d === cur ? ' aria-current="page"' : ''}>${esc(d.label)}</a></li>`).join('')}</ul>`).join('')}
-<h4>${t('More', 'Más')}</h4><ul><li><a href="../#skill">${t('Install the Agent Skill', 'Instalar la Agent Skill')}</a></li><li><a href="../dashboard/">${t('Live dashboard', 'Dashboard en vivo')}</a></li><li><a href="../examples/">${t('Examples', 'Ejemplos')}</a></li><li><a href="../playground/">Playground</a></li><li><a href="../schema.json">schema.json</a></li></ul></aside>`;
+<h4>${t('More', 'Más')}</h4><ul><li><a href="../#skill">${t('Install the Agent Skill', 'Instalar la Agent Skill')}</a></li><li><a href="../dashboard/">${t('Dashboards', 'Dashboards')}</a></li><li><a href="../examples/">${t('Examples', 'Ejemplos')}</a></li><li><a href="../playground/">Playground</a></li><li><a href="../schema.json">schema.json</a></li></ul></aside>`;
 };
 
 /** Franjas de todas las escalas de color, agrupadas por tipo (página Color scales). */
@@ -347,23 +347,98 @@ ${examples.filter((e) => e.section === sec).map(card).join('\n')}${sec === 'Conf
   }));
 }
 
-// ── Dashboard en vivo ──────────────────────────────────────────────────────
+// ── Dashboards: una galería y una página por ejemplo ───────────────────────
+// La galería muestra cada dashboard vivo en miniatura (la misma página, escalada); cada
+// ejemplo vive en su propia página, que baja su spec.json y lo dibuja en el navegador,
+// claro u oscuro según el tema, con el loader de Alpaca mientras tanto.
 {
+  const story = salesStory(LANG);
+  const boards = [
+    { id: 'ventas-del-sur', spec: story, name: t('Southern sales, 2024–2025', 'Ventas del sur, 2024–2025'),
+      kind: t('Data story', 'Reportaje'),
+      note: t('The same dashboard as an article: a headline with the finding, insights computed from the data and three sections. Click a region or a channel and every chart, table and KPI follows.', 'El mismo tablero como artículo: un titular con el hallazgo, lo principal calculado de los datos y tres secciones. Haz clic en una región o un canal y todos los gráficos, tablas y KPI lo siguen.') },
+    ...DASH_EXAMPLES.map((d) => ({ ...d, spec: JSON.parse(read(`${DASH_SKILL}/examples/${d.id}.json`)), skill: true, kind: t('Made with the skill', 'Hecho con la skill') })),
+  ];
+  for (const b of boards) {
+    const plan = planDashboard(b.spec);
+    const types = plan.panels.map((x) => x.spec && x.spec.type).filter(Boolean);
+    const maps = types.filter((x) => ['choropleth', 'symbolmap', 'pointmap'].includes(x)).length;
+    b.facts = [`${(plan.kpis || []).length} KPI`, `${types.length} ${t('charts', 'gráficos')}`, maps ? `${maps} ${maps > 1 ? t('maps', 'mapas') : t('map', 'mapa')}` : '', (plan.filters || []).length ? `${plan.filters.length} ${t('filters', 'filtros')}` : '', b.spec.locale === 'en' ? 'EN' : 'ES'].filter(Boolean);
+  }
+
+  // Spec legible: las tablas largas se cortan en tres filas.
+  const shortSpec = (spec) => JSON.stringify(spec, (k, v) => (k === 'data' && Array.isArray(v) && v.length > 4 ? [...v.slice(0, 3), `… ${v.length - 3} ${t('more rows', 'filas más')}`] : v), 2);
+  const loading = loader({ label: t('loading data', 'cargando datos'), locale: LANG });
+  const EMBED = `<script>if(/[?&]embed/.test(location.search))document.documentElement.classList.add('is-embed')</script>`;
+  const DASH_PAGE_CSS = `<style>
+.is-embed .topbar,.is-embed .foot,.is-embed .dp-bar,.is-embed .dp-more{display:none}
+.is-embed body{background:var(--page)}
+.dp-board .pa-dash{padding-inline:0;max-width:none;background:transparent}
+.pa-dfilters{top:var(--top)}.is-embed .pa-dfilters{top:0}
+</style>`;
+
+  boards.forEach((b, i) => {
+    const p = '../../';
+    const prev = boards[(i - 1 + boards.length) % boards.length], next = boards[(i + 1) % boards.length];
+    write(`dashboard/${b.id}/spec.json`, JSON.stringify(b.spec));
+    const body = `<div class="dp">
+<div class="dp-bar"><div class="wrap">
+  <a class="dp-back" href="../">← Dashboards</a>
+  <span class="dp-pos">${i + 1} / ${boards.length}</span>
+  <span class="dp-name">${esc(b.name)}</span>
+  <div class="dp-act">
+    <button class="dp-btn" type="button" data-open-spec aria-controls="dp-spec" aria-expanded="false">${t('Spec', 'Spec')}</button>
+    <a class="dp-btn" href="spec.json" download="${b.id}.json">${ICON.download}JSON</a>
+    <a class="dp-btn dp-arrow" href="../${prev.id}/" aria-label="${t('Previous', 'Anterior')}: ${esc(prev.name)}" title="${esc(prev.name)}">←</a>
+    <a class="dp-btn dp-arrow" href="../${next.id}/" aria-label="${t('Next', 'Siguiente')}: ${esc(next.name)}" title="${esc(next.name)}">→</a>
+  </div>
+</div></div>
+<aside class="dp-spec" id="dp-spec" hidden><div class="wrap">
+  <p>${b.skill ? t('The JSON the <a href="../#alpaca-dashboard">alpaca-dashboard skill</a> received. The page draws it with <code>renderDashboard(el, spec)</code>.', 'El JSON que recibió la <a href="../#alpaca-dashboard">skill alpaca-dashboard</a>. La página lo dibuja con <code>renderDashboard(el, spec)</code>.') : t('One call: <code>renderDashboard(el, spec)</code>. Long tables are cut to three rows here.', 'Una sola llamada: <code>renderDashboard(el, spec)</code>. Aquí las tablas largas se cortan en tres filas.')}</p>
+  ${codeBlock(shortSpec(b.spec), 'json')}
+</div></aside>
+<main class="wrap dp-board" id="board" aria-busy="true">${loading}</main>
+<nav class="wrap dp-more" aria-label="${t('More dashboards', 'Más dashboards')}">
+  <a href="../${next.id}/"><span>${t('Next', 'Siguiente')}</span><b>${esc(next.name)} →</b></a>
+  <a href="../"><span>${t('All dashboards', 'Todos los dashboards')}</span><b>${t('Back to the gallery', 'Volver a la galería')}</b></a>
+</nav>
+</div>`;
+    write(`dashboard/${b.id}/index.html`, layout({
+      p, path: `dashboard/${b.id}/`, active: 'dashboard', title: b.name,
+      description: b.note, bodyClass: 'is-dash',
+      body: `${EMBED}${DASH_PAGE_CSS}${body}`,
+      scripts: `${libScripts(p)}
+<script>(function(){
+var el=document.getElementById('board'),spec=null,handle=null;
+function draw(){if(!spec)return;if(handle&&handle.destroy)handle.destroy();el.innerHTML='';handle=alpacaChart.renderDashboard(el,Object.assign({},spec,{theme:site.isDark()?'noche':'papel'}));el.removeAttribute('aria-busy');}
+fetch('spec.json').then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(s){spec=s;draw();site.onTheme(draw);}).catch(function(e){el.removeAttribute('aria-busy');el.innerHTML='<p class="dp-err" role="alert"></p>';el.firstChild.textContent=${JSON.stringify(t('Could not load the dashboard: ', 'No se pudo cargar el dashboard: '))}+(e&&e.message||e);});
+var b=document.querySelector('[data-open-spec]'),a=document.getElementById('dp-spec');
+b.addEventListener('click',function(){a.hidden=!a.hidden;b.setAttribute('aria-expanded',String(!a.hidden));if(!a.hidden)a.scrollIntoView({block:'nearest',behavior:'smooth'});});
+})();</script>`,
+    }));
+  });
+
+  // La galería.
   const p = '../';
-  const spec = salesStory(LANG);
-  const plan = planDashboard(spec);
-  const svgs = {};
-  for (const x of plan.panels) svgs[x.id] = plot({ ...x.spec, width: x.solo ? 800 : x.span >= 12 ? 1200 : x.span >= 8 ? 800 : x.span >= 6 ? 600 : 420 });
-  const body = `<div class="wrap dash-page">
-<section class="g-head">
-  <h1>${t('A data story from <em>one spec.</em>', 'Un reportaje de datos con <em>un solo spec.</em>')}</h1>
-  <p>${t(`A headline that states the finding, an intro, key insights computed from the data, and three sections, each with its own headline, paragraph and charts. Every chart is a card with Chart, Table and Sources tabs (they work without JavaScript) and SVG or CSV downloads. Click a region or a channel: every chart, table and KPI follows. <a href="${p}docs/dashboards.html">How it decides →</a>`, `Un titular que dice el hallazgo, una entrada, lo principal calculado de los datos y tres secciones, cada una con su titular, su párrafo y sus gráficos. Cada gráfico es una tarjeta con pestañas Gráfico, Tabla y Fuentes (funcionan sin JavaScript) y descargas en SVG o CSV. Haz clic en una región o un canal: todos los gráficos, tablas y KPI lo siguen. <a href="${p}docs/dashboards.html">Cómo decide →</a>`)}</p>
-</section>
-<div id="board">${dashboardMarkup(plan, svgs)}</div>
-<details class="dash-spec"><summary>${t('Show spec', 'Ver spec')}</summary>${codeBlock(`dashboard(${JSON.stringify({ ...spec, data: '__DATA__' }, null, 2).replace(/"(\w+)":/g, '$1:').replace('"__DATA__"', `[ /* ${spec.data.length} ${t('rows', 'filas')}: ${Object.keys(spec.data[0]).join(', ')} */ ]`)})`)}</details>
+  const body = `<div class="wrap dg">
+<header class="dg-head">
+  <h1>Dashboards</h1>
+  <p>${t(`Each one is a live page built from one spec: KPIs, charts, maps and filters that move together. Open one to use it; every page also shows its spec. <a href="${p}docs/dashboards.html">How it lays them out →</a>`, `Cada uno es una página viva hecha con un solo spec: KPI, gráficos, mapas y filtros que se mueven juntos. Abre uno para usarlo; cada página muestra también su spec. <a href="${p}docs/dashboards.html">Cómo los ordena →</a>`)}</p>
+</header>
+<ul class="dg-grid">
+${boards.map((b, i) => `  <li class="dg-card">
+    <div class="dg-shot" aria-hidden="true"><iframe src="${b.id}/?embed" tabindex="-1" loading="${i < 2 ? 'eager' : 'lazy'}" title=""></iframe></div>
+    <div class="dg-txt">
+      <p class="dg-kind">${esc(b.kind)}</p>
+      <h2><a href="${b.id}/">${esc(b.name)}</a></h2>
+      <p class="dg-note">${esc(b.note)}</p>
+      <p class="dg-facts">${b.facts.map((f) => `<span>${esc(f)}</span>`).join('')}</p>
+    </div>
+  </li>`).join('\n')}
+</ul>
 <section class="dx" id="alpaca-dashboard">
-  <h2>${t('Three dashboards made with the <em>alpaca-dashboard</em> skill', 'Tres dashboards hechos con la skill <em>alpaca-dashboard</em>')}</h2>
-  <p class="dx-lede">${t('Each one is a single HTML page that the skill built from one JSON spec with real, sourced data. Install the skill, ask your assistant for a dashboard, and it writes the spec, builds the same kind of page and publishes it as a claude.ai Artifact.', 'Cada uno es una sola página HTML que la skill armó a partir de un spec JSON con datos reales y su fuente. Instala la skill, pídele un dashboard a tu asistente y escribe el spec, arma la misma clase de página y la publica como Artifact de claude.ai.')}</p>
+  <h2>${t('Make your own with the <em>alpaca-dashboard</em> skill', 'Haz el tuyo con la skill <em>alpaca-dashboard</em>')}</h2>
+  <p class="dx-lede">${t('Install the skill, ask your assistant for a dashboard, and it writes the spec, builds the same kind of page and publishes it as a claude.ai Artifact.', 'Instala la skill, pídele un dashboard a tu asistente y escribe el spec, arma la misma clase de página y la publica como Artifact de claude.ai.')}</p>
   <div class="dx-act">
     <a class="btn" href="${p}skill/alpaca-dashboard-skill.zip" download="alpaca-dashboard-skill.zip">${ICON.download}${t('Download the skill', 'Descargar la skill')}</a>
     <span class="install"><span class="pr">$</span> ${esc(DASH_SKILL_CMD)} <button class="copy" type="button" data-copy="${esc(DASH_SKILL_CMD)}">${t('Copy', 'Copiar')}</button></span>
@@ -373,19 +448,14 @@ ${examples.filter((e) => e.section === sec).map(card).join('\n')}${sec === 'Conf
     <li><b>${t('Claude app', 'App de Claude')}</b> ${t('Upload the .zip in Settings → Capabilities → Skills.', 'Sube el .zip en Configuración → Capacidades → Skills.')}</li>
     <li><b>${t('Then', 'Luego')}</b> ${t('Ask for a dashboard in your own words: “a dashboard of youth unemployment in Chile”.', 'Pide un dashboard con tus palabras: “un dashboard del desempleo juvenil en Chile”.')}</li>
   </ol>
-  ${DASH_EXAMPLES.map((d) => `<article class="dx-ex">
-    <div class="dx-head"><h3><a href="${BASE}dashboard/examples/${d.id}.html">${esc(d.name)}</a></h3><p>${esc(d.note)}</p>
-      <p class="dx-links"><a href="${BASE}dashboard/examples/${d.id}.html">${t('Open the page', 'Abrir la página')} →</a> <a href="${BASE}dashboard/examples/${d.id}.json">${t('Spec (JSON)', 'Spec (JSON)')}</a></p></div>
-    <div class="dx-frame"><iframe src="${BASE}dashboard/examples/${d.id}.html" title="${esc(d.name)}" loading="lazy"></iframe></div>
-  </article>`).join('\n  ')}
 </section>
 </div>`;
   write('dashboard/index.html', layout({
-    p, path: 'dashboard/', active: 'dashboard', title: t('Live dashboard', 'Dashboard en vivo'),
-    description: t('A complete, interactive dashboard built from one spec with alpaca-chart: KPIs, a trend, a map, bars and a treemap, with shared filters.', 'Un dashboard completo e interactivo hecho con un solo spec de alpaca-chart: KPI, una tendencia, un mapa, barras y un treemap, con filtros compartidos.'),
-    bodyClass: 'is-dash',
-    body: `<style>${DASH_CSS}.dash-page .pa-dash{padding-inline:0;max-width:none;background:transparent}.dash-spec{margin:40px 0 0}.dash-spec summary{cursor:pointer;font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--src)}.is-embed .topbar,.is-embed .foot,.is-embed .g-head,.is-embed .dash-spec{display:none}.is-embed .pa-dfilters{top:0}.pa-dfilters{top:var(--top)}.is-embed .pa-dfilters{top:0}</style>${body}`,
-    scripts: `${libScripts(p)}\n${jsonScript('pa-dash-spec', spec)}\n<script>(function(){if(/embed/.test(location.search))document.body.classList.add('is-embed');var spec=JSON.parse(document.getElementById('pa-dash-spec').textContent),el=document.getElementById('board');function go(){alpacaChart.renderDashboard(el,Object.assign({},spec,{theme:site.isDark()?'noche':'papel'}));}go();site.onTheme(go);})();</script>`,
+    p, path: 'dashboard/', active: 'dashboard', title: 'Dashboards',
+    description: t('Live dashboards built from one spec with alpaca-chart: KPIs, trends, maps and filters that move every chart at once.', 'Dashboards vivos hechos con un solo spec de alpaca-chart: KPI, tendencias, mapas y filtros que mueven todos los gráficos a la vez.'),
+    body,
+    // Cada miniatura es la página real a 1280 px de ancho, escalada a la tarjeta.
+    scripts: `<script>(function(){document.querySelectorAll('.dg-shot').forEach(function(b){var f=b.querySelector('iframe');function fit(){f.style.transform='scale('+(b.clientWidth/1280)+')';}fit();if(window.ResizeObserver)new ResizeObserver(fit).observe(b);});document.querySelectorAll('.dg-card').forEach(function(c){var a=c.querySelector('h2 a');c.addEventListener('click',function(e){if(e.target.closest('a')||getSelection().toString())return;a.click();});});})();</script>`,
   }));
 }
 
@@ -765,7 +835,7 @@ ${skillBlock}
 
 <section class="sec" id="dashboards">
   <div class="sec-head">
-    <div class="num"><span>07 · Dashboards</span><span><a class="tlink" href="dashboard/">${t('Open the live dashboard →', 'Abrir el dashboard en vivo →')}</a></span></div>
+    <div class="num"><span>07 · Dashboards</span><span><a class="tlink" href="dashboard/">${t('See the dashboards →', 'Ver los dashboards →')}</a></span></div>
     <h2>${t('Ask for a dashboard. <em>Get a good one.</em>', 'Pide un dashboard. <em>Recibe uno bueno.</em>')}</h2>
     <p class="sub">${t('The same idea, one level up: the model lists KPIs, charts and filters; <code>dashboard()</code> lays them out the way an analyst would, and filters work across every panel.', 'La misma idea, un nivel más arriba: el modelo enumera KPI, gráficos y filtros; <code>dashboard()</code> los ordena como lo haría un analista y los filtros actúan sobre todos los paneles.')}</p>
   </div>
@@ -791,7 +861,7 @@ ${skillBlock}
   filters: ['region', 'channel'],
 })`)}
     </div>
-    <div class="dash-frame"><iframe src="dashboard/?embed" title="${t('Live dashboard built with alpaca-chart', 'Dashboard en vivo hecho con alpaca-chart')}" loading="lazy"></iframe></div>
+    <div class="dash-frame"><iframe src="dashboard/ventas-del-sur/?embed" title="${t('Live dashboard built with alpaca-chart', 'Dashboard en vivo hecho con alpaca-chart')}" loading="lazy"></iframe></div>
   </div>
 </section>
 
