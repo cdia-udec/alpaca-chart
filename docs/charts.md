@@ -527,7 +527,7 @@ plot({
 });
 ```
 
-Switching is one attribute. `alpaca-chart/views` (1.9 KB minified, 0.85 KB gzipped, no dependencies) does it and moves each view's tooltip to `data-tip`, which is what any hover layer reads:
+Switching is one attribute. `alpaca-chart/views` (2 KB minified, 0.86 KB gzipped, no dependencies) does it and moves each view's tooltip to `data-tip`, which is what any hover layer reads:
 
 ```js
 import { setView, bindViews } from 'alpaca-chart/views';

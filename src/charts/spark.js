@@ -69,7 +69,7 @@ export function spark(spec, theme) {
   // muerta del ancho del punto.
   const half = lw / 2;
   const tOf = (v) => (flat ? 0.5 : (v - lo) / (hi - lo));
-  const lastOf = (l) => [...l.pts].reverse().find((p) => Number.isFinite(p.y));
+  const lastOf = (l) => l.pts.findLast((p) => Number.isFinite(p.y));
   const ends = dotR ? lines.map(lastOf).filter(Boolean) : [];
   const insL = half;
   const insR = Math.max(half, ...ends.map((p) => {
@@ -139,7 +139,7 @@ export function spark(spec, theme) {
   // Descripción
   const l0 = lines[0];
   const firstP = l0.pts.find((p) => Number.isFinite(p.y));
-  const lastP = [...l0.pts].reverse().find((p) => Number.isFinite(p.y));
+  const lastP = lastOf(l0);
   const desc = firstP && lastP
     ? (en ? `Sparkline of ${y}: from ${fmt(firstP.y)} (${xs.get(firstP.x)}) to ${fmt(lastP.y)} (${xs.get(lastP.x)}); range ${fmt(extent(ys)[0])}–${fmt(extent(ys)[1])}.`
       : `Sparkline de ${y}: de ${fmt(firstP.y)} (${xs.get(firstP.x)}) a ${fmt(lastP.y)} (${xs.get(lastP.x)}); rango ${fmt(extent(ys)[0])}–${fmt(extent(ys)[1])}.`)

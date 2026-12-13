@@ -111,7 +111,7 @@ export function donut(spec, theme) {
     cy = area.y + off + R + 4;
     tx = area.x;
     ty = (half ? cy + 50 : cy + R + 22);
-    if (spec.height === undefined) frame.setHeight(ty + slices.length * rowH + frame.chrome);
+    frame.fit(ty + slices.length * rowH);
   } else if (table) {
     const chartW = area.w - tableW - 32;
     R = half ? Math.min(chartW / 2, area.h - 48) : Math.min(chartW / 2, area.h / 2);

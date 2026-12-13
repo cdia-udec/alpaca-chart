@@ -9,6 +9,9 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const GEO = ['src/geo/chile.js', 'src/geo/world.js', 'src/geo/usa.js'];
+// Id de cada módulo en el bundle: su ruta sin "src/" ni ".js" ("charts/line").
+// Va en cada __req y en cada marca: más corto, unos 10 kB menos en total.
+const modId = (path) => path.replace(/^src\//, '').replace(/\.js$/, '');
 
 // Cada módulo se minifica por separado con terser (solo al compilar: es una
 // devDependency; el paquete publicado sigue sin dependencias). Así cada uno
@@ -31,7 +34,7 @@ function build(entries, { exclude = new Set(), external = {} } = {}) {
     if (mods.has(file)) return;
     mods.set(file, null);
     let code = readFileSync(file, 'utf8');
-    const id = relative(root, file);
+    const id = modId(relative(root, file));
     const exportsList = [];
     const need = new Set();
     deps.set(file, need);
@@ -39,7 +42,7 @@ function build(entries, { exclude = new Set(), external = {} } = {}) {
       const dep = relative(root, resolve(dirname(file), from));
       if (exclude.has(dep)) return '';
       load(resolve(dirname(file), from));
-      return `__req(${JSON.stringify(dep)});`;
+      return `__req(${JSON.stringify(modId(dep))});`;
     });
     // Reexportaciones (entradas livianas: src/core.js, src/types/*.js, src/maps.js).
     let star = 0, reN = 0;
@@ -47,7 +50,7 @@ function build(entries, { exclude = new Set(), external = {} } = {}) {
       const dep = relative(root, resolve(dirname(file), from));
       load(resolve(dirname(file), from));
       star++;
-      return `__star.push(__req(${JSON.stringify(dep)}));`;
+      return `__star.push(__req(${JSON.stringify(modId(dep))}));`;
     });
     code = code.replace(/^export\s*\{([^}]*)\}\s*from\s*['"]([^'"]+)['"];?/gm, (_, names, from) => {
       const dep = relative(root, resolve(dirname(file), from));
@@ -57,7 +60,7 @@ function build(entries, { exclude = new Set(), external = {} } = {}) {
         const [local, as] = part.split(/\s+as\s+/);
         exportsList.push([as || local, `${v}[${JSON.stringify(local)}]`]);
       }
-      return `const ${v} = __req(${JSON.stringify(dep)});`;
+      return `const ${v} = __req(${JSON.stringify(modId(dep))});`;
     });
     code = code.replace(/^import\s+(\w+)\s*,\s*\{([^}]*)\}\s*from\s*['"]([^'"]+)['"];?/gm, (_, def, names, from) => `import { default as ${def}, ${names} } from '${from}';`);
     code = code.replace(/^import\s+(\w+)\s+from\s*['"]([^'"]+)['"];?/gm, (_, def, from) => `import { default as ${def} } from '${from}';`);
@@ -66,7 +69,7 @@ function build(entries, { exclude = new Set(), external = {} } = {}) {
       const binds = names.split(',').map((n) => n.trim()).filter(Boolean).map((n) => n.replace(/\s+as\s+/, ': ')).join(', ');
       if (external[dep]) return `const { ${binds} } = ${external[dep]};`;
       load(resolve(dirname(file), from));
-      return `const { ${binds} } = __req(${JSON.stringify(dep)});`;
+      return `const { ${binds} } = __req(${JSON.stringify(modId(dep))});`;
     });
     code = code.replace(/^export\s+(async\s+)?function\s+(\w+)/gm, (_, a, n) => { exportsList.push([n, n]); return `${a || ''}function ${n}`; });
     code = code.replace(/^export\s+(const|let|class)\s+(\w+)/gm, (_, k, n) => { exportsList.push([n, n]); return `${k} ${n}`; });
@@ -107,22 +110,22 @@ ${tail}
 // Qué módulo registra cada tipo de gráfico y cada geometría con nombre (para las páginas).
 const TYPE_ENTRIES = [...readdirSync(join(root, 'src/types')).filter((f) => f.endsWith('.js')).map((f) => 'src/types/' + f), 'src/maps.js', 'src/table-entry.js'];
 const typeMap = {};
-for (const f of TYPE_ENTRIES) for (const m of readFileSync(join(root, f), 'utf8').matchAll(/registerRenderer\('([\w-]+)'/g)) typeMap[m[1]] = f;
+for (const f of TYPE_ENTRIES) for (const m of readFileSync(join(root, f), 'utf8').matchAll(/registerRenderer\('([\w-]+)'/g)) typeMap[m[1]] = modId(f);
 const geoMap = {};
 for (const f of GEO) {
   const line = readFileSync(join(root, f), 'utf8').match(/registerGeo\(([^\n]*)\);/)[1];
-  for (const m of line.matchAll(/'([^']+)'/g)) geoMap[m[1].toLowerCase()] = f;
+  for (const m of line.matchAll(/'([^']+)'/g)) geoMap[m[1].toLowerCase()] = modId(f);
 }
 
 mkdirSync(join(root, 'dist'), { recursive: true });
 const core = build(['src/index.js', 'src/page.js', 'src/page-dashboard.js', ...TYPE_ENTRIES], { exclude: new Set(GEO) });
 await minifyAll(core);
-const coreOut = wrap(core, `global.alpacaChart = __req("src/index.js");`, `//#pa-types ${JSON.stringify(typeMap)}\n`);
+const coreOut = wrap(core, `global.alpacaChart = __req("index");`, `//#pa-types ${JSON.stringify(typeMap)}\n`);
 writeFileSync(join(root, 'dist/alpaca-chart.js'), coreOut);
 
 const geo = build(GEO, { external: { 'src/geo/registry.js': 'global.alpacaChart' } });
 await minifyAll(geo);
-const geoOut = wrap(geo, GEO.map((g) => `__req(${JSON.stringify(g)});`).join('\n'), `//#pa-geo ${JSON.stringify(geoMap)}\n`);
+const geoOut = wrap(geo, GEO.map((g) => `__req(${JSON.stringify(modId(g))});`).join('\n'), `//#pa-geo ${JSON.stringify(geoMap)}\n`);
 writeFileSync(join(root, 'dist/alpaca-chart-geo.js'), geoOut);
 
 // La Agent Skill lleva su propia copia: así funciona donde no se puede instalar de npm

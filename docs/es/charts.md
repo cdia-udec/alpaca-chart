@@ -527,7 +527,7 @@ plot({
 });
 ```
 
-Cambiar de vista es cambiar un atributo. `alpaca-chart/views` (1,9 KB minificado, 0,85 KB con gzip, sin dependencias) lo hace y pasa el tooltip de la vista a `data-tip`, que es lo que lee cualquier capa de hover:
+Cambiar de vista es cambiar un atributo. `alpaca-chart/views` (2 KB minificado, 0,86 KB con gzip, sin dependencias) lo hace y pasa el tooltip de la vista a `data-tip`, que es lo que lee cualquier capa de hover:
 
 ```js
 import { setView, bindViews } from 'alpaca-chart/views';

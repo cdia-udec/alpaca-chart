@@ -98,7 +98,7 @@ function setup(spec, theme, m, extent, { type, zero = false, dodge = true, rowSt
   const legend = multiHue ? m.hues.map((h) => ({ label: h, color: hl && !hl.has(h) ? theme.dim : cmap.get(h), shape: type === 'point' ? 'line' : 'square' })) : [];
 
   const frame = createFrame(spec, theme, { height: 420 });
-  let area = frame.layout(spec.legend === false ? [] : legend);
+  let area = frame.layout(legend);
   let lo = extent[0], hi = extent[1];
   if (zero && !isLog) { lo = Math.min(0, lo); hi = Math.max(0, hi); }
   const axisSize = theme.type?.axis ?? 11.5;
@@ -149,10 +149,7 @@ function setup(spec, theme, m, extent, { type, zero = false, dodge = true, rowSt
     // entre filas es exactamente ese: el alto suma el relleno de la banda.
     const exact = rowStep !== undefined || rowHeightOf(spec) !== undefined;
     const span = !exact ? m.cats.length * step : tightAbove ? m.cats.length * step : (m.cats.length - (above ? 0.42 : 0.28) + 0.16) * step + (above ? 14 : 0);
-    if (spec.height === undefined) {
-      frame.setHeight(area.y + span + 30 + (xTitle ? 20 : 0) + frame.chrome);
-      area = { ...area, h: frame.bottom - area.y };
-    }
+    area = frame.fit(area.y + span + 30 + (xTitle ? 20 : 0), area);
     const gW = runs ? groupBandWidth(runs, area.w * 0.22) : 0;
     // `xLabelPosition: "top"`: el eje de valores (marcas y título) sobre las
     // filas; el alto total no cambia, la banda de 30 px pasa de abajo a arriba.

@@ -179,7 +179,7 @@ export function line(spec, theme, variant = 'line') {
   // Marcas sueltas: sin rótulo al final (la última no es «el final de una línea»);
   // con series, la leyenda las nombra.
   const labelMode = spec.labels ?? (loose ? false : 'auto');
-  const lastOf = (l) => [...l.points].reverse().find((p) => Number.isFinite(p.y));
+  const lastOf = (l) => l.points.findLast((p) => Number.isFinite(p.y));
   const labelSize = theme.type?.label ?? 12;
   const endText = (l) => {
     const last = lastOf(l);
@@ -204,7 +204,7 @@ export function line(spec, theme, variant = 'line') {
   const keyOf = (s) => (cols ? { shape: 'square', ...(dashedSeries(s) ? { fill: H.fill(colorOf(s)), stroke: H.stroke(colorOf(s)) } : {}) } : loose ? { shape: dashedSeries(s) ? 'ring' : 'circle' } : { shape: isArea ? 'square' : 'line' });
   const legend = needLegend ? m.seriesKeys.map((s) => ({ label: s, color: colorOf(s), ...keyOf(s), dashed: dashedSeries(s) })) : [];
   // Lo que significa la banda explícita, en la leyenda: un intervalo dibujado se rotula.
-  if (m.errorbar === 'band' && spec.band.label && spec.legend !== false) legend.push({ label: String(spec.band.label), key: 'band', color: colorOf(m.seriesKeys[0]), shape: 'square', opacity: 0.3 });
+  if (m.errorbar === 'band' && spec.band.label) legend.push({ label: String(spec.band.label), key: 'band', color: colorOf(m.seriesKeys[0]), shape: 'square', opacity: 0.3 });
   const area = frame.layout(legend);
   const inside = stack ? false : spec.axisInside;
   // Alto vertical fijo alrededor del área de trazado (marca superior, eje x, títulos).

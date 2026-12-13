@@ -1,5 +1,5 @@
 // alpaca-chart/views · cambiar la vista de un mapa dibujado con `views`, en el
-// navegador y sin la biblioteca (menos de 2 kB minificado, sin dependencias).
+// navegador y sin la biblioteca (unos 2 kB minificado, sin dependencias).
 //
 //   import { setView, bindViews } from 'alpaca-chart/views';
 //   setView(document.querySelector('#mapa'), 'inmigrantes');
@@ -43,6 +43,20 @@ export function setView(target, id) {
   return n;
 }
 
+// Selectores de vista de cada mapa: se leen de su <style> una vez (activeTip
+// corre en cada movimiento del puntero) y se guardan junto al SVG.
+const SELECTORS = new WeakMap();
+function viewSelectors(svg) {
+  let sels = SELECTORS.get(svg);
+  if (!sels) {
+    const css = [...svg.querySelectorAll('style')].map((n) => n.textContent).join('');
+    // Una regla «<selector> .pv0{display:none}» por vista desde la segunda, en orden.
+    sels = [...css.matchAll(/(?:^|\})([^{}]+?) \.pv0\{display:none\}/g)].map((m) => m[1]);
+    SELECTORS.set(svg, sels);
+  }
+  return sels;
+}
+
 /**
  * La vista que muestra un mapa (o el primero con vistas dentro de `target`).
  * Con `viewSelector` la elige el CSS (un radio :checked, una clase en un
@@ -53,9 +67,7 @@ export function currentView(target) {
   const svg = charts(target)[0];
   if (!svg) return null;
   const ids = (svg.getAttribute('data-views') || '').split(' ');
-  const css = [...svg.querySelectorAll('style')].map((n) => n.textContent).join('');
-  // Una regla «<selector> .pv0{display:none}» por vista desde la segunda, en orden.
-  const sels = [...css.matchAll(/(?:^|\})([^{}]+?) \.pv0\{display:none\}/g)].map((m) => m[1]);
+  const sels = viewSelectors(svg);
   if (sels.length && !/:not\(\[data-view=/.test(sels[0])) {
     for (let j = 0; j < sels.length; j++) {
       try { if (svg.matches(sels[j])) return ids[j + 1]; } catch (e) { /* un selector que este navegador no entiende */ }

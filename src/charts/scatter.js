@@ -7,7 +7,7 @@ import { makeFormat } from '../format.js';
 import { linear, log } from '../scale.js';
 import { seriesColors } from '../theme.js';
 import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet, seriesField } from '../data.js';
-import { gridX, ticksWidth, refLinesY, refLinesX, yAxisMargin, yAxisTop, yGrid, yTickLabels, quietCorner, isInside, xBaseline, axisTitles, axisDomain, tickFmt } from '../axes.js';
+import { gridX, ticksWidth, refLinesY, refLinesX, yAxisMargin, yAxisTop, yGrid, yTickLabels, quietCorner, isInside, xBaseline, axisTitles, axisDomain, tickFmt, inPlot } from '../axes.js';
 import { createFrame, SIZES, chartId } from '../frame.js';
 import { extent, sum } from '../stats.js';
 import { ctx } from '../context.js';
@@ -62,7 +62,7 @@ export function scatter(spec, theme) {
   const fy = makeFormat(spec.yFormat ?? spec.format, locale, pts.map((p) => p.y));
   const fs = size ? makeFormat(spec.sizeFormat, locale, pts.map((p) => p.s)) : null;
 
-  const legend = series && keys.length > 1 && spec.legend !== false ? keys.map((k) => ({ label: k, color: cmap.get(k) })) : [];
+  const legend = series && keys.length > 1 ? keys.map((k) => ({ label: k, color: cmap.get(k) })) : [];
   const frame = createFrame(spec, theme, { height: 460 });
   const area = frame.layout(legend);
 
@@ -141,8 +141,7 @@ export function scatter(spec, theme) {
   // Tooltips: la capa densa guarda a lo más MAX_TIPS; no se arman los que se descartan.
   const MAX_TIPS = 20000;
   const hx = humanize(x), hy = humanize(y), hs = size ? humanize(size) : '';
-  // Con xDomain/yDomain, los puntos fuera del rango no se dibujan fuera del área.
-  const vis = (p) => { const cx = xS(p.x), cy = yS(p.y); return cx >= inner.x - 1 && cx <= inner.x + inner.w + 1 && cy >= inner.y - 1 && cy <= inner.y + inner.h + 1; };
+  const vis = (p) => inPlot(xS(p.x), yS(p.y), inner);
   const TT = tipper(spec, null, locale);
   const circles = sorted.filter(vis).map((p, i) => {
     let t = '';

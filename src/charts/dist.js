@@ -139,7 +139,7 @@ export function hist(spec, theme) {
   // `highlight` atenúa los demás grupos (antes el histograma lo ignoraba).
   const sc = seriesColors({ spec, theme, keys: groups.map((gr) => gr.key), hl: highlightSet(spec) });
   const colorOf = (gi) => sc.colorOf(groups[gi].key);
-  const legend = !single && spec.legend !== false ? groups.map((gr, gi) => ({ label: gr.key, color: colorOf(gi), shape: 'square' })) : [];
+  const legend = !single ? groups.map((gr, gi) => ({ label: gr.key, color: colorOf(gi), shape: 'square' })) : [];
 
   const frame = createFrame(spec, theme, { height: 400 });
   const area = frame.layout(legend);
@@ -308,7 +308,7 @@ export function kde(spec, theme) {
   const hl = highlightSet(spec);
   const sc = seriesColors({ spec, theme, keys: groups.map((gr) => gr.key), hl });
   const colorOf = (k) => sc.colorOf(groups[k].key);
-  const legend = K > 1 && spec.legend !== false ? groups.map((gr, k) => ({ label: gr.key, color: colorOf(k), shape: spec.fill === false ? 'line' : 'square' })) : [];
+  const legend = K > 1 ? groups.map((gr, k) => ({ label: gr.key, color: colorOf(k), shape: spec.fill === false ? 'line' : 'square' })) : [];
 
   const frame = createFrame(spec, theme, { height: 380 });
   const area = frame.layout(legend);
@@ -399,7 +399,7 @@ export function ecdf(spec, theme) {
   // Con un solo grupo, `colors` también vale (antes el ecdf lo ignoraba).
   const sc = seriesColors({ spec, theme, keys: groups.map((gr) => gr.key), hl });
   const colorOf = (k) => sc.colorOf(groups[k].key);
-  const legend = K > 1 && spec.legend !== false ? groups.map((gr, k) => ({ label: gr.key, color: colorOf(k), shape: 'line' })) : [];
+  const legend = K > 1 ? groups.map((gr, k) => ({ label: gr.key, color: colorOf(k), shape: 'line' })) : [];
   const frame = createFrame(spec, theme, { height: 380 });
   const area = frame.layout(legend);
   const M = theme.marks || {};

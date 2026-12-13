@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { plot, themes, dashboard, planDashboard, lintDashboard, safeDashboard, dashboardSchema, balancedRows, toolDefinition } from '../src/index.js';
-import { DASH_CSS, dashboardMarkup } from '../src/dashboard.js';
-import { tableOf, csvOf, insightOf, tableMarkup, STORY_CSS } from '../src/dashboard-story.js';
+import { DASH_CSS, dashboardMarkup } from '../src/dashboard-node.js';
+import { tableOf, csvOf, tableMarkup } from '../src/dashboard.js';
+import { insightOf, STORY_CSS } from '../src/dashboard-story.js';
 import { ALPACA } from '../src/theme.js';
 import { salesDashboard, salesStory } from '../examples/dashboard.js';
 

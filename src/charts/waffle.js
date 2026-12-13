@@ -58,7 +58,7 @@ export function waffle(spec, theme) {
   const hl = highlightSet(spec);
   const { colorOf } = seriesColors({ spec, theme, keys, hl, single: false });
   const unitTxt = unit === 1 ? '' : T(locale, `1 cuadro = ${fmt(unit)}`, `1 square = ${fmt(unit)}`);
-  const legend = spec.legend === false ? [] : [
+  const legend = [
     ...keys.map((k) => ({ label: `${k} · ${fmt(tot.get(k))}`, color: colorOf(k), shape: 'square', value: k })),
     ...(unitTxt ? [{ label: unitTxt, color: theme.muted, shape: 'none' }] : []),
   ];
@@ -76,7 +76,7 @@ export function waffle(spec, theme) {
   // omisión el de las barras del tema, con un tope de un cuarto del cuadro.
   const cr = spec.cellRadius;
   const rad = cr !== undefined && cr !== null && Number.isFinite(+cr) ? Math.max(0, Math.min(+cr, s / 2)) : Math.min(theme.marks?.barRadius ?? 4, s / 4);
-  if (spec.height === undefined) frame.setHeight(area.y + rowsN * cell + frame.chrome);
+  frame.fit(area.y + rowsN * cell);
 
   // Un path por serie (una corrida de cuadros), con su tooltip.
   const body = [];

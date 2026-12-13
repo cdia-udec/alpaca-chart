@@ -78,14 +78,14 @@ export function heatmap(spec, theme) {
     return ramp(stops.slice(1), (v - vmin) / (vmax - vmin || 1));
   };
 
-  const legend = spec.legend === false ? [] : bins
+  const legend = bins
     ? [{ type: 'steps', colors: bins.colors, labels: bins.breaks.map((b) => fmt(b)), title: spec.legendTitle ?? humanize(valueF) }]
     : (() => {
       const dev = mid !== undefined ? Math.max(vmax - mid, mid - vmin) : 0;
       const lo = mid !== undefined ? mid - dev : vmin, hi = mid !== undefined ? mid + dev : vmax;
       return [{ type: 'ramp', stops: mid !== undefined ? stops : stops.slice(1), min: fmt(lo), max: fmt(hi), domain: [lo, hi], format: fmt, title: spec.legendTitle ?? humanize(valueF) }];
     })();
-  if (spec.legend !== false) for (const it of apart.legend) legend.push({ label: it.label, color: it.color, shape: 'square', value: it.label });
+  for (const it of apart.legend) legend.push({ label: it.label, color: it.color, shape: 'square', value: it.label });
   // Rótulos girados: el alto por defecto suma lo que piden (si no, se lo comen las celdas).
   const angle = Number.isFinite(+spec.xLabelAngle) ? Math.max(-90, Math.min(90, +spec.xLabelAngle)) : 0;
   const rot = angle !== 0;
@@ -137,7 +137,7 @@ export function heatmap(spec, theme) {
   const rowLabel = (b, j, fill) => (above
     ? text(inner.x, rowY(j) - 4, truncate(b, inner.w, 12), { fill, fontSize: 12 })
     : text(inner.x - 10, rowY(j) + ch / 2 + 4, truncate(b, yW - 12, 12), { fill, fontSize: 12, textAnchor: 'end' }));
-  if (spec.height === undefined) frame.setHeight(inner.y + inner.h + below + gH + frame.chrome);
+  frame.fit(inner.y + inner.h + below + gH);
   // `cellGap`: aire entre celdas en px (2 por defecto; 0 las junta; [x, y] por eje).
   const [gx, gy] = cellGap(spec.cellGap);
   const rx = gx > 0 && gy > 0 ? 3 : 0;

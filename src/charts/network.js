@@ -574,7 +574,7 @@ export function network(spec, theme) {
   const fmt = makeFormat(spec.format, locale, nodes.map((n) => n.w));
   const fmtE = makeFormat(spec.format, locale, edges.map((e) => e.v));
 
-  const legend = hasGroups && spec.legend !== false ? groups.map((k) => ({ label: k || T(locale, 'Sin grupo', 'No group'), color: cmap.get(k) })) : [];
+  const legend = hasGroups ? groups.map((k) => ({ label: k || T(locale, 'Sin grupo', 'No group'), color: cmap.get(k) })) : [];
   const W = spec.width || 720;
   // El círculo rotula hacia afuera en todas direcciones: con muchos nodos pide más alto.
   const tall = layout === 'circular' && nodes.length > 30;

@@ -30,7 +30,7 @@ export function sunburst(spec, theme) {
 
   const top = root.children;
   const active = focus.path[0];
-  const legend = top.length > 1 && spec.legend !== false
+  const legend = top.length > 1
     ? [...top.filter((c) => !c.folded).map((c) => ({ label: c.name, value: c.name, color: c.color, shape: 'square', active: active === undefined ? undefined : active === c.name })), ...(top.some((c) => c.folded) ? [{ label: en ? 'Other' : 'Otros', color: theme.other, shape: 'square' }] : [])]
     : [];
 

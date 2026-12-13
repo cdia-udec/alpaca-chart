@@ -230,7 +230,7 @@ export function corr(spec, theme) {
   const anyHL = hl.size > 0 && vars.some((_, i) => isHL(i));
 
   const rampTitle = spec.legendTitle ?? (long ? humanize(spec.value) : method === 'spearman' ? T(spec.locale, 'ρ de Spearman', 'Spearman ρ') : T(spec.locale, 'r de Pearson', 'Pearson r'));
-  const legend = spec.legend === false ? [] : [
+  const legend = [
     { type: 'ramp', stops, min: endFmt(-span), max: endFmt(span), domain: [-span, span], format: (v) => (span === 1 ? formatNumber(v, Number.isInteger(v) ? 0 : 1, locale) : fmt(v)), title: rampTitle },
     ...(alpha !== null ? [{ label: T(spec.locale, `p ≥ ${formatNumber(alpha, 2, locale)}: no significativa`, `p ≥ ${formatNumber(alpha, 2, locale)}: not significant`), color: theme.tint }] : []),
   ];
@@ -258,7 +258,7 @@ export function corr(spec, theme) {
   const colLabH = labH(angle);
   const gx = area.x + rowW, gy = area.y + dendroH;
   const gh = cell * rows.length;
-  if (spec.height === undefined) frame.setHeight(gy + gh + colLabH + 8 + frame.chrome);
+  frame.fit(gy + gh + colLabH + 8);
 
   const lab = cell >= 70 ? 13 : 11;
   const showLabels = spec.labels ?? cell >= measure(dec(-0.88), lab) + 8;
@@ -310,7 +310,7 @@ export function corr(spec, theme) {
   const pairs = [];
   for (let a = 0; a < k; a++) for (let b = a + 1; b < k; b++) if (Number.isFinite(R[a][b])) pairs.push([a, b, R[a][b]]);
   pairs.sort((p, q) => q[2] - p[2]);
-  const pos = pairs.find((p) => p[2] > 0), neg = [...pairs].reverse().find((p) => p[2] < 0);
+  const pos = pairs.find((p) => p[2] > 0), neg = pairs.findLast((p) => p[2] < 0);
   const kind = long ? '' : method === 'spearman' ? ' (Spearman)' : ' (Pearson)';
   const say = (p) => `${name(p[0])} ${T(spec.locale, 'y', 'and')} ${name(p[1])} (${fmt(p[2])})`;
   const desc = en
@@ -349,7 +349,7 @@ export function pairplot(spec, theme) {
   const keys = hue ? uniq(hk) : [''];
   const K = keys.length;
   const { colorOf } = seriesColors({ spec, theme, keys });
-  const legend = K > 1 && spec.legend !== false ? keys.map((key) => ({ label: key, color: colorOf(key) })) : [];
+  const legend = K > 1 ? keys.map((key) => ({ label: key, color: colorOf(key) })) : [];
 
   const frame = createFrame(spec, theme, { height: 640 });
   const area = frame.layout(legend);
@@ -367,7 +367,7 @@ export function pairplot(spec, theme) {
   const s = Math.max(40, Math.min(fitW, fitH, +spec.panelSize || 220));
   const px = (j) => area.x + leftM + j * (s + gap);
   const py = (i) => area.y + i * (s + gap);
-  if (spec.height === undefined) frame.setHeight(py(k - 1) + s + bottom + 6 + frame.chrome);
+  frame.fit(py(k - 1) + s + bottom + 6);
 
   const { r: R, n: N } = correlations(data, vars, 'pearson');
   const upper = spec.corner ? 'none' : spec.upper === false ? 'none' : (spec.upper ?? 'corr');

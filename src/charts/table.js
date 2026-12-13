@@ -57,6 +57,7 @@ export const statusOf = (v) => { const s = String(v ?? '').trim(); for (const [k
 const YES = /^(true|yes|y|s[ií]|sim|oui|ja|x|✓|✔|☑)$/i;
 const NO = /^(false|no|n|não|nao|non|nein|✗|✘|☐|-|–|—)$/i;
 const SAFE_URL = /^(https?:\/\/|mailto:)[^\s"'<>]+$/i;
+const NUMERIC_CELL = new Set(['bar', 'heat', 'delta', 'progress', 'range']);
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const isNil = (v) => v === null || v === undefined || v === '' || (typeof v === 'number' && Number.isNaN(v));
@@ -571,11 +572,12 @@ export function table(spec, theme) {
       return { out, tip: `${c.label}: ${missingLabel}` };
     }
     const s = cellText(c, r, locale, W);
+    // Las columnas numéricas con un valor que no es número: sólo el texto.
+    const n = num(v);
+    if (NUMERIC_CELL.has(c.type) && !Number.isFinite(n)) { put(s); return { out }; }
     switch (c.type) {
       case 'rank': put(s, { fill: theme.muted, fontWeight: 400 }); break;
       case 'bar': {
-        const n = num(v);
-        if (!Number.isFinite(n)) { put(s); break; }
         const vw = c.valueW;
         const trackX = ix + vw + 8, trackW = Math.max(12, ix + iw - trackX);
         const span = c.hi - c.lo || 1;
@@ -589,8 +591,6 @@ export function table(spec, theme) {
         break;
       }
       case 'heat': {
-        const n = num(v);
-        if (!Number.isFinite(n)) { put(s); break; }
         const fill = heatColor(c, n);
         // Celda de color con aire alrededor; en tarjetas, solo una ficha en torno a la cifra.
         if (opts.chip) {
@@ -604,8 +604,6 @@ export function table(spec, theme) {
         break;
       }
       case 'delta': {
-        const n = num(v);
-        if (!Number.isFinite(n)) { put(s); break; }
         const color = deltaColor(c, n);
         const tw = measure(s, FS, 500);
         const right = c.align === 'right' ? x + w - P : c.align === 'center' ? x + w / 2 + (tw + 11) / 2 : ix + tw + 11;
@@ -614,8 +612,6 @@ export function table(spec, theme) {
         break;
       }
       case 'progress': {
-        const n = num(v);
-        if (!Number.isFinite(n)) { put(s); break; }
         const t = c.hasTarget ? c.targetOf(r) : c.scale100 ? 100 : 1;
         const ratio = Number.isFinite(t) && t ? n / t : NaN;
         const vw = c.valueW;
@@ -632,8 +628,6 @@ export function table(spec, theme) {
         return { out, tip: c.hasTarget && Number.isFinite(t) ? `${c.label}: ${c.fmt(n)} / ${c.fmt(t)} (${c.pctFmt(ratio)})` : null };
       }
       case 'range': {
-        const n = num(v);
-        if (!Number.isFinite(n)) { put(s); break; }
         const vw = c.valueW;
         out.push(text(ix + vw, by, s, { fill: ink, fontSize: FS, fontWeight: weight, textAnchor: 'end' }));
         const vals = railValues(c.rg, r);
@@ -714,6 +708,13 @@ export function table(spec, theme) {
 
   const tableRows = [];
   let y = area.y;
+  // Un encabezado cada vez que cambia el grupo (las filas ya vienen agrupadas).
+  let lastGroup = null;
+  const groupBreak = (r) => {
+    const gname = groupF ? String(r[groupF] ?? '') : lastGroup;
+    if (gname !== lastGroup) { tableRows.push(groupRow(gname, y)); y += groupH; lastGroup = gname; }
+  };
+  const noRows = () => text(area.x + area.w / 2, y + 30, query ? W.none : '—', { fill: theme.muted, fontSize: FS, textAnchor: 'middle' });
   // En el navegador, render() pone una caja de búsqueda real sobre esta franja.
   if (spec._search) {
     body.push(el('rect', { class: 'pa-search-slot', x: area.x, y, width: Math.min(area.w, 300), height: Math.round(32 * Math.max(1, 0.6 + 0.4 * X)), fill: 'transparent' }));
@@ -761,16 +762,9 @@ export function table(spec, theme) {
     tableRows.push(el('line', { x1: area.x, x2: area.x + area.w, y1: y - 0.5, y2: y - 0.5, stroke: theme.axis, strokeWidth: 1 }));
 
     // ── Filas ──────────────────────────────────────────────────────────────
-    let lastGroup = null;
-    if (!pageRows.length) {
-      tableRows.push(text(area.x + area.w / 2, y + 30, query ? W.none : '—', { fill: theme.muted, fontSize: FS, textAnchor: 'middle' }));
-      y += 48;
-    }
+    if (!pageRows.length) { tableRows.push(noRows()); y += 48; }
     pageRows.forEach((r, i) => {
-      if (groupF) {
-        const gname = String(r[groupF] ?? '');
-        if (gname !== lastGroup) { tableRows.push(groupRow(gname, y)); y += groupH; lastGroup = gname; }
-      }
+      groupBreak(r);
       const h0 = LH + 2 * padY;
       const made = cols.map((c) => cell(c, r, c.x, c.w, y, h0, { hl: isHL(r) }));
       const nLines = Math.max(1, ...made.map((m) => m.lines || 1));
@@ -806,8 +800,7 @@ export function table(spec, theme) {
     const lineH = Math.round(Math.max(LH, pillH) + 6);
     const CP = 12;
     const keyW = Math.min(area.w * 0.46, Math.max(60, ...rest.map((c) => measure(c.label, KL) + 12)));
-    if (!pageRows.length) { body.push(text(area.x + area.w / 2, y + 30, query ? W.none : '—', { fill: theme.muted, fontSize: FS, textAnchor: 'middle' })); y += 48; }
-    let lastGroup = null;
+    if (!pageRows.length) { body.push(noRows()); y += 48; }
     const cardOf = (r, i, total = false) => {
       const top = y;
       const parts = [];
@@ -865,10 +858,7 @@ export function table(spec, theme) {
       return g(total ? { class: 'pa-ttotal', role: 'row' } : rowAttrs(r, i), [bg, mark, ...parts]);
     };
     pageRows.forEach((r, i) => {
-      if (groupF) {
-        const gname = String(r[groupF] ?? '');
-        if (gname !== lastGroup) { tableRows.push(groupRow(gname, y)); y += groupH; lastGroup = gname; }
-      }
+      groupBreak(r);
       tableRows.push(cardOf(r, i));
       if (i < pageRows.length - 1 || hasTotal) tableRows.push(el('line', { x1: area.x, x2: area.x + area.w, y1: y - 0.5, y2: y - 0.5, stroke: hasTotal && i === pageRows.length - 1 ? theme.axis : theme.grid, strokeWidth: hasTotal && i === pageRows.length - 1 ? 1.25 : 1 }));
     });
@@ -927,7 +917,7 @@ export function table(spec, theme) {
     body.push(g({ class: 'pa-pager', role: 'navigation', 'aria-label': `${W.page} ${page} ${W.of} ${pages}` }, parts));
     y += B;
   }
-  if (spec.height === undefined) frame.setHeight(y + 12 + frame.chrome);
+  frame.fit(y + 12);
 
   // ── Texto alternativo ────────────────────────────────────────────────────
   const desc = describeTable({ lang, cols, rows, nRows, page, pages, st, label, query });

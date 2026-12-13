@@ -134,13 +134,13 @@ export function treemap(spec, theme) {
 
   // Leyenda del primer nivel visible, con su participación: la leyenda también informa.
   let legend = [];
-  if (byChange && spec.legend !== false) {
+  if (byChange) {
     const lab = signed((v) => formatNumber(v * 100, 0, locale) + '%');
     const ttl = (en ? 'Change' : 'Variación') + (prevLabel ? ' vs ' + prevLabel : '');
     legend = bins
       ? [{ type: 'steps', colors: bins.colors, labels: bins.breaks.map(lab), title: ttl }]
       : [{ type: 'ramp', stops: divRamp, min: lab(-cMax), max: lab(cMax), domain: [-cMax, cMax], format: lab, title: ttl }];
-  } else if (height(root) > 1 && root.children.length > 1 && spec.legend !== false) {
+  } else if (height(root) > 1 && root.children.length > 1) {
     // Leyenda del primer nivel, también al entrar a un grupo: clic = ver solo
     // esa categoría en todo el plano; shift + clic = quitarla (en el navegador).
     const tops = root.children;

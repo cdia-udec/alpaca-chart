@@ -362,6 +362,9 @@ export function axisDomain(values, { domain, type, count = 5, zero = false, nice
 /** Formateador de marcas para un eje (lineal o log). */
 export const tickFmt = (fmt, ax) => (ax.isLog ? fmt : fmt.tick(ax.step, ax.ticks));
 
+/** ¿Cae el punto (cx, cy) dentro del área de trazado (con 1 px de holgura)? Con xDomain/yDomain, lo de fuera no se dibuja. */
+export const inPlot = (cx, cy, inner) => cx >= inner.x - 1 && cx <= inner.x + inner.w + 1 && cy >= inner.y - 1 && cy <= inner.y + inner.h + 1;
+
 /** Títulos de eje horizontales: y arriba a la izquierda, x abajo a la derecha. */
 export function axisTitles(body, theme, area, inner, { x, y }) {
   const size = theme.type?.axis ?? 11.5;
