@@ -23,20 +23,20 @@ import { seriesColors } from '../theme.js';
 import { ensureData, requireField, uniq, num, fieldKind, inferXY, PlotError, highlightSet, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { xLabels } from '../axes.js';
-import { isEn } from '../i18n.js';
+import { esEn as T, isEn } from '../i18n.js';
 import { spreadLabels } from '../labels.js';
 
 export function alluvial(spec, theme) {
   const locale = spec.locale || 'es';
   const en = isEn(locale);
   const data = ensureData(spec);
-  const T = tipper(spec, data, locale);
+  const TT = tipper(spec, data, locale);
   const inf = inferXY(spec, data);
   const x = spec.x ?? inf.x;
   const series = seriesField(spec);
   const y = (Array.isArray(spec.y) ? spec.y[0] : spec.y) ?? spec.value ?? inf.y;
   requireField(data, x, 'x');
-  if (!series) throw new PlotError(en ? 'An alluvial chart needs `series`: what each column is split into.' : 'Un aluvial necesita `series`: en qué se parte cada columna.', 'series: "continent"');
+  if (!series) throw new PlotError(T(locale, 'Un aluvial necesita `series`: en qué se parte cada columna.', 'An alluvial chart needs `series`: what each column is split into.'), 'series: "continent"');
   requireField(data, series, 'series');
   requireField(data, y, 'y');
 
@@ -45,7 +45,7 @@ export function alluvial(spec, theme) {
   const periods = uniq(data.map((r) => String(r[x])));
   if (kind === 'date') periods.sort((a, b) => parseDate(a) - parseDate(b));
   else if (kind === 'year' || kind === 'number') periods.sort((a, b) => num(a) - num(b));
-  if (periods.length < 2) throw new PlotError(en ? 'An alluvial chart needs at least two periods.' : 'Un aluvial necesita al menos dos periodos.', en ? 'Use `type: "bar"` with `stack: "percent"` for a single period.' : 'Para un solo periodo, `type: "bar"` con `stack: "percent"`.');
+  if (periods.length < 2) throw new PlotError(T(locale, 'Un aluvial necesita al menos dos periodos.', 'An alluvial chart needs at least two periods.'), T(locale, 'Para un solo periodo, `type: "bar"` con `stack: "percent"`.', 'Use `type: "bar"` with `stack: "percent"` for a single period.'));
 
   // Valor por (serie, periodo); negativos y no numéricos no entran.
   const K = (s, p) => s + '\u0000' + p;
@@ -193,7 +193,7 @@ export function alluvial(spec, theme) {
         ? `${p0} → ${p1}: ${pct(sh(s, p0))} → ${pct(sh(s, p1))}`
         : `${p0} → ${p1}: ${fmt(V(s, p0))} → ${fmt(V(s, p1))}`;
       const extra = share ? `${fmt(V(s, p0))} → ${fmt(V(s, p1))}` : '';
-      ribbons.push(el('path', { class: 'pa-m', d, fill: colorOf(s), fillOpacity: theme.link, 'data-key': `${s}:${p0}→${p1}`, 'data-tip': T({ [series]: s, [x]: p1 }, s, line, extra) }));
+      ribbons.push(el('path', { class: 'pa-m', d, fill: colorOf(s), fillOpacity: theme.link, 'data-key': `${s}:${p0}→${p1}`, 'data-tip': TT({ [series]: s, [x]: p1 }, s, line, extra) }));
     }
   }
   body.push(g({ class: 'pa-links' }, ribbons));
@@ -206,7 +206,7 @@ export function alluvial(spec, theme) {
       if (!(n.h > 0)) return;
       const tipLine = share ? `${p}: ${pct(sh(s, p))}` : `${p}: ${fmt(V(s, p))}`;
       const extra = share ? fmt(V(s, p)) : total[p] ? pct(sh(s, p)) : '';
-      parts.push(rect(n.a, n.h, stepPos(i), NW, { class: 'pa-m', fill: colorOf(s), 'data-key': `${s}:${p}`, 'data-tip': T({ [series]: s, [x]: p }, s, tipLine, extra) }));
+      parts.push(rect(n.a, n.h, stepPos(i), NW, { class: 'pa-m', fill: colorOf(s), 'data-key': `${s}:${p}`, 'data-tip': TT({ [series]: s, [x]: p }, s, tipLine, extra) }));
     });
     body.push(g({ class: 'pa-alluvial-s', 'data-color': cmap.get(s) }, parts));
   }

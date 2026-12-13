@@ -175,7 +175,6 @@ const deg = (v, pos, neg, locale) => `${formatNumber(Math.abs(v), 1, locale, tru
 /** Mapa de puntos (lon/lat) sobre teselas reales. */
 export function pointmap(spec, theme) {
   const locale = spec.locale || 'es';
-  const en = isEn(locale);
   const dark = theme.mode === 'dark';
   const data = ensureData(spec);
   const fields = fieldsOf(data);
@@ -264,7 +263,7 @@ export function pointmap(spec, theme) {
     } else {
       // La rampa de fábrica pierde sus tonos más claros (u oscuros, en el tema oscuro), que se
       // perderían sobre el mapa; una escala pedida (colorScale/cmap/ramp) se usa completa.
-      const own = theme.cmap || spec.ramp || spec.colorScale || spec.cmap || spec.colormap;
+      const own = theme.cmap || spec.ramp || spec.colorScale;
       stops = own ? theme.sequential.slice(1) : theme.sequential.slice(dark ? 3 : 2);
       at = (v) => (v - vmin) / (vmax - vmin || 1);
       legend = [{ type: 'ramp', stops, min: fv(vmin), max: fv(vmax), domain: [vmin, vmax], format: fv, title: spec.legendTitle ?? humanize(valueF) }];
@@ -391,7 +390,7 @@ export function pointmap(spec, theme) {
   const sorted = [...pts].sort((a, b) => focus(a) - focus(b) || rOf(b) - rOf(a));
   const circles = sorted.map((p) => {
     const c = focus(p) ? colorOf(p) : theme.dim;
-    const lines = [p.name || `${deg(p.lat, 'N', 'S', locale)}, ${deg(p.lon > 180 ? p.lon - 360 : p.lon, 'E', en ? 'W' : 'O', locale)}`];
+    const lines = [p.name || `${deg(p.lat, 'N', 'S', locale)}, ${deg(p.lon > 180 ? p.lon - 360 : p.lon, 'E', T(locale, 'O', 'W'), locale)}`];
     if (hueF) lines.push(`${humanize(hueF)}: ${p.k}`);
     if (sizeF && Number.isFinite(p.s)) lines.push(`${humanize(sizeF)}: ${fs(p.s)}`);
     if (valueF && Number.isFinite(p.v)) lines.push(`${humanize(valueF)}: ${fv(p.v)}`);
@@ -500,21 +499,21 @@ export function pointmap(spec, theme) {
 
 function describePointmap({ pts, n, provider, world, hueF, keys, sizeF, valueF, fs, fv, locale, tileCount }) {
   const en = isEn(locale);
-  const W = en ? 'W' : 'O';
+  const W = T(locale, 'O', 'W');
   const lats = pts.map((p) => p.lat), lons = pts.map((p) => (p.lon > 180 ? p.lon - 360 : p.lon));
   const la0 = lo(lats), la1 = hi(lats);
   const lo0 = lo(lons), lo1 = hi(lons);
-  const base = provider ? provider.name || provider.attribution : world ? (en ? 'a world outline' : 'un contorno del mundo') : '';
+  const base = provider ? provider.name || provider.attribution : world ? T(locale, 'un contorno del mundo', 'a world outline') : '';
   const where = n === 1 || (la1 - la0 < 0.05 && lo1 - lo0 < 0.05)
-    ? (en ? ` at ${deg(la0, 'N', 'S', locale)}, ${deg(lo0, 'E', W, locale)}` : ` en ${deg(la0, 'N', 'S', locale)}, ${deg(lo0, 'E', W, locale)}`)
+    ? T(locale, ` en ${deg(la0, 'N', 'S', locale)}, ${deg(lo0, 'E', W, locale)}`, ` at ${deg(la0, 'N', 'S', locale)}, ${deg(lo0, 'E', W, locale)}`)
     : en
       ? ` between latitudes ${deg(la0, 'N', 'S', locale)} and ${deg(la1, 'N', 'S', locale)} and longitudes ${deg(lo0, 'E', W, locale)} and ${deg(lo1, 'E', W, locale)}`
       : ` entre las latitudes ${deg(la0, 'N', 'S', locale)} y ${deg(la1, 'N', 'S', locale)} y las longitudes ${deg(lo0, 'E', W, locale)} y ${deg(lo1, 'E', W, locale)}`;
-  let s = en ? `Map of ${n} point${n === 1 ? '' : 's'}${where}` : `Mapa de ${n} punto${n === 1 ? '' : 's'}${where}`;
-  s += base ? (en ? `, over ${base}${tileCount ? ' tiles' : ''}.` : `, sobre ${tileCount ? 'teselas de ' : ''}${base}.`) : '.';
+  let s = T(locale, `Mapa de ${n} punto${n === 1 ? '' : 's'}${where}`, `Map of ${n} point${n === 1 ? '' : 's'}${where}`);
+  s += base ? T(locale, `, sobre ${tileCount ? 'teselas de ' : ''}${base}.`, `, over ${base}${tileCount ? ' tiles' : ''}.`) : '.';
   if (sizeF) {
     const top = [...pts].filter((p) => Number.isFinite(p.s)).sort((a, b) => b.s - a.s).slice(0, 3);
-    if (top.length) s += en ? ` Largest ${humanize(sizeF)}: ${top.map((p) => `${p.name || '—'} (${fs(p.s)})`).join(', ')}.` : ` Mayor ${humanize(sizeF).toLowerCase()}: ${top.map((p) => `${p.name || '—'} (${fs(p.s)})`).join(', ')}.`;
+    if (top.length) s += T(locale, ` Mayor ${humanize(sizeF).toLowerCase()}: ${top.map((p) => `${p.name || '—'} (${fs(p.s)})`).join(', ')}.`, ` Largest ${humanize(sizeF)}: ${top.map((p) => `${p.name || '—'} (${fs(p.s)})`).join(', ')}.`);
   }
   if (hueF && keys.length) {
     const c = new Map();
@@ -523,7 +522,7 @@ function describePointmap({ pts, n, provider, world, hueF, keys, sizeF, valueF, 
   }
   if (valueF) {
     const vs = pts.filter((p) => Number.isFinite(p.v)).sort((a, b) => b.v - a.v);
-    if (vs.length) s += en ? ` ${humanize(valueF)} from ${fv(vs.at(-1).v)} (${vs.at(-1).name || '—'}) to ${fv(vs[0].v)} (${vs[0].name || '—'}).` : ` ${humanize(valueF)} de ${fv(vs.at(-1).v)} (${vs.at(-1).name || '—'}) a ${fv(vs[0].v)} (${vs[0].name || '—'}).`;
+    if (vs.length) s += T(locale, ` ${humanize(valueF)} de ${fv(vs.at(-1).v)} (${vs.at(-1).name || '—'}) a ${fv(vs[0].v)} (${vs[0].name || '—'}).`, ` ${humanize(valueF)} from ${fv(vs.at(-1).v)} (${vs.at(-1).name || '—'}) to ${fv(vs[0].v)} (${vs[0].name || '—'}).`);
   }
   return s;
 }

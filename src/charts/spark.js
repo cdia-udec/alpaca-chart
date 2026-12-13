@@ -13,7 +13,7 @@ import { colorMap } from '../theme.js';
 import { extent } from '../stats.js';
 import { ensureData, requireField, uniq, num, fieldKind, xValue, inferXY, PlotError } from '../data.js';
 import { createFrame } from '../frame.js';
-import { isEn } from '../i18n.js';
+import { esEn as T, isEn } from '../i18n.js';
 
 export function spark(spec, theme) {
   const locale = spec.locale || 'es';
@@ -25,7 +25,7 @@ export function spark(spec, theme) {
   const y = (Array.isArray(spec.y) ? spec.y[0] : spec.y) ?? spec.value ?? inf.y;
   requireField(data, x, 'x');
   requireField(data, y, 'y');
-  const series = spec.series ?? spec.hue ?? null;
+  const series = spec.series ?? null;
   if (series) requireField(data, series, 'series');
   const kind = fieldKind(data, x);
   const cats = kind === 'category' ? uniq(data.map((r) => String(r[x]))) : null;
@@ -44,7 +44,7 @@ export function spark(spec, theme) {
   }
   for (const l of lines) l.pts.sort((a, b) => a.x - b.x);
   const ys = lines.flatMap((l) => l.pts.map((p) => p.y)).filter(Number.isFinite);
-  if (!ys.length) throw new PlotError(en ? 'The sparkline has no numeric values.' : 'La sparkline no tiene valores numéricos.', en ? `Check that "${y}" holds numbers.` : `Revisa que "${y}" tenga números.`);
+  if (!ys.length) throw new PlotError(T(locale, 'La sparkline no tiene valores numéricos.', 'The sparkline has no numeric values.'), T(locale, `Revisa que "${y}" tenga números.`, `Check that "${y}" holds numbers.`));
   const xKeys = [...xs.keys()].sort((a, b) => a - b);
 
   const lw = spec.lineWidth ?? Math.min(theme.marks?.lineWidth ?? 2.25, 1.75);

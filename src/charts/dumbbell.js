@@ -12,7 +12,7 @@
 // la distancia entre sus puntas. Una fila sin ningún valor dice `missingLabel`
 // («sin dato»), nunca cero; con un solo valor va su punto sin línea.
 import { tipper } from '../tooltip.js';
-import { el, g, text, tip } from '../svg.js';
+import { el, g, text } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, signed } from '../format.js';
 import { colorMap, readable } from '../theme.js';
@@ -20,7 +20,7 @@ import { niceDomain, linear } from '../scale.js';
 import { ensureData, requireField, uniq, num, inferXY, PlotError, highlightSet, push, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { xLabels } from '../axes.js';
-import { isEn } from '../i18n.js';
+import { esEn as T, isEn } from '../i18n.js';
 import { extent } from '../stats.js';
 
 const F = Number.isFinite;
@@ -35,7 +35,7 @@ export function dumbbell(spec, theme) {
   const series = seriesField(spec);
   requireField(data, x, 'x');
   requireField(data, y, 'y');
-  if (!series) throw new PlotError(en ? 'A dumbbell needs `series`: the two (or more) values joined in each row.' : 'Un dumbbell necesita `series`: los dos (o más) valores que se unen en cada fila.', 'series: "sex"');
+  if (!series) throw new PlotError(T(locale, 'Un dumbbell necesita `series`: los dos (o más) valores que se unen en cada fila.', 'A dumbbell needs `series`: the two (or more) values joined in each row.'), 'series: "sex"');
   requireField(data, series, 'series');
 
   // Valores por (fila, serie). Una fila repetida se suma (como `bar`).
@@ -64,12 +64,12 @@ export function dumbbell(spec, theme) {
   else if (spec.sort === 'alpha') cats = [...cats].sort((a, b) => a.localeCompare(b, locale));
 
   const all = [...val.values()];
-  if (!all.length) throw new PlotError(en ? `"${y}" has no values to plot.` : `"${y}" no tiene valores para dibujar.`, en ? 'Check the field name.' : 'Revisa el nombre del campo.');
+  if (!all.length) throw new PlotError(T(locale, `"${y}" no tiene valores para dibujar.`, `"${y}" has no values to plot.`), T(locale, 'Revisa el nombre del campo.', 'Check the field name.'));
   const fmt = makeFormat(spec.format, locale, all);
   const cmap = colorMap(keys, theme, spec.colors);
   const hl = highlightSet(spec);
   const on = (c) => !hl || hl.has(c);
-  const missing = spec.missingLabel ?? (en ? 'no data' : 'sin dato');
+  const missing = spec.missingLabel ?? T(locale, 'sin dato', 'no data');
 
   // La diferencia: la última serie menos la primera, con signo.
   const first = keys[0], last = keys[keys.length - 1];
@@ -136,10 +136,10 @@ export function dumbbell(spec, theme) {
     const rowsOfC = rowsBy.get(c) || [];
     const summary = [
       ...pts.map((p) => `${p.s}: ${fmt(p.v)}`),
-      diffOn && diffOf(c) !== null ? `${diffHead ?? (en ? 'Difference' : 'Diferencia')}: ${sgn(diffOf(c))}` : '',
+      diffOn && diffOf(c) !== null ? `${diffHead ?? T(locale, 'Diferencia', 'Difference')}: ${sgn(diffOf(c))}` : '',
     ];
     // La fila entera es una marca (su resumen); cada punto, la suya encima.
-    parts.push(el('rect', { x: area.x, y: cy - rowH / 2, width: area.w, height: rowH, fill: 'transparent', class: 'pa-db-hit', 'data-tip': pts.length ? tip(c, ...summary.filter(Boolean)) : tip(c, missing) }));
+    parts.push(el('rect', { x: area.x, y: cy - rowH / 2, width: area.w, height: rowH, fill: 'transparent', class: 'pa-db-hit', 'data-tip': pts.length ? TT(rowsOfC, c, ...summary) : TT(rowsOfC, c, missing) }));
     parts.push(text(area.x + catW - 10, cy + fs * 0.36, truncate(c, catW - 10, fs, 500), { fill: ink, fontSize: fs, fontWeight: 500, textAnchor: 'end' }));
     if (!pts.length) {
       parts.push(text(inner.x, cy + vfs * 0.36, missing, { fill: theme.muted, fontSize: vfs, fontStyle: 'italic' }));

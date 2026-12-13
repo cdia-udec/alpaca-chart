@@ -8,30 +8,21 @@ import { measure, truncate } from '../text.js';
 import { makeFormat, formatDate, parseDate, formatNumber } from '../format.js';
 import { niceDomain, linear, log, logDomain, timeTicks, dateUnit, niceStep, intStep, halfUnit } from '../scale.js';
 import { readable, halo, seriesColors } from '../theme.js';
-import { ensureData, inferXY, requireField, melt, uniq, aggregate, num, fieldKind, xValue, humanize, PlotError, highlightSet, push, seriesField } from '../data.js';
+import { wideRows, inferXY, requireField, uniq, aggregate, num, fieldKind, xValue, humanize, PlotError, highlightSet, push } from '../data.js';
 import { objList, xLabels, calendarSteps, refLinesY, yAxisMargin, yAxisTop, yGrid, yTickLabels, isInside } from '../axes.js';
 import { createFrame, chartId } from '../frame.js';
 import { ctx } from '../context.js';
 import { meanCI, mean, sd, extent } from '../stats.js';
 import { dashedMatcher, fromTest, hatcher, dashedAttrs, dashedDefaultLabel, DASH } from '../dashed.js';
-import { isEn } from '../i18n.js';
+import { esEn as T, isEn } from '../i18n.js';
 import { dodge1D } from '../labels.js';
 import { aspectTicks } from '../aspect.js';
 
 function prepareLine(spec) {
-  let data = ensureData(spec);
-  let series = seriesField(spec);
-  let y = spec.y;
-  if (Array.isArray(y)) {
-    if (y.length > 1) {
-      data = melt(data, spec.x, y, '__series', '__value', spec.labelsFor || {});
-      series = '__series';
-      y = '__value';
-    } else y = y[0];
-  }
-  const inf = inferXY({ ...spec, y }, data);
+  const { data, series, y: wy } = wideRows(spec);
+  const inf = inferXY({ ...spec, y: wy }, data);
   const x = inf.x;
-  y = y || inf.y;
+  const y = wy || inf.y;
   requireField(data, x, 'x');
   requireField(data, y, 'y');
   if (series) requireField(data, series, 'series');
@@ -70,7 +61,7 @@ function prepareLine(spec) {
   }
   // Estimador: suma por defecto; con `ci`/`errorbar` → media ± intervalo (seaborn).
   const errorbar = spec.errorbar ?? (spec.ci === true || typeof spec.ci === 'number' ? 'ci' : band ? 'band' : null);
-  const how = spec.aggregate ?? spec.estimator ?? (errorbar ? 'mean' : 'sum');
+  const how = spec.aggregate ?? (errorbar ? 'mean' : 'sum');
   const level = typeof spec.ci === 'number' ? (spec.ci > 1 ? spec.ci / 100 : spec.ci) : 0.95;
   let lines = seriesKeys.map((s) => ({
     key: s,
@@ -118,11 +109,10 @@ export function line(spec, theme, variant = 'line') {
   const cols = loose && spec.mark === 'column';
   const xsAll = uniq(m.lines.flatMap((l) => l.points.map((p) => p.x))).sort((a, b) => a - b);
   if (!xsAll.length) return createFrame(spec, theme).finish([], { desc: '', type: variant });
-  const en = isEn(locale);
   if (!m.lines.some((l) => l.points.some((p) => Number.isFinite(p.y))))
     throw new PlotError(
-      en ? `No numeric values in \`${m.y}\` to plot.` : `No hay valores numéricos en \`${m.y}\` para graficar.`,
-      en ? `Check that "${m.y}" holds numbers (not empty or text), or pick another field with y: "field".` : `Revisa que "${m.y}" tenga números (no vacíos ni texto), o elige otro campo con y: "campo".`
+      T(locale, `No hay valores numéricos en \`${m.y}\` para graficar.`, `No numeric values in \`${m.y}\` to plot.`),
+      T(locale, `Revisa que "${m.y}" tenga números (no vacíos ni texto), o elige otro campo con y: "campo".`, `Check that "${m.y}" holds numbers (not empty or text), or pick another field with y: "field".`)
     );
 
   // Apilado (áreas), opcionalmente al 100%. Positivos y negativos se apilan por
@@ -634,12 +624,12 @@ export function line(spec, theme, variant = 'line') {
   if (spec.crosshair === false || spec.tooltip !== undefined) {
     // Sin runtime (una página con su propia capa de tooltips): una columna por x,
     // cada una con su `data-tip` — el x de encabezado y el valor de cada serie.
-    const T = tipper(spec, m.data, locale);
+    const TT = tipper(spec, m.data, locale);
     cross.forEach((c, j) => {
       const xa = j ? (cross[j - 1].x + c.x) / 2 : inner.x - 4;
       const xb = j < cross.length - 1 ? (c.x + cross[j + 1].x) / 2 : inner.x + inner.w + 4;
       const lines = c.v.map(([k, , , val]) => (multi || m.series ? `${k}: ${val}` : val));
-      const t = T(m.rowsAt.get(crossXs[j]) || [], c.t, ...lines);
+      const t = TT(m.rowsAt.get(crossXs[j]) || [], c.t, ...lines);
       if (t) body.push(el('rect', { class: 'pa-col', x: +xa.toFixed(2), y: inner.y, width: +Math.max(0, xb - xa).toFixed(2), height: inner.h, fill: 'transparent', 'data-tip': t }));
     });
   } else {
@@ -742,7 +732,6 @@ function spansOf(spec, m, focus, dashedSeries, locale) {
   const pts = base.points.filter((p) => Number.isFinite(p.y));
   const change = sp === 'change';
   const growth = sp === 'growth';
-  const en = isEn(locale);
   const perYear = m.kind === 'year' || m.kind === 'date';
   const vals = [];
   for (let i = 1; i < pts.length; i++) {
@@ -753,12 +742,12 @@ function spansOf(spec, m, focus, dashedSeries, locale) {
     vals.push(change ? b.y - a.y : growth ? (a.y > 0 && b.y > 0 && dx > 0 ? Math.pow(b.y / a.y, 1 / dx) - 1 : NaN) : (b.y - a.y) / dx);
   }
   if (growth) {
-    const unitG = perYear ? (en ? ' a year' : ' al año') : '';
-    return vals.map((v, i) => ({ from: pts[i].x, to: pts[i + 1].x, label: Number.isFinite(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + formatNumber(Math.abs(v) * 100, 1, locale) + (en ? '%' : '\u00a0%') + unitG : '' })).filter((s) => s.label);
+    const unitG = perYear ? T(locale, ' al año', ' a year') : '';
+    return vals.map((v, i) => ({ from: pts[i].x, to: pts[i + 1].x, label: Number.isFinite(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + formatNumber(Math.abs(v) * 100, 1, locale) + T(locale, '\u00a0%', '%') + unitG : '' })).filter((s) => s.label);
   }
   const big = vals.some((v) => Math.abs(v) >= 100);
   const f = makeFormat(spec.format ?? (big ? 'integer' : 'number'), locale, vals);
-  const unit = change || !perYear ? '' : en ? ' a year' : ' al año';
+  const unit = change || !perYear ? '' : T(locale, ' al año', ' a year');
   return vals.map((v, i) => ({ from: pts[i].x, to: pts[i + 1].x, label: (v > 0 ? '+' : '') + f(v) + unit }));
 }
 
@@ -776,8 +765,8 @@ function describeLine(m, fmt, xFmt, locale = 'es', mark = 'line') {
       ? `${l.key}: from ${fmt(va)} (${xFmt(a.x)}) to ${fmt(vb)} (${xFmt(b.x)})${chs}, peak ${fmt(max.v ?? max.y)} in ${xFmt(max.x)}.`
       : `${l.key}: de ${fmt(va)} (${xFmt(a.x)}) a ${fmt(vb)} (${xFmt(b.x)})${chs}, máximo ${fmt(max.v ?? max.y)} en ${xFmt(max.x)}.`;
   });
-  const head = mark === 'column' ? (en ? 'Columns at their dates, not connected. ' : 'Columnas en sus fechas, sin unir. ')
-    : mark === 'dot' ? (en ? 'Dots at their dates, not connected. ' : 'Puntos en sus fechas, sin unir. ')
-    : en ? 'Line chart. ' : 'Gráfico de líneas. ';
+  const head = mark === 'column' ? T(locale, 'Columnas en sus fechas, sin unir. ', 'Columns at their dates, not connected. ')
+    : mark === 'dot' ? T(locale, 'Puntos en sus fechas, sin unir. ', 'Dots at their dates, not connected. ')
+    : T(locale, 'Gráfico de líneas. ', 'Line chart. ');
   return head + parts.filter(Boolean).join(' ');
 }

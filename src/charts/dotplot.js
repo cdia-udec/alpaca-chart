@@ -16,7 +16,7 @@ import { extent, MAX_BINS } from '../stats.js';
 import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, PlotError, highlightSet, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { xLabels } from '../axes.js';
-import { isEn } from '../i18n.js';
+import { esEn as T, isEn } from '../i18n.js';
 
 export function dotplot(spec, theme) {
   const locale = spec.locale || 'es';
@@ -39,7 +39,7 @@ export function dotplot(spec, theme) {
 
   // Tramos.
   let rows = data.filter((r) => (categorical ? r[x] !== null && r[x] !== undefined && r[x] !== '' : Number.isFinite(num(r[x]))));
-  if (!rows.length) throw new PlotError(en ? `"${x}" has no values to plot.` : `"${x}" no tiene valores para dibujar.`, en ? 'Check the field name.' : 'Revisa el nombre del campo.');
+  if (!rows.length) throw new PlotError(T(locale, `"${x}" no tiene valores para dibujar.`, `"${x}" has no values to plot.`), T(locale, 'Revisa el nombre del campo.', 'Check the field name.'));
   const vals = categorical ? [] : rows.map((r) => num(r[x]));
   const fmt = makeFormat(spec.format, locale, vals);
   let bins, binOf, center, lo = 0, w = 1;

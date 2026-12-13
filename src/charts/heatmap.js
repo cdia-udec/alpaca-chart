@@ -167,7 +167,7 @@ export function heatmap(spec, theme) {
   ys.forEach((b, j) => {
     if (rowEmpty(b)) {
       if (j % yEvery === 0) body.push(linkWrap(rowHrefOf(b), tipWrap(rowTipOf(b), rowLabel(b, j, theme.muted))));
-      body.push(g({ class: 'pa-m', 'data-tip': tip(b, spec.emptyRow) }, [
+      body.push(g({ class: 'pa-m', 'data-tip': TT({ [y]: b }, b, spec.emptyRow) }, [
         el('rect', { x: inner.x + gx / 2, y: rowY(j) + gy / 2, width: Math.max(0, inner.w - gx), height: Math.max(0, ch - gy), rx, fill: 'transparent', stroke: theme.grid, strokeWidth: 1 }),
         text(inner.x + inner.w / 2, rowY(j) + ch / 2 + 4, truncate(spec.emptyRow, Math.max(20, inner.w - 12), 11.5), { fill: theme.muted, fontSize: 11.5, textAnchor: 'middle' }),
       ]));

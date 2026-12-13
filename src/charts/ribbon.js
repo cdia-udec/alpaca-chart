@@ -27,7 +27,7 @@ import { niceDomain } from '../scale.js';
 import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, PlotError, highlightSet, push } from '../data.js';
 import { createFrame } from '../frame.js';
 import { gridX } from '../axes.js';
-import { isEn } from '../i18n.js';
+import { esEn as T, isEn } from '../i18n.js';
 
 const F = Number.isFinite;
 
@@ -51,7 +51,7 @@ export function ribbon(spec, theme) {
   const byRow = new Map();
   for (const r of data) push(byRow, String(r[rowF]), r);
   const ids = uniq([...meta.keys(), ...byRow.keys()]).filter((id) => byRow.has(id));
-  if (!ids.length) throw new PlotError(en ? 'The ribbon has no rows.' : 'La cinta no tiene filas.', en ? 'Pass rows with a `row`, a `label` and a positive `value`.' : 'Pasa filas con `row`, `label` y un `value` positivo.');
+  if (!ids.length) throw new PlotError(T(locale, 'La cinta no tiene filas.', 'The ribbon has no rows.'), T(locale, 'Pasa filas con `row`, `label` y un `value` positivo.', 'Pass rows with a `row`, a `label` and a positive `value`.'));
   const rows = ids.map((id) => {
     const parts = byRow.get(id).filter((r) => F(num(r[valueF])) && num(r[valueF]) > 0);
     const total = parts.reduce((s, r) => s + num(r[valueF]), 0);
@@ -147,7 +147,7 @@ export function ribbon(spec, theme) {
         if (subFits) kids.push(text(+(cx + pad).toFixed(2), +(by + partSize + 1).toFixed(2), sub, { fill: ink, fontSize: partSize - 1, opacity: 0.86 }));
       }
       const extra = noteF && p[noteF] !== undefined && p[noteF] !== null && p[noteF] !== '' ? String(p[noteF]).split('\n') : [];
-      const dt = TT([p], name, `${fmt(v)} · ${pctOf(v, r.total)} ${en ? 'of' : 'de'} ${r.label}`, ...extra);
+      const dt = TT([p], name, `${fmt(v)} · ${pctOf(v, r.total)} ${T(locale, 'de', 'of')} ${r.label}`, ...extra);
       out.push(linkWrap(hrefF ? p[hrefF] : undefined, g({ class: 'pa-m', 'data-tip': dt }, kids)));
       cx += w;
     });

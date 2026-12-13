@@ -13,7 +13,7 @@ import { makeFormat, pct } from '../format.js';
 import { seriesColors } from '../theme.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, highlightSet, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
-import { isEn } from '../i18n.js';
+import { esEn as T, isEn } from '../i18n.js';
 
 const NICE = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000, 100000];
 
@@ -40,7 +40,7 @@ export function waffle(spec, theme) {
   if (Array.isArray(spec.order)) keys = [...spec.order.map(String).filter((k) => tot.has(k)), ...keys.filter((k) => !spec.order.map(String).includes(k))];
   else if (spec.sort !== 'none') keys.sort((a, b) => tot.get(b) - tot.get(a) || (a < b ? -1 : 1));
   const total = keys.reduce((s, k) => s + tot.get(k), 0);
-  if (!(total > 0)) throw new PlotError(en ? 'The waffle has nothing to count.' : 'El waffle no tiene nada que contar.', en ? 'Pass rows, or a `value` field with positive numbers.' : 'Pasa filas, o un campo `value` con números positivos.');
+  if (!(total > 0)) throw new PlotError(T(locale, 'El waffle no tiene nada que contar.', 'The waffle has nothing to count.'), T(locale, 'Pasa filas, o un campo `value` con números positivos.', 'Pass rows, or a `value` field with positive numbers.'));
 
   // Valor de cada cuadro.
   // Tope de cuadros: un `unit` diminuto (1e-6) o `maxSquares` enorme no deben agotar la memoria.
@@ -57,7 +57,7 @@ export function waffle(spec, theme) {
   const share = (v) => pct((v / total) * 100, locale, { decimals: 1, trim: true });
   const hl = highlightSet(spec);
   const { colorOf } = seriesColors({ spec, theme, keys, hl, single: false });
-  const unitTxt = unit === 1 ? '' : en ? `1 square = ${fmt(unit)}` : `1 cuadro = ${fmt(unit)}`;
+  const unitTxt = unit === 1 ? '' : T(locale, `1 cuadro = ${fmt(unit)}`, `1 square = ${fmt(unit)}`);
   const legend = spec.legend === false ? [] : [
     ...keys.map((k) => ({ label: `${k} · ${fmt(tot.get(k))}`, color: colorOf(k), shape: 'square', value: k })),
     ...(unitTxt ? [{ label: unitTxt, color: theme.muted, shape: 'none' }] : []),

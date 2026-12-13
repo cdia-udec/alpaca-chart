@@ -2,7 +2,7 @@
 // puntos con dispersión (strip), enjambre (swarm) y estimación con
 // intervalo (point). Categorías en un eje, valores numéricos en el otro;
 // `hue` (alias de `series`) separa grupos por color.
-import { el, g, text, tip, dotLayer, polyline, r1 } from '../svg.js';
+import { el, g, text, dotLayer, polyline, r1 } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat } from '../format.js';
 import { niceDomain, niceStep, linear, log, logDomain, band } from '../scale.js';
@@ -219,7 +219,10 @@ function setup(spec, theme, m, extent, { type, zero = false, dodge = true, rowSt
   const center = (c, hi2) => catS(c) + (k > 1 ? slot * (hi2 + 0.5) : catS.bandwidth / 2);
   const P = (cpos, v) => (vertical ? [cpos, valS(v)] : [valS(v), cpos]);
   // Sin `placeLabels` pedido por el gráfico, los nombres van a la altura por defecto.
-  const s = { frame, vertical, valS, catS, slot, center, P, fmt, colorOf, body, inner, locale, hl, multiHue, step, placeLabels };
+  // `tip(c, h, título, ...líneas)`: el tooltip de un grupo, con sus filas (opciones `tooltip`).
+  const TT = tipper(spec, m.data, locale);
+  const tip = (c, h, ...lines) => TT(m.rowsOf(c, h), ...lines);
+  const s = { frame, vertical, valS, catS, slot, center, P, fmt, colorOf, body, inner, locale, hl, multiHue, step, placeLabels, tip, TT };
   return s;
 }
 
@@ -364,7 +367,7 @@ export function box(spec, theme) {
     parts.push(seg(s, cpos - w / 2 + 0.75, f.median, cpos + w / 2 - 0.75, f.median, { stroke: color, strokeWidth: Math.max(2.5, lw), strokeLinecap: 'butt' }));
     if (spec.showMeans || spec.mean) { const [x, y] = s.P(cpos, f.mean); parts.push(el('path', { d: `M${x},${y - 4}L${x + 4},${y}L${x},${y + 4}L${x - 4},${y}Z`, fill: theme.surface, stroke: color, strokeWidth: 1.5 })); }
     if (!spec.points) for (const v of f.outliers) { const [x, y] = s.P(cpos, v); parts.push(el('circle', { cx: x, cy: y, r: 2.75, fill: 'none', stroke: color, strokeWidth: 1.25 })); }
-    s.body.marks.push(g({ class: 'pa-m', 'data-tip': tip(fmtTipLabel(c, h), `n = ${f.n}`, `${T(s.locale, 'Mediana', 'Median')}: ${s.fmt(f.median)}`, `Q1–Q3: ${s.fmt(f.q1)} – ${s.fmt(f.q3)}`, `${T(s.locale, 'Bigotes', 'Whiskers')}: ${s.fmt(f.whiskerLo)} – ${s.fmt(f.whiskerHi)}`, f.outliers.length ? `${T(s.locale, 'Atípicos', 'Outliers')}: ${f.outliers.length}` : '') }, parts));
+    s.body.marks.push(g({ class: 'pa-m', 'data-tip': s.tip(c, h, fmtTipLabel(c, h), `n = ${f.n}`, `${T(s.locale, 'Mediana', 'Median')}: ${s.fmt(f.median)}`, `Q1–Q3: ${s.fmt(f.q1)} – ${s.fmt(f.q3)}`, `${T(s.locale, 'Bigotes', 'Whiskers')}: ${s.fmt(f.whiskerLo)} – ${s.fmt(f.whiskerHi)}`, f.outliers.length ? `${T(s.locale, 'Atípicos', 'Outliers')}: ${f.outliers.length}` : '') }, parts));
   }));
   return finish(s, describeGroups(m, (vs) => median(vs), s.fmt, s.locale, T(s.locale, 'Diagrama de caja', 'Box plot'), T(s.locale, 'mediana', 'median')), 'box');
 }
@@ -420,7 +423,7 @@ export function violin(spec, theme) {
         seg(s, cpos - (side === 1 ? 0 : w), v, cpos + (side === -1 ? 0 : w), v, { stroke: color, strokeWidth: 2, strokeLinecap: 'round' }),
         el('circle', { cx: x, cy: y, r: 3.5, fill: color, stroke: theme.surface, strokeWidth: 1.5 }),
       ];
-      s.body.marks.push(g({ class: 'pa-m', 'data-tip': tip(fmtTipLabel(c, h), `n = ${D.n}`, `${T(s.locale, 'Valor', 'Value')}: ${s.fmt(v)}`) }, parts));
+      s.body.marks.push(g({ class: 'pa-m', 'data-tip': s.tip(c, h, fmtTipLabel(c, h), `n = ${D.n}`, `${T(s.locale, 'Valor', 'Value')}: ${s.fmt(v)}`) }, parts));
       return;
     }
     const right = D.d.map(([v, d]) => s.P(cpos + (side === -1 ? 0 : wOf(d)), v));
@@ -444,7 +447,7 @@ export function violin(spec, theme) {
     } else if (inner === 'points' || inner === 'stick') {
       for (const v of m.get(c, h)) parts.push(seg(s, cpos - 3, v, cpos + 3, v, { stroke: theme.ink, strokeOpacity: 0.55, strokeWidth: 1 }));
     }
-    s.body.marks.push(g({ class: 'pa-m', 'data-tip': tip(fmtTipLabel(c, h), `n = ${D.n}`, `${T(s.locale, 'Mediana', 'Median')}: ${s.fmt(f.median)}`, `Q1–Q3: ${s.fmt(f.q1)} – ${s.fmt(f.q3)}`, `${T(s.locale, 'Rango', 'Range')}: ${s.fmt(f.min)} – ${s.fmt(f.max)}`) }, parts));
+    s.body.marks.push(g({ class: 'pa-m', 'data-tip': s.tip(c, h, fmtTipLabel(c, h), `n = ${D.n}`, `${T(s.locale, 'Mediana', 'Median')}: ${s.fmt(f.median)}`, `Q1–Q3: ${s.fmt(f.q1)} – ${s.fmt(f.q3)}`, `${T(s.locale, 'Rango', 'Range')}: ${s.fmt(f.min)} – ${s.fmt(f.max)}`) }, parts));
   }));
   return finish(s, describeGroups(m, (vs) => median(vs), s.fmt, s.locale, T(s.locale, 'Gráfico de violín', 'Violin plot'), T(s.locale, 'mediana', 'median')), 'violin');
 }
@@ -458,7 +461,7 @@ export function strip(spec, theme) {
   const n = m.all.length;
   const r = spec.radius ?? (n > 600 ? 2 : n > 200 ? 2.75 : (theme.marks?.pointRadius ?? 4) - 0.5);
   const jitter = spec.jitter ?? 0.6;
-  const TT = tipper(spec, m.data, s.locale);
+  const { TT } = s;
   m.cats.forEach((c, ci) => m.hues.forEach((h, hi2) => {
     const vs = m.get(c, h);
     const rows = m.rowsOf(c, h);
@@ -522,7 +525,7 @@ export function swarm(spec, theme) {
   // apretan contra el borde de su banda (y se tocan).
   const fixed = !!spec.fixedRadius;
   let r = spec.radius ?? (theme.marks?.pointRadius ?? 4);
-  const TT = tipper(spec, m.data, s.locale);
+  const { TT } = s;
   const layouts = () => m.cats.map((c) => groupsOf(c).map(([hs, hi2]) => {
     const items = hs.flatMap((h) => { const rows = m.rowsOf(c, h); return m.get(c, h).map((v, i) => ({ v, h, row: rows[i] })); });
     const offs = beeswarm(items.map((it) => s.valS(it.v)), r);
@@ -589,7 +592,7 @@ function medianCI(v, level) {
 
 export function point(spec, theme) {
   const m = prepare(spec);
-  const est = spec.estimator ?? 'mean';
+  const est = spec.aggregate ?? 'mean';
   const eb = spec.errorbar === undefined ? 'ci' : spec.errorbar;
   const res = new Map();
   const ext = [];
@@ -632,7 +635,7 @@ export function point(spec, theme) {
       bits.push(el('circle', { cx: x, cy: y, r: (theme.marks?.pointRadius ?? 4) + 0.5, fill: color, stroke: theme.surface, strokeWidth: theme.marks?.ring ?? 2 }));
       const ebName = eb === 'ci' ? `IC ${Math.round((spec.level ?? 0.95) * 100)}%` : eb === 'sd' ? T(s.locale, '± DE', '± SD') : eb === 'se' ? T(s.locale, '± EE', '± SE') : eb === 'pi' ? T(s.locale, 'rango 95%', '95% range') : '';
       const estName = est === 'median' ? T(s.locale, 'Mediana', 'Median') : est === 'sum' ? T(s.locale, 'Suma', 'Sum') : T(s.locale, 'Promedio', 'Mean');
-      parts.push(g({ class: 'pa-m', 'data-tip': tip(fmtTipLabel(c, h), `${estName}: ${s.fmt(r.e)}`, eb ? `${ebName}: ${s.fmt(r.lo)} – ${s.fmt(r.hi)}` : '', `n = ${r.n}`) }, bits));
+      parts.push(g({ class: 'pa-m', 'data-tip': s.tip(c, h, fmtTipLabel(c, h), `${estName}: ${s.fmt(r.e)}`, eb ? `${ebName}: ${s.fmt(r.lo)} – ${s.fmt(r.hi)}` : '', `n = ${r.n}`) }, bits));
     }
     if (showEnd && vertical && pts.length) {
       const [c, r] = pts[pts.length - 1];

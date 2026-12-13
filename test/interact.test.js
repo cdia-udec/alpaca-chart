@@ -224,6 +224,26 @@ test('tooltip: un grupo muestra un campo solo si sus filas coinciden; sirve en s
   assert.match(plot({ type: 'sankey', data: [{ f: 'a', t: 'b', v: 2, why: 'because' }], from: 'f', to: 't', value: 'v', tooltip: { text: 'why' } }), /because/);
 });
 
+test('tooltip: false y tooltip: [campos] valen en todos los tipos (cajas, dist, regresión, radar, cuerdas, gantt, flujo, kpi, nube)', () => {
+  const rows = [{ g: 'A', a: 'x', v: 3, w: 1, note: 'hi' }, { g: 'A', a: 'y', v: 5, w: 2, note: 'hi' }, { g: 'B', a: 'x', v: 4, w: 3, note: 'hi' }, { g: 'B', a: 'y', v: 2, w: 5, note: 'hi' }];
+  const specs = [
+    { type: 'box', data: rows, x: 'g', y: 'v' }, { type: 'violin', data: rows, x: 'g', y: 'v' }, { type: 'point', data: rows, x: 'g', y: 'v' },
+    { type: 'kde', data: rows, x: 'v', hue: 'g' }, { type: 'ecdf', data: rows, x: 'v', hue: 'g' },
+    { type: 'regplot', data: rows, x: 'v', y: 'w' }, { type: 'residplot', data: rows, x: 'v', y: 'w' }, { type: 'jointplot', data: rows, x: 'v', y: 'w' }, { type: 'pairplot', data: rows, vars: ['v', 'w'] },
+    { type: 'radar', data: rows, axis: 'a', value: 'v', series: 'g' }, { type: 'dumbbell', data: rows, x: 'a', y: 'v', series: 'g' },
+    { type: 'chord', data: rows.map((r) => ({ from: r.g, to: r.a, value: r.v, note: r.note })), directed: true },
+    { type: 'gantt', data: [{ task: 'T1', start: '2026-01-01', end: '2026-01-05', note: 'hi' }] },
+    { type: 'flowchart', nodes: [{ id: 'a', label: 'A', note: 'hi' }, { id: 'b', label: 'B', note: 'hi' }], edges: [{ from: 'a', to: 'b' }] },
+    { type: 'kpi', items: [{ label: 'Sales', value: 3, note: 'hi' }] },
+    { type: 'wordcloud', data: rows.map((r, i) => ({ word: 'word' + i, n: r.v, note: r.note })), text: 'word', value: 'n' },
+  ];
+  for (const s of specs) {
+    assert.ok(tips(plot(s)).length > 0, s.type);
+    assert.equal(tips(plot({ ...s, tooltip: false })).length, 0, s.type);
+    assert.ok(tips(plot({ ...s, tooltip: ['note'] })).some((t) => t.includes('Note: hi')), s.type);
+  }
+});
+
 test('href: enlaces en treemap, nombres de barra y puntos; solo URLs seguras', () => {
   assert.match(plot({ type: 'treemap', data: [{ g: 'A', k: 'a', v: 1, u: '/a/' }], path: ['g', 'k'], value: 'v', href: 'u' }), /<a href="\/a\/"/);
   const bar = plot({ type: 'bar', horizontal: true, data: [{ r: 'Ok', v: 2, u: '/ok/' }, { r: 'Bad', v: 1, u: 'javascript:alert(1)' }], x: 'r', y: 'v', href: 'u' });

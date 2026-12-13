@@ -16,7 +16,7 @@ import { readable, seriesColors } from '../theme.js';
 import { ensureData, requireField, uniq, num, fieldKind, inferXY, PlotError, highlightSet, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { xLabels } from '../axes.js';
-import { isEn } from '../i18n.js';
+import { esEn as T, isEn } from '../i18n.js';
 
 export function bump(spec, theme) {
   const locale = spec.locale || 'es';
@@ -29,7 +29,7 @@ export function bump(spec, theme) {
   const rankF = spec.rank ?? null;
   const y = (Array.isArray(spec.y) ? spec.y[0] : spec.y) ?? spec.value ?? (rankF ? null : inf.y);
   requireField(data, x, 'x');
-  if (!series) throw new PlotError(en ? 'A bump chart needs `series`: what is being ranked.' : 'Un bump chart necesita `series`: lo que se ordena.', 'series: "country"');
+  if (!series) throw new PlotError(T(locale, 'Un bump chart necesita `series`: lo que se ordena.', 'A bump chart needs `series`: what is being ranked.'), 'series: "country"');
   requireField(data, series, 'series');
   if (rankF) requireField(data, rankF, 'rank'); else requireField(data, y, 'y');
 
@@ -125,7 +125,7 @@ export function bump(spec, theme) {
     body.push(g({ class: 'pa-bump-s', 'data-color': cmap.get(s) }, parts));
   }
   if (rows > N) {
-    body.push(text(inner.x - 10, py(N + 1) + 4, en ? `below ${N}` : `bajo ${N}`, { fill: theme.muted, fontSize: 11, textAnchor: 'end' }));
+    body.push(text(inner.x - 10, py(N + 1) + 4, T(locale, `bajo ${N}`, `below ${N}`), { fill: theme.muted, fontSize: 11, textAnchor: 'end' }));
   }
 
   // Descripción

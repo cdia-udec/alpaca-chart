@@ -1,13 +1,14 @@
 // Diagrama de cuerdas: flujos entre grupos alrededor de un círculo. El largo
 // de cada arco es el total del grupo; cada cinta une dos grupos y su ancho es
 // el flujo. Útil para migraciones, comercio entre bloques o transferencias.
-import { el, g, text, tip, esc } from '../svg.js';
+import { el, g, text, esc } from '../svg.js';
 import { measure, truncate, wrap } from '../text.js';
 import { makeFormat, shareFmt } from '../format.js';
 import { colorMap, readable, halo } from '../theme.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, pick } from '../data.js';
 import { createFrame } from '../frame.js';
-import { isEn } from '../i18n.js';
+import { esEn as T, isEn } from '../i18n.js';
+import { tipper } from '../tooltip.js';
 
 const TAU = Math.PI * 2;
 
@@ -38,13 +39,14 @@ export function prepareChord(spec) {
   }
   const m = names.map(() => names.map(() => 0));
   for (const [i, j, v] of flows) m[i][j] += v;
-  return { names, m };
+  return { names, m, data, from, to };
 }
 
 export function chord(spec, theme) {
   const locale = spec.locale || 'es';
   const en = isEn(locale);
-  const { names, m } = prepareChord(spec);
+  const { names, m, data, from, to } = prepareChord(spec);
+  const TT = tipper(spec, data, locale);
   const n = names.length;
   if (n < 2) throw new PlotError('El diagrama de cuerdas necesita al menos dos grupos.', 'Entrega filas { from, to, value } entre grupos distintos.');
   const directed = spec.directed === true;
@@ -68,8 +70,8 @@ export function chord(spec, theme) {
   const inn = names.map((_, j) => m.reduce((a, row, i) => a + (i === j ? 0 : row[j]), 0));
   let order = names.map((_, i) => i).filter((i) => totals[i] > 0);
   if (spec.sort !== 'none') order.sort((a, b) => totals[b] - totals[a]);
-  const T = order.reduce((a, i) => a + totals[i], 0);
-  if (!(T > 0)) throw new PlotError('No hay flujos positivos entre grupos distintos.', 'Revisa el campo de valor.');
+  const grand = order.reduce((a, i) => a + totals[i], 0);
+  if (!(grand > 0)) throw new PlotError('No hay flujos positivos entre grupos distintos.', 'Revisa el campo de valor.');
 
   // Colores en orden de tamaño (estables por entidad); el resto, "otros".
   const sizeOrder = [...order].sort((a, b) => totals[b] - totals[a]);
@@ -86,7 +88,7 @@ export function chord(spec, theme) {
 
   // Ángulos: arcos proporcionales al total, con separación.
   const pad = Math.min(0.04, (TAU * 0.18) / order.length);
-  const k = (TAU - pad * order.length) / T;
+  const k = (TAU - pad * order.length) / grand;
   let a = -Math.PI / 2 + pad / 2;
   const arc = new Map();
   for (const i of order) {
@@ -158,11 +160,11 @@ export function chord(spec, theme) {
       : totals[rb.i] <= totals[rb.j] ? rb.i : rb.j;
     const A = names[rb.i], B = names[rb.j];
     const lines = directed
-      ? [`${A} → ${B}`, `${fmt(rb.v)} · ${pct(rb.v, out[rb.i])} ${en ? 'of what' : 'de lo que'} ${A} ${en ? 'sends' : 'envía'}`]
-      : [`${A} ↔ ${B}`, `${A} → ${B}: ${fmt(rb.ij)}`, `${B} → ${A}: ${fmt(rb.ji)}`, `${en ? 'Total' : 'Total'}: ${fmt(rb.v)} · ${pct(rb.v, totals[rb.i])} ${en ? 'of' : 'de'} ${A}`];
+      ? [`${A} → ${B}`, `${fmt(rb.v)} · ${pct(rb.v, out[rb.i])} ${T(locale, 'de lo que', 'of what')} ${A} ${T(locale, 'envía', 'sends')}`]
+      : [`${A} ↔ ${B}`, `${A} → ${B}: ${fmt(rb.ij)}`, `${B} → ${A}: ${fmt(rb.ji)}`, `${T(locale, 'Total', 'Total')}: ${fmt(rb.v)} · ${pct(rb.v, totals[rb.i])} ${T(locale, 'de', 'of')} ${A}`];
     ribbonG.push(el('path', {
       class: 'pa-m', d, fill: colorOf(src), fillOpacity: isOn(rb) ? (hl ? 0.75 : 0.62) : 0.1,
-      stroke: theme.surface, strokeWidth: 0.75, strokeOpacity: 0.9, 'data-tip': tip(...lines),
+      stroke: theme.surface, strokeWidth: 0.75, strokeOpacity: 0.9, 'data-tip': TT(directed ? { [from]: A, [to]: B } : [], ...lines),
     }));
   }
 
@@ -175,9 +177,9 @@ export function chord(spec, theme) {
     const d = `M${f(x0)},${f(y0)}A${f(r0 + 1.5)},${f(r0 + 1.5)} 0 ${large} 1 ${f(x1)},${f(y1)}L${f(x2)},${f(y2)}A${f(r1)},${f(r1)} 0 ${large} 0 ${f(x3)},${f(y3)}Z`;
     const dim = hl && !hl.has(names[i]);
     const lines = directed
-      ? [names[i], `${en ? 'Out' : 'Sale'}: ${fmt(out[i])}`, `${en ? 'In' : 'Entra'}: ${fmt(inn[i])}`]
-      : [names[i], `${en ? 'Total flows' : 'Flujos totales'}: ${fmt(totals[i])}`, `${pct(totals[i], T)} ${en ? 'of all' : 'del total'}`];
-    arcG.push(el('path', { class: 'pa-m', d, fill: dim ? theme.dim : colorOf(i), stroke: theme.surface, strokeWidth: 1, 'data-tip': tip(...lines) }));
+      ? [names[i], `${T(locale, 'Sale', 'Out')}: ${fmt(out[i])}`, `${T(locale, 'Entra', 'In')}: ${fmt(inn[i])}`]
+      : [names[i], `${T(locale, 'Flujos totales', 'Total flows')}: ${fmt(totals[i])}`, `${pct(totals[i], grand)} ${T(locale, 'del total', 'of all')}`];
+    arcG.push(el('path', { class: 'pa-m', d, fill: dim ? theme.dim : colorOf(i), stroke: theme.surface, strokeWidth: 1, 'data-tip': TT([], ...lines) }));
   }
 
   // Etiquetas.

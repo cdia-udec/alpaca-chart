@@ -4,7 +4,7 @@
 //   pairplot  matriz de dispersión: dispersión abajo, distribución en la diagonal, r arriba
 // La escala de color es divergente y SIEMPRE simétrica en [-1, 1]: el mismo
 // color significa la misma fuerza en cualquier gráfico.
-import { el, g, text, tip, barPath, dotLayer, polyline } from '../svg.js';
+import { el, g, text, barPath, dotLayer, polyline } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
 import { ramp, textOn, readable, halo, seriesColors } from '../theme.js';
@@ -14,7 +14,8 @@ import { leaves, elbows } from '../tree.js';
 import { ctx } from '../context.js';
 import { pearson, polyfit, histogram, kde as kdeEst, extent } from '../stats.js';
 import { hueField, axisDomain, tickFmt } from '../axes.js';
-import { isEn } from '../i18n.js';
+import { esEn as T, isEn } from '../i18n.js';
+import { tipper } from '../tooltip.js';
 
 
 // ── Estadística ────────────────────────────────────────────────────────────
@@ -166,6 +167,7 @@ export function corr(spec, theme) {
   const data = ensureData(spec);
   const en = isEn(spec.locale);
   const locale = spec.locale || 'es';
+  const TT = tipper(spec, data, locale);
   const method = String(spec.method || 'pearson').toLowerCase() === 'spearman' ? 'spearman' : 'pearson';
   const long = typeof spec.x === 'string' && typeof spec.y === 'string' && typeof spec.value === 'string';
 
@@ -227,10 +229,10 @@ export function corr(spec, theme) {
   const isHL = (i) => hl.has(vars[i]) || hl.has(name(i));
   const anyHL = hl.size > 0 && vars.some((_, i) => isHL(i));
 
-  const rampTitle = spec.legendTitle ?? (long ? humanize(spec.value) : method === 'spearman' ? (en ? 'Spearman ρ' : 'ρ de Spearman') : (en ? 'Pearson r' : 'r de Pearson'));
+  const rampTitle = spec.legendTitle ?? (long ? humanize(spec.value) : method === 'spearman' ? T(spec.locale, 'ρ de Spearman', 'Spearman ρ') : T(spec.locale, 'r de Pearson', 'Pearson r'));
   const legend = spec.legend === false ? [] : [
     { type: 'ramp', stops, min: endFmt(-span), max: endFmt(span), domain: [-span, span], format: (v) => (span === 1 ? formatNumber(v, Number.isInteger(v) ? 0 : 1, locale) : fmt(v)), title: rampTitle },
-    ...(alpha !== null ? [{ label: en ? `p ≥ ${formatNumber(alpha, 2, locale)}: not significant` : `p ≥ ${formatNumber(alpha, 2, locale)}: no significativa`, color: theme.tint }] : []),
+    ...(alpha !== null ? [{ label: T(spec.locale, `p ≥ ${formatNumber(alpha, 2, locale)}: no significativa`, `p ≥ ${formatNumber(alpha, 2, locale)}: not significant`), color: theme.tint }] : []),
   ];
   const frame = createFrame(spec, theme, { height: 520 });
   const area = frame.layout(legend);
@@ -287,8 +289,8 @@ export function corr(spec, theme) {
       }
       const lines = Number.isFinite(v)
         ? [`${long ? humanize(spec.value) : sym} = ${fmt(v)}`, i !== j && Number.isFinite(N[i][j]) ? `n = ${formatNumber(N[i][j], 0, locale)}${Number.isFinite(P[i][j]) ? ' · ' + pText(P[i][j]) : ''}` : '']
-        : [en ? 'No variation or too few rows' : 'Sin variación o muy pocas filas'];
-      body.push(g({ class: 'pa-m', 'data-tip': tip(`${name(i)} · ${name(j)}`, ...lines) }, parts));
+        : [T(spec.locale, 'Sin variación o muy pocas filas', 'No variation or too few rows')];
+      body.push(g({ class: 'pa-m', 'data-tip': TT([], `${name(i)} · ${name(j)}`, ...lines) }, parts));
     });
   });
 
@@ -310,7 +312,7 @@ export function corr(spec, theme) {
   pairs.sort((p, q) => q[2] - p[2]);
   const pos = pairs.find((p) => p[2] > 0), neg = [...pairs].reverse().find((p) => p[2] < 0);
   const kind = long ? '' : method === 'spearman' ? ' (Spearman)' : ' (Pearson)';
-  const say = (p) => `${name(p[0])} ${en ? 'and' : 'y'} ${name(p[1])} (${fmt(p[2])})`;
+  const say = (p) => `${name(p[0])} ${T(spec.locale, 'y', 'and')} ${name(p[1])} (${fmt(p[2])})`;
   const desc = en
     ? `Correlation matrix${kind} of ${k} variables${tree ? ', ordered by hierarchical clustering' : ''}.` + (pos ? ` Strongest positive: ${say(pos)}.` : '') + (neg ? ` Strongest negative: ${say(neg)}.` : '') + (!pairs.length ? ' No pair has enough data.' : '')
     : `Matriz de correlación${kind} de ${k} variables${tree ? ', ordenadas por agrupamiento jerárquico' : ''}.` + (pos ? ` Más fuerte positiva: ${say(pos)}.` : '') + (neg ? ` Más fuerte negativa: ${say(neg)}.` : '') + (!pairs.length ? ' Ningún par tiene datos suficientes.' : '');
@@ -329,6 +331,7 @@ export function pairplot(spec, theme) {
   const data = ensureData(spec);
   const en = isEn(spec.locale);
   const locale = spec.locale || 'es';
+  const TT = tipper(spec, data, locale);
   let vars = corrVars(spec, data);
   const explicit = spec.vars || Array.isArray(spec.y);
   if (!explicit && vars.length > 6) vars = vars.slice(0, 6);
@@ -388,13 +391,13 @@ export function pairplot(spec, theme) {
     const pts = [];
     for (let t = 0; t < n; t++) {
       const a = cols[j][t], b = cols[i][t];
-      if (Number.isFinite(a) && Number.isFinite(b)) pts.push({ x: a, y: b, key: hk[t], label: spec.label ? String(data[t][spec.label] ?? '') : '' });
+      if (Number.isFinite(a) && Number.isFinite(b)) pts.push({ x: a, y: b, key: hk[t], row: data[t], label: spec.label ? String(data[t][spec.label] ?? '') : '' });
     }
     const out = [...gridLines(i, j)];
     out.push(g({}, dotLayer(pts.map((p) => ({
       class: 'pa-m', cx: xs(p.x), cy: ys(p.y), r: rad, fill: colorOf(p.key), fillOpacity: M.dotOpacity ?? 0.72,
       stroke: pts.length > 300 ? 'none' : theme.surface, strokeWidth: 0.75,
-      'data-tip': tip(p.label || p.key || `${name(i)} · ${name(j)}`, `${name(j)}: ${fmts[j](p.x)}`, `${name(i)}: ${fmts[i](p.y)}`, p.label && p.key ? p.key : ''),
+      'data-tip': TT([p.row], p.label || p.key || `${name(i)} · ${name(j)}`, `${name(j)}: ${fmts[j](p.x)}`, `${name(i)}: ${fmts[i](p.y)}`, p.label && p.key ? p.key : ''),
     })))));
     if (spec.kind === 'reg') {
       for (const key of keys) {
@@ -436,7 +439,7 @@ export function pairplot(spec, theme) {
         const h = (cs[bi] / mx) * (base - top);
         const a0 = xs(b.x0) + 0.5, a1 = xs(b.x1) - 0.5;
         if (h <= 0 || a1 <= a0) return;
-        out.push(el('path', { class: 'pa-m', d: barPath(a0, base - h, a1 - a0, h, 'up', 1.5), fill: colorOf(keys[gi]), fillOpacity: op, 'data-tip': tip(name(i), `${fmts[i](b.x0)} – ${fmts[i](b.x1)}`, `${keys[gi] ? keys[gi] + ': ' : ''}${cs[bi]}`) }));
+        out.push(el('path', { class: 'pa-m', d: barPath(a0, base - h, a1 - a0, h, 'up', 1.5), fill: colorOf(keys[gi]), fillOpacity: op, 'data-tip': TT([], name(i), `${fmts[i](b.x0)} – ${fmts[i](b.x1)}`, `${keys[gi] ? keys[gi] + ': ' : ''}${cs[bi]}`) }));
       }));
     }
     out.push(el('line', { x1: px(i), x2: px(i) + s, y1: base - 0.5, y2: base - 0.5, stroke: theme.axis }));
@@ -460,7 +463,7 @@ export function pairplot(spec, theme) {
         });
       }
     }
-    return [g({ class: 'pa-m', 'data-tip': tip(`${name(i)} · ${name(j)}`, `r = ${Number.isFinite(v) ? formatNumber(v, 2, locale) : '—'}`, `n = ${formatNumber(N[i][j], 0, locale)}`) }, out)];
+    return [g({ class: 'pa-m', 'data-tip': TT([], `${name(i)} · ${name(j)}`, `r = ${Number.isFinite(v) ? formatNumber(v, 2, locale) : '—'}`, `n = ${formatNumber(N[i][j], 0, locale)}`) }, out)];
   };
 
   for (let i = 0; i < k; i++) {
