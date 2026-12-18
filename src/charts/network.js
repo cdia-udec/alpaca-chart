@@ -404,7 +404,9 @@ function radialLayout(nodes, edges, byId, { pin, gap }) {
       if (da <= 0) da += 2 * Math.PI;
       need = Math.max(need, Math.min(cap, (p.r + q.r + gap) / Math.min(da, Math.PI)));
     }
-    R[d] = Math.max(R[d - 1] + rmax(levels[d - 1]) + rmax(list) + gap * 3, need);
+    // Anillos que se distinguen: al menos 70% del primer radio entre uno y otro
+    // (más cerca, el segundo se lee como el mismo anillo deformado).
+    R[d] = Math.max(R[d - 1] + rmax(levels[d - 1]) + rmax(list) + gap * 3, need, d > 1 ? R[d - 1] + R[1] * 0.7 : 0);
   }
   for (const n of nodes) {
     if (!st.depth.has(n.id)) continue;
@@ -417,6 +419,7 @@ function radialLayout(nodes, edges, byId, { pin, gap }) {
     const a = -Math.PI / 2 + (2 * Math.PI * (i + 0.5)) / st.rest.length;
     n.x = Rout * Math.cos(a); n.y = Rout * Math.sin(a);
   });
+  st.rings = R.slice(1).concat(st.rest.length ? [Rout] : []);
   return st;
 }
 
@@ -441,7 +444,8 @@ function concentricLayout(nodes, { pin, gap }) {
     const prev = rings[rings.length - 1];
     const rPrev = Math.max(...prev.map((n) => n.r));
     const rHere = order[i].r; // el mayor del anillo (vienen ordenados)
-    R += rPrev + rHere + gap * 3;
+    // Paso mínimo entre anillos: el diámetro del mayor del anillo, para que se lean como anillos.
+    R += Math.max(rPrev + rHere + gap * 3, rings.length > 1 ? 2 * rPrev + gap * 4 : 0);
     const room = 2 * Math.PI * R;
     const ring = [];
     let used = 0;
@@ -455,6 +459,7 @@ function concentricLayout(nodes, { pin, gap }) {
     const off = k % 2 ? Math.PI / ring.length : 0; // anillos alternados, para no alinear radios
     ring.forEach((n, j) => { const a = -Math.PI / 2 + off + (2 * Math.PI * j) / ring.length; n.x = ring.R * Math.cos(a); n.y = ring.R * Math.sin(a); });
   });
+  return rings.slice(1).map((r) => r.R);
 }
 
 /** Un racimo por grupo (espiral de girasol), con los centros en una elipse. */
@@ -535,7 +540,8 @@ function shrinkToFit(nodes) {
     const d = Math.hypot(q.px - p.px, q.py - p.py);
     if (d < (p.r + q.r) * k + 1.5) k = Math.max(0.35, (d - 1.5) / (p.r + q.r));
   });
-  if (k < 1) for (const n of nodes) n.r = Math.max(1.5, n.r * k);
+  // Los chicos no bajan de 3 px: un nodo de 1,5 px se lee como un punto suelto.
+  if (k < 1) for (const n of nodes) n.r = Math.max(Math.min(n.r, 3), n.r * k);
 }
 
 function separate(nodes, area, passes = 6) {
@@ -567,7 +573,8 @@ export function network(spec, theme) {
   const gtot = new Map();
   for (const n of nodes) { const k = n.group ?? ''; gtot.set(k, (gtot.get(k) || 0) + n.w); }
   const groups = [...gtot.keys()].sort((a, b) => gtot.get(b) - gtot.get(a) || (a < b ? -1 : a > b ? 1 : 0));
-  for (const n of nodes) n.gi = groups.indexOf(n.group ?? '');
+  const gPos = new Map(groups.map((k, i) => [k, i]));
+  for (const n of nodes) n.gi = gPos.get(n.group ?? '');
   const hasGroups = groups.length > 1 || (groups.length === 1 && groups[0] !== '');
   const cmap = colorMap(groups, theme, spec.colors);
   const colorOf = (n) => (spec.colors && spec.colors[n.id]) || (hasGroups ? cmap.get(n.group ?? '') : theme.categorical[0]);
@@ -584,8 +591,11 @@ export function network(spec, theme) {
 
   // Radios: área ∝ peso, de 2,5 px hasta un máximo que depende del espacio por nodo (≤ 30).
   const maxW = Math.max(...nodes.map((n) => n.w), 1e-9);
-  const rMax = spec.maxRadius ?? Math.max(8, Math.min(30, Math.sqrt((area.w * area.h) / nodes.length) * 0.32));
-  const rMin = Number.isFinite(spec.minRadius) && spec.minRadius > 0 ? Math.min(spec.minRadius, rMax) : Math.min(2.5, rMax / 2);
+  // Con muchos nodos el máximo baja más rápido (√(40/n)): cien nodos de peso parecido no forman una mancha.
+  const crowd = nodes.length > 40 ? Math.sqrt(40 / nodes.length) : 1;
+  const rMax = spec.maxRadius ?? Math.max(6, Math.min(30, Math.sqrt((area.w * area.h) / nodes.length) * 0.32 * crowd));
+  // Pocos nodos: el menor se ve como nodo, no como un punto suelto junto a su nombre.
+  const rMin = Number.isFinite(spec.minRadius) && spec.minRadius > 0 ? Math.min(spec.minRadius, rMax) : Math.min(nodes.length <= 30 ? 4 : 2.5, rMax / 2);
   // En anillos concéntricos los mayores van juntos al centro: algo más chicos, para que se lean los anillos.
   const rTop = layout === 'concentric' && spec.maxRadius === undefined ? rMax * 0.75 : rMax;
   for (const n of nodes) { n.r = Math.max(rMin, rTop * Math.sqrt(Math.max(0, n.w) / maxW)); n.r0 = n.r; n.ring = false; }
@@ -621,7 +631,7 @@ export function network(spec, theme) {
   const gap = Math.max(3, rMax * 0.25);
   const pad0 = rMax + 4;
   let pad = { l: pad0, r: pad0, t: pad0, b: pad0 }, lim = 2.4, center = !!focusNode, withR = false, geometric = true, tree = null;
-  let circ = null;
+  let circ = null, rings = null;
   if (layout === 'force') {
     const spacing = Math.max(26, Math.sqrt((area.w * area.h) / nodes.length) * 0.75);
     forceLayout(nodes, edges, byId, { spacing, pin: focusNode, wide, iterations: +spec.iterations > 0 ? Math.min(2000, Math.round(+spec.iterations)) : nodes.length > 5000 ? 80 : nodes.length > 1000 ? 140 : nodes.length > 200 ? 200 : 320 });
@@ -629,19 +639,23 @@ export function network(spec, theme) {
   } else if (layout === 'circular') {
     circularLayout(nodes, { pin: focusNode });
     const ringLab = cand.filter((n) => n.ring);
-    const cap = Math.min(130, Math.min(area.w, area.h) * (area.w < 480 ? 0.17 : nodes.length > 40 ? 0.19 : 0.24));
-    const lw = Math.min(cap, Math.max(0, ...ringLab.map((n) => measure(n.label, labelSize, 500))));
+    const k = area.w < 480 ? 0.17 : nodes.length > 40 ? 0.19 : 0.24;
+    const longest = Math.max(0, ...ringLab.map((n) => measure(n.label, labelSize, 500)));
+    // Los rótulos van hacia afuera: a los lados caben más largos que arriba y abajo.
+    const lwY = Math.min(130, Math.min(area.w, area.h) * k, longest);
+    const lwX = Math.min(170, area.w * k, longest);
     const rGuess = Math.min(rMax, 12);
-    const p = (ringLab.length ? lw + 6 : 0) + rGuess + 2;
-    pad = { l: p, r: p, t: p, b: p };
-    circ = { lw: Math.max(24, lw) };
+    const pY = (ringLab.length ? lwY + 6 : 0) + rGuess + 2, pX = (ringLab.length ? lwX + 6 : 0) + rGuess + 2;
+    pad = { l: pX, r: pX, t: pY, b: pY };
+    circ = { lw: Math.max(24, lwX) };
     lim = 1.5; center = true;
   } else if (layout === 'radial') {
     tree = radialLayout(nodes, edges, byId, { pin: focusNode, gap });
-    lim = 1.4; center = true;
+    rings = tree.rings;
+    lim = 1; center = true; // misma escala en x e y: los anillos, círculos
   } else if (layout === 'concentric') {
-    concentricLayout(nodes, { pin: focusNode, gap });
-    lim = 1.35; center = true;
+    rings = concentricLayout(nodes, { pin: focusNode, gap });
+    lim = 1; center = true;
   } else if (layout === 'clusters') {
     const aspect = Math.max(1, Math.min(1.9, area.w / area.h));
     clustersLayout(nodes, groups.length, { pin: focusNode, gap, aspect });
@@ -671,12 +685,16 @@ export function network(spec, theme) {
     const half = Math.min(area.w * 0.12, Math.max(0, ...cand.map((n) => measure(n.label, labelSize, 500) / 2)));
     pad = { l: Math.max(pad0, half + 2), r: Math.max(pad0, half + 2), t: pad0, b: pad0 + labelPx + 2 };
   }
-  fitToArea(nodes, area, { pad, lim, center, withR });
+  const [fitX] = fitToArea(nodes, area, { pad, lim, center, withR });
   if (geometric) shrinkToFit(nodes);
   // Con posiciones dadas sólo se despegan los nodos encimados: el lugar es el dato.
   separate(nodes, area, layout === 'preset' ? 1 : layout === 'circular' || layout === 'grid' || layout === 'tree' ? 2 : 6);
   const cx = area.x + pad.l + (area.w - pad.l - pad.r) / 2, cy = area.y + pad.t + (area.h - pad.t - pad.b) / 2;
   const body = [];
+  // Guías de los anillos (radial y concéntrico): círculos tenues bajo las conexiones.
+  const guides = rings && rings.length && Number.isFinite(fitX)
+    ? g({ class: 'pa-rings', fill: 'none', stroke: theme.muted, strokeOpacity: 0.45, strokeWidth: 1, strokeDasharray: '3 4' }, rings.map((R) => el('circle', { cx, cy, r: R * fitX })))
+    : '';
 
   // ── Conexiones: curvas del color del nodo de origen, ancho ∝ √peso ───────
   const maxE = Math.max(...edges.map((e) => e.v), 1e-9);
@@ -754,12 +772,12 @@ export function network(spec, theme) {
       ? el('circle', {
         class: 'pa-m', cx: n.px, cy: n.py, r: Math.max(1.5, n.r - 0.75), fill: theme.surface,
         stroke: isF ? theme.ink : on(n) ? colorOf(n) : theme.dim, strokeWidth: isF ? 2.5 : n.r < 4 ? 1 : 1.5,
-        'data-tip': tipN, 'data-node': n.id, style: 'cursor:pointer',
+        'data-tip': tipN, 'data-node': n.id,
       })
       : el('circle', {
         class: 'pa-m', cx: n.px, cy: n.py, r: n.r, fill: on(n) ? colorOf(n) : theme.dim,
         stroke: isF ? theme.ink : ring ? theme.surface : undefined, strokeWidth: isF ? 2.5 : ring || undefined,
-        'data-tip': tipN, 'data-node': n.id, style: 'cursor:pointer',
+        'data-tip': tipN, 'data-node': n.id,
       });
     nodeG.push(linkWrap(href, circle));
   }
@@ -788,15 +806,20 @@ export function network(spec, theme) {
       const half = (h * 0.5 + 0.5) / rr;
       if (angles.some(([b, hb]) => { let dA = Math.abs(a - b) % (2 * Math.PI); if (dA > Math.PI) dA = 2 * Math.PI - dA; return dA < half + hb; })) continue;
       angles.push([a, half]);
-      const label = truncate(n.label, circ.lw, labelSize, weight);
       const lx = n.px + Math.cos(a) * (n.r + 5), ly = n.py + Math.sin(a) * (n.r + 5);
+      // Lo que cabe a lo largo del rayo hasta el borde del área.
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const tX = Math.abs(ca) < 1e-6 ? Infinity : ca > 0 ? (area.x + area.w - lx) / ca : (lx - area.x) / -ca;
+      const tY = Math.abs(sa) < 1e-6 ? Infinity : sa > 0 ? (area.y + area.h + 4 - ly) / sa : (ly - area.y + 4) / -sa;
+      const label = truncate(n.label, Math.max(24, Math.min(circ.lw, tX - 2, tY - 2)), labelSize, weight);
       const flip = Math.cos(a) < 0;
       const deg = ((a * 180) / Math.PI + (flip ? 180 : 0));
       labG.push(el('text', { x: lx, y: ly, dy: '0.35em', textAnchor: flip ? 'end' : 'start', transform: `rotate(${f1(deg)} ${f1(lx)} ${f1(ly)})`, ...attrs }, esc(label)));
       continue;
     }
-    const label = truncate(n.label, labelMax, labelSize, weight);
-    const w = measure(label, labelSize, weight);
+    // Primero el nombre entero (hasta 1,4 × labelWidth) y, si no cabe en ningún lado, recortado.
+    const full = measure(n.label, labelSize, weight) <= labelMax * 1.4 ? n.label : null;
+    const short = truncate(n.label, labelMax, labelSize, weight);
     const cands = [
       [n.px + n.r + 5, n.py + labelPx * 0.35, 'start'],
       [n.px - n.r - 5, n.py + labelPx * 0.35, 'end'],
@@ -814,29 +837,34 @@ export function network(spec, theme) {
     let done = false, fallback = null;
     // Los tres mayores (y el foco) pueden, en segunda vuelta, pisar nodos chicos: el halo los mantiene legibles.
     const tries = isF || topIds.has(n.id) ? [0, 0.35 * rTop] : [0];
+    const texts = full && full !== short ? [full, short] : [short];
     for (const minR of tries) {
-      for (const [lx, ly, anchor] of cands) {
-        const bx0 = anchor === 'start' ? lx : anchor === 'end' ? lx - w : lx - w / 2;
-        const box = [bx0 - 1, ly - labelPx * 0.85, bx0 + w + 1, ly + labelPx * 0.25];
-        if (!inArea(box)) continue;
-        if (!fallback) fallback = [lx, ly, anchor, box];
-        if (placed.some((b) => hitsBox(box, b))) continue;
-        if (nodes.some((q) => q !== n && q.r >= minR && hitsCircle(box, q))) continue;
-        placed.push(box);
-        labG.push(el('text', { x: lx, y: ly, textAnchor: anchor, ...attrs }, esc(label)));
-        done = true;
-        break;
+      for (const label of texts) {
+        const w = measure(label, labelSize, weight);
+        for (const [lx, ly, anchor] of cands) {
+          const bx0 = anchor === 'start' ? lx : anchor === 'end' ? lx - w : lx - w / 2;
+          const box = [bx0 - 1, ly - labelPx * 0.85, bx0 + w + 1, ly + labelPx * 0.25];
+          if (!inArea(box)) continue;
+          if (!fallback && label === short) fallback = [lx, ly, anchor, box];
+          if (placed.some((b) => hitsBox(box, b))) continue;
+          if (nodes.some((q) => q !== n && q.r >= minR && hitsCircle(box, q))) continue;
+          placed.push(box);
+          labG.push(el('text', { x: lx, y: ly, textAnchor: anchor, ...attrs }, esc(label)));
+          done = true;
+          break;
+        }
+        if (done) break;
       }
       if (done) break;
     }
     // El nodo en foco siempre lleva su nombre.
     if (!done && isF && fallback) {
       placed.push(fallback[3]);
-      labG.push(el('text', { x: fallback[0], y: fallback[1], textAnchor: fallback[2], ...attrs }, esc(label)));
+      labG.push(el('text', { x: fallback[0], y: fallback[1], textAnchor: fallback[2], ...attrs }, esc(short)));
     }
   }
   const labels = g({ class: 'pa-labels' }, labG);
-  body.push(g({ class: 'pa-net', 'data-layout': layout }, [links, nodesSvg, labels]));
+  body.push(g({ class: 'pa-net', 'data-layout': layout }, [guides, links, nodesSvg, labels]));
 
   const top = [...nodes].sort((a, b) => b.deg - a.deg || b.w - a.w).slice(0, 3);
   const desc = en

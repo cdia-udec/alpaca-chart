@@ -1,10 +1,15 @@
 // Regresión al estilo seaborn: regplot / lmplot (puntos + ajuste + banda de
 // confianza), residplot (residuos) y jointplot (dispersión con marginales).
-import { el, g, text, barPath, dotLayer, polyline } from '../svg.js';
+import { el, g, text, barPath, dotLayer, polyline, pd } from '../svg.js';
 import { tipper } from '../tooltip.js';
 import { measure } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
 import { readable, halo, seriesColors } from '../theme.js';
+import { liftContrast } from '../rgb.js';
+
+// En oscuro una nube de puntos semitransparentes se funde con el navy aunque
+// el color llegue a 3:1: los puntos suben a 4,5:1 (mismo tono).
+const liftDark = (colorOf, theme) => (theme.mode === 'dark' ? (k) => liftContrast(colorOf(k), theme.surface, 4.5) : colorOf);
 import { ensureData, requireField, num, fieldsOf, fieldKind, uniq, humanize, PlotError, highlightSet } from '../data.js';
 import { yAxisMargin, yAxisTop, yGrid, yTickLabels, gridX, quietCorner, xBaseline, hueField, axisDomain, tickFmt, axisTitles, inPlot } from '../axes.js';
 import { createFrame, chartId } from '../frame.js';
@@ -86,7 +91,7 @@ export function regplot(spec, theme) {
   const K = keys.length;
   const hl = highlightSet(spec);
   const focusKey = (k) => !hl || hl.has(k);
-  const { colorOf } = seriesColors({ spec, theme, keys, hl });
+  const colorOf = liftDark(seriesColors({ spec, theme, keys, hl }).colorOf, theme);
   const legend = K > 1 ? keys.map((k) => ({ label: k, color: colorOf(k) })) : [];
   const frame = createFrame(spec, theme, { height: 440 });
   const area = frame.layout(legend);
@@ -129,7 +134,7 @@ export function regplot(spec, theme) {
   if (spec.scatter !== false) {
     const order = [...pts].sort((a, b) => (focusKey(a.k) ? 1 : 0) - (focusKey(b.k) ? 1 : 0));
     const dots = order.filter((p) => inPlot(xS(p.x), yS(p.y), inner)).map((p) => ({
-      class: 'pa-m', cx: xS(p.x), cy: yS(p.y), r, fill: colorOf(p.k), fillOpacity: K === 1 ? (M.dotOpacity ?? 0.85) * 0.75 : M.dotOpacity ?? 0.85,
+      class: 'pa-m', cx: xS(p.x), cy: yS(p.y), r, fill: colorOf(p.k), fillOpacity: K === 1 ? (M.dotOpacity ?? (theme.mode === 'dark' ? 0.95 : 0.85)) * 0.75 : M.dotOpacity ?? (theme.mode === 'dark' ? 0.95 : 0.85),
       stroke: pts.length > 400 ? 'none' : theme.surface, strokeWidth: 1.25,
       'data-tip': P.tipRow(p, p.name || p.k || '', `${humanize(P.x)}: ${fx(p.x)}`, `${humanize(P.y)}: ${fy(p.y)}`, p.name && p.k ? p.k : ''),
     }));
@@ -152,7 +157,7 @@ export function regplot(spec, theme) {
   for (let it = 0; it < 30; it++) for (let i = 1; i < ends.length; i++) { const d = ends[i].y - ends[i - 1].y; if (d < 14) { const s = (14 - d) / 2; ends[i].y += s; ends[i - 1].y -= s; } }
   for (const e of ends) {
     const lx = inner.x + inner.w + 6;
-    if (Math.abs(e.y - e.y0) > 2 || e.x < lx - 10) body.push(el('path', { d: `M${(e.x - 6).toFixed(1)},${e.y0.toFixed(1)}L${(lx - 2).toFixed(1)},${e.y.toFixed(1)}`, stroke: colorOf(e.k), strokeOpacity: 0.7, strokeWidth: 1, fill: 'none' }));
+    if (Math.abs(e.y - e.y0) > 2 || e.x < lx - 10) body.push(el('path', { d: `M${(e.x - 6).toFixed(1)},${e.y0.toFixed(1)}L${(lx - 2).toFixed(1)},${e.y.toFixed(1)}`, stroke: colorOf(e.k), strokeOpacity: 0.55, strokeWidth: 1, strokeDasharray: '1.5 3', fill: 'none' })); // punteada: guía al rótulo, no la recta extendida
     body.push(text(lx, e.y + 4, e.t, { fill: readable(colorOf(e.k), theme), fontSize: 12, fontWeight: 600 }));
   }
   // Rótulos de puntos seleccionados.
@@ -226,7 +231,7 @@ export function residplot(spec, theme) {
   const body = [yGrid(yAx.ticks, yS, inner, theme, { baseline: NaN })];
   const y0 = Math.round(yS(0)) + 0.5;
   body.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: y0, y2: y0, stroke: theme.ink, strokeWidth: 1.25, opacity: 0.6 }));
-  body.push(g({}, dotLayer(res.map((p) => ({ class: 'pa-m', cx: xS(p.x), cy: yS(p.r), r, fill: theme.categorical[0], fillOpacity: (M.dotOpacity ?? 0.85) * 0.8, stroke: theme.surface, strokeWidth: 1.25, 'data-tip': P.tipRow(p, p.name, `${humanize(P.x)}: ${fx(p.x)}`, `${T(spec.locale, 'Residuo', 'Residual')}: ${fy(p.r)}`) })))));
+  body.push(g({}, dotLayer(res.map((p) => ({ class: 'pa-m', cx: xS(p.x), cy: yS(p.r), r, fill: theme.categorical[0], fillOpacity: (M.dotOpacity ?? (theme.mode === 'dark' ? 0.95 : 0.85)) * 0.8, stroke: theme.surface, strokeWidth: 1.25, 'data-tip': P.tipRow(p, p.name, `${humanize(P.x)}: ${fx(p.x)}`, `${T(spec.locale, 'Residuo', 'Residual')}: ${fy(p.r)}`) })))));
   if (spec.lowess) {
     const lw = lowess(res.map((p) => p.x), res.map((p) => p.r));
     body.push(el('path', { d: polyline(lw.map(([a, b]) => [xS(a), yS(b)])), fill: 'none', stroke: theme.categorical[1], strokeWidth: M.lineWidth ?? 2 }));
@@ -252,7 +257,7 @@ export function jointplot(spec, theme) {
   const en = isEn(spec.locale);
   const locale = spec.locale || 'es';
   const K = keys.length;
-  const { colorOf } = seriesColors({ spec, theme, keys });
+  const colorOf = liftDark(seriesColors({ spec, theme, keys }).colorOf, theme);
   const legend = K > 1 ? keys.map((k) => ({ label: k, color: colorOf(k) })) : [];
   const frame = createFrame(spec, theme, { height: 520 });
   const area = frame.layout(legend);
@@ -296,7 +301,7 @@ export function jointplot(spec, theme) {
       body.push(el('path', { d: `${pth}L${foot(c[c.length - 1][0])}L${foot(c[0][0])}Z`, fill: colorOf(keys[i]), fillOpacity: (M.areaOpacity ?? 0.12) * 1.5 }));
       body.push(el('path', { d: pth, fill: 'none', stroke: colorOf(keys[i]), strokeWidth: 1.75 }));
     };
-    kx.forEach((c, i) => curve(c, i, ([t, d]) => [xS(ix(t)), topBox.y + topBox.h - (d / mx) * topBox.h], (t) => `${xS(ix(t)).toFixed(2)},${topBox.y + topBox.h}`));
+    kx.forEach((c, i) => curve(c, i, ([t, d]) => [xS(ix(t)), topBox.y + topBox.h - (d / mx) * topBox.h], (t) => pd`${xS(ix(t))},${topBox.y + topBox.h}`));
     ky.forEach((c, i) => curve(c, i, ([t, d]) => [rightBox.x + (d / my) * rightBox.w, yS(iy(t))], (t) => `${rightBox.x},${yS(iy(t)).toFixed(2)}`));
   } else {
     // Bins exactos dentro del dominio del eje (cantidad según Freedman–Diaconis).
@@ -336,7 +341,7 @@ export function jointplot(spec, theme) {
       body.push(el('path', { d: L(f.line), fill: 'none', stroke: K === 1 ? theme.ink : colorOf(k), strokeWidth: M.lineWidth ?? 2, opacity: 0.9 }));
     });
   }
-  body.push(g({}, dotLayer(pts.filter((p) => inPlot(xS(p.x), yS(p.y), inner)).map((p) => ({ class: 'pa-m', cx: xS(p.x), cy: yS(p.y), r, fill: colorOf(p.k), fillOpacity: M.dotOpacity ?? 0.85, stroke: pts.length > 400 ? 'none' : theme.surface, strokeWidth: 1.25, 'data-tip': P.tipRow(p, p.name || p.k, `${humanize(P.x)}: ${fx(p.x)}`, `${humanize(P.y)}: ${fy(p.y)}`, p.name && p.k ? p.k : '') })))));
+  body.push(g({}, dotLayer(pts.filter((p) => inPlot(xS(p.x), yS(p.y), inner)).map((p) => ({ class: 'pa-m', cx: xS(p.x), cy: yS(p.y), r, fill: colorOf(p.k), fillOpacity: M.dotOpacity ?? (theme.mode === 'dark' ? 0.95 : 0.85), stroke: pts.length > 400 ? 'none' : theme.surface, strokeWidth: 1.25, 'data-tip': P.tipRow(p, p.name || p.k, `${humanize(P.x)}: ${fx(p.x)}`, `${humanize(P.y)}: ${fy(p.y)}`, p.name && p.k ? p.k : '') })))));
   body.push(pointLabels(pts, spec, xS, yS, r, inner, theme, P));
   body.push(gridX(xAx.ticks, xS, inner, theme, tickFmt(fx, xAx), { lines: false }));
   body.push(yTickLabels(yAx.ticks, yS, inner, theme, yt));

@@ -8,7 +8,7 @@
 //   meta: { rows: 200 }    igual, con hasta 200 filas en el CSV (por omisión 50; 0: sin datos)
 //   meta: { title: false } sin <title> (el nombre sigue en aria-label)
 //   meta: false            nada (ni aria-label generado ni datos en la página)
-import { esc } from './svg.js';
+import { esc, unesc } from './svg.js';
 import { toRows } from './data.js';
 
 export const META_ROWS = 50;
@@ -173,7 +173,6 @@ export function withMeta(svg, spec) {
     : head + title + metadata + rest;
 }
 
-const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
 /**
  * El JSON-LD de un gráfico para la página que lo contiene: el del SVG si lo

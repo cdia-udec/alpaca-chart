@@ -4,9 +4,9 @@
 // de dashboard() (src/page-dashboard.js) lleve solo lo que corre en ella:
 // montar filtros, KPIs y tablas sobre el marcado que ya trae.
 import { hasField, kpiMarkup, mountDashboard, storyWords } from './dashboard.js';
-import { STORY_CSS, cardMarkup, insightsMarkup, insightFor, paragraphs, uidOf } from './dashboard-story.js';
-import { ensureData, num, uniq, fieldKind, PlotError, toRows, packTable } from './data.js';
-import { parseDate } from './format.js';
+import { STORY_CSS, cardMarkup, insightsMarkup, insightFor, paragraphs, uidOf, periodLabel } from './dashboard-story.js';
+import { ensureData, num, uniq, fieldKind, humanize, aggregate, push, PlotError, toRows, packTable } from './data.js';
+import { parseDate, makeFormat, formatNumber } from './format.js';
 import { esc } from './svg.js';
 import { esEn as T } from './i18n.js';
 import { themeFor, colorMap, FONT_CSS } from './theme.js';
@@ -26,8 +26,196 @@ export function tidy(spec) {
   const charts = (v) => list(v).filter((c) => c && typeof c === 'object' && !Array.isArray(c)).map(rows);
   // Secciones (modo artículo): titular, texto, KPIs y gráficos propios.
   const sections = list(spec.sections).filter((s) => s && typeof s === 'object' && !Array.isArray(s)).map((s) => ({ ...s, charts: charts(s.charts), kpis: list(s.kpis).filter((k) => k && typeof k === 'object') }));
-  return { ...rows(spec), charts: charts(spec.charts), sections, kpis: list(spec.kpis), filters: list(spec.filters).filter((f) => typeof f === 'string' || (typeof f === 'object' && typeof f.field === 'string')) };
+  return autoFill({ ...rows(spec), charts: charts(spec.charts), sections, kpis: list(spec.kpis), filters: list(spec.filters).filter((f) => typeof f === 'string' || (typeof f === 'object' && typeof f.field === 'string')) });
 }
+// ── Tablero automático ──────────────────────────────────────────────────────
+// Con sólo `data` (y un título), el tablero se arma solo: los KPIs, la serie de
+// tiempo principal, los desgloses y los filtros salen de los tipos de campo.
+// `time`, `measures` y `dimensions` (opcionales) fijan los roles; `kpis`,
+// `charts` y `filters` explícitos mandan sobre lo calculado. Cada gráfico lleva
+// por titular un hallazgo calculado de los datos (nunca el nombre de un campo).
+const RATE_NAME = /(rate|tasa|pct|percent|porcentaje|share|ratio|avg|mean|promedio|media|price|precio|score|puntaje|indice|índice|index|edad|age|temp|margin|margen|proporci|participaci)/i;
+const PCT_NAME = /(rate|tasa|pct|percent|porcentaje|share|ratio|margin|margen|proporci|participaci|%)/i;
+const ID_NAME = /(^id$|_id$|^id_|^cod|code$|^rut$|zip|^lat|^lon|^lng|latitude|longitude)/i;
+const TIME_NAME = /^(year|years|a[ñn]o|anio|fecha|date|day|d[ií]a|mes|month|periodo|period|trimestre|quarter|semana|week)$/i;
+const pick = (v) => (v == null ? null : [].concat(v).filter((x) => typeof x === 'string'));
+
+// Nombres de campo en español sin tildes → con tildes (región, población…).
+const ES_WORDS = { region: 'región', regiones: 'regiones', ano: 'año', anio: 'año', anos: 'años', periodo: 'período', linea: 'línea', codigo: 'código', categoria: 'categoría', categorias: 'categorías', pais: 'país', numero: 'número', genero: 'género', credito: 'crédito', economico: 'económico', economica: 'económica', publico: 'público', publica: 'pública', telefono: 'teléfono', metodo: 'método', indice: 'índice', pagina: 'página', unico: 'único', medico: 'médico', matricula: 'matrícula', transito: 'tránsito', energia: 'energía', dia: 'día', dias: 'días', area: 'área', tecnico: 'técnico', ingles: 'inglés', tamano: 'tamaño', compania: 'compañía', campana: 'campaña', sesion: 'sesión', estadistica: 'estadística' };
+/** Nombre legible de un campo, en el idioma del tablero. */
+export function fieldLabel(f, locale = 'es') {
+  // Monedas al final y entre paréntesis ("exports_usd" → "Exports (USD)").
+  let cur = '';
+  const h = humanize(f).replace(/\bpct\b/gi, '%').replace(/\s*\b(usd|clp|eur|mxn|brl|ars|cop|pen|uf)\b/gi, (_, c) => { cur = ` (${c.toUpperCase()})`; return ''; }).trim();
+  if (/^en/i.test(String(locale))) return h + cur;
+  const out = h.split(' ').map((w) => {
+    const low = w.toLowerCase();
+    let r = ES_WORDS[low] ?? low.replace(/cion$/, 'ción').replace(/sion$/, 'sión');
+    return w === low ? r : r.charAt(0).toUpperCase() + r.slice(1);
+  }).join(' ');
+  return out.charAt(0).toUpperCase() + out.slice(1) + cur;
+}
+
+/** Roles de los campos: tiempo, medidas y dimensiones (las pistas del autor mandan). */
+export function fieldRoles(rows, hints = {}) {
+  const fields = [];
+  for (const r of rows.slice(0, 200)) for (const k of Object.keys(r)) if (!fields.includes(k)) fields.push(k);
+  const kind = Object.fromEntries(fields.map((f) => [f, fieldKind(rows, f)]));
+  const values = (f) => rows.map((r) => r[f]).filter((v) => v !== undefined && v !== null && v !== '');
+  const count = (f) => uniq(values(f)).length;
+  const time = typeof hints.time === 'string' ? hints.time
+    : hints.time === false ? null
+    : fields.find((f) => kind[f] === 'date' || kind[f] === 'year') ?? fields.find((f) => kind[f] === 'number' && TIME_NAME.test(f) && count(f) > 2) ?? null;
+  const measures = pick(hints.measures) ?? fields.filter((f) => f !== time && kind[f] === 'number' && !ID_NAME.test(f)).slice(0, 4);
+  const dimensions = pick(hints.dimensions) ?? fields
+    .filter((f) => f !== time && !measures.includes(f) && kind[f] === 'category' && !ID_NAME.test(f))
+    .map((f) => [f, count(f)]).filter(([, n]) => n >= 2 && n <= 60)
+    .sort((a, b) => a[1] - b[1]).map(([f]) => f).slice(0, 4);
+  const aggOf = (f) => (RATE_NAME.test(f) ? 'mean' : 'sum');
+  // Una tasa entre 0 y 1 (o un % de 0 a 100 con nombre de porcentaje) se escribe en %.
+  const isPct = (f) => {
+    if (!PCT_NAME.test(f)) return false;
+    const ns = values(f).map(num).filter(Number.isFinite);
+    if (!ns.length || Math.min(...ns) < 0) return false;
+    const mx = Math.max(...ns);
+    return mx <= 1 || (mx <= 100 && /(pct|percent|porcentaje|%|tasa)/i.test(f));
+  };
+  return { time, timeKind: time ? kind[time] : null, measures, dimensions, aggOf, count, isPct };
+}
+
+/** Completa un spec sin gráficos: KPIs, principal, desgloses, filtros y hallazgos. */
+export function autoFill(spec) {
+  const rows = Array.isArray(spec.data) ? spec.data : null;
+  const empty = !spec.charts.length && !spec.sections.length;
+  if (!rows || rows.length < 2 || !empty || spec.auto === false) return spec;
+  const locale = spec.locale || 'es';
+  const en = /^en/i.test(String(locale));
+  const L = (es, e) => (en ? e : es);
+  const { time, timeKind, measures, dimensions, aggOf, count, isPct } = fieldRoles(rows, spec);
+  if (!measures.length && !dimensions.length) return spec;
+  const label = (f) => fieldLabel(f, locale);
+  // En los titulares, el nombre sin la unidad entre paréntesis ("Exports", no "Exports (USD)").
+  const name = (f) => label(f).replace(/\s*\([^)]*\)$/, '');
+  const lower = (f) => { const s = name(f); return /^[A-ZÁÉÍÓÚÑ]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1); };
+  const how = (f) => aggOf(f);
+  const fmtOf = (f, vals) => makeFormat(isPct(f) ? 'percent' : undefined, locale, vals);
+  const pct = (x) => `${formatNumber(x * 100, Math.abs(x) < 0.1 ? 1 : 0, locale, true)}%`;
+  const pts = (x) => `${formatNumber(Math.abs(x), 1, locale, true)} ${L('pts', 'pts')}`;
+  const sign = (x) => (x >= 0 ? '+' : '−');
+  const order = (v) => (timeKind === 'date' ? parseDate(v) : num(v));
+  const periods = time ? uniq(rows.map((r) => r[time]).filter((v) => v !== undefined && v !== null && v !== '')).sort((a, b) => order(a) - order(b)) : [];
+  const per = (v) => periodLabel(v, locale);
+  // Con años, los desgloses hablan del último (sumar años no dice nada); con meses o días, del periodo entero.
+  const lastYear = timeKind === 'year' && periods.length > 1 ? periods[periods.length - 1] : null;
+  const recent = lastYear != null ? rows.filter((r) => String(r[time]) === String(lastYear)) : rows;
+  const span = periods.length > 1 ? (lastYear != null ? per(lastYear) : `${per(periods[0])}–${per(periods[periods.length - 1])}`) : '';
+  const sub = (s) => (span ? `${s}, ${span}` : s);
+  // Agregado de una medida por los valores de un campo.
+  const groupBy = (f, m, src = rows) => {
+    const g = new Map();
+    for (const r of src) { const k = r[f]; const v = num(r[m]); if (k === undefined || k === null || k === '' || !Number.isFinite(v)) continue; push(g, String(k), v); }
+    return [...g].map(([k, vs]) => [k, aggregate(vs, how(m))]);
+  };
+  const keys = new Set(); // entidades de las que ya habla un titular
+  const used = new Set(); // medida × dimensión ya mostradas
+  // Titulares con el hallazgo.
+  const trendTitle = (m) => {
+    const byP = new Map(groupBy(time, m));
+    const a = byP.get(String(periods[0])), b = byP.get(String(periods[periods.length - 1]));
+    const t0 = per(periods[0]), t1 = per(periods[periods.length - 1]);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return name(m);
+    if (isPct(m)) {
+      const sc = Math.max(Math.abs(a), Math.abs(b)) <= 1 ? 100 : 1, d = (b - a) * sc;
+      if (Math.abs(d) < 0.05) return L(`${name(m)} sin cambios entre ${t0} y ${t1}`, `${name(m)} flat from ${t0} to ${t1}`);
+      return d > 0 ? L(`Alza de ${pts(d)} en ${lower(m)} entre ${t0} y ${t1}`, `${name(m)} up ${pts(d)} from ${t0} to ${t1}`) : L(`Caída de ${pts(d)} en ${lower(m)} entre ${t0} y ${t1}`, `${name(m)} down ${pts(d)} from ${t0} to ${t1}`);
+    }
+    if (a <= 0) return L(`${name(m)} entre ${t0} y ${t1}`, `${name(m)} from ${t0} to ${t1}`);
+    const rel = (b - a) / Math.abs(a);
+    if (Math.abs(rel) < 0.005) return L(`${name(m)} sin cambios entre ${t0} y ${t1}`, `${name(m)} flat from ${t0} to ${t1}`);
+    return rel > 0 ? L(`Alza de ${pct(rel)} en ${lower(m)} entre ${t0} y ${t1}`, `${name(m)} up ${pct(rel)} from ${t0} to ${t1}`) : L(`Caída de ${pct(-rel)} en ${lower(m)} entre ${t0} y ${t1}`, `${name(m)} down ${pct(-rel)} from ${t0} to ${t1}`);
+  };
+  let leader = null; // a quién nombra el último titular de ranking (se destaca en su gráfico)
+  const rankTitle = (m, d, share) => {
+    const pairs = groupBy(d, m, recent).filter(([, v]) => Number.isFinite(v)).sort((x, y) => y[1] - x[1]);
+    const fallback = L(`${name(m)} por ${lower(d)}`, `${name(m)} by ${lower(d)}`);
+    leader = null;
+    if (pairs.length < 2 || pairs[0][1] === pairs[1][1]) return fallback;
+    const [top, v] = pairs[0];
+    keys.add(top);
+    leader = top;
+    const total = pairs.reduce((s, p) => s + p[1], 0);
+    if (how(m) === 'sum' && !isPct(m) && pairs.every((p) => p[1] >= 0) && total > 0) {
+      const sh = pct(v / total);
+      return share ? L(`${top} concentra ${sh} de ${lower(m)}`, `${top} accounts for ${sh} of ${lower(m)}`) : L(`${top} lidera en ${lower(m)} con ${sh} del total`, `${top} leads ${lower(m)} with ${sh} of the total`);
+    }
+    const f = fmtOf(m, pairs.map((p) => p[1]));
+    return L(`${top} encabeza en ${lower(m)}, con ${f(v)}`, `${top} has the highest ${lower(m)}, at ${f(v)}`);
+  };
+  const fmt = (m) => (isPct(m) ? { format: 'percent' } : {});
+  const agg = (m) => (how(m) === 'mean' ? { aggregate: 'mean' } : {});
+  // Meses (o fechas de día 1) en menos de tres años: un rótulo por mes, no por trimestre.
+  const monthly = timeKind === 'date' && periods.length <= 36 && periods.every((p) => /^\d{4}-\d{2}(-01)?$/.test(String(p).trim()));
+  const charts = [];
+  const m0 = measures[0], m1 = measures[1];
+  // Series de pocas entidades en el principal: la dimensión más corta (≤ 5 valores).
+  const serDim = dimensions.find((d) => count(d) <= 5) ?? null;
+  const bar = (m, d) => {
+    used.add(`${m}|${d}`);
+    const title = rankTitle(m, d);
+    return { type: 'bar', ...(recent !== rows ? { data: recent } : {}), x: d, y: m, ...agg(m), ...fmt(m), sort: 'desc', ...(count(d) > 10 ? { top: 10 } : {}), ...(leader ? { highlight: leader } : {}), title, subtitle: sub(L(`${label(m)} por ${lower(d)}`, `${label(m)} by ${lower(d)}`)) };
+  };
+  if (time && m0) {
+    if (serDim) used.add(`${m0}|${serDim}`);
+    charts.push({ type: 'line', x: time, y: m0, ...(serDim ? { series: serDim } : {}), ...agg(m0), ...fmt(m0), ...(monthly ? { xTicks: 'data' } : {}), primary: true, title: trendTitle(m0), subtitle: serDim ? L(`${label(m0)} por ${lower(serDim)}`, `${label(m0)} by ${lower(serDim)}`) : label(m0) });
+  }
+  if (m0) {
+    // La medida principal por cada dimensión que el principal no muestra ya.
+    for (const d of dimensions.filter((x) => !used.has(`${m0}|${x}`)).slice(0, 2)) charts.push(bar(m0, d));
+    // La segunda medida por una dimensión (la primera que no colorea el principal).
+    const d1 = dimensions.find((d) => d !== serDim) ?? dimensions[0];
+    if (m1 && d1 && !used.has(`${m1}|${d1}`)) charts.push(bar(m1, d1));
+    // La parte del total por la dimensión del principal (otra vista, no otra vez lo mismo).
+    if (serDim && time && how(m0) === 'sum' && !isPct(m0)) charts.push({ type: 'donut', ...(recent !== rows ? { data: recent } : {}), label: serDim, value: m0, title: rankTitle(m0, serDim, true), subtitle: sub(L(`Parte de ${lower(m0)} por ${lower(serDim)}`, `Share of ${lower(m0)} by ${lower(serDim)}`)) });
+    // Muchas entidades en el tiempo: el puesto de las 5 primeras en cada periodo.
+    const many = time && periods.length >= 3 && periods.length <= 40 && dimensions.find((d) => d !== serDim && count(d) >= 6 && count(d) <= 30);
+    if (many && how(m0) === 'sum' && charts.length < 4) {
+      const ranks = (p) => groupBy(many, m0, rows.filter((r) => String(r[time]) === String(p))).sort((x, y) => y[1] - x[1]).map(([k]) => k);
+      const first = ranks(periods[0]), lastR = ranks(periods[periods.length - 1]);
+      const top = lastR[0], r0 = first.indexOf(top) + 1, t0 = per(periods[0]);
+      const title = !top ? L(`Ranking de ${lower(many)}`, `${label(many)} ranking`) : r0 === 1 ? L(`${top} lidera desde ${t0}`, `${top} has led since ${t0}`) : r0 > 1 ? L(`${top} pasó del puesto ${r0} al primero desde ${t0}`, `${top} rose from #${r0} to #1 since ${t0}`) : L(`${top} encabeza en ${per(periods[periods.length - 1])}`, `${top} leads in ${per(periods[periods.length - 1])}`);
+      if (top) keys.add(top);
+      const five = new Set(lastR.slice(0, 5));
+      charts.push({ type: 'bump', data: rows.filter((r) => five.has(String(r[many]))), x: time, y: m0, series: many, ...(top ? { highlight: top } : {}), title, subtitle: L(`Puesto por ${lower(m0)}: las 5 primeras de ${per(periods[periods.length - 1])}`, `Rank by ${lower(m0)}: the top 5 in ${per(periods[periods.length - 1])}`) });
+    }
+    if (!time && m1 && rows.length >= 8) charts.push({ type: 'scatter', x: m0, y: m1, ...(serDim ? { hue: serDim } : {}), title: L(`${label(m0)} y ${lower(m1)}`, `${label(m0)} and ${lower(m1)}`), subtitle: L('Cada punto es una fila', 'Each dot is one row') });
+  } else for (const d of dimensions.slice(0, 3)) charts.push({ type: 'bar', x: d, title: L(`Registros por ${lower(d)}`, `Records by ${lower(d)}`) });
+  // KPIs: las medidas (el último periodo frente al anterior, con su tendencia), o el total de filas.
+  let kpis = spec.kpis;
+  if (!kpis.length) {
+    const [prev, last] = periods.length >= 2 ? periods.slice(-2) : [null, null];
+    kpis = measures.slice(0, 4).map((f) => {
+      const vals = rows.map((r) => num(r[f])).filter(Number.isFinite);
+      const big = vals.length && Math.max(...vals.map(Math.abs)) * (how(f) === 'sum' ? vals.length / Math.max(1, periods.length || 1) : 1) >= 1e6;
+      return {
+        label: last != null ? `${label(f)} · ${per(last)}` : label(f), field: f, agg: how(f),
+        format: isPct(f) ? 'percent' : big ? 'compact' : 'number',
+        ...(isPct(f) ? { deltaFormat: 'points' } : {}),
+        ...(last != null ? { compare: { field: time, current: last, previous: prev }, trendBy: time, period: `vs ${per(prev)}` } : {}),
+      };
+    });
+    // Una sola medida: el total del periodo entero (o cuántas entidades hay), no un conteo de filas.
+    if (kpis.length === 1 && last != null && how(measures[0]) === 'sum') kpis.push({ label: `${label(measures[0])} · ${per(periods[0])}–${per(last)}`, field: measures[0], agg: 'sum', format: kpis[0].format === 'percent' ? 'percent' : 'compact', trendBy: time, cumulative: true, note: L(`Acumulado de ${periods.length} periodos`, `Running total over ${periods.length} periods`) });
+    else if (kpis.length < 2 && dimensions[0]) kpis.push({ label: L(`Valores de ${lower(dimensions[0])}`, `Distinct ${lower(dimensions[0])}`), field: dimensions[0], agg: 'distinct', format: 'number' });
+    else if (kpis.length < 2) kpis.push({ label: L('Registros', 'Records'), agg: 'count', format: 'number' });
+  }
+  const filters = spec.filters.length ? spec.filters : dimensions.filter((d) => count(d) <= 8 && d !== serDim).slice(0, 2).map((d) => ({ field: d, label: label(d) }));
+  return { ...spec, kpis, charts: charts.slice(0, 5), filters, insights: spec.insights ?? true, _auto: { time, measures, dimensions }, _titleKeys: [...keys] };
+}
+
+const STOCK = { papel: 'papel', light: 'papel', alpaca: 'papel', noche: 'noche', dark: 'noche', 'alpaca-noche': 'noche' };
+const CARD = { papel: '#FFFFFF', noche: '#0F3366' };
+const GROUND = { papel: '#F4F8F7', noche: '#082959' };
+
 /** Todos los gráficos de un spec ya ordenado por tidy(): los de arriba y los de cada sección. */
 export const allCharts = (spec) => [...(spec.charts || []), ...(spec.sections || []).flatMap((s) => s.charts || [])];
 // Claves que son del tablero, no del gráfico: plot() no las recibe.
@@ -50,11 +238,14 @@ function spanFor(s) {
   if (WIDE.has(s.type)) return 8;
   if (s.type === 'choropleth' || s.type === 'symbolmap') return s.geo === 'chile' || s.geo === undefined ? 4 : 6;
   if (NARROW.has(s.type)) return 4;
+  // Una tabla y un árbol de dos niveles necesitan el ancho completo.
+  if (s.type === 'table') return 12;
+  if ((s.type === 'treemap' || s.type === 'sunburst') && Array.isArray(s.path) && s.path.length > 1) return 12;
   if (s.type === 'bar') {
     try {
       const d = ensureData(s);
       const n = s.x && d.length ? uniq(d.map((r) => String(r[s.x]))).length : d.length;
-      return n <= 6 && !s.series ? 4 : 6;
+      return n <= 6 && !s.series ? 4 : n > 10 ? 8 : 6;
     } catch { return 6; }
   }
   return 6;
@@ -93,15 +284,26 @@ export function balancedRows(spans, hasPrimary) {
     if (spans[p] >= 8 || !idx.length) rows.push([{ i: p, span: 12 }]);
     else { const q = idx.shift(); rows.push([{ i: p, span: 8 }, { i: q, span: 4 }]); }
   }
-  const n = idx.length;
-  const sizes = n === 1 ? [1] : n === 2 ? [2] : n === 4 ? [2, 2] : [];
-  if (!sizes.length) { let m = n; while (m > 0) { if (m === 4) { sizes.push(2, 2); m = 0; } else if (m === 2) { sizes.push(2); m = 0; } else if (m === 1) { sizes.push(1); m = 0; } else { sizes.push(3); m -= 3; } } }
-  for (const k of sizes) {
-    const row = idx.splice(0, k);
+  // Lo que pide todo el ancho (tablas, flujos, árboles) va solo en su fila; lo de
+  // entre medio, en pares (un trío al final si sobran tres; tres angostos, juntos).
+  const runs = [];
+  let run = [];
+  for (const i of idx) { if (spans[i] >= 12) { if (run.length) runs.push(run); runs.push([i]); run = []; } else run.push(i); }
+  if (run.length) runs.push(run);
+  const groups = [];
+  for (const r of runs) {
+    const n = r.length;
+    const sizes = n <= 2 ? [n] : n === 3 ? (r.every((i) => spans[i] <= 6) ? [3] : [2, 1]) : [];
+    if (!sizes.length) { let m = n; while (m > 0) { if (m === 3) { sizes.push(3); m = 0; } else { sizes.push(Math.min(2, m)); m -= 2; } } }
+    for (const k of sizes) groups.push(r.splice(0, k));
+  }
+  for (const row of groups) {
+    const k = row.length;
     if (k === 1) rows.push([{ i: row[0], span: 12 }]);
     else if (k === 2) {
       const [a, b] = row;
-      const wideA = spans[a] >= 8, wideB = spans[b] >= 8;
+      // 8 + 4 sólo junto a uno angosto (dona, pocas barras); si no, mitad y mitad.
+      const wideA = spans[a] >= 8 && spans[b] <= 4, wideB = spans[b] >= 8 && spans[a] <= 4;
       rows.push(wideA && !wideB ? [{ i: a, span: 8 }, { i: b, span: 4 }] : wideB && !wideA ? [{ i: a, span: 4 }, { i: b, span: 8 }] : [{ i: a, span: 6 }, { i: b, span: 6 }]);
     } else rows.push(row.map((i) => ({ i, span: 4 })));
   }
@@ -126,13 +328,18 @@ export function planDashboard(spec = {}) {
   const story = spec.sections.length > 0;
   const base = {};
   for (const k of ['locale', 'theme', 'font', 'palette', 'palettes', 'ramp', 'textScale']) if (spec[k] !== undefined) base[k] = spec[k];
+  // Tarjetas sobre el fondo de la página: con los temas de fábrica, cada gráfico
+  // se dibuja sobre la tarjeta (blanca, o un azul más claro de noche) y la página
+  // queda en el fondo Alpaca. Un tema propio se respeta tal cual (tarjeta = fondo).
+  const stock = spec.theme === undefined ? 'papel' : typeof spec.theme === 'string' ? STOCK[spec.theme] : null;
+  if (stock) base.theme = { extends: stock, surface: CARD[stock] };
   // Gráficos: heredan datos, idioma y tema; el tipo se resuelve para decidir su ancho.
   // `group`: -1 los de arriba, k los de la sección k (en el orden del texto).
   const groups = [spec.charts, ...spec.sections.map((s) => s.charts)];
   let n = 0;
   const all = groups.map((list, gi) => list.map((c) => {
     const s0 = { ...base, ...c, ...(c.data === undefined && shared ? { data: shared } : {}) };
-    if (spec.theme !== undefined && c.theme === undefined) s0.theme = spec.theme;
+    if (spec.theme !== undefined && c.theme === undefined && !stock) s0.theme = spec.theme;
     let s;
     try { s = core().resolve(s0); } catch (e) { s = { ...s0, _error: e.message }; }
     return { i: n++, group: gi - 1, spec: s, primary: !!c.primary, raw: c };
@@ -173,8 +380,11 @@ export function planDashboard(spec = {}) {
   // Fuente común: una vez al pie; se quita de los gráficos que la repiten.
   const source = spec.source;
   // Tarjetas con pestañas Gráfico / Tabla / Fuentes: en el modo artículo, o con `tabs: true`.
-  const tabs = spec.tabs ?? story;
-  const cards = story || spec.tabs === true || spec.cards === true;
+  // Una sola plantilla: cada gráfico es una tarjeta con su titular en HTML y las
+  // vistas Gráfico / Tabla / Fuentes (`tabs: false` las apaga; `cards: false`
+  // vuelve al gráfico suelto de versiones anteriores).
+  const tabs = spec.tabs ?? true;
+  const cards = spec.cards !== false;
   // Anchos y filas, por grupo.
   const layout = spec.layout || 'auto';
   const rowsOf = (list, top) => {
@@ -252,7 +462,8 @@ export function planDashboard(spec = {}) {
   let insights = authored || [];
   if (auto) {
     // Una por gráfico, a lo más 4, y sin repetir la entidad de la que hablan.
-    const said = new Set();
+    // En un tablero automático los titulares ya dicen quién encabeza: no se repite.
+    const said = new Set((spec._titleKeys || []).map(String));
     for (const p of panels) {
       if (insights.length >= 4) break;
       if (p.error) continue;
@@ -262,57 +473,95 @@ export function planDashboard(spec = {}) {
       insights.push({ text: it.text, panel: p.id });
     }
     if (!cards) insights = insights.map(({ text }) => ({ text }));
+    if (spec._auto && insights.length < 2) insights = [];
   }
   const uid = uidOf(JSON.stringify([spec.title ?? '', spec.subtitle ?? '', panels.length, sections.map((s) => s.title)]));
   return {
-    title: spec.title ?? '', subtitle: spec.subtitle ?? '', source, updated: spec.updated ?? null, note: spec.note ?? null,
-    locale, base, theme: { mode: theme.mode, surface: theme.surface, ink: theme.ink, lede: theme.lede, muted: theme.muted, grid: theme.grid, axis: theme.axis, tint: theme.tint, accent: theme.categorical[0], good: theme.status.good, bad: theme.status.critical, font: theme.font?.family, fontImport: theme.font?.import },
+    title: spec.title ?? '', subtitle: spec.subtitle ?? '', source, updated: spec.updated ?? null, note: spec.note ?? null, kicker: spec.kicker ?? null, auto: spec._auto ?? null,
+    locale, base, theme: { mode: theme.mode, surface: theme.surface, ground: stock ? GROUND[stock] : theme.surface, stock: !!stock, ink: theme.ink, lede: theme.lede, muted: theme.muted, grid: theme.grid, axis: theme.axis, tint: theme.tint, accent: theme.categorical[0], good: theme.status.good, bad: theme.status.critical, font: theme.font?.family, fontImport: theme.font?.import },
     kpis, data: shared, panels, filters, colors,
     ...(story || cards || insights.length ? { story, cards, uid, intro, sections, insights, insightsAuto: auto && insights.length > 0 } : {}),
   };
 }
 
 // ── Marcado (HTML) ─────────────────────────────────────────────────────────
+// Una sola plantilla, la misma para un tablero y para un artículo:
+//   banda azul (antetítulo, titular con el hallazgo, bajada, fuente)
+//   → KPIs en tarjetas que montan la banda → intro → lo principal → filtros
+//   → tarjetas en filas de 12 → secciones numeradas → pie con fuentes.
+// Escala de espacios 4·8·12·16·24·32·48; radios de 14 px; Geist y Geist Mono.
 export const DASH_CSS = `
-.pa-dash{--g:24px;max-width:1440px;margin:0 auto;padding:clamp(16px,3vw,40px);color:var(--d-ink);background:var(--d-surface);font-family:var(--d-font);font-variant-numeric:lining-nums tabular-nums}
+.pa-dash{--g:16px;--r:14px;--lift:0px;color:var(--d-ink);background:var(--d-ground);font-family:var(--d-font);font-variant-numeric:lining-nums tabular-nums;-webkit-font-smoothing:antialiased;min-height:100%}
+.pa-dash.pa-lift{--lift:56px}
 .pa-dash *{box-sizing:border-box}
-.pa-dash header.pa-dh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px 32px;padding-bottom:16px;border-bottom:1px solid var(--d-ink)}
-.pa-dash h1{font-size:clamp(26px,3.2vw,40px);line-height:1.08;letter-spacing:-.03em;font-weight:600;margin:0}
-.pa-dash .pa-dsub{color:var(--d-lede);font-size:15px;margin:6px 0 0;max-width:70ch}
-.pa-dash .pa-dmeta{font-size:12.5px;color:var(--d-muted);text-align:right}
-.pa-dfilters{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;padding:10px 0;border-bottom:1px solid var(--d-grid);position:sticky;top:0;z-index:5;background:var(--d-surface)}
-.pa-dfilter{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}
-.pa-dfilter>span{color:var(--d-muted);margin-right:4px}
-.pa-dfilter button{font:inherit;font-size:13px;color:var(--d-muted);background:none;border:0;padding:5px 6px;cursor:pointer;border-radius:0;box-shadow:inset 0 -1px 0 transparent}
-.pa-dfilter button:hover{color:var(--d-ink)}
-.pa-dfilter button[aria-pressed=true]{color:var(--d-ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--d-accent)}
-.pa-dfilter select{font:inherit;font-size:13px;color:var(--d-ink);background:transparent;border:0;border-bottom:1px solid var(--d-axis);padding:4px 2px}
+.pa-wrap{max-width:1280px;margin:0 auto;padding-left:clamp(16px,3vw,40px);padding-right:clamp(16px,3vw,40px)}
+.pa-hero{position:relative;overflow:hidden;background:var(--d-band);color:var(--d-band-ink)}
+.pa-hero .pa-wrap{position:relative;padding-top:clamp(28px,4vw,48px);padding-bottom:calc(clamp(28px,3.4vw,40px) + var(--lift))}
+.pa-facets{position:absolute;right:0;top:0;height:100%;width:min(52%,640px);color:var(--d-band-ink);pointer-events:none}
+.pa-eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 16px;font:500 11.5px/16px 'Geist Mono',ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--d-band-lede)}
+.pa-eyebrow svg{width:14px;height:14px;flex:none}
+.pa-eyebrow span+span::before{content:'';display:inline-block;width:3px;height:3px;border-radius:50%;background:currentColor;margin:0 14px 2px 0;opacity:.7;vertical-align:middle}
+.pa-dash h1{font-size:clamp(28px,3.8vw,48px);line-height:1.06;letter-spacing:-.035em;font-weight:600;margin:0;max-width:26ch;text-wrap:balance}
+.pa-dsub{color:var(--d-band-lede);font-size:clamp(15px,1.4vw,18px);line-height:1.45;margin:14px 0 0;max-width:64ch}
+.pa-byline{color:var(--d-band-lede);font-size:12.5px;line-height:1.45;margin:16px 0 0;max-width:90ch;opacity:.9}
+.pa-body{padding-bottom:48px}
+.pa-kslot[data-k=top]{position:relative;margin-top:calc(-1 * var(--lift))}
+.pa-kpis{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:var(--g);margin:0}
+.pa-kpi{min-width:0;padding:16px 18px 14px;background:var(--d-card);border:1px solid var(--d-line);border-radius:var(--r);box-shadow:var(--d-shadow);display:flex;flex-direction:column}
+.pa-kpi .l{font-size:13px;line-height:1.3;color:var(--d-lede);margin:0}
+.pa-kpi .v{font-size:clamp(26px,2.5vw,34px);font-weight:600;letter-spacing:-.03em;line-height:1.1;margin:8px 0 6px;white-space:nowrap}
+.pa-kpi .d{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:12.5px;margin:0}
+.pa-kpi .d small{color:var(--d-muted);font-size:12px}
+.pa-pill{display:inline-flex;align-items:center;gap:3px;font-weight:600;padding:2px 8px;border-radius:999px;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
+.pa-kpi svg{display:block;width:100%;height:30px;margin-top:auto;padding-top:10px;overflow:visible}
+.pa-dash .pa-dfilters{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;padding:12px 0;margin-top:24px;position:sticky;top:0;z-index:5;background:var(--d-ground);border-bottom:1px solid var(--d-line)}
+.pa-dfilter{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:13px}
+.pa-dfilter>span{font:500 11px/16px 'Geist Mono',ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--d-muted);margin-right:6px}
+.pa-dfilter button{font:inherit;font-size:13px;color:var(--d-lede);background:var(--d-card);border:1px solid var(--d-line);border-radius:999px;padding:4px 12px;cursor:pointer}
+.pa-dfilter button:hover{color:var(--d-ink);border-color:var(--d-axis)}
+.pa-dfilter button[aria-pressed=true]{color:var(--d-ground);background:var(--d-ink);border-color:var(--d-ink);font-weight:500}
+.pa-dfilter select{font:inherit;font-size:13px;color:var(--d-ink);background:var(--d-card);border:1px solid var(--d-line);border-radius:999px;padding:5px 12px}
 .pa-dfilter button:focus-visible,.pa-dfilter select:focus-visible{outline:2px solid var(--d-accent);outline-offset:2px}
-.pa-kpis{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));border-bottom:1px solid var(--d-grid)}
-.pa-kpi{padding:18px 20px 18px 0;min-width:0}
-.pa-kpi+.pa-kpi{padding-left:20px;border-left:1px solid var(--d-grid)}
-.pa-kpi .l{font-size:13px;color:var(--d-lede);margin:0}
-.pa-kpi .v{font-size:clamp(26px,2.6vw,36px);font-weight:600;letter-spacing:-.02em;line-height:1.15;margin:4px 0 2px;white-space:nowrap}
-.pa-kpi .d{font-size:12.5px;font-weight:600}
-.pa-kpi .d small{font-weight:400;color:var(--d-muted);margin-left:6px}
-.pa-kpi svg{display:block;width:100%;height:28px;margin-top:6px;overflow:visible}
-.pa-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:0 var(--g)}
-.pa-panel{grid-column:span var(--s);min-width:0;padding-top:20px;margin-top:4px;border-top:1px solid var(--d-grid)}
+.pa-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--g);margin-top:var(--g)}
+.pa-panel{grid-column:span var(--s);min-width:0;display:flex}
+.pa-panel>*{flex:1 1 auto;min-width:0}
 .pa-panel figure{margin:0}
 .pa-panel figure svg{width:100%;height:auto;display:block}
 .pa-panel .pa-err{font-size:13px;color:var(--d-bad);padding:12px 0}
-.pa-dfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;font-size:12.5px;color:var(--d-muted);margin-top:24px;padding-top:12px;border-top:1px solid var(--d-ink)}
-@media (max-width:1000px){.pa-panel{grid-column:span max(6,var(--s))}}
-@media (max-width:1000px){.pa-kpis[data-n='4'],.pa-kpis[data-n='5']{grid-template-columns:repeat(2,minmax(0,1fr))}.pa-kpis[data-n='4'] .pa-kpi:nth-child(n+3),.pa-kpis[data-n='5'] .pa-kpi:nth-child(n+3){border-top:1px solid var(--d-grid)}.pa-kpis[data-n='4'] .pa-kpi:nth-child(2n+1),.pa-kpis[data-n='5'] .pa-kpi:nth-child(2n+1){padding-left:0;border-left:0}}
-@media (max-width:700px){.pa-grid{grid-template-columns:minmax(0,1fr)}.pa-panel{grid-column:auto}.pa-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.pa-kpi,.pa-kpi+.pa-kpi{padding:14px 12px 14px 0;border-left:0}.pa-kpi:nth-child(2n){padding-left:12px;border-left:1px solid var(--d-grid)}.pa-kpi:nth-child(n+3){border-top:1px solid var(--d-grid)}.pa-kpi .v{font-size:26px}}
-@media print{.pa-dfilters{position:static}.pa-panel{break-inside:avoid}}
+.pa-dfoot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px 32px;font-size:12.5px;line-height:1.5;color:var(--d-muted);margin-top:48px;padding-top:16px;border-top:1px solid var(--d-line)}
+.pa-dfoot h2{font:500 11px/16px 'Geist Mono',ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--d-lede);margin:0 0 6px}
+.pa-dfoot ul{margin:0;padding:0;list-style:none;max-width:90ch}
+.pa-made{display:inline-flex;align-items:center;gap:6px;margin:0;white-space:nowrap}
+.pa-made svg{width:12px;height:12px}
+@media (max-width:1000px){.pa-panel{grid-column:span max(6,var(--s))}.pa-kpis[data-n='4'],.pa-kpis[data-n='5']{grid-template-columns:repeat(2,minmax(0,1fr))}.pa-kpis[data-n='5'] .pa-kpi:first-child{grid-column:1/-1}}
+@media (max-width:700px){.pa-dash.pa-lift{--lift:40px}.pa-grid{grid-template-columns:minmax(0,1fr)}.pa-panel{grid-column:auto}.pa-kpis,.pa-kpis[data-n]{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pa-kpis[data-n='1'] .pa-kpi,.pa-kpis[data-n='3'] .pa-kpi:first-child,.pa-kpis[data-n='5'] .pa-kpi:first-child{grid-column:1/-1}.pa-kpi{padding:12px 14px}.pa-kpi .v{font-size:24px}.pa-facets{width:90%;opacity:.6}.pa-dash .pa-dfilters{position:static}}
+@media print{.pa-dash{background:#fff}.pa-hero{-webkit-print-color-adjust:exact;print-color-adjust:exact}.pa-dash .pa-dfilters{display:none}.pa-panel,.pa-kpi{break-inside:avoid}.pa-kpi,.pa-card{box-shadow:none}}
 ${STORY_CSS}`;
 
-const cssVars = (t) => `--d-surface:${t.surface};--d-ink:${t.ink};--d-lede:${t.lede};--d-muted:${t.muted};--d-grid:${t.grid};--d-axis:${t.axis};--d-tint:${t.tint};--d-accent:${t.accent};--d-good:${t.good};--d-bad:${t.bad};--d-font:${(t.font || 'system-ui').replace(/"/g, "'")}`;
+const cssVars = (t) => {
+  const dark = t.mode === 'dark';
+  const band = !t.stock ? t.ink : dark ? '#041A3D' : t.ink;
+  const bandInk = !t.stock ? t.surface : dark ? t.ink : t.ground;
+  const vars = {
+    ground: t.ground || t.surface, card: t.surface, ink: t.ink, lede: t.lede, muted: t.muted, grid: t.grid, axis: t.axis, tint: dark ? t.ground || t.tint : t.tint,
+    accent: t.accent, good: t.good, bad: t.bad, line: t.grid, band, 'band-ink': bandInk,
+    'band-lede': `color-mix(in srgb,${bandInk} 74%,${band})`,
+    shadow: dark ? '0 12px 28px -20px rgba(0,0,0,.7)' : '0 1px 2px rgba(8,41,89,.05),0 12px 28px -20px rgba(8,41,89,.4)',
+    font: (t.font || 'system-ui').replace(/"/g, "'"),
+  };
+  return Object.entries(vars).map(([k, v]) => `--d-${k}:${v}`).join(';') + `;--d-surface:${t.surface}`;
+};
+
+// La marca: facetas planas (bajo poligonal de Alpaca), sin contornos ni degradados.
+const MARK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 15 13H8z" fill="currentColor"/><path d="M8 1v12H1z" fill="currentColor" opacity=".55"/><path d="M1 13h14l-7 2z" fill="currentColor" opacity=".3"/></svg>';
+const FACETS = '<svg class="pa-facets" viewBox="0 0 640 320" preserveAspectRatio="xMaxYMin slice" aria-hidden="true">'
+  + [['640,0 470,0 600,120', .07], ['470,0 600,120 380,150', .045], ['600,120 640,0 640,210', .1], ['380,150 600,120 520,320', .06], ['600,120 640,210 520,320', .035], ['640,210 640,320 520,320', .08], ['470,0 380,150 300,0', .03], ['380,150 520,320 330,320', .025]]
+    .map(([pts, o]) => `<polygon points="${pts}" fill="currentColor" opacity="${o}"/>`).join('') + '</svg>';
 
 /** HTML del dashboard. `svgs` (opcional) trae los gráficos ya dibujados (servidor). */
 export function dashboardMarkup(plan, svgs = {}) {
   const { locale } = plan;
+  const w = storyWords(locale);
   const filters = plan.filters.map((f, i) => {
     const opts = f.control === 'buttons'
       ? [`<button type="button" data-f="${i}" data-v="" aria-pressed="${f.value === null}">${esc(f.all)}</button>`, ...f.values.map((v) => `<button type="button" data-f="${i}" data-v="${esc(v)}" aria-pressed="${String(f.value) === v}">${esc(v)}</button>`)].join('')
@@ -323,24 +572,13 @@ export function dashboardMarkup(plan, svgs = {}) {
   const panelHtml = (p) => `<section class="pa-panel${p.solo ? ' pa-solo' : ''}" style="--s:${p.span}" aria-label="${esc((p.head && p.head.title) || p.spec.title || p.spec.ariaLabel || p.spec.type)}">${plan.cards ? cardMarkup(p, plan, svgs[p.id]) : p.error ? `<p class="pa-err">${esc(p.error)}</p>` : `<figure class="pa" data-panel="${p.id}">${svgs[p.id] || ''}</figure>`}</section>`;
   const grid = (ps) => (ps.length ? `<div class="pa-grid">${ps.map(panelHtml).join('')}</div>` : '');
   const slot = (key, kpis) => (kpis && kpis.length ? `<div class="pa-kslot" data-k="${key}">${kpiMarkup(plan, plan.data, kpis)}</div>` : '');
+  const prose = (ps, cls = '') => (ps && ps.length ? `<div class="pa-prose${cls}">${ps.map((t) => `<p>${esc(t)}</p>`).join('')}</div>` : '');
   const nCharts = `${plan.panels.length} ${T(locale, plan.panels.length === 1 ? 'gráfico' : 'gráficos', plan.panels.length === 1 ? 'chart' : 'charts')}`;
-  if (!plan.story) {
-    const meta = [plan.updated ? `${T(locale, 'Actualizado', 'Updated')}: ${esc(plan.updated)}` : '', nCharts].filter(Boolean).join(' · ');
-    return `<div class="pa-dash${plan.cards ? ' pa-dcards' : ''}" style="${cssVars(plan.theme)}">
-<header class="pa-dh"><div>${plan.title ? `<h1>${esc(plan.title)}</h1>` : ''}${plan.subtitle ? `<p class="pa-dsub">${esc(plan.subtitle)}</p>` : ''}</div><div class="pa-dmeta">${meta}</div></header>
-${nav}
-<div class="pa-kslot" data-k="top">${kpiMarkup(plan, plan.data)}</div>
-${plan.insights && plan.insights.length ? insightsMarkup(plan) : ''}
-<div class="pa-grid">${plan.panels.map(panelHtml).join('')}</div>
-<footer class="pa-dfoot"><span>${plan.source ? `${T(locale, 'Fuente', 'Source')}: ${esc(plan.source)}` : ''}${plan.note ? ` · ${esc(plan.note)}` : ''}</span><span>alpaca-chart</span></footer>
-</div>`;
-  }
-  // Artículo: titular, bajada, firma; intro; lo principal; filtros; secciones.
-  const w = storyWords(locale);
-  const byline = [plan.updated ? `${esc(w.updated)}: ${esc(plan.updated)}` : '', plan.source ? `${esc(w.source)}: ${esc(plan.source)}` : ''].filter(Boolean).join(' · ');
-  const prose = (ps, cls = '') => (ps.length ? `<div class="pa-prose${cls}">${ps.map((t) => `<p>${esc(t)}</p>`).join('')}</div>` : '');
-  const top = plan.panels.filter((p) => p.section === -1);
-  const secs = plan.sections.map((s, k) => {
+  const story = !!plan.story;
+  const kicker = plan.kicker ?? (story ? T(locale, 'Informe', 'Report') : T(locale, 'Tablero', 'Dashboard'));
+  const eyebrow = [kicker, plan.updated ? `${w.updated} ${plan.updated}` : '', nCharts].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('');
+  const top = plan.panels.filter((p) => !(p.section >= 0));
+  const secs = (plan.sections || []).map((s, k) => {
     const ps = plan.panels.filter((p) => p.section === k);
     const hid = `${plan.uid}-${s.id}`;
     return `<section class="pa-sec" id="${hid}"${s.title ? ` aria-labelledby="${hid}-h"` : ''}>
@@ -354,17 +592,20 @@ ${grid(ps)}${s.note ? `<p class="pa-tnote">${esc(s.note)}</p>` : ''}
   const srcs = [...new Set([plan.source, ...plan.panels.map((p) => p.head && p.head.source)].filter(Boolean).map(String))];
   const notes = [...new Set([plan.note, ...plan.panels.map((p) => p.head && p.head.note)].filter(Boolean).map(String))];
   const foot = srcs.length || notes.length
-    ? `<h2>${esc(w.sourcesNotes)}</h2><ul>${srcs.map((x) => `<li>${esc(w.source)}: ${esc(x)}</li>`).join('')}${notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`
-    : '';
-  return `<div class="pa-dash pa-story pa-dcards" style="${cssVars(plan.theme)}">
-<header class="pa-sh">${plan.title ? `<h1>${esc(plan.title)}</h1>` : ''}${plan.subtitle ? `<p class="pa-dek">${esc(plan.subtitle)}</p>` : ''}${byline ? `<p class="pa-byline">${byline}</p>` : ''}</header>
+    ? `<div><h2>${esc(w.sourcesNotes)}</h2><ul>${srcs.map((x) => `<li>${esc(w.source)}: ${esc(x)}</li>`).join('')}${notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`
+    : '<div></div>';
+  const hasKpis = plan.kpis && plan.kpis.length;
+  return `<div class="pa-dash${story ? ' pa-story' : ''}${plan.cards ? ' pa-dcards' : ''}${hasKpis ? ' pa-lift' : ''}" style="${cssVars(plan.theme)}">
+<header class="pa-hero">${FACETS}<div class="pa-wrap"><p class="pa-eyebrow">${MARK}${eyebrow}</p>${plan.title ? `<h1>${esc(plan.title)}</h1>` : ''}${plan.subtitle ? `<p class="pa-dsub">${esc(plan.subtitle)}</p>` : ''}${plan.source ? `<p class="pa-byline">${esc(w.source)}: ${esc(plan.source)}</p>` : ''}</div></header>
+<div class="pa-wrap pa-body">
+${hasKpis ? slot('top', plan.kpis) : '<div class="pa-kslot" data-k="top"></div>'}
 ${prose(plan.intro, ' pa-intro')}
-${insightsMarkup(plan)}
+${plan.insights && plan.insights.length ? insightsMarkup(plan) : ''}
 ${nav}
-${slot('top', plan.kpis)}
 ${grid(top)}
 ${secs}
-<footer class="pa-dfoot">${foot}<p class="pa-tnote">${nCharts} · alpaca-chart</p></footer>
+<footer class="pa-dfoot">${foot}<p class="pa-made">${MARK}alpaca-chart</p></footer>
+</div>
 </div>`;
 }
 
@@ -477,7 +718,7 @@ export function dashboard(spec) {
 <html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${head}
 ${fonts.map((u) => `<link rel="stylesheet" href="${esc(u)}">`).join('\n')}
-<style>:root{color-scheme:${plan.theme.mode === 'dark' ? 'dark' : 'light'}}body{margin:0;background:${plan.theme.surface}}${DASH_CSS}</style>
+<style>:root{color-scheme:${plan.theme.mode === 'dark' ? 'dark' : 'light'}}body{margin:0;background:${plan.theme.ground || plan.theme.surface}}${DASH_CSS}</style>
 </head><body>
 ${dashboardMarkup(plan, svgs)}
 ${bundle ? `<script>${bundle.replace(/<\/(script)/gi, '<\\/$1')}</script>

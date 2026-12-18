@@ -1,14 +1,14 @@
 // Distribuciones al estilo seaborn: histograma (histplot), densidad (kdeplot)
 // y distribución acumulada (ecdfplot). Ejes recesivos, marcas finas y color
 // por grupo (`hue`) en orden fijo.
-import { el, g, text, barPath, hitsAny, polyline } from '../svg.js';
+import { el, g, text, barPath, hitsAny, polyline, pd } from '../svg.js';
 import { measure } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
 import { halo, seriesColors } from '../theme.js';
 import { ensureData, requireField, fieldsOf, fieldKind, humanize, PlotError, highlightSet } from '../data.js';
 import { yAxisMargin, yAxisTop, yGrid, yTickLabels, gridX, ticksWidth, xBaseline, hueField, groupValues, axisDomain, tickFmt, axisTitles } from '../axes.js';
 import { createFrame, chartId } from '../frame.js';
-import { histogram as binValues, kde as kdeEst, scottBandwidth, ecdf as ecdfEst, quantile, median, extent } from '../stats.js';
+import { histogram as binValues, kde as kdeEst, scottBandwidth, ecdf as ecdfEst, quantile, median, extent, sortedNums } from '../stats.js';
 import { esEn as T, isEn } from '../i18n.js';
 import { tipper } from '../tooltip.js';
 import { aspectTicks } from '../aspect.js';
@@ -163,7 +163,7 @@ export function hist(spec, theme) {
     writeDomains([bAx.min, bAx.max], [vAx.min, vAx.max]);
     body.push(el('clipPath', { id: clipId }, el('rect', { x: inner.x, y: inner.y - 2, width: inner.w, height: inner.h + 2 })));
     body.push(yGrid(vAx.ticks, yS, inner, theme));
-    body.push(g({ clipPath: `url(#${clipId})` }, drawBins({ bins, H, base, K, multiple, element: spec.element, xS, yS, theme, M, colorOf, single, inner, groups, fy, fx, stat, horizontal: false, statLabel, tip })));
+    body.push(g({ clipPath: `url(#${clipId})` }, drawBins({ bins, H, base, K, multiple, element: spec.element ?? (multiple === 'layer' && K > 4 ? 'step' : undefined), xS, yS, theme, M, colorOf, single, inner, groups, fy, fx, stat, horizontal: false, statLabel, tip })));
     if (kdes) kdes.forEach((k, gi) => body.push(el('path', { d: polyline(k.map(([t, d]) => [xS(tr.inv(t)), yS(d)])), fill: 'none', stroke: single ? theme.ink : colorOf(gi), strokeWidth: M.lineWidth ?? 2, strokeLinejoin: 'round', strokeLinecap: 'round', opacity: single ? 0.8 : 1 })));
     body.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: Math.round(yS(0)) + 0.5, y2: Math.round(yS(0)) + 0.5, stroke: theme.axis, strokeWidth: 1 }));
     body.push(gridX(isLog ? bAx.ticks : bAx.ticks, xS, inner, theme, tickFmt(fx, bAx), { lines: false }));
@@ -180,14 +180,14 @@ export function hist(spec, theme) {
     writeDomains([binTicks.min, binTicks.max], [vAx.min, vAx.max]);
     body.push(el('clipPath', { id: clipId }, el('rect', { x: inner.x, y: inner.y, width: inner.w + 2, height: inner.h })));
     body.push(gridX(vAx.ticks, xS, inner, theme, tickFmt(fy, vAx), { lines: true }));
-    body.push(drawBins({ bins, H, base, K, multiple, element: spec.element, xS, yS, theme, M, colorOf, single, inner, groups, fy, fx, stat, horizontal: true, statLabel, tip }));
+    body.push(drawBins({ bins, H, base, K, multiple, element: spec.element ?? (multiple === 'layer' && K > 4 ? 'step' : undefined), xS, yS, theme, M, colorOf, single, inner, groups, fy, fx, stat, horizontal: true, statLabel, tip }));
     if (kdes) kdes.forEach((k, gi) => body.push(el('path', { d: polyline(k.map(([t, d]) => [xS(d), yS(tr.inv(t))])), fill: 'none', stroke: single ? theme.ink : colorOf(gi), strokeWidth: M.lineWidth ?? 2, strokeLinejoin: 'round', opacity: single ? 0.8 : 1 })));
     body.push(el('line', { x1: Math.round(xS(0)) + 0.5, x2: Math.round(xS(0)) + 0.5, y1: inner.y, y2: inner.y + inner.h, stroke: theme.axis, strokeWidth: 1 }));
     body.push(g({ class: 'pa-axis' }, binTicks.ticks.map((t) => text(inner.x - 8, yS(t) + 4, bf(t), { fill: theme.muted, fontSize: theme.type?.axis ?? 11.5, textAnchor: 'end' }))));
     axisTitles(body, theme, area, inner, { y: spec.yLabel === false ? null : spec.yLabel ?? humanize(field), x: spec.xLabel ?? statLabel });
   }
 
-  const sorted = [...all].sort((a, b) => a - b);
+  const sorted = sortedNums(all);
   const allCounts = bins.map((_, i) => counts.reduce((a, c) => a + c[i], 0));
   const mi = allCounts.indexOf(Math.max(...allCounts));
   const what = humanize(field).toLowerCase();
@@ -212,9 +212,10 @@ function drawBins({ bins, H, base, K, multiple, element, xS, yS, theme, M, color
       });
       const line = polyline(pts);
       const baseline = bins.map((b, i) => (!horizontal ? [[xS(b.x1), yS(base[gi][i])], [xS(b.x0), yS(base[gi][i])]] : [[xS(base[gi][i]), yS(b.x1)], [xS(base[gi][i]), yS(b.x0)]])).reverse().flat();
-      const area = line + 'L' + baseline.map(([a, b]) => `${a.toFixed(2)},${b.toFixed(2)}`).join('L') + 'Z';
+      const area = line + 'L' + polyline(baseline).slice(1) + 'Z';
       out.push(g({ class: 'pa-m', 'data-tip': tip(groups[gi].key, groups[gi].key || statLabel, `n = ${groups[gi].values.length}`) }, [
-        el('path', { d: area, fill: c, fillOpacity: (M.areaOpacity ?? 0.12) * 1.6 }),
+        // Muchos grupos superpuestos: casi sin lavado (los contornos se leen; nueve rellenos no).
+        el('path', { d: area, fill: c, fillOpacity: K > 4 ? 0.035 : (M.areaOpacity ?? 0.12) * 1.6 }),
         el('path', { d: line, fill: 'none', stroke: c, strokeWidth: M.lineWidth ?? 2, strokeLinejoin: 'round' }),
       ]));
     }
@@ -269,7 +270,7 @@ export function kde(spec, theme) {
   const groups0 = logGroups(data, field, hue, isLog);
   if (!groups0.some((gr) => gr.values.length)) throw noNumbers(field, en, isLog);
   const groups = groups0.filter((gr) => gr.values.length > 1);
-  if (!groups.length) return emptyChart(spec, theme);
+  if (!groups.length) return emptyChart(spec, theme, T(locale, 'Hace falta más de un valor para estimar la densidad.', 'A density needs more than one value.'));
   const all = groups.flatMap((gr) => gr.values);
   const N = all.length;
   const K = groups.length;
@@ -327,7 +328,7 @@ export function kde(spec, theme) {
   const xDomVals = [tr.inv(lo), tr.inv(hi)];
   const xAx = axisDomain(xDomVals, { type: isLog ? 'log' : undefined, domain: xDomVals, count: Math.max(3, Math.round(inner.w / 90)) });
   const xS = xAx.scale(inner.x, inner.x + inner.w);
-  const P = ([t, d]) => `${xS(tr.inv(t)).toFixed(2)},${yS(d).toFixed(2)}`;
+  const P = ([t, d]) => pd`${xS(tr.inv(t))},${yS(d)}`;
   if (spec._domains && typeof spec._domains === 'object') { spec._domains.x = [xAx.min, xAx.max]; spec._domains.y = [vAx.min, vAx.max]; }
 
   const body = [];
@@ -344,7 +345,7 @@ export function kde(spec, theme) {
       parts.push(el('path', { d: top + 'L' + bottom + 'Z', fill: color, fillOpacity: stacked ? 0.85 : (M.areaOpacity ?? 0.12) * 1.5, stroke: stacked ? theme.surface : 'none', strokeWidth: stacked ? 1.5 : 0 }));
     }
     if (!stacked) parts.push(el('path', { d: top, fill: 'none', stroke: color, strokeWidth: M.lineWidth ?? 2, strokeLinejoin: 'round', strokeLinecap: 'round' }));
-    const vs = [...groups[k].values].sort((a, b) => a - b);
+    const vs = sortedNums(groups[k].values);
     body.push(g({ class: 'pa-m', 'data-tip': tip(groups[k].key, groups[k].key || humanize(field), `n = ${formatNumber(vs.length, 0, locale)}`, `${T(locale, 'Mediana', 'Median')}: ${fx(quantile(vs, 0.5))}`, `P25–P75: ${fx(quantile(vs, 0.25))} – ${fx(quantile(vs, 0.75))}`) }, parts));
   }
   body.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: Math.round(yS(0)) + 0.5, y2: Math.round(yS(0)) + 0.5, stroke: theme.axis, strokeWidth: 1 }));
@@ -356,7 +357,9 @@ export function kde(spec, theme) {
     });
   }
   // Etiqueta en el pico de cada grupo (si no chocan); la leyenda queda igual.
-  if (K > 1 && !stacked && !spec.cumulative && spec.labels !== false) {
+  // Más de 5 grupos (los del sexto en adelante comparten el gris): sólo la leyenda,
+  // salvo los destacados con `highlight`.
+  if (K > 1 && (K <= 5 || hl) && !stacked && !spec.cumulative && spec.labels !== false) {
     const boxes = [];
     const labs = [];
     for (let k = 0; k < K; k++) {
@@ -446,7 +449,7 @@ export function ecdf(spec, theme) {
     const d = stepPath(0.5);
     // El área de contacto (trazo de 12 px) no necesita el detalle del trazo visible.
     const dHit = pts.length > 400 ? stepPath(3) : d;
-    const vs = [...groups[k].values].sort((a, b) => a - b);
+    const vs = sortedNums(groups[k].values);
     body.push(g({ class: 'pa-m', 'data-tip': tip(groups[k].key, groups[k].key || humanize(field), `P25: ${fx(quantile(vs, 0.25))}`, `${T(locale, 'Mediana', 'Median')}: ${fx(quantile(vs, 0.5))}`, `P75: ${fx(quantile(vs, 0.75))}`, `P90: ${fx(quantile(vs, 0.9))}`) }, [
       el('path', { d: dHit, fill: 'none', stroke: 'transparent', strokeWidth: 12 }),
       el('path', { d, fill: 'none', stroke: colorOf(k), strokeWidth: hl && hl.has(groups[k].key) ? (M.lineWidth ?? 2) + 0.75 : M.lineWidth ?? 2, strokeLinejoin: 'round' }),
@@ -463,9 +466,10 @@ export function ecdf(spec, theme) {
   return frame.finish(body, { desc, type: 'ecdf' });
 }
 
-function emptyChart(spec, theme) {
+/** Gráfico sin nada que dibujar: el motivo, centrado en el área (con título y fuente si los hay). */
+function emptyChart(spec, theme, msg = T(spec.locale, 'No hay valores numéricos para graficar.', 'No numeric values to plot.')) {
   const frame = createFrame(spec, theme, { height: 200 });
   const area = frame.layout([]);
-  return frame.finish([text(area.x, area.y + 20, T(spec.locale, 'No hay valores numéricos para graficar.', 'No numeric values to plot.'), { fill: theme.lede, fontSize: 13 })], { desc: T(spec.locale, 'Gráfico vacío.', 'Empty chart.'), type: 'empty' });
+  return frame.finish([text(area.x + area.w / 2, area.y + area.h / 2 + 4, msg, { fill: theme.lede, fontSize: 13, textAnchor: 'middle' })], { desc: T(spec.locale, 'Gráfico vacío.', 'Empty chart.'), type: 'empty' });
 }
 

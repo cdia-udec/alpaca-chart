@@ -15,6 +15,7 @@ export const SECTIONS_EN = {
 };
 
 export const NOTES_EN = {
+  'red-circular': ['Circular network with group gaps', '`layout: "circular"`: nodes go around a circle ordered by group, with a gap between groups; names point outward, rotated, and only those that do not fit are left out.'],
   barras: ['Columns', 'Few short categories become columns, sorted largest first, with the value on each tip and no axis, since the values are already written.'],
   'barras-horizontales': ['Horizontal bars with highlight', 'Long labels switch to horizontal bars automatically. `highlight` emphasizes one category and mutes the rest.'],
   'barras-agrupadas': ['Grouped bars', 'One color per series, in fixed order. With two or more series the legend is always there.'],

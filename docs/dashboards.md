@@ -1,123 +1,93 @@
 # Dashboards
 
-`dashboard(spec)` turns a handful of chart specs into a finished, self-contained HTML dashboard. Like a single chart, the design decisions come built in: you say what goes on the page, and the library decides where and how.
+`dashboard(spec)` turns data into a finished, self-contained HTML dashboard. Every dashboard comes out in the same Alpaca template, so they all look alike and all work the same way: you bring the data and a few sentences, and the library decides the rest.
 
 ```js
 import { dashboard } from 'alpaca-chart';
 import { writeFileSync } from 'node:fs';
 
 writeFileSync('sales.html', dashboard({
-  title: 'How are southern sales doing?',
-  subtitle: 'Sales by month, region and channel, 2024–2025, CLP millions',
+  title: 'Ñuble leads sales growth in the south',             // the main finding, as a sentence
+  subtitle: 'Monthly sales by region and channel, 2024–2025, CLP millions',
   source: 'Commercial ERP',
-  updated: '2026-01-05',
   locale: 'en',
-  data: sales,                              // shared rows
-  kpis: [
-    { label: 'Sales 2025', field: 'sales', agg: 'sum', format: 'compact',
-      compare: { field: 'year', current: 2025, previous: 2024 }, trendBy: 'month' },
-    { label: 'Orders 2025', field: 'orders', agg: 'sum', format: 'compact',
-      compare: { field: 'year', current: 2025, previous: 2024 } },
-    { label: 'Online share', value: 0.361, delta: 0.13, format: 'percent', period: 'vs 2024' },
-  ],
-  filters: ['region', 'channel'],
-  charts: [
-    { type: 'line', x: 'month', y: 'sales', series: 'region', highlight: 'Ñuble',
-      title: 'Ñuble grew 37% this year, faster than any other region' },
-    { type: 'choropleth', geo: 'chile', key: 'region', value: 'sales', fitTo: ['Biobío', 'Ñuble', 'Maule', 'Araucanía'],
-      title: 'Biobío makes 36% of sales' },
-    { type: 'bar', x: 'channel', y: 'sales', series: 'year',
-      title: 'Online is the only channel growing strongly' },
-    { type: 'treemap', path: ['region', 'channel'], value: 'sales',
-      title: 'Physical stores are still half the business' },
-  ],
+  data: sales,                                                 // that is enough
 }));
 ```
 
-The page works without JavaScript: every chart is drawn on the server, so it opens in any browser, prints and converts to PDF. When the browser build is available (it is, in Node), the page also gets tooltips, map zoom and live filters. In a web app, `renderDashboard('#board', spec)` draws the same dashboard into an element.
+With only `data` the dashboard builds itself: it finds the time field, the measures and the dimensions, and picks the KPIs, the main chart, the breakdowns, the filters and a few findings computed from the data. Anything you write (`kpis`, `charts`, `filters`) takes over from what it would pick.
 
-## What it decides for you
+The page works without JavaScript: every chart is drawn on the server, so it opens in any browser, prints and converts to PDF. With the browser build (always there in Node) it also gets tooltips, map zoom and live filters. In a web app, `renderDashboard('#board', spec)` draws the same dashboard into an element.
 
-These defaults come from dashboard design practice: Stephen Few's *Information Dashboard Design*, the Z-pattern of reading, and what makes business dashboards hard to read.
+## The template
 
-| Rule | What alpaca-chart does |
+One layout for every dashboard and every report:
+
+| Part | What it is |
 |---|---|
-| **Size** | Any number of charts fits; above 6 charts or 5 KPIs `lintDashboard` suggests (without blocking) splitting into pages. |
-| **Numbers first** | KPIs go in one row at the top, at most 5 (warning above). Each one has a label, the figure, its change with an arrow **and** a sign (never color alone), the comparison period and an optional sparkline. |
-| **Z-pattern reading** | The main chart comes right after the KPIs, at full width: the one marked `primary: true`, or else the first time series. |
-| **Full rows, no holes** | A 12-column grid in balanced rows: 2 charts → 6 + 6 (8 + 4 when one is wide), 3 → 4 + 4 + 4, 4 → two rows of two, 5 → 3 + 2. Panels in a row share a height. |
-| **Width follows the chart** | Time series, Gantt charts, heatmaps and flows read left to right, so they get wide panels. Donuts, KPIs and short rankings get narrow ones. Chile's map gets a narrow column. |
-| **Same thing, same color** | One color map across every chart: "Ñuble" is the same color in the line, the treemap and the bars. `colors` pins colors for the whole page. |
-| **One voice** | One theme, locale and typeface for every panel. The source appears once, at the bottom; a chart keeps its own source only when it differs. |
-| **Filters as buttons** | `filters` become buttons when a field has up to 6 values, and a dropdown when it has more. They filter every chart that has the field, recompute the KPIs and say what is filtered in each subtitle. A filter on a chart's `time` field moves that chart to the chosen period. |
-| **Phones** | One column in reading order; KPIs in two columns. |
-| **Print** | Panels don't break across pages; the filter bar is not sticky on paper. |
+| **Band** | A navy band across the top: an eyebrow (Dashboard or Report, the update date, the number of charts), the `title` as a headline, the `subtitle` and the `source`. |
+| **KPIs** | Up to 5 cards that sit on the edge of the band: label, figure, change in a pill with an arrow **and** a sign (never color alone), the comparison period and a sparkline. |
+| **Intro and key insights** | `intro` in a reading column; the key insights as a numbered card, each one linked to its chart. |
+| **Filters** | Chips (a dropdown above 6 values), sticky at the top while you scroll. |
+| **Cards** | Every chart is a white card on the pale ground: its title and subtitle in HTML, a Chart / Table / Sources switch on the right (it works without JavaScript) and SVG / CSV downloads. |
+| **Sections** | In a report, numbered sections: a headline that states a finding, its text, an optional callout, its KPIs and its cards. |
+| **Footer** | Sources and notes, once. |
+
+Rows are worked out for you on a 12-column grid: the main chart (the first time series, or `primary: true`) goes full width; tables, flows and two-level treemaps get a row of their own; the rest go in pairs, or three narrow ones together. The same entity keeps the same color in every chart. On phones it is one column with KPIs in two; on paper, no filters, no switches and cards kept whole. In the dark the ground is Alpaca navy and the cards a lighter blue.
+
+## The automatic dashboard
+
+| Role | How it is found | `spec` hint |
+|---|---|---|
+| Time | The first date or year field (or a numeric field called year, month, period…). | `time: "month"` or `false` |
+| Measures | Numeric fields that are not ids or coordinates (up to 4). Rates, averages, prices and scores are averaged; the rest are added up. | `measures: ["sales", "margin"]` |
+| Dimensions | Text fields with 2 to 60 values, fewest first (up to 4). | `dimensions: ["region", "channel"]` |
+
+From those roles: one KPI per measure (the last period against the one before, with its trend), the main line chart by the shortest dimension, a bar chart per dimension (top 10 when there are more), the second measure by another dimension, a scatter when there is no time, and filters on the dimensions with up to 8 values. Findings are on (`insights: true`). `auto: false` turns all of it off. The build script prints what it chose (`auto: time "mes" · measures … → 2 KPIs, 4 charts`).
 
 ## Spec
 
 | Option | Meaning |
 |---|---|
-| `title`, `subtitle` | Optional. A heading for the page and a line under it. |
-| `source`, `updated`, `note` | Footer and header metadata. |
-| `locale`, `theme`, `font`, `palette` | Applied to every chart (`theme: "noche"` for a dark dashboard). |
-| `data` | Shared rows. Charts without `data` use them; computed KPIs and filters work on them. |
-| `kpis` | `[{ label, value, delta, period, trend, good, format }]` (fixed) or `[{ label, field, agg, over, scale, compare, trendBy, format }]` (computed). `agg`: `sum`, `mean`, `median`, `min`, `max`, `count`, `distinct`, `ratio` (with `over`). `compare: { field, current, previous }` shows the current period and its change. `trendBy: "month"` draws the sparkline. |
-| `charts` | Chart specs, as in `plot()`. Per chart: `primary: true`, `size: "full" \| "large" \| "medium" \| "small"` or `span` (of 12). |
+| `title`, `subtitle`, `source` | The headline (a finding), what, where and when, and where the numbers come from. |
+| `updated`, `note`, `kicker` | The date in the eyebrow, a footer note, and the eyebrow's first word (default Dashboard / Report). |
+| `locale`, `theme`, `font`, `palette` | For every chart (`theme: "noche"` for dark). |
+| `data` | Shared rows. Charts without `data` use them; KPIs and filters work on them. |
+| `time`, `measures`, `dimensions`, `auto` | Hints for the automatic dashboard, or `auto: false`. |
+| `kpis` | Fixed: `[{ label, value, delta, previous, period, note, trend, good, format, deltaFormat }]`. Computed: `[{ label, field, agg, over, scale, compare, trendBy, format }]`. `agg`: `sum`, `mean`, `median`, `min`, `max`, `count`, `distinct`, `ratio` (with `over`). `compare: { field, current, previous }`; `trendBy: "month"` draws the sparkline. A rate compared with `deltaFormat: "points"` changes in points ("+0.4 pts"); a change that rounds to zero reads "no change". |
+| `charts` | Chart specs, as in `plot()`. `primary: true` marks the main one; `about` adds a note to its Sources view; `tabs: false` leaves it without the switch. |
 | `filters` | `["region"]` or `[{ field, label, control: "buttons" \| "select", value }]`. |
-| `layout` | `"auto"` (default), `"executive"` (main chart full width, then pairs) or `"grid"` (equal panels). |
-| `colors` | `{ "Biobío": "#3A47B8" }` for every chart. |
-| `intro` | Story mode: opening paragraph(s), plain text. |
-| `sections` | Story mode: `[{ title, text, insight, kpis, charts, note, id }]`. A headline that states a finding, its text, an optional callout, its KPIs and charts. |
-| `insights` | `["sentence", …]`, `true` (computed from the data) or `false`. |
-| `tabs` | Chart cards with Chart / Table / Sources tabs and downloads (default: on in story mode). Per chart: `tabs: false`, and `about` for the Sources tab. |
+| `colors` | `{ "Biobío": "#2E5297" }` for every chart. |
+| `intro`, `sections` | A report: opening paragraphs, and `[{ title, text, insight, kpis, charts, note, id }]`. |
+| `insights` | `["sentence", …]`, `true` (computed) or `false`. |
 
-## Story mode: a dashboard that reads like an article
+Older layout options still work but are no longer needed: `span` and `size` per chart, `layout: "executive" | "grid"`, `tabs: true`, and `cards: false` for the plain charts of earlier versions.
 
-A dashboard answers "how are we doing?" at a glance. Sometimes the page has to explain instead: what changed, where, and why it matters, the way a data story does. Add `intro` and `sections` and the same call lays the page out as an article:
+## A report
+
+When the page has to explain what changed and why, add `intro` and `sections`. Same template, with numbered sections:
 
 ```js
 dashboard({
-  title: 'Ñuble is the fastest-growing region in the south',     // the main finding
+  title: 'Ñuble is the fastest-growing region in the south',
   subtitle: 'Sales by month, region and channel, 2024–2025, CLP millions',
-  source: 'Commercial ERP', updated: '2026-01-05', locale: 'en',
+  source: 'Commercial ERP', locale: 'en',
   data: sales,
   intro: 'Southern sales grew 19% in 2025. The rise was uneven: …',
-  kpis: [ /* as before */ ],
-  filters: ['region', 'channel'],
-  insights: true,                                                  // key insights computed from the data
+  kpis: [{ label: 'Sales 2025', field: 'sales', compare: { field: 'year', current: 2025, previous: 2024 }, trendBy: 'month' }],
   sections: [
-    {
-      title: 'Ñuble grew 37% in 2025, faster than any other region', // a finding, as a sentence
-      text: 'All four regions sell more than a year ago, but …',     // one or two short paragraphs
+    { title: 'Ñuble grew 37% in 2025, faster than any other region',   // a finding, as a sentence
+      text: 'All four regions sell more than a year ago, but …',
       charts: [{ type: 'line', x: 'month', y: 'sales', series: 'region', highlight: 'Ñuble',
-                 title: 'Monthly sales by region', subtitle: 'CLP millions' }],
-    },
-    {
-      title: 'Online is the only channel growing strongly',
-      text: 'Stores and wholesale grow little …',
-      insight: 'The online share went from 32% in 2024 to 36% in 2025.', // a "Key insight" callout
-      charts: [{ type: 'bar', x: 'channel', y: 'sales', series: 'year',
-                 title: 'Sales by channel and year', about: 'Net of returns.' }],
-    },
+                 title: 'Monthly sales by region', subtitle: 'CLP millions' }] },
+    { title: 'Online is the only channel growing strongly',
+      insight: 'The online share went from 32% in 2024 to 36% in 2025.',
+      charts: [{ type: 'bar', x: 'channel', y: 'sales', series: 'year', title: 'Sales by channel and year' }] },
   ],
 });
 ```
 
-What you get:
-
-| Part | What it does |
-|---|---|
-| **Header** | The title as a headline, the subtitle as a dek, then a byline with the update date and source. |
-| **Intro** | `intro`: plain text in a reading column of about 65 characters (a list, or paragraphs separated by a blank line). Charts stay wider than the text. |
-| **Key insights** | `insights: ["…", "…"]` shows your sentences in a box at the top. `insights: true` computes a few modest one-line findings from the data, one per chart, each linked to its chart: the largest change between the first and last period (in points for rates), who leads and their share of the total (only when adding up makes sense), a map's highest and lowest, a dumbbell's widest gap. Nothing is invented: a chart with nothing safe to say gives nothing, and the box says the findings were computed. By default they appear in story mode only when you wrote no text; `insights: false` turns them off. Locale-aware (es, en, pt, fr, de). |
-| **Sections** | Each `{ title, text, insight, kpis, charts, note, id }` is a numbered section: a headline that states the finding (a sentence, not a label: `lintDashboard` flags headlines of fewer than four words), its paragraph, an optional callout, its own KPIs, then its charts in the author's order. |
-| **Chart cards** | Every chart becomes a card: its `title` and `subtitle` in HTML above the chart (they wrap like text), and tabs below it: **Chart**, **Table** (the data the chart shows, aggregated like the chart, up to 400 rows in a scrollable box) and **Sources** (source, note, the chart's `about`, the rows and fields, the update date). The tabs are radio buttons and CSS, so they work without JavaScript and in a static file. With JavaScript, **SVG** and **CSV** downloads appear. A chart's own `source` shows under it; the page's source appears once, at the end, under "Sources and notes". |
-| **Filters** | The same `filters`, drawn as chips. They filter every chart, its table and every computed KPI, in every section. |
-| **Rhythm** | Generous space between sections, a 12-column grid inside each one (a narrow chart alone in its row stops at 800 px), one column on phones with no horizontal scroll, and for print: charts only, no tabs, cards kept whole. |
-
-Top-level `kpis` and `charts` still work in story mode and go before the first section. Colors stay shared across sections: "Ñuble" is the same color in every chart on the page.
-
-The cards also work in a classic dashboard: `tabs: true` gives every chart the Chart / Table / Sources tabs and the downloads, and `insights: true` adds the key-insights box under the KPIs. `tabs: false` on one chart leaves that one as a plain chart.
+Computed findings (`insights: true`, and by default in a report with no text of its own) are modest one-line facts from the data: the largest change between the first and last period (in points for rates), who leads and their share (only when adding up makes sense), a map's highest and lowest, a dumbbell's widest gap. Nothing is invented, and the card says they were computed. `lintDashboard` flags section headlines that read like labels.
 
 ## For agents
 
@@ -125,7 +95,7 @@ The cards also work in a classic dashboard: `tabs: true` gives every chart the C
 import { safeDashboard, toolDefinition } from 'alpaca-chart';
 
 const tool = toolDefinition({ kind: 'dashboard' });   // JSON Schema of the dashboard spec
-const { ok, html, errors, warnings, suggestions } = safeDashboard(input);
+const { ok, html, plan, errors, warnings, suggestions } = safeDashboard(input);
 ```
 
-`safeDashboard` never throws. It reviews the dashboard as a whole (too many charts or KPIs, several pies, mixed themes, filters on fields no chart has, panels without a title) and every chart in it, tagging each issue with the chart's number and title so the model knows which one to fix. `planDashboard(spec)` returns the layout decisions (panels, widths, rows, colors, filters) without drawing anything.
+`safeDashboard` never throws. It reviews the dashboard as a whole (too many charts or KPIs, several pies, mixed themes, filters on fields no chart has) and every chart in it, tagging each issue with the chart's number and title. `planDashboard(spec)` returns the decisions (panels, widths, rows, colors, filters and, for an automatic dashboard, `auto: { time, measures, dimensions }`) without drawing anything.

@@ -27,7 +27,7 @@ import { render, _bind, _bindRemote, loadGeo } from './runtime.js';
 import { mountDashboard } from './dashboard.js';
 import { dashboard, lintDashboard, safeDashboard, renderDashboard, planDashboard, packRows, balancedRows, _bindDashboard } from './dashboard-node.js';
 import { makeFormat, formatNumber, formatCompact } from './format.js';
-import { esc } from './svg.js';
+import { esc, unesc } from './svg.js';
 import { metaOf, stripMeta, pageMeta } from './meta.js';
 import { pageBundle } from './page-bundle.js';
 import { loader, loaderSVG } from './loader.js';
@@ -67,7 +67,7 @@ export function describe(spec) {
 
 function describeSvg(svg) {
   const m = /<desc[^>]*>([\s\S]*?)<\/desc>/.exec(svg);
-  return m ? m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'") : '';
+  return m ? unesc(m[1]) : '';
 }
 
 /**

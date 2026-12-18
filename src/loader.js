@@ -11,10 +11,10 @@
 // mientras descarga un mapa por URL.
 
 import { MONO, ALPACA } from './theme.js';
+import { esc } from './svg.js';
 import { SHIMMER, SPINNER } from './loader-art.js';
 
 let seq = 0;
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const px = (v, d) => (Number.isFinite(+v) && +v > 0 ? Math.min(+v, 2048) : d);
 
 // Las reglas viajan dentro del SVG (sirve en cualquier página) con nombres

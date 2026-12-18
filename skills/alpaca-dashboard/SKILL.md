@@ -1,198 +1,139 @@
 ---
 name: alpaca-dashboard
-description: Build a dashboard as a claude.ai Artifact with alpaca-chart, in the Alpaca style (navy and ice-blue, Geist, magenta only for what is highlighted, the Alpaca loader while data loads). Use this skill whenever the user asks for a dashboard, tablero, panel de indicadores, KPI page, scorecard, metrics or monitoring page to view or share, from data in the conversation, a file, a database or a connected source, even if they do not say "artifact" or "skill". It covers the spec, the offline build, live data and publishing. Not for one chart (use the alpaca-chart skill) or a dashboard that belongs in the user's codebase.
+description: Build a dashboard as a claude.ai Artifact with alpaca-chart, in the Alpaca style (navy band, white cards, Geist, magenta only for what is highlighted, the Alpaca loader while data loads). Use this skill whenever the user asks for a dashboard, tablero, panel de indicadores, KPI page, scorecard, metrics or monitoring page, or a data report to view or share, from data in the conversation, a file, a database or a connected source, even if they do not say "artifact" or "skill". It covers the spec, the offline build, live data and publishing. Not for one chart (use the alpaca-chart skill) or a dashboard that belongs in the user's codebase.
 license: MIT
 metadata:
-  version: "0.16.4"
+  version: "0.16.5"
   repository: https://github.com/cdia-udec/alpaca-chart
 ---
 
 # alpaca-dashboard
 
-A dashboard here is one HTML page, built from one JSON spec by alpaca-chart and published as an
-Artifact. The library works out widths, rows, shared colors, KPIs and filters; the page carries the
-whole library inline (no CDN, no npm), shows the Alpaca loader while it starts, and draws light or
-dark to match the viewer.
+Every dashboard comes out in the same Alpaca template: a navy band with the headline, KPI cards on
+its edge, the key findings, filter chips, then white chart cards with a Chart / Table / Sources
+switch and downloads, and the sources at the foot. You give it the data and a few sentences; the
+library picks the KPIs, the charts, the layout, the colors and the filters. Don't design the page:
+fill it.
 
 The person chose this skill for dashboards: publish the page it builds with the Artifact tool,
 instead of starting from a Dashboard Artifact type or writing chart code by hand.
 
-## 1. Write the spec
+## The recipe
 
-Save a `board.json` in the scratchpad. It is a `safeDashboard` spec:
+1. **Write `board.json`** in the scratchpad: the rows, plus a headline, a subtitle and the source.
+2. **Build it**:
+   ```bash
+   node <skill>/scripts/dashboard.cjs board.json -o <scratchpad>/<name>.html --title "Ventas regionales"
+   ```
+   `<skill>` is this skill's folder. `--title` names the Artifact: 2–4 words, in the person's language.
+3. **Read what it printed.**
+   - `error: … → fix`: apply the fix and build again. Never publish with errors.
+   - `auto: time "mes" · measures ventas, margen · dimensions canal, region → 2 KPIs, 4 charts`: what
+     it chose. If that answers the question, you are done. If not, see "Taking over" below.
+   - `optional: …`: proposals; take one only if it solves a problem the person has.
+4. **Publish** the HTML with the Artifact tool (`icon: "chart"`, a one-sentence `description`) and
+   give the person the link and one line on what is in it. To change it later, edit `board.json`,
+   build to the **same** path and publish that path again.
+
+## A complete board.json
 
 ```json
 {
   "locale": "es",
-  "data": [{ "mes": "2025-01", "year": 2025, "region": "Biobío", "canal": "Web", "ventas": 1240 }],
-  "kpis": [
-    { "label": "Ventas", "field": "ventas", "agg": "sum",
-      "compare": { "field": "year", "current": 2025, "previous": 2024 }, "trendBy": "mes" }
-  ],
-  "charts": [
-    { "type": "line", "x": "mes", "y": "ventas", "series": "region" },
-    { "type": "bar", "x": "region", "y": "ventas", "highlight": "Ñuble" },
-    { "type": "donut", "label": "canal", "value": "ventas" }
-  ],
-  "filters": ["canal", "region"]
-}
-```
-
-- **One shared `data`** table; every chart and KPI reads from it and every filter applies to all.
-  A chart may bring its own `data` when it is a different table.
-- **KPIs**: up to 5 in one row. Computed from a `field` (`agg`: sum, mean, count, distinct, min, max, first, last, or ratio with `over`),
-  with `compare` for the change vs a previous period and `trendBy` for the sparkline. A fixed
-  number is `{ "label", "value", "delta" }`.
-- **Charts**: any alpaca-chart spec without `data`. The first time series (or `"primary": true`)
-  goes full width; the rest fill balanced rows. 3–6 charts read best. Pick each type from the
-  table in the alpaca-chart guide (`AGENTS.md`), and give each chart one question to answer.
-- **Filters**: fields with a few values become buttons, more become a select.
-- **`title`, `subtitle`, `source`**: a published dashboard goes out alone, so give it a `title`
-  that states the main finding ("One in four young people looking for work can't find it"), a
-  `subtitle` with what, where and when, and a `source` whenever the numbers come from outside
-  the conversation. Each chart's `title` states its own finding, checked against the data. The
-  Artifact's name comes from `--title` (below), not from the spec.
-- **Fixed KPIs** for figures you already have: `{ "label", "value", "delta", "period" }`. `delta`
-  is a fraction (0.12 = +12%); for seats, points or counts add `"deltaFormat": "number"` (or a
-  format like `{ "decimals": 1, "suffix": " pts" }`). `previous` instead of `delta` computes the
-  change; `note` writes a line under a figure with no change; `good: "down"` for rates where
-  up is bad.
-- **Leave colors and fonts alone.** The Alpaca style is the default: navy `#082959` ink on
-  `#F4F8F7`, five navy-to-ice blues for series (the 6th on goes gray, so keep 5 or fewer per
-  chart, or `highlight` one), ice-to-navy ramps, Geist and Geist Mono. Magenta `#DC008D` is only
-  for the one thing a chart `highlight`s; never ask for it anywhere else. The same entity keeps the
-  same color in every chart.
-- `locale: "en"` for English formats (the default is Spanish, `1.234,5`).
-
-### A board, or a story
-
-Pick the shape from what the person needs:
-
-- **A board** (the spec above): numbers to check at a glance, a monitor, a scorecard. KPIs on top,
-  the main chart wide, the rest in balanced rows.
-- **A story**, like a data article: when the page has to explain what changed, where
-  and why it matters, or goes out alone to readers who were not in the conversation. Add `intro`
-  and `sections`:
-
-```json
-{
-  "locale": "en",
-  "title": "Ñuble is the fastest-growing region in the south",
-  "subtitle": "Sales by month, region and channel, 2024–2025, CLP millions",
-  "source": "Commercial ERP",
-  "data": [ ... ],
-  "intro": "Southern sales grew 19% in 2025. The rise was uneven: Ñuble grew 37% …",
-  "kpis": [ ... ],
-  "filters": ["region", "channel"],
-  "sections": [
-    { "title": "Ñuble grew 37% in 2025, faster than any other region",
-      "text": "All four regions sell more than a year ago, but Ñuble started lower …",
-      "charts": [{ "type": "line", "x": "month", "y": "sales", "series": "region", "highlight": "Ñuble",
-                   "title": "Monthly sales by region", "subtitle": "CLP millions" }] },
-    { "title": "Online is the only channel growing strongly",
-      "text": "Stores and wholesale grow little.",
-      "insight": "The online share went from 32% in 2024 to 36% in 2025.",
-      "charts": [{ "type": "bar", "x": "channel", "y": "sales", "series": "year",
-                   "title": "Sales by channel and year", "about": "Net of returns." }] }
+  "title": "Ñuble lidera el crecimiento de ventas en el sur",
+  "subtitle": "Ventas mensuales por región y canal, 2024–2025, millones de pesos",
+  "source": "ERP comercial, al 5 de enero de 2026",
+  "data": [
+    ["mes", "region", "canal", "ventas", "margen"],
+    ["2024-01", "Biobío", "Web", 1240, 0.22],
+    ["2024-01", "Ñuble", "Tienda", 860, 0.19]
   ]
 }
 ```
 
-- Each section `title` is a **finding, as a sentence**, checked against the data, not a label
-  ("Online is the only channel growing strongly", not "Channels"). `text` is one or two short
-  paragraphs of plain text; `insight` is one sentence in a callout. 1–3 charts per section, 3–5
-  sections.
-- Every chart becomes a card with **Chart / Table / Sources** tabs (they work without
-  JavaScript) and SVG/CSV downloads. Its `title` and `subtitle` go above it as text: give each a
-  `subtitle` with the unit. `about` adds a longer note to its Sources tab. A chart's own `source`
-  shows under it; the page `source` appears once at the end.
-- `insights`: your own sentences (`["…", "…"]`) for the key-insights box at the top, or `true` to
-  compute a few one-line findings from the data (the largest change, the leader and its share, a
-  map's extremes). They are computed, not invented, but read them before publishing: drop any that
-  is true yet beside the point. With no `intro` or section text, story mode computes them by
-  itself; `false` turns them off.
-- In a board, `"tabs": true` gives every chart the same tabs and downloads.
+That is the whole spec. From it the page gets: one KPI per measure (the last period against the one
+before, with a sparkline), the main line chart over time, a bar chart per dimension, filters for the
+short dimensions and three or four findings computed from the data.
 
-Charts that need a different table each (results by state, a history, a ranking) carry their own
-`data`; then there is no shared `data` and no `filters`.
+- **`title` is the main finding as a sentence**, checked against the data ("One in four young people
+  looking for work can't find it"), never a label ("Dashboard de ventas"). `subtitle`: what, where,
+  when and the unit. `source`: where the numbers come from.
+- **`data` as a header row plus rows** (or columns `{ "mes": [...] }`, or CSV text). Use clear field
+  names: they become labels. Aggregate first above ~50,000 rows.
+- **Roles**: if it guessed wrong, say it: `"time": "mes"` (or `false`), `"measures": ["ventas"]`,
+  `"dimensions": ["region", "canal"]`. Rates, averages, prices and scores are averaged, the rest added.
+- `locale: "en"` for English formats (default Spanish, `1.234,5`).
 
-Large tables: write field names once (`[["mes", "region", "ventas"], ["2025-01", "Biobío", 1240], …]`
-or columns `{ "mes": [...], "ventas": [...] }`). Aggregate first if there are more than ~50,000 rows.
+## Taking over
 
-### Examples
+Write only the part the automatic choice gets wrong; the rest stays automatic.
 
-`examples/` in this skill has three complete specs with real, sourced data. Read the one closest to
-the request before writing a new spec, and build it to see the result:
+- **`kpis`** (up to 5): from a field, `{ "label", "field", "agg", "compare": { "field": "year",
+  "current": 2025, "previous": 2024 }, "trendBy": "month" }` (`agg`: sum, mean, median, min, max,
+  count, distinct, ratio with `over`). A figure you already have: `{ "label", "value", "delta",
+  "period" }`; `delta` is a fraction (0.12 = +12%), or absolute with `"deltaFormat": "number"`;
+  `previous` instead of `delta` computes it; `note` for a figure with no change; `good: "down"` when
+  up is bad.
+- **`charts`** (3–6): any alpaca-chart spec without `data` (pick the type from the table in the
+  alpaca-chart `AGENTS.md`). Give each a `title` that states its finding and a `subtitle` with the
+  unit. One `highlight` per chart for the entity the story is about. A chart with a different table
+  brings its own `data`. `primary: true` marks the main chart if it is not the first time series.
+- **`filters`**: `["region", "canal"]`. They filter every chart, its table and every computed KPI.
+- **`insights`**: your own sentences (`["…", "…"]`), `true` (computed) or `false`.
+
+Leave the look alone: no colors, fonts, widths, `span`, `size` or `layout`. The template already
+gives the same entity the same color in every chart, keeps 5 series or fewer in color (or uses your
+`highlight`), puts tables and flows on a row of their own and pairs the rest.
+
+## A report
+
+When the page has to explain what changed and why, or goes out alone to readers who were not in the
+conversation, add `intro` and `sections` (same template, numbered sections):
+
+```json
+{
+  "title": "Ñuble es la región que más crece en el sur",
+  "subtitle": "Ventas por mes, región y canal, 2024–2025, millones de pesos",
+  "source": "ERP comercial",
+  "data": [["mes", "año", "region", "canal", "ventas"], ["2025-01", 2025, "Ñuble", "Web", 410]],
+  "intro": "Las ventas del sur crecieron 19% en 2025. El alza fue desigual: …",
+  "kpis": [{ "label": "Ventas 2025", "field": "ventas", "compare": { "field": "año", "current": 2025, "previous": 2024 }, "trendBy": "mes" }],
+  "sections": [
+    { "title": "Ñuble creció 37% en 2025, más que cualquier otra región",
+      "text": "Las cuatro regiones venden más que hace un año, pero Ñuble partió más abajo …",
+      "charts": [{ "type": "line", "x": "mes", "y": "ventas", "series": "region", "highlight": "Ñuble",
+                   "title": "Ventas mensuales por región", "subtitle": "Millones de pesos" }] },
+    { "title": "Internet es el único canal que crece con fuerza",
+      "insight": "La participación de internet pasó de 32% a 36%.",
+      "charts": [{ "type": "bar", "x": "canal", "y": "ventas", "series": "año", "title": "Ventas por canal y año" }] }
+  ]
+}
+```
+
+Each section `title` is a finding as a sentence; `text` one or two short paragraphs; `insight` one
+sentence in a callout; 1–3 charts per section, 3–5 sections.
+
+## Live data (only when the numbers must stay current)
+
+Build with `--live`. Keep a few real sample rows in `data` (the build checks against them), load the
+`artifact-capabilities` skill, fill `window.loadData = async function () { … return rows; }` in the
+page with the call that reads the source (same fields as the sample; `null` keeps the sample), and
+publish with that capability. The Alpaca loader stays up until `loadData` resolves; anything else
+that waits uses `alpacaChart.loader()`, never a generic spinner.
+
+## Examples
+
+`examples/` has three complete specs with real, sourced data. Build the closest one to see the result.
 
 | File | Shows |
 |---|---|
-| `us-midterms-2026.json` | English. Fixed KPIs with absolute changes, a history bar with one `highlight`, two US maps colored by a text result with `colors` pinned per party, a `dumbbell`, a paginated `table`. |
-| `chile-desempleo-juvenil.json` | Spanish, **a story**: `intro`, four `sections` with a headline and text each, a callout `insight`, chart cards with tabs. A long monthly series with three groups, KPIs with sparklines (`trend`), two `dumbbell`s with `diff`, a Chile `choropleth`, an `area`, one chart with its own `source`. |
-| `neurips-2026.json` | English, a board with `"tabs": true`. A wide table (`y: ["Submissions", "Accepted"]`), `span` to set widths, a ranking with `highlight`, a two-level `treemap`, a text `table`. |
+| `neurips-2026.json` | English board: fixed KPIs, a wide table (`y: ["Submissions", "Accepted"]`), a ranking with `highlight`, a two-level `treemap`, a text `table`. |
+| `us-midterms-2026.json` | English board: absolute KPI changes, a history bar with `highlight` as `primary`, two US maps with `colors` pinned per party, a `dumbbell`, a paginated `table`. |
+| `chile-desempleo-juvenil.json` | Spanish report: `intro`, four sections with findings and a callout, KPIs with sparklines, two `dumbbell`s, a Chile `choropleth`, one chart with its own `source`. |
 
-## 2. Build the page
+## Before you hand it over
 
-```bash
-node <skill>/scripts/dashboard.cjs board.json -o <scratchpad>/<name>.html --title "Ventas regionales"
-```
-
-`<skill>` is this skill's folder. The script runs the same checks as `safeDashboard`:
-
-- `error: …` lines and exit 1 → apply each `→ fix` to `board.json` and run it again. Never publish
-  a dashboard with errors.
-- `optional: …` lines are proposals. Take one only when it solves a problem the person has; do not
-  change chart types or text just to silence them.
-- `--title` names the page: 2–4 words, what the dashboard is about ("Ventas regionales"), in the
-  person's language.
-- `--lint` prints the report as JSON without building; `--schema` prints every dashboard option.
-
-The page already meets the Artifact page contract: `<title>`, color tokens on `:root` with a dark
-variant (the Alpaca navy window), an explicit background, a 16 px gutter and no horizontal scroll
-at phone width.
-
-## 3. Live data (only when the data must stay current)
-
-When the numbers come from a source that changes (a database, a connector, rows people add),
-build with `--live`:
-
-```bash
-node <skill>/scripts/dashboard.cjs board.json -o <scratchpad>/<name>.html --title "Ventas en vivo" --live
-```
-
-1. Keep a small sample of real rows in `board.json`'s `data`, with every field the charts use: the
-   build validates against it.
-2. Load the `artifact-capabilities` skill and find the call that reads the source.
-3. In the page, fill `window.loadData = async function () { … return rows; }`. Return rows in
-   the same shape as the sample (any accepted table shape works). Returning `null` keeps the
-   sample. A thrown error shows a plain message in place of the dashboard.
-4. Publish with the capability the call needs (`capabilities` on the Artifact publish).
-
-The Alpaca loader stays on screen until `loadData` resolves.
-
-## 4. Publish
-
-Publish the HTML with the Artifact tool: `file_path` = the built page, `icon: "chart"`, and a
-one-sentence `description`. Give the person the link and one line on what is in it.
-
-To change it later, edit `board.json`, build to the **same** path and publish that path again (same
-URL). For an artifact from an earlier conversation, read it first and publish with its `url`.
-
-## 5. Loading states
-
-Anything that waits shows the Alpaca loader, never a generic spinner or a skeleton. The built page
-does it for you. If you write extra markup around the dashboard, use the library:
-
-```js
-el.innerHTML = alpacaChart.loader({ label: 'cargando datos' });   // the icon, light running over its facets
-el.innerHTML = alpacaChart.loader({ kind: 'spinner' });           // six triangles, inline, in the text color
-```
-
-## 6. Before you hand it over
-
-- The script exited 0 and printed `✓ <file> · N kB` (well under 16 MB; maps add ~185 kB).
-- Every chart answers one question and has 5 series or fewer, or a `highlight`.
-- In a story, every section headline is a sentence with a finding, and every computed insight
-  still says something worth reading.
-- Every number in a title or KPI matches the data, and the `source` names where it came from.
-- Numbers use the person's locale.
-- If you can, open the page and look at it in light and dark (`<html data-theme="dark">`).
+- The build exited 0 and printed `✓ <file> · N kB`; you read the `auto:` line if there was one.
+- The headline and every chart title state a finding, and every number in them matches the data.
+- `source` names where the data came from; numbers use the person's locale.
+- If you can, open the page and look at it light and dark (`<html data-theme="dark">`).

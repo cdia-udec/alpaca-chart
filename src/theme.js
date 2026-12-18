@@ -9,9 +9,11 @@
 // luminosidad, separación bajo daltonismo (protan/deutan) entre vecinos y piso
 // de visión normal.
 //   alpaca · adyacentes ΔE CVD 15,7 · visión normal 20,6 · primeros 3 todos-los-pares 12,5
-//   noche  · adyacentes ΔE CVD 14,9 · visión normal 17,1 · primeros 3 todos-los-pares 13,1
-// Cinco colores: desde la 6ª serie, gris "Otros". El ORDEN de los colores es
-// parte de la seguridad: no lo cambies sin volver a validar.
+//   noche  · adyacentes ΔE CVD 11,3 · visión normal 15,6 · primeros 3 todos-los-pares 14,7,
+//            y cada color ≥ 3:1 contra el navy del fondo
+// Cinco colores: desde la 6ª serie, grises (`others`) que se turnan entre tres
+// luces, para que dos series vecinas nunca sean el mismo gris. El ORDEN de los
+// colores es parte de la seguridad: no lo cambies sin volver a validar.
 
 export const FONT = "'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 export const MONO = "'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace";
@@ -26,7 +28,7 @@ export const ALPACA = {
 };
 
 import { resolveColorScale, interpolate, sample } from './colorscales.js';
-import { parseRgb, isColor, lin, gam, unit, rgbToHex, luminance, contrast } from './rgb.js';
+import { parseRgb, isColor, lin, gam, unit, rgbToHex, luminance, contrast, toOklab, fromOklab } from './rgb.js';
 import { FAMILIES, MUTED_CHROMA } from './families.js';
 import { colorLiteral } from './data.js';
 export { parseRgb };
@@ -54,6 +56,7 @@ const papel = {
   tint2: '#D0E2EE',
   dim: '#D2DDE6', // marcas fuera de foco (highlight)
   other: '#A2AFBE', // "Otros"
+  others: ['#A2AFBE', '#737D89', '#8A95A1'], // grises de la 6ª serie en adelante
   accent: ALPACA.accent, // lo destacado con `highlight`
   link: 0.32,
   categorical: [
@@ -83,13 +86,23 @@ const noche = {
   axis: '#33507A',
   tint: '#0F3366',
   tint2: '#183E74',
-  dim: '#22416F',
-  other: '#4F6A8E',
+  // Sobre navy toda marca llega a 3:1 (WCAG, objetos gráficos): las series,
+  // lo atenuado, "Otros" y el extremo bajo de las rampas. Más oscuro que eso
+  // se funde con el fondo.
+  dim: '#677585', // 3,0:1
+  other: '#7F8791', // 3,9:1
+  others: ['#7F8791', '#9BA2AB', '#6F777F'], // grises de la 6ª serie en adelante (3,9 · 5,5 · 3,1:1)
   accent: '#F03DA6',
   link: 0.4,
-  categorical: ['#3E64B9', '#599EB9', '#17726D', '#9B89BE', '#446579'],
-  sequential: ['#0F336A', '#173F7A', '#24538F', '#3A6AA5', '#5A88BC', '#7FA6D0', '#BAD3E7', '#DFECF3'],
-  diverging: ['#DFECF3', '#7FA6D0', '#3A6AA5', '#1F3A66', '#8C4A2E', '#C98663', '#F2C9AE'],
+  // 3,1 · 4,9 · 3,1 · 4,6 · 3,1 contra el fondo.
+  categorical: ['#416FD9', '#57A0BC', '#32825E', '#A184D0', '#55798C'],
+  // Rellenos (celdas, regiones, teselas): del 2:1 al hielo con pasos parejos
+  // (ΔE OKLab ≈ 7 entre clases vecinas). Un relleno no necesita 3:1: lo
+  // separa el hueco del fondo; subirlo más aplasta la escala.
+  sequential: ['#1E5A96', '#306EAB', '#4684BF', '#5D99D0', '#78AFE0', '#94C5EE', '#B4DAFA', '#D5EFFF'],
+  // Centro gris neutro (2,4:1); a cada lado un tono propio (azul / arcilla)
+  // con croma desde el primer paso, así ±poco ya se distinguen (ΔE ≥ 11).
+  diverging: ['#9ECEFF', '#6FA7EE', '#5985BE', '#5C646D', '#B2714F', '#DF8E63', '#FEB894'],
   status: { good: '#2BB38A', warning: '#E0A030', critical: '#E8743F' },
   ...STRUCT,
 };
@@ -211,6 +224,7 @@ function normalizeTokens(t) {
 /** Descarta colores inválidos (vuelve al del tema base). */
 function sanitize(theme, base, trusted = false) {
   for (const k of COLOR_KEYS) if (theme[k] !== undefined && !isColor(theme[k])) theme[k] = base[k];
+  if (theme.others !== undefined && (!Array.isArray(theme.others) || !theme.others.every(isColor))) theme.others = undefined;
   for (const k of ['categorical', 'sequential', 'diverging']) {
     if (Array.isArray(theme[k])) { const ok = theme[k].filter(isColor); theme[k] = ok.length ? ok : base[k]; }
   }
@@ -302,21 +316,43 @@ export function themeFor(spec = {}) {
     // `cmap`: la escala se usa completa (sin recortar el extremo claro como la rampa de fábrica).
     t = cs.kind === 'diverging' ? { ...t, diverging: stops, cmap: cs.name } : { ...t, sequential: [stops[0], ...stops], cmap: cs.name };
   }
+  // Fondo oscuro: el extremo bajo de una rampa (familias, colormaps, temas
+  // propios) no puede fundirse con el fondo.
+  if (t.mode === 'dark') {
+    const seq = floorRamp(t.sequential, t.surface), div = floorRamp(t.diverging, t.surface);
+    if (seq !== t.sequential || div !== t.diverging) t = { ...t, sequential: seq, diverging: div };
+  }
   return t;
+}
+
+/**
+ * Sube la luz de una rampa para que su color más oscuro llegue a `min`:1 (2:1 por
+ * defecto: son rellenos, no trazos)
+ * contra un fondo oscuro, reescalando la luminosidad OKLab de todas las
+ * paradas (el orden y los tonos se mantienen). Si ya cumple, la devuelve igual.
+ */
+export function floorRamp(stops, surface, min = 2) {
+  if (!Array.isArray(stops) || stops.length < 2 || !stops.every(isColor)) return stops;
+  const labs = stops.map(toOklab);
+  const Ls = labs.map((l) => l[0]);
+  const lo = Math.min(...Ls), hi = Math.max(...Ls);
+  const dark = stops[Ls.indexOf(lo)];
+  if (contrast(dark, surface) >= min || hi - lo < 1e-3) return stops;
+  let target = lo;
+  const [, a, b] = labs[Ls.indexOf(lo)];
+  while (target < hi && contrast(fromOklab([target, a, b]), surface) < min) target += 0.005;
+  const top = Math.max(hi, target + 0.1);
+  return labs.map(([L, a2, b2]) => fromOklab([target + ((L - lo) * (top - target)) / (hi - lo), a2, b2]));
 }
 
 // ---------------------------------------------------------------------------
 // Utilidades de color
 
-export function hexToRgb(hex) {
-  return parseRgb(hex);
-}
-
 export { rgbToHex, luminance, contrast };
 
 /** Mezcla de dos colores: t = 0 → a, t = 1 → b. */
 export function mix(a, b, t) {
-  const A = hexToRgb(a), B = hexToRgb(b);
+  const A = parseRgb(a), B = parseRgb(b);
   return rgbToHex(A.map((v, i) => v + (B[i] - v) * t));
 }
 
@@ -344,7 +380,7 @@ const LIN = new Map();
 function linOf(c) {
   let v = LIN.get(c);
   if (v === undefined) {
-    v = hexToRgb(c).map(lin);
+    v = parseRgb(c).map(lin);
     if (LIN.size >= 1000) LIN.clear();
     LIN.set(c, v);
   }
@@ -354,20 +390,28 @@ function linOf(c) {
 /**
  * Asigna colores a entidades en orden fijo. El color sigue a la entidad,
  * nunca a su posición: pasar `colors: {"Biobío": "#..."}` fija el color.
- * Más allá de 8 entidades no se inventan tonos: el resto va en gris "Otros".
+ * Más allá de la paleta no se inventan tonos: el resto va en grises que se
+ * turnan entre tres luces (dos vecinas nunca comparten gris).
  */
 export function colorMap(keys, theme, overrides = {}) {
   const map = new Map();
   // Los colores fijados por el usuario no se repiten en las demás entidades.
   const taken = new Set(Object.values(overrides || {}).map((c) => String(c).toLowerCase()));
   const free = theme.categorical.filter((c) => !taken.has(String(c).toLowerCase()));
+  const grays = othersOf(theme);
   let i = 0;
   for (const k of keys) {
     if (overrides && overrides[k]) map.set(k, overrides[k]);
-    else map.set(k, i < free.length ? free[i++] : theme.other);
+    else { map.set(k, i < free.length ? free[i] : grays[(i - free.length) % grays.length]); i++; }
   }
   return map;
 }
+
+/** Los grises de la 6ª serie en adelante; un tema que sólo cambia `other` usa ese. */
+export const othersOf = (theme) => (Array.isArray(theme.others) && theme.others[0] === theme.other ? theme.others : [theme.other]);
+
+/** ¿Es uno de los grises de "más allá de la paleta"? */
+export const isOther = (color, theme) => othersOf(theme).includes(color);
 
 /**
  * Versión legible de un color de serie para usarlo en TEXTO: lo oscurece
@@ -381,7 +425,7 @@ export function readable(color, theme, min = 4.5) {
   const target = theme.mode === 'dark' ? '#FFFFFF' : theme.ink;
   let c = color;
   for (let t = 0; t <= 1.0001 && contrast(c, theme.surface) < min; t += 0.05) {
-    const A = hexToRgb(color), B = hexToRgb(target);
+    const A = parseRgb(color), B = parseRgb(target);
     c = rgbToHex(A.map((v, i) => v + (B[i] - v) * t));
   }
   return c;

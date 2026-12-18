@@ -13,11 +13,11 @@ export const hasField = (r, f) => r !== null && typeof r === 'object' && Object.
 
 // ── Palabras ───────────────────────────────────────────────────────────────
 const W = {
-  es: { chart: 'Gráfico', table: 'Tabla', sources: 'Fuentes', source: 'Fuente', note: 'Nota', about: 'Sobre estos datos', data: 'Datos', updated: 'Actualizado', fields: 'campos', rows: 'filas', firstRows: (n, t) => `Primeras ${n} de ${t} filas; el CSV trae todas.`, keyInsights: 'Lo principal', keyInsight: 'Lo principal', auto: 'Calculado a partir de los datos de cada gráfico, sin filtros.', download: 'Descargar', views: 'Vistas del gráfico', sourcesNotes: 'Fuentes y notas', total: 'del total', noData: 'Sin datos para mostrar.', seeChart: 'Ver gráfico', series: 'series', pts: 'pts' },
-  en: { chart: 'Chart', table: 'Table', sources: 'Sources', source: 'Source', note: 'Note', about: 'About this data', data: 'Data', updated: 'Updated', fields: 'fields', rows: 'rows', firstRows: (n, t) => `First ${n} of ${t} rows; the CSV has them all.`, keyInsights: 'Key insights', keyInsight: 'Key insight', auto: 'Computed from the data in each chart, without filters.', download: 'Download', views: 'Chart views', sourcesNotes: 'Sources and notes', total: 'of the total', noData: 'No data to show.', seeChart: 'See chart', series: 'series', pts: 'pts' },
-  pt: { chart: 'Gráfico', table: 'Tabela', sources: 'Fontes', source: 'Fonte', note: 'Nota', about: 'Sobre estes dados', data: 'Dados', updated: 'Atualizado', fields: 'campos', rows: 'linhas', firstRows: (n, t) => `Primeiras ${n} de ${t} linhas; o CSV traz todas.`, keyInsights: 'O principal', keyInsight: 'O principal', auto: 'Calculado a partir dos dados de cada gráfico, sem filtros.', download: 'Baixar', views: 'Vistas do gráfico', sourcesNotes: 'Fontes e notas', total: 'do total', noData: 'Sem dados para mostrar.', seeChart: 'Ver gráfico', series: 'séries', pts: 'p.p.' },
-  fr: { chart: 'Graphique', table: 'Tableau', sources: 'Sources', source: 'Source', note: 'Note', about: 'À propos de ces données', data: 'Données', updated: 'Mis à jour', fields: 'champs', rows: 'lignes', firstRows: (n, t) => `Les ${n} premières lignes sur ${t} ; le CSV les contient toutes.`, keyInsights: 'L’essentiel', keyInsight: 'L’essentiel', auto: 'Calculé à partir des données de chaque graphique, sans filtres.', download: 'Télécharger', views: 'Vues du graphique', sourcesNotes: 'Sources et notes', total: 'du total', noData: 'Aucune donnée à afficher.', seeChart: 'Voir le graphique', series: 'séries', pts: 'pts' },
-  de: { chart: 'Diagramm', table: 'Tabelle', sources: 'Quellen', source: 'Quelle', note: 'Hinweis', about: 'Über diese Daten', data: 'Daten', updated: 'Aktualisiert', fields: 'Felder', rows: 'Zeilen', firstRows: (n, t) => `Erste ${n} von ${t} Zeilen; die CSV enthält alle.`, keyInsights: 'Das Wichtigste', keyInsight: 'Das Wichtigste', auto: 'Aus den Daten jedes Diagramms berechnet, ohne Filter.', download: 'Herunterladen', views: 'Ansichten des Diagramms', sourcesNotes: 'Quellen und Hinweise', total: 'des Gesamtwerts', noData: 'Keine Daten.', seeChart: 'Zum Diagramm', series: 'Reihen', pts: 'Pp.' },
+  es: { chart: 'Gráfico', table: 'Tabla', sources: 'Fuentes', source: 'Fuente', note: 'Nota', about: 'Sobre estos datos', data: 'Datos', updated: 'Actualizado', fields: 'campos', rows: 'filas', firstRows: (n, t) => `Primeras ${n} de ${t} filas; el CSV trae todas.`, keyInsights: 'Lo principal', keyInsight: 'Lo principal', auto: 'Calculado a partir de los datos de cada gráfico, sin filtros.', download: 'Descargar', views: 'Vistas del gráfico', sourcesNotes: 'Fuentes y notas', total: 'del total', noData: 'Sin datos para mostrar.', seeChart: 'Ver gráfico', series: 'series', pts: 'pts', noChange: 'sin cambio' },
+  en: { chart: 'Chart', table: 'Table', sources: 'Sources', source: 'Source', note: 'Note', about: 'About this data', data: 'Data', updated: 'Updated', fields: 'fields', rows: 'rows', firstRows: (n, t) => `First ${n} of ${t} rows; the CSV has them all.`, keyInsights: 'Key insights', keyInsight: 'Key insight', auto: 'Computed from the data in each chart, without filters.', download: 'Download', views: 'Chart views', sourcesNotes: 'Sources and notes', total: 'of the total', noData: 'No data to show.', seeChart: 'See chart', series: 'series', pts: 'pts', noChange: 'no change' },
+  pt: { chart: 'Gráfico', table: 'Tabela', sources: 'Fontes', source: 'Fonte', note: 'Nota', about: 'Sobre estes dados', data: 'Dados', updated: 'Atualizado', fields: 'campos', rows: 'linhas', firstRows: (n, t) => `Primeiras ${n} de ${t} linhas; o CSV traz todas.`, keyInsights: 'O principal', keyInsight: 'O principal', auto: 'Calculado a partir dos dados de cada gráfico, sem filtros.', download: 'Baixar', views: 'Vistas do gráfico', sourcesNotes: 'Fontes e notas', total: 'do total', noData: 'Sem dados para mostrar.', seeChart: 'Ver gráfico', series: 'séries', pts: 'p.p.', noChange: 'sem mudança' },
+  fr: { chart: 'Graphique', table: 'Tableau', sources: 'Sources', source: 'Source', note: 'Note', about: 'À propos de ces données', data: 'Données', updated: 'Mis à jour', fields: 'champs', rows: 'lignes', firstRows: (n, t) => `Les ${n} premières lignes sur ${t} ; le CSV les contient toutes.`, keyInsights: 'L’essentiel', keyInsight: 'L’essentiel', auto: 'Calculé à partir des données de chaque graphique, sans filtres.', download: 'Télécharger', views: 'Vues du graphique', sourcesNotes: 'Sources et notes', total: 'du total', noData: 'Aucune donnée à afficher.', seeChart: 'Voir le graphique', series: 'séries', pts: 'pts', noChange: 'inchangé' },
+  de: { chart: 'Diagramm', table: 'Tabelle', sources: 'Quellen', source: 'Quelle', note: 'Hinweis', about: 'Über diese Daten', data: 'Daten', updated: 'Aktualisiert', fields: 'Felder', rows: 'Zeilen', firstRows: (n, t) => `Erste ${n} von ${t} Zeilen; die CSV enthält alle.`, keyInsights: 'Das Wichtigste', keyInsight: 'Das Wichtigste', auto: 'Aus den Daten jedes Diagramms berechnet, ohne Filter.', download: 'Herunterladen', views: 'Ansichten des Diagramms', sourcesNotes: 'Quellen und Hinweise', total: 'des Gesamtwerts', noData: 'Keine Daten.', seeChart: 'Zum Diagramm', series: 'Reihen', pts: 'Pp.', noChange: 'unverändert' },
 };
 export const storyWords = (locale) => W[langOf(locale)];
 
@@ -132,15 +132,21 @@ export function kpiMarkup(plan, rows, list = plan.kpis) {
     const cmp = k.compare && k.value === undefined ? k.compare : null;
     const inPeriod = (p) => (rows || []).filter((r) => String(r[cmp.field]) === String(p));
     const v = cmp ? computeKpi(k, inPeriod(cmp.current)) : computeKpi(k, rows || []);
-    if (cmp && k.delta === undefined) { const pv = computeKpi(k, inPeriod(cmp.previous)); k = { ...k, delta: Number.isFinite(pv) && pv ? (v - pv) / Math.abs(pv) : undefined, period: k.period ?? `vs ${cmp.previous}` }; }
+    // `deltaFormat: "points"`: una tasa cambia en puntos (0,23 → 0,234 = +0,4 pts), no en %.
+    const points = k.deltaFormat === 'points';
+    if (cmp && k.delta === undefined) { const pv = computeKpi(k, inPeriod(cmp.previous)); k = { ...k, delta: !Number.isFinite(pv) ? undefined : points ? v - pv : pv ? (v - pv) / Math.abs(pv) : undefined, period: k.period ?? `vs ${cmp.previous}` }; }
     // `trendBy: "mes"`: minigráfico calculado (mismo agregado por periodo).
     if (k.trendBy && !k.trend && rows && rows.length) {
       const by = new Map();
-      for (const r of cmp ? inPeriod(cmp.current) : rows) { const key = r[k.trendBy]; push(by, key, r); }
+      // Si la tendencia va por el mismo campo que la comparación (año contra año), usa todos los periodos.
+      for (const r of cmp && cmp.field !== k.trendBy ? inPeriod(cmp.current) : rows) { const key = r[k.trendBy]; push(by, key, r); }
       // Periodos numéricos (1…12) se ordenan como números; el resto, como texto (fechas ISO).
       const allNum = [...by.keys()].every((x) => Number.isFinite(num(x)));
       const ks = [...by.keys()].sort((x, y) => (allNum ? num(x) - num(y) : String(x) < String(y) ? -1 : String(x) > String(y) ? 1 : 0));
-      k = { ...k, trend: ks.map((x) => computeKpi(k, by.get(x))) };
+      let tr = ks.map((x) => computeKpi(k, by.get(x)));
+      // `cumulative: true`: el acumulado (el total del periodo entero se ve crecer).
+      if (k.cumulative) { let acc = 0; tr = tr.map((x) => (acc += Number.isFinite(x) ? x : 0)); }
+      k = { ...k, trend: tr };
     }
     const fmt = makeFormat(k.format, locale, [v]);
     const shown = k.display ?? (Number.isFinite(v) ? fmt(v) : '—');
@@ -148,21 +154,28 @@ export function kpiMarkup(plan, rows, list = plan.kpis) {
     let delta = k.delta !== undefined ? num(k.delta) : k.previous !== undefined && num(k.previous) ? (v - num(k.previous)) / Math.abs(num(k.previous)) : NaN;
     // deltaFormat distinto de "percent": la variación es absoluta (+46 escaños, +2,7 puntos),
     // en el formato del KPI ("number") o en el que se indique.
-    const absolute = k.delta !== undefined && k.deltaFormat != null && k.deltaFormat !== 'percent';
+    const absolute = k.delta !== undefined && k.deltaFormat != null && k.deltaFormat !== 'percent' && !points;
     if (Number.isFinite(delta)) {
-      if (!absolute && Math.abs(delta) > 1.5 && k.delta !== undefined && !cmp) delta /= 100;
-      // Una variación que se redondea a 0% se muestra como estable (sin flecha verde engañosa).
-      const flat = absolute ? delta === 0 : Math.abs(delta) < (Math.abs(delta) < 0.1 ? 0.0005 : 0.005), up = delta > 0 && !flat, good = flat ? null : up === ((k.good ?? 'up') === 'up');
+      if (!absolute && !points && Math.abs(delta) > 1.5 && k.delta !== undefined && !cmp) delta /= 100;
+      // Puntos: en la escala de la cifra (una fracción se lleva a puntos porcentuales).
+      const ptsScale = points && Number.isFinite(v) && Math.abs(v) <= 1.5 ? 100 : 1;
+      // Una variación que se redondea a 0 se dice "sin cambio" (sin flecha verde engañosa).
+      const flat = points ? Math.abs(delta * ptsScale) < 0.05 : absolute ? delta === 0 : Math.abs(delta) < (Math.abs(delta) < 0.1 ? 0.0005 : 0.005), up = delta > 0 && !flat, good = flat ? null : up === ((k.good ?? 'up') === 'up');
       const c = good === null ? 'var(--d-lede)' : good ? 'var(--d-good)' : 'var(--d-bad)';
       const dfmt = absolute ? makeFormat(k.deltaFormat === 'number' ? k.format : k.deltaFormat, locale, [Math.abs(delta)]) : null;
-      const dstr = absolute ? dfmt(Math.abs(delta)) : `${formatNumber(Math.abs(delta) * 100, Math.abs(delta) < 0.1 ? 1 : 0, locale, true)}%`;
-      d = `<p class="d" style="color:${c};margin:0">${flat ? '■' : up ? '▲' : '▼'} ${up ? '+' : flat ? '' : '−'}${dstr}${k.period ? `<small>${esc(k.period)}</small>` : ''}</p>`;
-    } else if (k.period || k.note) d = `<p class="d" style="margin:0"><small style="margin:0">${esc(k.period ?? k.note)}</small></p>`;
+      const dstr = points ? `${formatNumber(Math.abs(delta) * ptsScale, 1, locale, true)} ${storyWords(locale).pts}` : absolute ? dfmt(Math.abs(delta)) : `${formatNumber(Math.abs(delta) * 100, Math.abs(delta) < 0.1 ? 1 : 0, locale, true)}%`;
+      const pill = flat ? `<span class="pa-pill" style="--c:${c}">${esc(storyWords(locale).noChange)}</span>` : `<span class="pa-pill" style="--c:${c}">${up ? '▲' : '▼'} ${up ? '+' : '−'}${dstr}</span>`;
+      d = `<p class="d">${pill}${k.period ? `<small>${esc(k.period)}</small>` : ''}</p>`;
+    } else if (k.period || k.note) d = `<p class="d"><small>${esc(k.period ?? k.note)}</small></p>`;
     let spark = '';
     if (Array.isArray(k.trend) && k.trend.length > 1) {
-      const ts = k.trend.map(num), mn = Math.min(...ts), mx = Math.max(...ts);
-      const pts = ts.map((y, i) => `${((i / (ts.length - 1)) * 100).toFixed(2)},${(26 - ((y - mn) / (mx - mn || 1)) * 24).toFixed(2)}`).join(' ');
-      spark = `<svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--d-accent)" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+      const ts = k.trend.map(num).filter(Number.isFinite);
+      let mn = Math.min(...ts), mx = Math.max(...ts);
+      // Casi plana (menos de 2% de su nivel): se dibuja al centro, sin agrandar el ruido.
+      const mid = (mn + mx) / 2, flatish = mx - mn <= Math.abs(mid) * 0.02;
+      if (flatish) { const h = Math.max(Math.abs(mid) * 0.04, 1e-9); mn = mid - h; mx = mid + h; }
+      const pts = ts.map((y, i) => `${((i / Math.max(1, ts.length - 1)) * 100).toFixed(2)},${(26 - ((y - mn) / (mx - mn || 1)) * 24).toFixed(2)}`).join(' ');
+      spark = ts.length < 2 ? '' : `<svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"${flatish ? ' class="flat"' : ''}><polygon points="0,28 ${pts} 100,28" fill="var(--d-accent)" opacity="${flatish ? '.05' : '.1'}"/><polyline points="${pts}" fill="none" stroke="var(--d-accent)" stroke-width="1.75" vector-effect="non-scaling-stroke" stroke-linejoin="round"${flatish ? ' stroke-dasharray="3 3"' : ''}/></svg>`;
     }
     return `<div class="pa-kpi"><p class="l">${esc(k.label ?? '')}</p><p class="v">${esc(shown)}</p>${d}${spark}</div>`;
   });

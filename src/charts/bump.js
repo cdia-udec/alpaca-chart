@@ -9,7 +9,7 @@
 // mostrado; un puesto fuera de las N se dibuja en una fila «más abajo», hueco,
 // y el tooltip dice el puesto real. El color sigue a la entidad.
 import { tipper } from '../tooltip.js';
-import { el, g, text } from '../svg.js';
+import { el, g, text, polyline } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, parseDate } from '../format.js';
 import { readable, seriesColors } from '../theme.js';
@@ -84,7 +84,8 @@ export function bump(spec, theme) {
   const maxW = Math.min(area.w * (narrow ? 0.45 : 0.28), Math.max(...keep.map((s) => measure(rightLab(s), fs) + measure(' ▲00', fs))));
   const leftW = narrow ? Math.max(...keep.map((s) => measure(String(R(s, firstP) ?? '–'), fs, 600))) + 10 : Math.min(area.w * 0.28, Math.max(...keep.map((s) => measure(leftLab(s), fs)))) + 12;
   const inner = { x: area.x + leftW, y: area.y + 4, w: Math.max(40, area.w - leftW - maxW - 12), h: 0 };
-  const rowH = spec.height === undefined ? 30 : Math.max(14, (area.h - 30) / rows);
+  // Alto dado (height o aspect): las filas reparten todo el alto; antes sobraba una fila vacía al pie.
+  const rowH = spec.height === undefined ? 30 : Math.max(14, (area.h - 46) / Math.max(1, rows - 1));
   inner.h = rowH * (rows - 1);
   frame.fit(inner.y + inner.h + 34);
   const px = (i) => inner.x + (periods.length === 1 ? inner.w / 2 : (i / (periods.length - 1)) * inner.w);
@@ -100,7 +101,7 @@ export function bump(spec, theme) {
     const c = colorOf(s);
     const pts = periods.map((p, i) => [i, R(s, p)]).filter(([, r]) => Number.isFinite(r));
     if (!pts.length) continue;
-    const d = 'M' + pts.map(([i, r]) => `${px(i).toFixed(2)},${py(r).toFixed(2)}`).join('L');
+    const d = polyline(pts.map(([i, r]) => [px(i), py(r)]));
     const parts = [el('path', { d, fill: 'none', stroke: c, strokeWidth: theme.marks?.lineWidth ?? 2.25, strokeLinejoin: 'round', strokeLinecap: 'round' })];
     for (const [i, r] of pts) {
       const out = r > N;

@@ -28,6 +28,7 @@ import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, PlotError, hi
 import { createFrame } from '../frame.js';
 import { gridX } from '../axes.js';
 import { esEn as T, isEn } from '../i18n.js';
+import { textOn, mix } from '../theme.js';
 
 const F = Number.isFinite;
 
@@ -121,7 +122,11 @@ export function ribbon(spec, theme) {
 
   const TT = tipper(spec, data, locale);
   const fill = typeof spec.color === 'string' && spec.color ? spec.color : theme.categorical[0];
-  const ink = spec.labelColor ?? theme.surface ?? '#fff';
+  // El texto de cada parte se elige contra su relleno real (las impares van al
+  // 74% sobre el fondo): el color del fondo como tinta se pierde en tema oscuro.
+  // Las partes alternan tono; en oscuro, a 0,74 casi no se distinguían del navy: 0,58.
+  const alt = theme.mode === 'dark' ? 0.58 : 0.74;
+  const inkOn = (c, i) => spec.labelColor ?? textOn(i % 2 ? mix(theme.surface, c, alt) : c, theme);
   rows.forEach((r, ri) => {
     const top = tops[ri];
     const len = lenOf(r);
@@ -135,15 +140,19 @@ export function ribbon(spec, theme) {
       const w = (len * v) / r.total;
       const sw = Math.max(0.5, w - (i < r.parts.length - 1 ? SG : 0));
       const name = String(p[labelF]);
-      const kids = [el('rect', { x: +cx.toFixed(2), y: top, width: +sw.toFixed(2), height: RH, fill: spec.colors?.[name] ?? fill, 'fill-opacity': i % 2 ? 0.74 : 1 })];
-      // El nombre adentro si cabe entero; con alto, la cifra debajo.
+      const pc = spec.colors?.[name] ?? fill;
+      const ink = inkOn(pc, i);
+      const kids = [el('rect', { x: +cx.toFixed(2), y: top, width: +sw.toFixed(2), height: RH, fill: pc, 'fill-opacity': i % 2 ? alt : 1 })];
+      // El nombre adentro si cabe entero (o recortado, si quedan al menos
+      // cuatro letras); con alto, la cifra debajo.
       const pad = 5;
-      if (spec.labels !== false && RH >= 14 && measure(name, partSize, 600) + pad * 2 <= sw) {
+      const shown = measure(name, partSize, 600) + pad * 2 <= sw ? name : truncate(name, sw - pad * 2, partSize, 600);
+      if (spec.labels !== false && RH >= 14 && shown && shown.replace('…', '').length >= 3) {
         const two = RH >= 32;
         const sub = share || spec.partValue === 'share' ? pctOf(v, r.total) : fmt(v);
         const subFits = two && measure(sub, partSize - 1) + pad * 2 <= sw;
         const by = subFits ? top + RH / 2 - 1.5 : top + RH / 2 + partSize * 0.36;
-        kids.push(text(+(cx + pad).toFixed(2), +by.toFixed(2), name, { fill: ink, fontSize: partSize, fontWeight: 600 }));
+        kids.push(text(+(cx + pad).toFixed(2), +by.toFixed(2), shown, { fill: ink, fontSize: partSize, fontWeight: 600 }));
         if (subFits) kids.push(text(+(cx + pad).toFixed(2), +(by + partSize + 1).toFixed(2), sub, { fill: ink, fontSize: partSize - 1, opacity: 0.86 }));
       }
       const extra = noteF && p[noteF] !== undefined && p[noteF] !== null && p[noteF] !== '' ? String(p[noteF]).split('\n') : [];

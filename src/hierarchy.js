@@ -74,7 +74,12 @@ export function focusNode(root, focus = []) {
   return !n.children.length && n.parent ? n.parent : n;
 }
 
-export const height = (n) => (n.children.length ? 1 + Math.max(...n.children.map(height)) : 0);
+// Un bucle y no `Math.max(...hijos)`: con ~150 mil hijos el spread desborda la pila.
+export const height = (n) => {
+  let h = -1;
+  for (const c of n.children) { const k = height(c); if (k > h) h = k; }
+  return h + 1;
+};
 
 /**
  * Colores por familia: el primer nivel visible toma la paleta categórica en
@@ -118,7 +123,7 @@ export function breadcrumb(focusNode, x, y, w, theme, locale = 'es') {
     const wLab = measure(label, size, last ? 600 : 400);
     const attrs = { fill: last ? theme.ink : theme.lede, fontSize: size, fontWeight: last ? 600 : 400 };
     if (last) out.push(text(cx, y + 13, label, attrs));
-    else out.push(g({ class: 'pa-crumb', 'data-drill': json(c.path), style: 'cursor:pointer' }, [
+    else out.push(g({ class: 'pa-crumb', 'data-drill': json(c.path) }, [
       el('rect', { x: cx - 3, y, width: wLab + 6, height: 18, fill: 'transparent' }),
       text(cx, y + 13, label, { ...attrs, textDecoration: 'underline', 'text-decoration-color': theme.axis }),
     ]));

@@ -148,7 +148,8 @@ export function dendrogram(spec, theme) {
 
   const leafPos = new Map(order.map((l, i) => [l, (horizontal ? inner.y : inner.x) + gap * (i + 0.5)]));
   // Raíz a la izquierda (horizontal) o arriba (vertical); hojas en el borde opuesto.
-  const hs = horizontal ? linear(maxH, 0, inner.x, inner.x + inner.w) : linear(maxH, 0, inner.y, inner.y + inner.h);
+  // La raíz queda 2 px adentro: en el borde, medio trazo se recortaba.
+  const hs = horizontal ? linear(maxH, 0, inner.x + 2, inner.x + inner.w) : linear(maxH, 0, inner.y + 2, inner.y + inner.h);
 
   const body = [];
   const colorOf = (nd) => (nodeGroup.has(nd) ? cmap.get(gNames[nodeGroup.get(nd)]) : theme.muted);

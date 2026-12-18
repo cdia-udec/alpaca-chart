@@ -10,7 +10,7 @@ import { binnedScale } from '../colorscales.js';
 import { el, g, text, linkWrap, hitsAny, r1 } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat } from '../format.js';
-import { ramp, textOn, colorMap, themeFor, halo, isColor } from '../theme.js';
+import { ramp, textOn, colorMap, themeFor, halo, isColor, contrast } from '../theme.js';
 import { resolve } from '../base.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, aggregate, PlotError, push, pick, findField, LON_NAMES, LAT_NAMES } from '../data.js';
 import { createFrame, hash, idBase, chartId, legendAsked, legendPosition } from '../frame.js';
@@ -162,7 +162,9 @@ export function colorScale(values, spec, theme) {
     breaks = roundBreaks(raw, range, min, max);
   }
   const n = breaks.length + 1;
-  const t0 = theme.cmap ? 0 : theme.mode === 'dark' ? 0.26 : 0.16;
+  // La clase más baja tiene que distinguirse del fondo (sobre papel, ≥ 1,3:1).
+  let t0 = theme.cmap ? 0 : theme.mode === 'dark' ? 0.26 : 0.16;
+  if (!theme.cmap && theme.mode !== 'dark') while (t0 < 0.4 && contrast(ramp(stops, t0), theme.surface) < 1.3) t0 += 0.01;
   const colors = Array.from({ length: n }, (_, i) => ramp(stops, n === 1 ? 0.6 : t0 + ((1 - t0) * i) / (n - 1)));
   return classed(breaks, colors, min, max);
 }
@@ -196,7 +198,7 @@ function legendBar(sc, x, y, maxW, theme, fmt, { title, missing, locale, gid, gr
     const n = sc.colors.length, gap = 2;
     const sw = (barW - gap * (n - 1)) / n;
     // Cada clase es una clave conectada: al pasar encima se destacan sus regiones.
-    sc.colors.forEach((c, i) => out.push(g({ class: 'pa-key', 'data-color': c, style: 'cursor:pointer' }, [
+    sc.colors.forEach((c, i) => out.push(g({ class: 'pa-key', 'data-color': c }, [
       el('rect', { x: lx + i * (sw + gap), y: by - 4, width: sw + gap, height: 18, fill: 'transparent' }),
       el('rect', { x: lx + i * (sw + gap), y: by, width: sw, height: 10, rx: i === 0 || i === n - 1 ? 3 : 1, fill: c }),
     ])));
@@ -227,14 +229,14 @@ function legendBar(sc, x, y, maxW, theme, fmt, { title, missing, locale, gid, gr
   let mx = wrapX ? x : lx + barW + 14;
   const ey = wrapX ? by + 32 : by;
   if (missing) {
-    out.push(g({ class: 'pa-key', 'data-color': `url(#${gid}-nd)`, style: 'cursor:pointer' }, [
+    out.push(g({ class: 'pa-key', 'data-color': `url(#${gid}-nd)` }, [
       el('rect', { x: mx, y: ey, width: 10, height: 10, rx: 2, fill: `url(#${gid}-nd)`, stroke: theme.axis, strokeWidth: 0.5 }),
       text(mx + 14, ey + 9, T(locale, 'Sin dato', 'No data'), { fill: theme.muted, fontSize: size }),
     ]));
     mx += missW;
   }
   if (dashed) {
-    out.push(g({ class: 'pa-key', 'data-color': 'dashed', style: 'cursor:pointer' }, [
+    out.push(g({ class: 'pa-key', 'data-color': 'dashed' }, [
       el('rect', { x: mx + 0.6, y: ey + 0.6, width: 9.8, height: 9.8, rx: 2, fill: dashed.fill, stroke: dashed.stroke, strokeWidth: 1.1, strokeDasharray: DASH.legend }),
       text(mx + 15, ey + 9, dashed.label, { fill: theme.lede, fontSize: size }),
     ]));
@@ -549,13 +551,25 @@ function markerList(spec, theme, locale = spec.locale || 'es') {
   const precision = o.precision ?? spec.pathPrecision;
   if (precision !== undefined && precision !== null && ![0, 1, 2, 3].includes(+precision)) throw bad('precision', ['es 0, 1, 2 o 3 decimales', 'is 0, 1, 2 or 3 decimals'], 'precision: 1');
   return {
-    items, rows, color: (typeof o.color === 'string' && !fields.includes(o.color) && dotColorOk(o.color) && o.color) || theme.ink, legend: o.legend ?? o.title ?? null, labels: o.labels !== false, sizeF,
+    items, rows, color: (typeof o.color === 'string' && !fields.includes(o.color) && dotColorOk(o.color) && o.color) || (numericValue(spec) ? markerOnRamp(theme) : theme.ink), legend: o.legend ?? o.title ?? null, labels: o.labels !== false, sizeF,
     stroke, strokeWidth: pos('strokeWidth', 1.5), opacity, precision: precision === undefined || precision === null ? null : +precision,
     tooltip: o.tooltip, format: o.format, locale,
     // `inset`: el margen (px) que se deja en el borde del mapa para un punto y su rótulo (12).
     inset: pos('inset', 12),
   };
 }
+
+/**
+ * Color de los marcadores sobre un mapa pintado con una rampa (azul): la
+ * laguna de la paleta, de otro tono que cualquier clase, con el borde del
+ * fondo. En tinta (navy) se perdían sobre las regiones más altas.
+ */
+const markerOnRamp = (theme) => theme.categorical?.[2] || theme.ink;
+const numericValue = (spec) => {
+  if (!spec.value || !Array.isArray(spec.data)) return false;
+  const r = spec.data.find((d) => d && d[spec.value] !== undefined && d[spec.value] !== null && d[spec.value] !== '');
+  return !!r && Number.isFinite(+r[spec.value]);
+};
 
 /** Un color que puede ir en una regla CSS: literal o `var(--x, respaldo)`, sin llaves ni punto y coma. */
 const dotColorOk = (c) => isColor(c) || (typeof c === 'string' && /^var\(\s*--[\w-]+\s*(,\s*[^;{}<>"]+)?\)$/.test(c.trim()));
@@ -657,7 +671,7 @@ function catLegend(sc, x, y, maxW, theme, { title, missing, locale, gid, dashed 
   const item = (label, attrs, key) => {
     const w = 14 + measure(label, size) + 16;
     if (lx + w > x + maxW && lx > x) { lx = x; ly += 20; rows++; }
-    out.push(g({ class: 'pa-key', 'data-color': key, style: 'cursor:pointer' }, [
+    out.push(g({ class: 'pa-key', 'data-color': key }, [
       el('rect', { x: lx, y: ly, width: 10, height: 10, rx: 2, ...attrs }),
       text(lx + 14, ly + 9, label, { fill: theme.lede, fontSize: size }),
     ]));
@@ -712,19 +726,36 @@ function labelColumn(items, x, y0, y1, w, theme, fmt, { bars = true, maxV }) {
 }
 
 /** Etiquetas sobre el mapa (mapas anchos): solo las elegidas y sin choques. */
+// Nombres oficiales largos → el corto con que se rotulan sobre el mapa.
+const SHORT_NAMES = {
+  'United States of America': 'United States', 'United Kingdom of Great Britain and Northern Ireland': 'United Kingdom',
+  'Democratic Republic of the Congo': 'DR Congo', 'Central African Republic': 'Central African Rep.', 'Bosnia and Herzegovina': 'Bosnia and Herz.',
+  'Dominican Republic': 'Dominican Rep.', 'Republic of the Congo': 'Congo', 'Russian Federation': 'Russia', 'República Democrática del Congo': 'RD del Congo',
+  'República Centroafricana': 'Rep. Centroafricana',
+};
+
 function mapLabels(items, theme, placedBoxes = [], bounds = null) {
   const out = [];
   for (const it0 of items) {
-    const w = Math.max(measure(it0.name, 11, 600), measure(it0.label, 11));
-    // Dentro del área: un rótulo junto al borde (Arica en un Chile acostado) se corre hacia adentro.
-    const it = bounds ? { ...it0, cx: Math.max(bounds.x + w / 2 + 2, Math.min(bounds.x + bounds.w - w / 2 - 2, it0.cx)) } : it0;
-    const box = [it.cx - w / 2 - 2, it.cy - 13, it.cx + w / 2 + 2, it.cy + 13];
+    const name = SHORT_NAMES[it0.name] || it0.name;
+    const w = Math.max(measure(name, 11, 600), measure(it0.label, 11));
+    // Un centroide que cae lejos del encuadre (`fitTo`) no se rotula.
+    if (bounds && (it0.cy < bounds.y - 30 || it0.cy > bounds.y + bounds.h + 30)) continue;
+    // Dentro del área: un rótulo junto al borde (Arica en un Chile acostado, la
+    // Araucanía bajo un encuadre) se corre hacia adentro, en x y en y.
+    const it = bounds ? { ...it0, cx: Math.max(bounds.x + w / 2 + 2, Math.min(bounds.x + bounds.w - w / 2 - 2, it0.cx)), cy: Math.max(bounds.y + 12, Math.min(bounds.y + bounds.h - 18, it0.cy)) } : it0;
+    const box = [it.cx - w / 2 - 2, it.cy - 14, it.cx + w / 2 + 2, it.cy + 15];
     if (hitsAny(box, placedBoxes)) continue;
     placedBoxes.push(box);
-    const hl = { ...halo(theme), textAnchor: 'middle' };
+    // Rótulo dentro de una región oscura: texto claro con halo del propio
+    // relleno (tinta navy con halo pálido sobre navy se lee como una mancha).
+    const onFill = it.onFill && isColor(it.color) && it.area > w * 14 && contrast(theme.ink, it.color) < 4.5;
+    const ink = onFill ? textOn(it.color, theme) : theme.ink;
+    const hl = { ...halo(theme), ...(onFill ? { stroke: it.color } : {}), textAnchor: 'middle' };
+    // Dos líneas con aire entre ellas: con el halo, 13 px las juntaba en una mancha.
     out.push(g({ class: 'pa-map-label', 'pointer-events': 'none' }, [
-      text(it.cx, it.cy - 2, it.name, { fill: theme.ink, fontSize: 11, fontWeight: 600, ...hl }),
-      text(it.cx, it.cy + 11, it.label, { fill: theme.lede, fontSize: 11, ...hl }),
+      text(it.cx, it.cy - 3, name, { fill: ink, fontSize: 11, fontWeight: 600, ...hl }),
+      text(it.cx, it.cy + 12, it.label, { fill: onFill ? ink : theme.lede, fontSize: 11, opacity: onFill ? 0.88 : null, ...hl }),
     ]));
   }
   return out;
@@ -947,7 +978,7 @@ function baseChart(spec, theme, kind, views = null) {
     for (const L of layers) {
       if (!L.label) continue;
       const pts = L.features.every((f) => isPointGeom(f.geometry)), poly = !pts && !L.features.every((f) => isLineGeom(f.geometry));
-      rowItems.push(g({ class: 'pa-key', 'data-color': L.stroke, style: 'cursor:pointer' }, [
+      rowItems.push(g({ class: 'pa-key', 'data-color': L.stroke }, [
         pts ? el('circle', { cx: lx + 5, cy: ky + 4.9, r: 3.5, fill: L.fill !== 'none' ? L.fill : L.stroke })
           : poly ? el('rect', { x: lx + 0.5, y: ky + 0.5, width: 9.5, height: 9.5, rx: 2, fill: L.fill === 'none' ? 'none' : L.fill, stroke: L.stroke, strokeWidth: 1.2, strokeDasharray: L.dash === true ? '3 2' : L.dash || null })
             : el('line', { x1: lx, x2: lx + 14, y1: ky + 4.9, y2: ky + 4.9, stroke: L.stroke, strokeWidth: Math.min(3, L.width + 0.5), strokeDasharray: L.dash === true ? '4 3' : L.dash || null, strokeLinecap: 'round' }),
@@ -956,7 +987,7 @@ function baseChart(spec, theme, kind, views = null) {
       lx += (pts || poly ? 15 : 19) + measure(L.label, size) + 16;
     }
     if (markers?.legend) {
-      rowItems.push(g({ class: 'pa-key', 'data-color': markers.color, style: 'cursor:pointer' }, [
+      rowItems.push(g({ class: 'pa-key', 'data-color': markers.color }, [
         el('circle', { cx: lx + 5, cy: ky + 4.9, r: 4.5, fill: markers.color, stroke: theme.surface, strokeWidth: 1 }),
         text(lx + 15, ky + 8.4, markers.legend, { fill: theme.lede, fontSize: size }),
       ]));
@@ -966,7 +997,7 @@ function baseChart(spec, theme, kind, views = null) {
   if (dashedKey && !(kind === 'choropleth' && (vals.length || m.categorical))) {
     const size = theme.type?.axis ?? 11.5;
     const ky = rowItems.length ? area.y + 2 * rMax - 9 : area.y + 4.6;
-    rowItems.push(g({ class: 'pa-key', 'data-color': 'dashed', style: 'cursor:pointer' }, [
+    rowItems.push(g({ class: 'pa-key', 'data-color': 'dashed' }, [
       el('rect', { x: lx + 0.6, y: ky, width: 9.8, height: 9.8, rx: 2, fill: dashedKey.fill, stroke: dashedKey.stroke, strokeWidth: 1.1, strokeDasharray: DASH.legend }),
       text(lx + 15, ky + 8.4, dashedLabel, { fill: theme.lede, fontSize: size }),
     ]));
@@ -1436,7 +1467,7 @@ export function choropleth(spec0, theme0) {
     } else {
       const chosen = new Set(chooseLabeled(mv, sp, locale, m.features.length <= 30 ? m.features.length : 0));
       const ordered = its.filter((it) => chosen.has(it.f) && !it.missing).sort((a, b) => b.area - a.area)
-        .map((it) => (isPointGeom(it.f.geometry) ? { ...it, cy: it.cy - ptR - 12 } : it));
+        .map((it) => (isPointGeom(it.f.geometry) ? { ...it, cy: it.cy - ptR - 12 } : { ...it, onFill: true }));
       inLayer.push(g({ class: 'pa-zoom-hide' }, mapLabels(ordered, th, boxes, area)));
     }
     return { inLayer, outside };
@@ -1545,7 +1576,7 @@ export function symbolMap(spec, theme) {
   });
   const circles = items.filter((it) => !it.missing).sort((a, b) => b.r - a.r)
     .map((it) => el('circle', { class: 'pa-m', cx: it.cx, cy: it.cy, r: Math.max(1.5, it.r), 'data-tip': TT(m.rowsOf.get(it.f) || [], ...it.tip.split('\n')), 'data-color': color, 'data-key': regionKey(m, it.f, locale),
-      ...(it.dashedShape ? { ...dashedAttrs(H, color, { width: 1.3 }) } : { fill: color, fillOpacity: 0.75, stroke: theme.surface, strokeWidth: 1.5 }) }));
+      ...(it.dashedShape ? { ...dashedAttrs(H, color, { width: 1.3 }) } : { fill: color, fillOpacity: theme.mode === 'dark' ? 0.9 : 0.75, stroke: theme.surface, strokeWidth: 1.5 }) }));
   const links = linkList(spec, m, theme, locale);
   const paint = dotPainter(gid);
   if (links) layer.push(drawLinks(links, proj, theme, fmt, locale, paint));

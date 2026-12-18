@@ -41,10 +41,14 @@ export function facet(spec, theme, renderOne) {
   const gap = spec.panelGap ?? 14;
   // Columnas pedidas, pero nunca paneles más angostos que el mínimo de un gráfico
   // (240 px, ver createFrame): más angostos se montarían unos sobre otros.
-  const fit = Math.max(1, Math.floor((area.w + gap) / (240 + gap)));
+  // Las columnas pedidas se respetan hasta paneles de 150 px; las automáticas,
+  // hasta 240 (o 200 si así caben todos en una fila, sin dejar un hueco).
+  const fitW = (w) => Math.max(1, Math.floor((area.w + gap) / (w + gap)));
   const asked = (typeof spec.columns === 'number' ? spec.columns : undefined) ?? spec.colWrap ?? spec.col_wrap;
+  const fit = asked !== undefined ? fitW(150) : fitW(240);
   const want = asked ?? Math.max(1, Math.floor((area.w + gap) / 230));
   let cols = Math.max(1, Math.min(keys.length, want, fit));
+  if (asked === undefined && keys.length > cols && keys.length % cols && keys.length <= fitW(200)) cols = keys.length;
   // Con `aspect` el alto total está dado: las columnas que dejan paneles más
   // cerca de 3:2 (y menos huecos en la última fila) y el alto que llena el formato.
   const A = spec._aspect;
@@ -61,6 +65,7 @@ export function facet(spec, theme, renderOne) {
     }
   }
   const pw = (area.w - gap * (cols - 1)) / cols;
+  const minW = Math.min(240, Math.floor(pw));
   const rows = Math.ceil(keys.length / cols);
   let ph = spec.panelHeight ?? (A ? Math.max(100, Math.floor((availH - gap * (rows - 1)) / rows)) : Math.round(Math.min(300, Math.max(160, pw * 0.66))));
 
@@ -68,7 +73,7 @@ export function facet(spec, theme, renderOne) {
   const multiSeries = nSeries > 1;
   const base = {
     ...spec, facet: undefined, col: undefined, title: undefined, subtitle: undefined, source: undefined, refLines: spec.refLines,
-    width: Math.floor(pw), height: ph, padding: 0, aspect: undefined, _aspect: undefined, colors, legend: false, theme: panelTheme, palette: undefined,
+    width: Math.floor(pw), _minWidth: minW, height: ph, padding: 0, aspect: undefined, _aspect: undefined, colors, legend: false, theme: panelTheme, palette: undefined,
     labels: spec.panelLabels ?? (multiSeries && LINE_LIKE.has(spec.type) ? false : spec.labels),
   };
   const subsets = keys.map((k) => data.filter((r) => fv(r) === k));

@@ -47,13 +47,15 @@ export function xLabels(items, area, theme, { y, size = SIZES.axis, color, keepL
   let every = Math.max(1, Math.floor(everyMin) || 1);
   // Puede sobresalir del área hasta el margen disponible (0 en paneles).
   const ov = Math.min(20, Math.max(0, area.x));
+  // A la derecha, hasta el borde del gráfico (no hasta el margen izquierdo).
+  const ovR = Number.isFinite(ctx.frameRight) ? Math.min(20, Math.max(0, ctx.frameRight - area.x - area.w)) : ov;
   // Dónde queda de verdad cada rótulo: en los bordes se ancla al inicio o al
   // final y deja de estar centrado en su marca.
   const place = (pos, w) => {
     let anchor = 'middle', px = pos;
     const half = w / 2;
     if (px - half < area.x - ov) { anchor = 'start'; px = Math.max(px - 4, area.x - ov); }
-    if (px + half > area.x + area.w + ov) { anchor = 'end'; px = Math.min(px + 4, area.x + area.w + ov); }
+    if (px + half > area.x + area.w + ovR) { anchor = 'end'; px = Math.min(px + 4, area.x + area.w + ovR); }
     return { anchor, px };
   };
   const span = (i, w) => {
@@ -167,7 +169,7 @@ export function yTickLabels(ticks, y, area, theme, fmt, { inside, unit } = {}) {
 export const objList = (v) => [].concat(v ?? []).filter((r) => r && typeof r === 'object');
 
 /** Líneas de referencia: metas, promedios, umbrales. Sólidas, nunca punteadas. */
-export function refLinesY(refs = [], y, area, theme, fmt) {
+export function refLinesY(refs = [], y, area, theme, fmt, { avoid } = {}) {
   const out = [];
   for (const r of objList(refs)) {
     if (r.y == null) continue;
@@ -177,8 +179,25 @@ export function refLinesY(refs = [], y, area, theme, fmt) {
     out.push(el('line', { x1: area.x, x2: area.x + area.w, y1: py, y2: py, stroke: r.color || theme.ink, strokeWidth: 1.25, opacity: 0.7 }));
     const lab = r.label ? `${r.label} · ${fmt(r.y)}` : fmt(r.y);
     const w = measure(lab, 11.5, 500);
-    out.push(el('rect', { x: area.x + area.w - w - 8, y: py - 17, width: w + 8, height: 15, rx: 3, fill: theme.surface, opacity: 0.9 }));
-    out.push(text(area.x + area.w - 4, py - 6, lab, { fill: theme.ink, fontSize: 11.5, fontWeight: 500, textAnchor: 'end' }));
+    // Rótulo sobre la línea, a la derecha; si ahí tapa marcas (`avoid`: puntos
+    // [x, y] de los datos), debajo o a la izquierda (pasado el eje y interior).
+    const R = area.x + area.w, Lx = area.x + 40;
+    // Arriba y abajo de la línea, de derecha a izquierda en pasos de ~1/10 del ancho.
+    const cands = [];
+    const dx = Math.max(24, (R - w - 8 - Lx) / 10);
+    for (let bx = R - w - 8; bx >= Lx - 0.5; bx -= dx) cands.push([bx, py - 17], [bx, py + 2]);
+    if (!cands.length) cands.push([R - w - 8, py - 17], [R - w - 8, py + 2]);
+    for (let i = cands.length - 1; i >= 0; i--) { const [bx, by] = cands[i]; if (by < area.y - 4 || by + 15 > area.y + area.h + 4 || bx < area.x) cands.splice(i, 1); }
+    let best = cands[0] || [R - w - 8, py - 17], bestN = Infinity;
+    if (avoid?.length) for (const c of cands) {
+      let n = 0;
+      for (const [qx, qy] of avoid) if (qx >= c[0] - 9 && qx <= c[0] + w + 17 && qy >= c[1] - 5 && qy <= c[1] + 20) n++; // con aire: un punto pegado al rótulo también estorba
+      if (n < bestN) { bestN = n; best = c; }
+      if (!n) break;
+    }
+    out.push(el('rect', { x: best[0], y: best[1], width: w + 8, height: 15, rx: 3, fill: theme.surface, opacity: 0.9 }));
+    const atRight = best[0] === R - w - 8;
+    out.push(text(atRight ? R - 4 : best[0] + 4, best[1] + 11, lab, { fill: theme.ink, fontSize: 11.5, fontWeight: 500, textAnchor: atRight ? 'end' : undefined }));
   }
   return g({ class: 'pa-refs' }, out);
 }
@@ -216,7 +235,7 @@ export function quietCorner(points, inner, w, h = 14, pad = 8) {
     for (const [px, py] of points) if (px >= c.x0 - m && px <= c.x0 + w + m && py >= c.y0 - m && py <= c.y0 + h + m) n++;
     if (n < bestN) { bestN = n; best = c; }
   }
-  return { x: best.tx, y: best.ty, anchor: best.anchor };
+  return { x: best.tx, y: best.ty, anchor: best.anchor, n: bestN };
 }
 
 /** Línea base inferior del área `inner` (eje x de un gráfico con ejes propios). */

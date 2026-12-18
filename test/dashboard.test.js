@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { plot, themes, dashboard, planDashboard, lintDashboard, safeDashboard, dashboardSchema, balancedRows, toolDefinition } from '../src/index.js';
-import { DASH_CSS, dashboardMarkup } from '../src/dashboard-node.js';
-import { tableOf, csvOf, tableMarkup } from '../src/dashboard.js';
+import { DASH_CSS, dashboardMarkup, fieldLabel } from '../src/dashboard-node.js';
+import { tableOf, csvOf, tableMarkup, kpiMarkup } from '../src/dashboard.js';
 import { insightOf, STORY_CSS } from '../src/dashboard-story.js';
 import { ALPACA } from '../src/theme.js';
 import { salesDashboard, salesStory } from '../examples/dashboard.js';
@@ -78,25 +78,30 @@ test('colores (regresión): un color fijado para un gráfico no deja en gris las
   assert.ok(svg.includes('#2E5297') && svg.includes('#7BB7DA'));
 });
 
-test('HTML autónomo: KPIs calculados con variación, deltaFormat absoluto y nota; sin tarjetas ni artículo', () => {
+test('HTML autónomo: KPIs calculados con variación, deltaFormat absoluto y nota; la plantilla única (banda, tarjetas)', () => {
   const html = dashboard(salesDashboard('en'));
   assert.match(html, /^<!doctype html>/);
   assert.match(html, /Sales 2025/);
-  assert.match(html, /▲ \+\d+%<small>vs 2024/);
+  assert.match(html, /▲ \+\d+%<\/span><small>vs 2024/);
   assert.match(html, /mountDashboard/);
   const body = noScript(html);
   assert.ok(!/NaN|undefined/.test(body));
   assert.match(body, /class="pa-kpis"/);
-  assert.doesNotMatch(body.split('<body>')[1], /class="pa-card"|pa-story|class="pa-ins"|type="radio"/);
+  const page = body.split('<body>')[1];
+  assert.match(page, /<header class="pa-hero">/);
+  assert.match(page, /class="pa-card"/);
+  assert.doesNotMatch(page, /pa-story|class="pa-ins"/);
   const plan = planDashboard(salesDashboard('en'));
-  assert.equal(plan.story, undefined);
-  assert.equal(plan.cards, undefined);
+  assert.equal(plan.story, false);
+  assert.equal(plan.cards, true);
+  // `cards: false` vuelve al gráfico suelto.
+  assert.doesNotMatch(noScript(dashboard({ ...salesDashboard('en'), cards: false })).split('<body>')[1], /class="pa-card"/);
   const k = dashboard({ locale: 'en', kpis: [
     { label: 'Seats', value: 260, delta: 46, deltaFormat: 'number', format: 'integer', period: 'from 214' },
     { label: 'Turnout', value: 0.488, delta: 2.7, deltaFormat: { decimals: 1, suffix: ' pts' }, format: 'percent' },
     { label: 'Share', value: 0.563, format: 'percent', note: 'provisional' },
   ], charts: [{ type: 'bar', data: [{ a: 'x', v: 1 }, { a: 'y', v: 2 }], x: 'a', y: 'v' }] });
-  assert.match(k, /\+46<small>from 214/);
+  assert.match(k, /\+46<\/span><small>from 214/);
   assert.match(k, /\+2\.7 pts/);
   assert.ok(!/\+4,?600%/.test(k));
   assert.match(k, /provisional/);
@@ -158,7 +163,7 @@ test('pestañas sin JavaScript: radios por tarjeta, el gráfico primero, la tabl
 });
 
 test('teléfono: una columna, paneles que encogen y ningún ancho fijo fuera de los SVG', () => {
-  assert.match(DASH_CSS, /@media \(max-width:700px\)\{\.pa-grid\{grid-template-columns:minmax\(0,1fr\)\}/);
+  assert.match(DASH_CSS, /@media \(max-width:700px\)\{[^@]*\.pa-grid\{grid-template-columns:minmax\(0,1fr\)\}/);
   assert.match(DASH_CSS, /\.pa-panel\{grid-column:span var\(--s\);min-width:0/);
   assert.match(DASH_CSS, /\.pa-v-table\{max-height:440px;overflow:auto/);
   const html = noScript(dashboard(story())).replace(/<svg[\s\S]*?<\/svg>/g, '');
@@ -215,7 +220,7 @@ test('hallazgos automáticos: modestos, con cifras de los datos, en el idioma de
   assert.equal(planDashboard({ ...s, insights: false }).insights.length, 0);
   assert.deepEqual(planDashboard({ ...s, insights: ['Mine.'] }).insights, [{ text: 'Mine.' }]);
   const flat = planDashboard({ ...salesDashboard('en'), insights: true });
-  assert.ok(flat.insights.length >= 2 && flat.insights.every((x) => !x.panel));
+  assert.ok(flat.insights.length >= 2 && flat.insights.every((x) => /^p\d+$/.test(x.panel)));
   assert.match(noScript(dashboard({ ...salesDashboard('en'), insights: true })), /class="pa-ins"/);
 });
 
@@ -272,4 +277,139 @@ test('KPI trendBy ordena periodos numéricos como números (1, 2, … 10)', () =
   const pts = r.html.match(/polyline points="([^"]*)"/)[1].split(' ').map((p) => +p.split(',')[1]);
   // Serie creciente: el eje y (invertido) debe bajar de forma monótona.
   for (let i = 1; i < pts.length; i++) assert.ok(pts[i] < pts[i - 1], `punto ${i} fuera de orden`);
+});
+
+// ── plantilla única y tablero automático ───────────────────────────────────
+const monthly = () => {
+  const out = [];
+  for (const y of [2024, 2025]) for (let m = 1; m <= 12; m++) for (const region of ['Norte', 'Sur', 'Centro']) for (const canal of ['Web', 'Tienda']) {
+    out.push({ mes: `${y}-${String(m).padStart(2, '0')}`, region, canal, ventas: 100 + m + (y - 2024) * 20 + (region === 'Sur' ? m * 2 : 0), tasa_conversion: region === 'Sur' ? 0.04 : 0.03 });
+  }
+  return out;
+};
+
+test('automático: con solo data y título salen KPIs, principal, desgloses, filtros; titulares con hallazgos', () => {
+  const r = safeDashboard({ title: 'Ventas', data: monthly() });
+  assert.ok(r.ok, JSON.stringify(r.errors));
+  assert.deepEqual(r.warnings, []);
+  const p = r.plan;
+  assert.deepEqual(p.auto, { time: 'mes', measures: ['ventas', 'tasa_conversion'], dimensions: ['canal', 'region'] });
+  // Principal: la serie de tiempo a todo el ancho, por la dimensión más corta; meses rotulados como meses.
+  const [line, ...rest] = p.panels;
+  assert.equal(line.spec.type, 'line');
+  assert.equal(line.span, 12);
+  assert.equal(line.spec.series, 'canal');
+  assert.equal(line.spec.xTicks, 'data');
+  assert.equal(line.head.title, 'Alza de 38% en ventas entre ene 2024 y dic 2025');
+  // Nunca dos veces la misma medida por la misma dimensión: el canal vuelve como parte del total.
+  const pairs = p.panels.filter((x) => x.spec.type !== 'donut').map((x) => `${x.spec.y}|${x.spec.series ?? x.spec.x}`);
+  assert.equal(new Set(pairs).size, pairs.length);
+  assert.deepEqual(rest.map((x) => x.spec.type), ['bar', 'bar', 'donut']);
+  // La tasa se promedia y se escribe en %; el ranking nombra (y destaca) al que encabeza.
+  const tasa = rest.find((x) => x.spec.y === 'tasa_conversion');
+  assert.equal(tasa.spec.aggregate, 'mean');
+  assert.equal(tasa.spec.format, 'percent');
+  assert.equal(tasa.head.title, 'Sur encabeza en tasa conversión, con 4%');
+  const ventas = rest.find((x) => x.spec.type === 'bar' && x.spec.y === 'ventas');
+  assert.equal(ventas.head.title, 'Sur lidera en ventas con 36% del total');
+  assert.equal(ventas.spec.highlight, 'Sur');
+  assert.ok(p.panels.every((x) => x.head.title && !/_/.test(x.head.title)));
+  // KPIs: el último mes frente al anterior, con tendencia; números con separador; la tasa, en puntos.
+  assert.equal(p.kpis[0].compare.current, '2025-12');
+  assert.equal(p.kpis[0].label, 'Ventas · dic 2025');
+  assert.equal(p.kpis[1].format, 'percent');
+  assert.equal(p.kpis[1].deltaFormat, 'points');
+  const kpis = r.html.split('<body>')[1].match(/<section class="pa-kpis"[\s\S]*?<\/section>/)[0];
+  assert.match(kpis, /<p class="v">840<\/p>/);
+  assert.match(kpis, /<p class="v">3,33%<\/p>[\s\S]*?sin cambio/);
+  assert.match(kpiMarkup({ locale: 'es' }, [{ v: 2526 }], [{ label: 'v', field: 'v', format: 'number' }]), /<p class="v">2\.526<\/p>/);
+  assert.equal(n(kpis, /<polyline/g), 2);
+  assert.equal(kpis.match(/polyline points="([^"]*)"/)[1].split(' ').length, 24);
+  // Filtro con su nombre en castellano; sin recuadro de hallazgos que repita los titulares.
+  assert.deepEqual(p.filters.map((f) => [f.field, f.label]), [['region', 'Región']]);
+  assert.equal(p.insights.length, 0);
+});
+
+test('automático en inglés, por años y con muchas entidades: el último año, el ranking y su puesto', () => {
+  const countries = ['Chile', 'Peru', 'Colombia', 'Mexico', 'Brazil', 'Argentina', 'Uruguay', 'Ecuador', 'Bolivia', 'Paraguay', 'Panama', 'Costa Rica'];
+  const data = countries.flatMap((c, i) => [2021, 2022, 2023, 2024, 2025].map((year) => ({ country: c, year, exports_usd: (10 + i * 3 + (year - 2021) * (i % 3)) * 1e9 })));
+  const r = safeDashboard({ locale: 'en', title: 'Exports', data });
+  assert.ok(r.ok, JSON.stringify(r.errors));
+  assert.deepEqual(r.warnings, []);
+  const p = r.plan;
+  assert.deepEqual(p.panels.map((x) => x.spec.type), ['line', 'bar', 'bump']);
+  assert.match(p.panels[0].head.title, /^Exports up \d+% from 2021 to 2025$/);
+  const bar = p.panels[1];
+  assert.ok(bar.spec.data.every((row) => row.year === 2025));
+  assert.match(bar.head.title, /^Costa Rica leads exports with \d+% of the total$/);
+  assert.match(bar.head.subtitle, /, 2025$/);
+  assert.equal(new Set(p.panels[2].spec.data.map((row) => row.country)).size, 5);
+  assert.match(p.panels[2].head.title, /^Costa Rica (has led|rose from #\d+ to #1) since 2021$/);
+  assert.equal(p.kpis[0].format, 'compact');
+  assert.equal(p.kpis[1].label, 'Exports (USD) · 2021–2025');
+  assert.equal(p.kpis[1].cumulative, true);
+});
+
+test('nombres de campo legibles: tildes en castellano, monedas entre paréntesis, inglés sin cambios', () => {
+  assert.equal(fieldLabel('region'), 'Región');
+  assert.equal(fieldLabel('poblacion_total'), 'Población total');
+  assert.equal(fieldLabel('categoria'), 'Categoría');
+  assert.equal(fieldLabel('anio'), 'Año');
+  assert.equal(fieldLabel('ventas_clp'), 'Ventas (CLP)');
+  assert.equal(fieldLabel('region', 'en'), 'Region');
+  assert.equal(fieldLabel('exports_usd', 'en'), 'Exports (USD)');
+});
+
+test('KPI: una variación nula dice "sin cambio"; deltaFormat "points" en puntos', () => {
+  const html = (k) => kpiMarkup({ locale: 'es' }, [], [k]);
+  assert.match(html({ label: 'a', value: 10, delta: 0 }), /sin cambio/);
+  assert.doesNotMatch(html({ label: 'a', value: 10, delta: 0 }), /■|0%/);
+  const rows = [{ m: 1, t: 0.25 }, { m: 2, t: 0.254 }];
+  assert.match(kpiMarkup({ locale: 'es' }, rows, [{ label: 't', field: 't', agg: 'mean', format: 'percent', deltaFormat: 'points', compare: { field: 'm', current: 2, previous: 1 } }]).replace(/<[^>]+>/g, ''), /▲ \+0,4 pts/);
+  assert.match(kpiMarkup({ locale: 'en' }, rows, [{ label: 't', field: 't', agg: 'mean', format: 'percent', deltaFormat: 'points', compare: { field: 'm', current: 2, previous: 1 } }]), /\+0\.4 pts/);
+});
+
+test('automático: las pistas mandan; lo explícito apaga lo automático; sin tiempo hay dispersión', () => {
+  const data = monthly();
+  const hinted = planDashboard({ data, measures: ['ventas'], dimensions: ['region'], time: false });
+  assert.equal(hinted.auto.time, null);
+  assert.deepEqual(hinted.panels.map((x) => x.spec.type), ['bar']);
+  assert.equal(hinted.kpis.at(-1).agg, 'distinct');
+  const own = planDashboard({ data, charts: [{ type: 'bar', x: 'region', y: 'ventas' }] });
+  assert.equal(own.auto, null);
+  assert.equal(own.panels.length, 1);
+  assert.equal(planDashboard({ data, auto: false, kpis: [{ label: 'n', value: 1 }] }).panels.length, 0);
+  const pts = Array.from({ length: 20 }, (_, i) => ({ tienda: `T${i % 4}`, ventas: 100 + i * 7, margen: 0.1 + (i % 5) / 50 }));
+  const sc = planDashboard({ data: pts });
+  assert.ok(sc.panels.some((x) => x.spec.type === 'scatter'));
+  assert.equal(lintDashboard({ data: pts }).ok, true);
+});
+
+test('plantilla: tarjetas blancas sobre el fondo Alpaca; de noche, un azul más claro; un tema propio se respeta', () => {
+  const base = { data: rows, charts: [{ type: 'bar', x: 'region', y: 'sales' }] };
+  const day = planDashboard(base);
+  assert.equal(day.theme.surface, '#FFFFFF');
+  assert.equal(day.theme.ground, themes.papel.surface);
+  assert.ok(plot(day.panels[0].spec).includes('fill="#FFFFFF"'));
+  const night = planDashboard({ ...base, theme: 'noche' });
+  assert.equal(night.theme.ground, themes.noche.surface);
+  assert.notEqual(night.theme.surface, themes.noche.surface);
+  const custom = planDashboard({ ...base, theme: { extends: 'papel', surface: '#FAF7F0' } });
+  assert.equal(custom.theme.surface, '#FAF7F0');
+  assert.equal(custom.theme.stock, false);
+  const html = noScript(dashboard({ ...base, title: 'T', subtitle: 'S', source: 'Src', updated: '2026-01-01', kpis: [{ label: 'k', value: 1 }] }));
+  assert.match(html, /<div class="pa-dash pa-dcards pa-lift"/);
+  assert.match(html, /<p class="pa-eyebrow">.*<span>Tablero<\/span><span>Actualizado 2026-01-01<\/span><span>1 gráfico<\/span><\/p><h1>T<\/h1><p class="pa-dsub">S<\/p><p class="pa-byline">Fuente: Src<\/p>/);
+  assert.match(html, /<p class="pa-made">/);
+});
+
+test('filas: lo que pide todo el ancho va solo; pares a la mitad; 8 + 4 solo con uno angosto', () => {
+  // tabla (12) en medio: corta la fila.
+  assert.deepEqual(balancedRows([6, 6, 12, 6, 6], false).map((r) => r.map((x) => x.span)), [[6, 6], [12], [6, 6]]);
+  assert.deepEqual(balancedRows([8, 6], false).map((r) => r.map((x) => x.span)), [[6, 6]]);
+  assert.deepEqual(balancedRows([8, 4], false).map((r) => r.map((x) => x.span)), [[8, 4]]);
+  assert.deepEqual(balancedRows([4, 4, 4], false).map((r) => r.map((x) => x.span)), [[4, 4, 4]]);
+  assert.deepEqual(balancedRows([6, 6, 6, 6, 6], false).map((r) => r.length), [2, 3]);
+  const plan = planDashboard({ data: rows, charts: [{ type: 'line', x: 'year', y: 'sales', series: 'region' }, { type: 'bar', x: 'region', y: 'sales' }, { type: 'table' }] });
+  assert.deepEqual(plan.panels.map((p) => p.span), [12, 12, 12]);
 });

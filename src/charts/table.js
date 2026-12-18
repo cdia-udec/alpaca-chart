@@ -5,7 +5,7 @@
 // minigráfico, avance contra la meta, estado). En pantallas angostas cada fila
 // se vuelve una tarjeta. Las filas se paginan; en el navegador, render()
 // agrega orden por columna, búsqueda y paso de página.
-import { el, g, text, linkWrap, polyline } from '../svg.js';
+import { el, g, text, linkWrap, polyline, pd } from '../svg.js';
 import { tipper } from '../tooltip.js';
 import { measure, truncate, wrap } from '../text.js';
 import { makeFormat, formatDate, parseDate, currencyPrefix, signed } from '../format.js';
@@ -446,7 +446,8 @@ export function table(spec, theme) {
       case 'range': nat = tw + 8 + 150; min = tw + 8 + 64; break;
       case 'badge': { const pw = Math.max(0, ...texts.map((t) => measure(t, 12, 500) + 18)); nat = pw; min = Math.min(pw, 84); break; }
       case 'check': nat = 18; min = 18; break;
-      case 'text': case 'link': nat = tw; min = Math.min(tw, Math.max(longest, Math.min(tw, 96))); break;
+      // +2: `wrap` mide palabra por palabra; sin holgura, el más largo justo cabe a medias y salta de línea.
+      case 'text': case 'link': nat = tw + 2; min = Math.min(tw + 2, Math.max(longest, Math.min(tw, 96))); break;
       default: nat = tw; min = tw;
     }
     const hw = measure(c.label, HS, 600) + (c.type === 'rank' ? 0 : 12); // + flecha de orden
@@ -523,7 +524,7 @@ export function table(spec, theme) {
     const t = (v - c.hlo) / (c.hhi - c.hlo || 1);
     return c.stops ? ramp(c.stops, 0.05 + 0.75 * t) : ramp(theme.sequential.slice(0, -1), 0.04 + 0.72 * t);
   };
-  const arrow = (x, cy, up, color) => el('path', { d: up ? `M${x},${cy + 3}L${x + 3.5},${cy - 3}L${x + 7},${cy + 3}Z` : `M${x},${cy - 3}L${x + 3.5},${cy + 3}L${x + 7},${cy - 3}Z`, fill: color, 'aria-hidden': 'true' });
+  const arrow = (x, cy, up, color) => el('path', { d: up ? pd`M${x},${cy + 3}L${x + 3.5},${cy - 3}L${x + 7},${cy + 3}Z` : pd`M${x},${cy - 3}L${x + 3.5},${cy + 3}L${x + 7},${cy - 3}Z`, fill: color, 'aria-hidden': 'true' });
   const deltaColor = (c, n) => (n === 0 ? theme.muted : (n > 0) === (c.good !== 'down') ? goodC : badC);
   const check = (cx, cy, yes) => yes
     ? el('path', { d: `M${cx - 4.5},${cy + 0.2}L${cx - 1.4},${cy + 3.3}L${cx + 4.8},${cy - 3.6}`, fill: 'none', stroke: goodC, strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round' })
@@ -565,10 +566,11 @@ export function table(spec, theme) {
       return { out };
     }
     if (c.type !== 'rank' && isNil(v)) {
-      if (missingLabel === null) { put('—', { fill: theme.muted, fontWeight: 400 }); return { out }; }
+      // Barras, avances y rieles: la raya o el rótulo van donde iría la cifra, no en medio de la pista.
+      const atValue = c.type === 'bar' || c.type === 'progress' || c.type === 'range' ? { x: ix + c.valueW, textAnchor: 'end' } : {};
+      if (missingLabel === null) { put('—', { fill: theme.muted, fontWeight: 400, ...atValue }); return { out }; }
       const ms = truncate(missingLabel, iw, FS, 400);
-      // Barras, avances y rieles: el rótulo va donde iría la cifra.
-      put(ms, { fill: theme.muted, fontWeight: 400, ...((c.type === 'bar' || c.type === 'progress' || c.type === 'range') && c.align === 'right' ? { x: ix + c.valueW, textAnchor: 'end' } : {}) });
+      put(ms, { fill: theme.muted, fontWeight: 400, ...atValue });
       return { out, tip: `${c.label}: ${missingLabel}` };
     }
     const s = cellText(c, r, locale, W);
@@ -746,7 +748,7 @@ export function table(spec, theme) {
       const axx = c.align === 'right' ? ax - lw - 9 : c.align === 'center' ? ax + lw / 2 + 3 : ax + lw + 3;
       if (c.type !== 'rank' && c.sortable !== false) {
         const up = sorted ? st.dir === 'asc' : false;
-        const d = up ? `M${axx},${ly + 2}L${axx + 3},${ly - 2}L${axx + 6},${ly + 2}Z` : `M${axx},${ly - 2}L${axx + 3},${ly + 2}L${axx + 6},${ly - 2}Z`;
+        const d = up ? pd`M${axx},${ly + 2}L${axx + 3},${ly - 2}L${axx + 6},${ly + 2}Z` : pd`M${axx},${ly - 2}L${axx + 3},${ly + 2}L${axx + 6},${ly - 2}Z`;
         parts.push(el('path', { class: sorted ? 'pa-sort-on' : 'pa-sorthint', d, fill: sorted ? ink : theme.muted }));
       }
       const attrs = { class: 'pa-th', role: 'columnheader' };
@@ -853,7 +855,8 @@ export function table(spec, theme) {
       cy += CP - 4;
       const h = cy - top;
       const bg = el('rect', { class: 'pa-trbg', x: tableX, y: top + 2, width: tableW, height: h - 4, rx: 8, fill: hlr ? theme.tint : 'transparent' });
-      const mark = hlr ? el('rect', { x: tableX, y: top + 8, width: 3, height: h - 16, rx: 1.5, fill: accent }) : '';
+      // La barrita del destacado va en el margen; sin margen (pantalla angosta) quedaba bajo el texto: basta el fondo.
+      const mark = hlr && area.x - tableX >= 6 ? el('rect', { x: tableX, y: top + 8, width: 3, height: h - 16, rx: 1.5, fill: accent }) : '';
       y = cy;
       return g(total ? { class: 'pa-ttotal', role: 'row' } : rowAttrs(r, i), [bg, mark, ...parts]);
     };

@@ -16,7 +16,10 @@ set('MW', 0.86);
 set('0123456789', 0.56);
 set(' ', 0.27);
 set('.,:;\'!|', 0.26);
-set('-–()[]/', 0.36);
+set('()[]', 0.36);
+set('-', 0.4);
+set('/', 0.46);
+set('–', 0.57); // la raya corta de los rangos ("25–34") es casi tan ancha como un dígito
 set('%', 0.82);
 set('$€', 0.58);
 set('+=<>±×', 0.58);
@@ -71,4 +74,21 @@ export function wrap(str, max, size = 12, weight = 400, maxLines = Infinity) {
     return kept;
   }
   return lines;
+}
+
+/**
+ * Como `wrap`, pero con líneas parejas: el ancho más angosto que no agrega una
+ * línea (un título en dos líneas no deja una palabra sola en la segunda).
+ */
+export function wrapBalanced(str, max, size = 12, weight = 400, maxLines = Infinity) {
+  const lines = wrap(str, max, size, weight);
+  // Una línea, o más de las permitidas (se recorta igual que `wrap`): nada que equilibrar.
+  if (lines.length < 2 || lines.length > maxLines) return wrap(str, max, size, weight, maxLines);
+  let lo = 0, hi = max;
+  for (let i = 0; i < 12; i++) {
+    const mid = (lo + hi) / 2;
+    if (wrap(str, mid, size, weight).length > lines.length) lo = mid; else hi = mid;
+  }
+  const out = wrap(str, hi, size, weight);
+  return out.length === lines.length ? out : lines;
 }

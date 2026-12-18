@@ -8,7 +8,7 @@
 // reparten por restos mayores, así que siempre suman el total redondeado.
 import { tipper } from '../tooltip.js';
 import { sum } from '../stats.js';
-import { el, g } from '../svg.js';
+import { el, g, pd } from '../svg.js';
 import { makeFormat, pct } from '../format.js';
 import { seriesColors } from '../theme.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, highlightSet, seriesField } from '../data.js';
@@ -65,11 +65,22 @@ export function waffle(spec, theme) {
 
   const frame = createFrame(spec, theme, { height: 300 });
   let area = frame.layout(legend);
-  const cols = Math.max(1, Math.round(+spec.columns || (n <= 100 ? 10 : n <= 200 ? 20 : 25)));
+  // Columnas: 10 por fila (100 cuadros = 10 × 10); en un lienzo ancho, las
+  // que hagan falta para que la pared use al menos ~60% del ancho (20 × 5, 25 × 4)
+  // en vez de quedar en una esquina.
+  const maxCell = spec.cellSize ?? (spec._aspect ? Infinity : 28);
+  let cols = Math.max(1, Math.round(+spec.columns || (n <= 100 ? 10 : n <= 200 ? 20 : 25)));
+  if (!spec.columns && !spec._aspect && spec.height === undefined && !spec.cellSize) {
+    for (const c of [10, 20, 25, 50]) {
+      if (c < cols || c > n) continue;
+      cols = c;
+      if (Math.min(22, area.w / c) * c >= area.w * 0.6) break;
+    }
+  }
   const rowsN = Math.ceil(n / cols);
   const gap = theme.marks?.gap ?? 2;
   // Con `aspect` los cuadros crecen hasta llenar el formato y la grilla va al centro.
-  const cell = Math.max(3, Math.min(spec.cellSize ?? (spec._aspect ? Infinity : 22), area.w / cols, spec.height !== undefined ? area.h / rowsN : Infinity));
+  const cell = Math.max(3, Math.min(maxCell, area.w / cols, spec.height !== undefined ? area.h / rowsN : Infinity));
   if (spec._aspect) area = { ...area, x: area.x + (area.w - cols * cell) / 2, y: area.y + (area.h - rowsN * cell) / 2 };
   const s = cell - gap;
   // `cellRadius`: el radio de las esquinas en px (0 = cuadros rectos); por
@@ -108,8 +119,8 @@ export function waffle(spec, theme) {
     for (let j = 0; j < squares[i]; j++, idx++) {
       const cx = area.x + (idx % cols) * cell, cy = area.y + Math.floor(idx / cols) * cell;
       d.push(rad > 0.5
-        ? `M${(cx + rad).toFixed(2)},${cy.toFixed(2)}h${(s - 2 * rad).toFixed(2)}a${rad},${rad} 0 0 1 ${rad},${rad}v${(s - 2 * rad).toFixed(2)}a${rad},${rad} 0 0 1 ${-rad},${rad}h${(2 * rad - s).toFixed(2)}a${rad},${rad} 0 0 1 ${-rad},${-rad}v${(2 * rad - s).toFixed(2)}a${rad},${rad} 0 0 1 ${rad},${-rad}Z`
-        : `M${cx.toFixed(2)},${cy.toFixed(2)}h${s.toFixed(2)}v${s.toFixed(2)}h${(-s).toFixed(2)}Z`);
+        ? pd`M${cx + rad},${cy}h${s - 2 * rad}a${rad},${rad} 0 0 1 ${rad},${rad}v${s - 2 * rad}a${rad},${rad} 0 0 1 ${-rad},${rad}h${2 * rad - s}a${rad},${rad} 0 0 1 ${-rad},${-rad}v${2 * rad - s}a${rad},${rad} 0 0 1 ${rad},${-rad}Z`
+        : pd`M${cx},${cy}h${s}v${s}h${-s}Z`);
     }
     if (!d.length) return;
     body.push(g({ class: 'pa-m', 'data-tip': TT({ [series]: k }, k, `${fmt(tot.get(k))} (${share(tot.get(k))})`, unitTxt ? `${squares[i]} × ${fmt(unit)}` : '') }, [el('path', { d: d.join(''), fill: colorOf(k) })]));

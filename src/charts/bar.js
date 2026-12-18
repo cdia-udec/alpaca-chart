@@ -1,13 +1,12 @@
-import { parseRgb } from '../rgb.js';
 // Barras y columnas: simples, agrupadas, apiladas y apiladas al 100%.
 // Orientación automática: columnas para pocas categorías cortas o tiempo,
 // barras horizontales cuando las etiquetas son largas o hay muchas.
-import { el, g, text, barPath, linkWrap } from '../svg.js';
+import { el, g, text, barPath, linkWrap, pd } from '../svg.js';
 import { tipper } from '../tooltip.js';
-import { measure, truncate } from '../text.js';
+import { measure, truncate, wrapBalanced } from '../text.js';
 import { makeFormat, parseDate, formatDate, pct } from '../format.js';
 import { niceDomain, niceStep, linear, band, dateUnit } from '../scale.js';
-import { colorMap } from '../theme.js';
+import { colorMap, textOn } from '../theme.js';
 import { wideRows, inferXY, requireField, uniq, aggregate, num, fieldKind, humanize, highlightSet, push, colorLiteral } from '../data.js';
 import { objList, gridY, gridX, xLabels, calendarSteps, ticksWidth, refLinesY, refLinesX, groupRuns, groupBandX, groupBandY, groupBandWidth, GROUP_BAND } from '../axes.js';
 import { mean, sd, meanCI, sum } from '../stats.js';
@@ -279,8 +278,11 @@ export function bar(spec, theme) {
         });
         if (showLabels && !pct) {
           const t = m.total(c);
-          const ty = t >= 0 ? yS(Math.max(0, ...sg.map((s) => s.to))) - 7 : yS(Math.min(0, ...sg.map((s) => s.to))) + 15;
-          parts.push(text(bx + bw / 2, ty, fmt(t), { fill: theme.ink, fontSize: SIZES.label, fontWeight: 600, textAnchor: 'middle' }));
+          const pos = sg.reduce((a, s) => a + (s.vv > 0 ? s.vv : 0), 0), neg = sg.reduce((a, s) => a + (s.vv < 0 ? s.vv : 0), 0);
+          const yTop = yS(Math.max(0, ...sg.map((s) => s.to))) - 7, yBot = yS(Math.min(0, ...sg.map((s) => s.to))) + 15;
+          const put = (y, v) => parts.push(text(bx + bw / 2, y, fmt(v), { fill: theme.ink, fontSize: SIZES.label, fontWeight: 600, textAnchor: 'middle' }));
+          // Con partes de los dos signos, cada extremo lleva su suma (el neto, en el tooltip): un «2» sobre +5 −3 se leía como error.
+          if (pos > 0 && neg < 0) { put(yTop, pos); put(yBot, neg); } else put(t >= 0 ? yTop : yBot, t);
         }
         body.push(g({ 'data-tip': TT(key(c), c, ...sg.map((s, i) => `${seriesKeys[i]}: ${vf(c, i, pct ? s.vv : s.v)}` + (isDashed(c, i) && dm ? ` (${dashedLabel})` : '')), pct ? '' : `Total: ${fmt(m.total(c))}`, from && from(xNum(c)) ? dashedLabel : '') }, [hit, ...parts]));
       } else {
@@ -301,7 +303,8 @@ export function bar(spec, theme) {
           ]));
           // `missingMark: "s/d"`: lo que falta se escribe en la base, no se dibuja.
           if (spec.missingMark && m.isMissing(c, i) && (multi || !showLabels)) parts.push(text(bxI + w / 2, y0 - 5, String(spec.missingMark), { fill: theme.muted, fontSize: 10.5, textAnchor: 'middle' }));
-          if (showLabels && !multi) {
+          // Sin rótulos (muchas barras), la destacada igual lleva su cifra.
+          if (!multi && (showLabels || (labelMode !== false && hl && hl.has(c) && !m.errs.size))) {
             const strong = !hl || hl.has(c);
             parts.push(text(bxI + w / 2, v >= 0 ? yv - 7 : yv + 15, vf(c, i, v), { fill: strong ? theme.ink : theme.muted, fontSize: SIZES.label, fontWeight: strong ? 600 : 400, textAnchor: 'middle' }));
           }
@@ -315,12 +318,18 @@ export function bar(spec, theme) {
     const dUnit = m.kind === 'date' ? dateUnit(cats.map((c) => parseDate(c))) : null;
     // `full`: el nombre entero, para cuando se muestra uno de cada k (cabe en k pasos).
     const items = cats.map((c) => ({ pos: xb.center(c), label: m.nominal ? truncate(c, Math.max(xb.step - 6, 40), 12) : dUnit ? formatDate(parseDate(c), dUnit, locale) : c, full: m.nominal ? c : undefined }));
-    body.push(xLabels(items, inner, theme, { y: inner.y + inner.h + 18 + negPad, size: 12, color: theme.lede, every: tickEvery, step: xb.step, steps: calendarSteps(dUnit) }));
+    // Si la última categoría es la destacada (el año en curso), su rótulo no se ralea.
+    body.push(xLabels(items, inner, theme, { y: inner.y + inner.h + 18 + negPad, size: 12, color: theme.lede, every: tickEvery, step: xb.step, steps: calendarSteps(dUnit), keepLast: !!hl && hl.has(cats[cats.length - 1]) }));
     if (runs) body.push(groupBandX(runs, (i) => [xb.center(cats[i]) - xb.step / 2 + 1, xb.center(cats[i]) + xb.step / 2 - 1], inner.y + inner.h + 26 * ctx.textScale + negPad, theme, inner.y));
     body.push(refLinesY(refs, yS, inner, theme, fmt));
   } else {
     // ── Barras horizontales
-    const step = Math.max(multi && !stack ? Math.min(maxBar, 16) * k + 2 * (k - 1) + 10 : maxBar + 9, 12.5 * ctx.textScale * 1.45);
+    // Una etiqueta más larga que su columna (38% del ancho) va en dos líneas antes de cortarse,
+    // si la fila (con un alto dado, puede quedar baja) tiene lugar para ellas.
+    const capW = Math.min(maxCatW, area.w * 0.38);
+    const lh2 = labelSize * ctx.textScale * 1.2;
+    const twoLines = !(spec._aspect && spec._aspect.vertical) && maxCatW > capW + 1;
+    const step = Math.max(multi && !stack ? Math.min(maxBar, 16) * k + 2 * (k - 1) + 10 : maxBar + 9, 12.5 * ctx.textScale * 1.45, twoLines ? 2 * lh2 + 8 : 0);
     // La base va rotulada sobre las barras, en su propia franja (no encima de la primera).
     const baseRef = refs.find((r) => r._base);
     const capTop = baseRef ? 16 : 0;
@@ -365,7 +374,8 @@ export function bar(spec, theme) {
       parts.push(el('rect', { x: area.x, y: by0 - yb.step * 0.16, width: area.w, height: yb.step, fill: 'transparent' }));
       const catText = above
         ? text(inner.x, by0 + labH - 6 * ctx.textScale, truncate(c, inner.w + rightM, labelSize), { fill: strong ? theme.ink : theme.muted, fontSize: labelSize, fontWeight: hl && strong ? 600 : 400 })
-        : text(inner.x - 10 - (hasNeg && showLabels ? valueLabelW + 10 : 0), by + bh / 2 + 4.5, truncate(c, Math.min(maxCatW, area.w * 0.38) + 0.5, labelSize), { fill: strong ? theme.ink : theme.muted, fontSize: labelSize, fontWeight: hl && strong ? 600 : 400, textAnchor: 'end' });
+        : (twoLines && yb.step >= 2 * lh2 + 2 ? wrapBalanced(c, capW + 0.5, labelSize, hl && strong ? 600 : 400, 2) : [truncate(c, capW + 0.5, labelSize)]).map((l, li, ls) =>
+          text(inner.x - 10 - (hasNeg && showLabels ? valueLabelW + 10 : 0), by + bh / 2 + 4.5 + (li - (ls.length - 1) / 2) * lh2, l, { fill: strong ? theme.ink : theme.muted, fontSize: labelSize, fontWeight: hl && strong ? 600 : 400, textAnchor: 'end' })).join('');
       if (cats.indexOf(c) % tickEvery === 0) parts.push(linkWrap(hrefOf(c), catText));
       if (stack) {
         const h = Math.min(barH, bh);
@@ -387,7 +397,13 @@ export function bar(spec, theme) {
             fits ? text(left + 6, y0b + h / 2 + 4, lab, { fill: hatched ? theme.ink : textColor(fill, theme), fontSize: 11, fontWeight: 600, ...(hatched ? { stroke: theme.surface, strokeWidth: 3, paintOrder: 'stroke' } : {}) }) : '',
           ]));
         });
-        if (showLabels && !pct) parts.push(text(xS(Math.max(0, ...sg.map((s) => s.to))) + 7, by + bh / 2 + 4.5, fmt(m.total(c)), { fill: theme.ink, fontSize: SIZES.label, fontWeight: 600 }));
+        if (showLabels && !pct) {
+          const pos = sg.reduce((a, s) => a + (s.vv > 0 ? s.vv : 0), 0), neg = sg.reduce((a, s) => a + (s.vv < 0 ? s.vv : 0), 0);
+          if (pos > 0 && neg < 0) {
+            parts.push(text(xS(Math.max(0, ...sg.map((s) => s.to))) + 7, by + bh / 2 + 4.5, fmt(pos), { fill: theme.ink, fontSize: SIZES.label, fontWeight: 600 }));
+            parts.push(text(xS(Math.min(0, ...sg.map((s) => s.to))) - 7, by + bh / 2 + 4.5, fmt(neg), { fill: theme.ink, fontSize: SIZES.label, fontWeight: 600, textAnchor: 'end' }));
+          } else parts.push(text(xS(Math.max(0, ...sg.map((s) => s.to))) + 7, by + bh / 2 + 4.5, fmt(m.total(c)), { fill: theme.ink, fontSize: SIZES.label, fontWeight: 600 }));
+        }
         body.push(g({ 'data-tip': TT(key(c), c, ...sg.map((s, i) => `${seriesKeys[i]}: ${vf(c, i, pct ? s.vv : s.v)}` + (isDashed(c, i) ? ` (${dashedLabel})` : ''))) }, parts));
       } else {
         const h = Math.min(multi ? Math.max(16, barH / k) : barH, (bh - 2 * (k - 1)) / k);
@@ -435,16 +451,14 @@ function errBar(e, P, vertical, theme) {
   const [ax, ay] = P(e[0]), [bx, by] = P(e[1]);
   const c = 5;
   const d = vertical
-    ? `M${ax},${ay}V${by}M${ax - c},${ay}H${ax + c}M${bx - c},${by}H${bx + c}`
-    : `M${ax},${ay}H${bx}M${ax},${ay - c}V${ay + c}M${bx},${by - c}V${by + c}`;
+    ? pd`M${ax},${ay}V${by}M${ax - c},${ay}H${ax + c}M${bx - c},${by}H${bx + c}`
+    : pd`M${ax},${ay}H${bx}M${ax},${ay - c}V${ay + c}M${bx},${by - c}V${by + c}`;
   return el('path', { d, stroke: theme.ink, strokeWidth: 1.5, fill: 'none', strokeLinecap: 'round', opacity: 0.85 });
 }
 
 function textColor(fill, theme) {
-  // Blanco sobre colores oscuros; tinta sobre ámbar/cielo/oliva.
-  const [r, gg, b] = parseRgb(fill);
-  const l = 0.299 * r + 0.587 * gg + 0.114 * b;
-  return l > 150 ? (theme.mode === 'dark' ? '#082959' : theme.ink) : '#FFFFFF';
+  // Blanco o tinta, el que más contraste con el relleno (en oscuro, el navy).
+  return textOn(fill, theme);
 }
 
 // 100 % apilado: cada barra suma 100 %, así que "mayor" y "menor" por total no

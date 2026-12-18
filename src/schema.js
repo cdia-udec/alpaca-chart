@@ -549,6 +549,11 @@ export const dashboardSchema = {
     palettes: { description: 'Alternative palettes for every chart (list of names, or true for every family); the page switches with data-palette.', anyOf: [{ type: 'boolean' }, { type: 'array', items: { type: 'string' } }, { type: 'string', description: 'Names separated by commas or spaces.' }] },
     ramp: { description: 'Sequential ramp for every chart.', anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] },
     textScale: { type: 'number', description: 'Multiplies every text (1.5 for presentations).' },
+    time: { description: 'Automatic dashboard (no `charts` or `sections`): the time field, or false for none. Default: the first date or year field.', anyOf: [{ type: 'string' }, { type: 'boolean', enum: [false] }] },
+    measures: { type: 'array', items: { type: 'string' }, description: 'Automatic dashboard: the numeric fields to show (up to 4). Rates, averages, prices and scores are averaged; the rest are added up. Default: the numeric fields that are not ids or coordinates.' },
+    dimensions: { type: 'array', items: { type: 'string' }, description: 'Automatic dashboard: the text fields to break the measures down by (up to 4). Default: text fields with 2 to 60 values, fewest first.' },
+    auto: { type: 'boolean', description: 'false: never build the dashboard from `data` alone. Default: a spec with `data` and no `charts` or `sections` builds its KPIs, charts, filters and insights itself.' },
+    kicker: { type: 'string', description: 'First word of the eyebrow above the title (default "Dashboard" / "Report", in the locale).' },
   },
 };
 

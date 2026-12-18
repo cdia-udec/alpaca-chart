@@ -1,6 +1,7 @@
 // Árboles binarios de agrupamiento: { leaf } en las hojas, { left, right, h } en
 // los nodos. Los usan el clustermap (corr) y el dendrograma.
 import { push } from './data.js';
+import { r1 } from './svg.js';
 
 /** Hojas en el orden en que se dibujan. */
 export const leaves = (node) => (node.left ? [...leaves(node.left), ...leaves(node.right)] : [node.leaf]);
@@ -14,15 +15,14 @@ export const leaves = (node) => (node.left ? [...leaves(node.left), ...leaves(no
  */
 export function elbows(tree, leafPos, hPos, { horizontal = false, colorOf = () => null } = {}) {
   const byColor = new Map();
-  const f = (v) => v.toFixed(1);
   const walk = (nd) => {
     const h0 = hPos(0);
     if (!nd.left) return [leafPos(nd.leaf), nd.h ? hPos(nd.h) : h0];
     const [pl, hl] = walk(nd.left), [pr, hr] = walk(nd.right);
     const hh = hPos(nd.h);
     const d = horizontal
-      ? `M${f(hl)},${f(pl)}H${f(hh)}V${f(pr)}H${f(hr)}`
-      : `M${f(pl)},${f(hl)}V${f(hh)}H${f(pr)}V${f(hr)}`;
+      ? `M${r1(hl)},${r1(pl)}H${r1(hh)}V${r1(pr)}H${r1(hr)}`
+      : `M${r1(pl)},${r1(hl)}V${r1(hh)}H${r1(pr)}V${r1(hr)}`;
     const c = colorOf(nd);
     push(byColor, c, d);
     return [(pl + pr) / 2, hh];

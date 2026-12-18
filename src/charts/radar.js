@@ -1,6 +1,6 @@
 // Radar (araña): perfil de una o más series en varios ejes comparables.
 // Formato largo { eje, valor, serie } o ancho (una fila por serie + `axes`).
-import { el, g, text } from '../svg.js';
+import { el, g, text, polyline } from '../svg.js';
 import { tipper } from '../tooltip.js';
 import { measure, wrap } from '../text.js';
 import { makeFormat, pct } from '../format.js';
@@ -8,6 +8,7 @@ import { niceDomain, niceStep, linear } from '../scale.js';
 import { halo, seriesColors } from '../theme.js';
 import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, aggregate, PlotError, highlightSet, push, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
+import { bar } from './bar.js';
 import { esEn as T, isEn } from '../i18n.js';
 
 export function radar(spec, theme) {
@@ -20,7 +21,9 @@ export function radar(spec, theme) {
   let axes, seriesKeys;
   const values = new Map(); // serie → Map(eje → valor)
 
-  if (Array.isArray(spec.axes) && spec.axes.length) {
+  const wideAxes = Array.isArray(spec.axes) && spec.axes.length > 0;
+  let axisF, valueF;
+  if (wideAxes) {
     // Formato ancho: cada fila es una serie; las columnas `axes` son los ejes.
     axes = spec.axes.map(String);
     axes.forEach((a) => requireField(data, a, 'axes'));
@@ -30,8 +33,8 @@ export function radar(spec, theme) {
     data.forEach((r, i) => values.set(seriesKeys[i], new Map(axes.map((a) => [a, num(r[a])]))));
     series = labelF;
   } else {
-    const axisF = spec.axis ?? spec.x ?? fields.find((f) => kinds[f] === 'category' && f !== series);
-    const valueF = spec.value ?? spec.y ?? fields.find((f) => kinds[f] === 'number' && f !== series);
+    axisF = spec.axis ?? spec.x ?? fields.find((f) => kinds[f] === 'category' && f !== series);
+    valueF = spec.value ?? spec.y ?? fields.find((f) => kinds[f] === 'number' && f !== series);
     requireField(data, axisF, 'axis (x)');
     requireField(data, valueF, 'value (y)');
     if (series) requireField(data, series, 'series');
@@ -46,6 +49,16 @@ export function radar(spec, theme) {
     for (const s of seriesKeys) values.set(s, new Map(axes.map((a) => [a, aggregate(acc.get(s + '\u0000' + a) || [], spec.aggregate || 'mean')])));
   }
   const n = axes.length;
+  // Con un solo eje no hay perfil que dibujar (quedaba una raya vacía): van barras, una por serie.
+  if (n < 2) {
+    const { axes: _a, axis: _x, value: _v, label: _l, normalize: _n, grid: _g, hue: _h, color: _c, ...rest } = spec;
+    if (wideAxes) {
+      const sK = series ?? T(locale, 'serie', 'series'), vK = axes[0];
+      return bar({ ...rest, type: 'bar', data: seriesKeys.map((s) => ({ [sK]: s, [vK]: values.get(s).get(vK) })), x: sK, y: vK, series: undefined }, theme);
+    }
+    // Largo: las mismas filas (los tooltips conservan sus campos), una barra por serie.
+    return series ? bar({ ...rest, type: 'bar', x: series, y: valueF, series: undefined }, theme) : bar({ ...rest, type: 'bar', x: axisF, y: valueF }, theme);
+  }
   const raw = [...values.values()].flatMap((m) => [...m.values()]).filter(Number.isFinite);
   if (!raw.length) {
     const vf = Array.isArray(spec.axes) && spec.axes.length ? axes.join('`, `') : (spec.value ?? spec.y ?? 'value');
@@ -79,24 +92,40 @@ export function radar(spec, theme) {
   const frame = createFrame(spec, theme, { height: (spec.width || 720) < 560 ? Math.round((spec.width || 720) * 0.95 + 170) : 460 });
   let area = frame.layout(legend);
 
-  // Etiquetas de eje: ancho máximo y alto (hasta 2 líneas).
+  // Etiquetas de eje: los laterales se envuelven más angostos (hasta 3 líneas
+  // en pantallas chicas); los de arriba y abajo van centrados y usan el ancho.
   const ls = (theme.type?.label ?? 12) + 0.5;
-  const maxLabelW = Math.min(130, Math.max(60, area.w * 0.2));
-  const labelLines = axes.map((a) => wrap(a, maxLabelW, ls, 500, 2));
-  const labW = Math.max(...labelLines.map((ls2) => Math.max(...ls2.map((l) => measure(l, ls, 500)))));
-  const labH = ls * 1.25 * Math.max(...labelLines.map((l) => l.length));
+  const lh = ls * 1.25;
+  const narrow = area.w < 480;
+  const sideW = Math.min(130, Math.max(narrow ? 56 : 60, area.w * (narrow ? 0.17 : 0.2)));
+  const ang0 = (i) => -Math.PI / 2 + (2 * Math.PI * i) / n;
+  const labelLines = axes.map((a, i) => wrap(a, Math.abs(Math.cos(ang0(i))) > 0.25 ? sideW : Math.min(area.w * 0.45, 180), ls, 500, narrow ? 3 : 2));
+  const labWs = labelLines.map((ls2) => Math.max(...ls2.map((l) => measure(l, ls, 500))));
+  const labHs = labelLines.map((l) => l.length * lh);
+  const labH = Math.max(...labHs);
   const gapL = 10;
-  let R = Math.min((area.w - 2 * (labW + gapL)) / 2, (area.h - 2 * (labH + gapL)) / 2);
-  if (spec.height === undefined) R = Math.max(60, Math.min((area.w - 2 * (labW + gapL)) / 2, spec.maxRadius ?? 210));
-  area = frame.fit(area.y + 2 * (R + labH + gapL) + 4, area);
+  // El mayor radio con el que cada etiqueta cabe en el ancho (según su ángulo y anclaje).
+  let Rw = Infinity;
+  axes.forEach((_, i) => {
+    const c = Math.cos(ang0(i)), w = labWs[i];
+    const ext = Math.abs(c) > 0.25 ? w : w / 2; // ancla start/end o middle
+    const room = area.w / 2 - ext - 2;
+    Rw = Math.min(Rw, Math.abs(c) > 1e-6 ? room / Math.abs(c) - gapL : room > 0 ? Infinity : 0);
+  });
+  // Alto: arriba y abajo pueden llevar etiquetas de varias líneas.
+  const vExt = (sign) => Math.max(0, ...axes.map((_, i) => { const sn = Math.sin(ang0(i)); return sn * sign > 0.25 ? labHs[i] : sn * sign > -0.25 ? labHs[i] / 2 : 0; }));
+  const padT = vExt(-1) + gapL, padB = vExt(1) + gapL;
+  let R = Math.min(Rw, (area.h - padT - padB) / 2);
+  if (spec.height === undefined) R = Math.max(60, Math.min(Rw, spec.maxRadius ?? 210));
+  area = frame.fit(area.y + padT + 2 * R + padB + 4, area);
   R = Math.max(40, R);
   const cx = area.x + area.w / 2;
-  const cy = area.y + area.h / 2;
+  const cy = area.y + padT + R + 2;
   const ang = (i) => -Math.PI / 2 + (2 * Math.PI * i) / n;
   const rOf = (v) => Math.max(0, ((v - dom.min) / (dom.max - dom.min || 1)) * R);
   const pt = (i, r) => [cx + r * Math.cos(ang(i)), cy + r * Math.sin(ang(i))];
   const shape = spec.grid === 'circle' ? 'circle' : 'polygon';
-  const ringPath = (r) => (shape === 'circle' ? null : 'M' + axes.map((_, i) => pt(i, r).map((v) => v.toFixed(2)).join(',')).join('L') + 'Z');
+  const ringPath = (r) => (shape === 'circle' ? null : polyline(axes.map((_, i) => pt(i, r))) + 'Z');
 
   const body = [];
   // Rejilla: anillos y radios, recesivos.
@@ -115,7 +144,7 @@ export function radar(spec, theme) {
   for (const s of order) {
     const c = colorOf(s);
     const verts = axes.map((a, i) => { const v = val(s, a); return Number.isFinite(v) ? pt(i, rOf(v)) : [cx, cy]; });
-    const d = 'M' + verts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join('L') + 'Z';
+    const d = polyline(verts) + 'Z';
     const top = axes.map((a) => [a, values.get(s).get(a)]).filter(([, v]) => Number.isFinite(v)).sort((p, q) => (norm ? q[1] / (axisMax.get(q[0]) || 1) - p[1] / (axisMax.get(p[0]) || 1) : q[1] - p[1]));
     const parts = [el('path', { d, fill: c, fillOpacity: focus(s) ? op : op * 0.5, stroke: c, strokeWidth: focus(s) ? lw : 1.25, strokeLinejoin: 'round' })];
     if (focus(s)) verts.forEach(([x, y], i) => {
@@ -128,7 +157,9 @@ export function radar(spec, theme) {
   // Valores de los anillos sobre el primer radio (arriba), con halo.
   rings.forEach((t) => {
     const r = rOf(t);
-    body.push(text(cx + 4, cy - r - 3, ringFmt(t), { fill: theme.muted, fontSize: (theme.type?.axis ?? 11.5) - 1, ...halo(theme) }));
+    // El del anillo exterior iría pegado al nombre del primer eje: va bajo la línea.
+    const outer = t === rings[rings.length - 1];
+    body.push(text(cx + 4, outer ? cy - r + 12 : cy - r - 3, ringFmt(t), { fill: theme.muted, fontSize: (theme.type?.axis ?? 11.5) - 1, ...halo(theme) }));
   });
 
   // Etiquetas de eje fuera del círculo, ancladas según el ángulo.
@@ -138,7 +169,6 @@ export function radar(spec, theme) {
     const [x, y] = pt(i, R + gapL);
     const anchor = cos > 0.25 ? 'start' : cos < -0.25 ? 'end' : 'middle';
     const lines = labelLines[i];
-    const lh = ls * 1.25;
     const total = lines.length * lh;
     const y0 = sin < -0.25 ? y - total + ls * 0.85 : sin > 0.25 ? y + ls * 0.85 : y - total / 2 + ls * 0.85;
     lines.forEach((l, k) => body.push(text(x, y0 + k * lh, l, { fill: theme.ink, fontSize: ls, fontWeight: 500, textAnchor: anchor })));

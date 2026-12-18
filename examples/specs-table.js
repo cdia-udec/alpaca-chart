@@ -10,7 +10,7 @@ const regiones = [
   ['Araucanía', 1310, -0.034, [1.4, 1.4, 1.3, 1.3, 1.3, 1.3], 0.58, 'Atrasado'],
   ['Los Lagos', 1240, 0.012, [1.1, 1.2, 1.2, 1.2, 1.2, 1.2], 0.83, 'En curso'],
   ['Ñuble', 720, 0.15, [0.5, 0.55, 0.6, 0.64, 0.68, 0.72], 0.92, 'Completado'],
-].map(([region, ventas, variacion, tendencia, meta, estado]) => ({ region, ventas, variacion, tendencia, meta, estado }));
+].map(([región, ventas, variación, tendencia, meta, estado]) => ({ región, ventas, variación, tendencia, meta, estado }));
 
 const countries = [
   ['Guyana', 'Caribbean', 33.9, 2.1, 0.83],

@@ -2,7 +2,7 @@
 // simplificado), carriles opcionales por unidad, formas por tipo y
 // conectores ortogonales con esquinas suaves que no atraviesan nodos.
 import { sum } from '../stats.js';
-import { el, g, text } from '../svg.js';
+import { el, g, text, r1, pd } from '../svg.js';
 import { tipper } from '../tooltip.js';
 import { measure, wrap, truncate } from '../text.js';
 import { colorMap, readable, textOn, mix } from '../theme.js';
@@ -353,10 +353,10 @@ export function flowchart(spec, theme) {
     } else if (n.type === 'decision') {
       stroke = c || theme.categorical[0];
       fill = mix(theme.surface, stroke, theme.mode === 'dark' ? 0.16 : 0.07);
-      shape = el('path', { d: `M${x + n.w / 2},${y}L${x + n.w},${y + n.h / 2}L${x + n.w / 2},${y + n.h}L${x},${y + n.h / 2}Z`, fill, stroke, strokeWidth: sw, strokeLinejoin: 'round' });
+      shape = el('path', { d: pd`M${x + n.w / 2},${y}L${x + n.w},${y + n.h / 2}L${x + n.w / 2},${y + n.h}L${x},${y + n.h / 2}Z`, fill, stroke, strokeWidth: sw, strokeLinejoin: 'round' });
     } else if (n.type === 'data') {
       const k = 10;
-      shape = el('path', { d: `M${x + k},${y}H${x + n.w}L${x + n.w - k},${y + n.h}H${x}Z`, fill, stroke, strokeWidth: sw, strokeLinejoin: 'round' });
+      shape = el('path', { d: pd`M${x + k},${y}H${x + n.w}L${x + n.w - k},${y + n.h}H${x}Z`, fill, stroke, strokeWidth: sw, strokeLinejoin: 'round' });
     } else if (n.type === 'note') {
       fill = c ? mix(theme.surface, c, 0.12) : theme.tint2; stroke = 'none'; tcol = theme.lede;
       shape = el('rect', { x, y, width: n.w, height: n.h, rx: 6, fill });
@@ -401,16 +401,15 @@ function simplify(pts) {
 /** Polilínea con esquinas redondeadas. */
 function roundPath(pts, r) {
   if (pts.length < 2) return '';
-  const f = (n) => n.toFixed(1);
-  let d = `M${f(pts[0][0])},${f(pts[0][1])}`;
+  let d = `M${r1(pts[0][0])},${r1(pts[0][1])}`;
   for (let i = 1; i < pts.length - 1; i++) {
     const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
     const l1 = Math.hypot(x1 - x0, y1 - y0), l2 = Math.hypot(x2 - x1, y2 - y1);
     const rr = Math.min(r, l1 / 2, l2 / 2);
     const ax = x1 - ((x1 - x0) / l1) * rr, ay = y1 - ((y1 - y0) / l1) * rr;
     const bx = x1 + ((x2 - x1) / l2) * rr, by = y1 + ((y2 - y1) / l2) * rr;
-    d += `L${f(ax)},${f(ay)}Q${f(x1)},${f(y1)} ${f(bx)},${f(by)}`;
+    d += `L${r1(ax)},${r1(ay)}Q${r1(x1)},${r1(y1)} ${r1(bx)},${r1(by)}`;
   }
   const [lx, ly] = pts[pts.length - 1];
-  return d + `L${f(lx)},${f(ly)}`;
+  return d + `L${r1(lx)},${r1(ly)}`;
 }

@@ -1,28 +1,8 @@
-// Galería: dibuja cada gráfico en vivo cuando se acerca a la pantalla,
-// y filtra por sección o por texto.
+// Galería: filtra las miniaturas por sección o por texto. Los gráficos en vivo
+// están en la página de cada ejemplo; aquí sólo hay imágenes estáticas.
 (function () {
-  var specs = JSON.parse(document.getElementById('pa-specs').textContent);
-  var byId = {};
-  specs.forEach(function (e) { byId[e.id] = e; });
-
-  var live = {};
-  function show(fig) {
-    var id = fig.getAttribute('data-id');
-    if (live[id] || !byId[id]) return;
-    live[id] = site.mount(fig, byId[id].spec, { fixed: byId[id].fixed });
-  }
-  var figs = [].slice.call(document.querySelectorAll('figure.pa[data-id]'));
-  if ('IntersectionObserver' in window) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) { if (en.isIntersecting) { show(en.target); io.unobserve(en.target); } });
-    }, { rootMargin: '600px 0px' });
-    figs.forEach(function (f) { io.observe(f); });
-  } else figs.forEach(show);
-
-  // Filtros.
   var chips = [].slice.call(document.querySelectorAll('.chips .chip'));
   var input = document.querySelector('.search input');
-  var cards = [].slice.call(document.querySelectorAll('.card'));
   var secs = [].slice.call(document.querySelectorAll('.g-sec'));
   var empty = document.querySelector('.empty');
   var current = 'all';
@@ -33,7 +13,7 @@
     secs.forEach(function (sec) {
       var okSec = current === 'all' || sec.id === current;
       var n = 0;
-      sec.querySelectorAll('.card').forEach(function (c) {
+      sec.querySelectorAll('.tcard').forEach(function (c) {
         var ok = okSec && (!q || norm(c.getAttribute('data-search')).indexOf(q) >= 0);
         c.hidden = !ok;
         if (ok) n++;
@@ -43,18 +23,24 @@
     });
     empty.hidden = total > 0;
   }
+  function pick(id) {
+    current = id;
+    chips.forEach(function (c) { c.setAttribute('aria-pressed', c.getAttribute('data-sec') === id ? 'true' : 'false'); });
+    filter();
+  }
   chips.forEach(function (ch) {
     ch.addEventListener('click', function () {
-      current = ch.getAttribute('data-sec');
-      chips.forEach(function (c) { c.setAttribute('aria-pressed', c === ch ? 'true' : 'false'); });
-      filter();
+      pick(ch.getAttribute('data-sec'));
+      try { history.replaceState(null, '', current === 'all' ? location.pathname : '#' + current); } catch (e) {}
       var top = document.querySelector('.g-tools');
       if (top && window.scrollY > top.offsetTop) window.scrollTo({ top: top.offsetTop - 60, behavior: 'smooth' });
     });
   });
+  // examples/#sec-mapas abre con esa sección elegida.
+  var h = location.hash.slice(1);
+  if (h && chips.some(function (c) { return c.getAttribute('data-sec') === h; })) pick(h);
   input.addEventListener('input', filter);
   window.addEventListener('keydown', function (e) {
     if (e.key === '/' && document.activeElement !== input && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); input.focus(); }
   });
-  void cards;
 })();

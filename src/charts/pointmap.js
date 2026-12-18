@@ -8,12 +8,12 @@
 //
 // Ojo: un SVG usado como <img> no carga recursos externos (las teselas). Usa el
 // SVG en línea, toHTML(), o embedTiles() para incrustarlas como data: URI.
-import { el, g, text, dotLayer, esc, hitsAny } from '../svg.js';
+import { el, g, text, dotLayer, esc, unesc, hitsAny, pd } from '../svg.js';
 import { tipper } from '../tooltip.js';
 import { measure } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
-import { colorMap, ramp, hexToRgb, mix } from '../theme.js';
-import { isHex } from '../rgb.js';
+import { colorMap, ramp, mix } from '../theme.js';
+import { isHex, parseRgb } from '../rgb.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet, findField, LON_NAMES, LAT_NAMES } from '../data.js';
 import { createFrame, chartId } from '../frame.js';
 import { getGeo, registeredGeo } from '../geo/registry.js';
@@ -131,12 +131,12 @@ function tileFilter(id, theme, provider, box) {
     //   entrada: 0 (texto) … 0,8 (agua, bosques) … 0,94 (tierra) … 1 (calles)
     const water = mix(surface, '#000000', 0.12);
     const T9 = [0.56, 0.53, 0.49, 0.45, 0.39, 0.27, 0.02, 0.05, 0.12];
-    const stops = T9.map((t) => hexToRgb(t <= 0.02 ? water : mix(mix(surface, tint, 0.5), ink, t - 0.02)).map((v) => v / 255));
+    const stops = T9.map((t) => parseRgb(t <= 0.02 ? water : mix(mix(surface, tint, 0.5), ink, t - 0.02)).map((v) => v / 255));
     f = (i) => `type="table" tableValues="${stops.map((c) => +c[i].toFixed(4)).join(' ')}"`;
   } else {
     // Lineal: teselas claras, blanco → base y negro → mark; oscuras, al revés.
     const [c0, c1] = lightTiles ? [mark, base] : [base, mark];
-    const A = hexToRgb(c0).map((v) => v / 255), B = hexToRgb(c1).map((v) => v / 255);
+    const A = parseRgb(c0).map((v) => v / 255), B = parseRgb(c1).map((v) => v / 255);
     f = (i) => `type="linear" slope="${+(B[i] - A[i]).toFixed(4)}" intercept="${+A[i].toFixed(4)}"`;
   }
   // filterUnits y tableValues van escritos a mano: el() pasaría el camelCase a guiones.
@@ -418,7 +418,7 @@ export function pointmap(spec, theme) {
     for (const it of rel) parts.push(el('circle', { cx, cy: base - it.r, r: it.r, fill: 'none', stroke: theme.muted, strokeWidth: 0.8 }));
     for (const it of rel) {
       const yT = base - it.top, yL = base - it.ly;
-      parts.push(el('path', { d: `M${cx},${yT}H${cx + rMax + 3}L${cx + rMax + 10},${yL}`, fill: 'none', stroke: theme.muted, strokeWidth: 0.5 }));
+      parts.push(el('path', { d: pd`M${cx},${yT}H${cx + rMax + 3}L${cx + rMax + 10},${yL}`, fill: 'none', stroke: theme.muted, strokeWidth: 0.5 }));
       parts.push(text(cx + rMax + 13, yL + 3.6, it.s, { fill: theme.lede, fontSize: fsz }));
     }
     overlay.push(g({ class: 'pa-legend pa-size-legend', 'pointer-events': 'none' }, parts));
@@ -526,7 +526,6 @@ function describePointmap({ pts, n, provider, world, hueF, keys, sizeF, valueF, 
 }
 
 // ── Incrustar teselas (para PDF, <img>, correo) ─────────────────────────────
-const unesc = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const hostOf = (u) => { try { return new URL(u, 'https://x.invalid/').host.toLowerCase(); } catch { return ''; } };
 /** Las teselas de OpenStreetMap no se descargan en lote (política de uso de tile.openstreetmap.org). */
 const refusesPrefetch = (u) => /(^|\.)openstreetmap\.(org|fr|de)$/.test(hostOf(u));

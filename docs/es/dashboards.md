@@ -1,131 +1,100 @@
-# Dashboards
+# Tableros
 
-`dashboard(spec)` convierte un puñado de especificaciones de gráficos en un dashboard HTML terminado y autocontenido. Igual que en un gráfico individual, las decisiones de diseño vienen incluidas: tú dices qué va en la página y la biblioteca decide dónde y cómo.
+`dashboard(spec)` convierte datos en un tablero HTML terminado y autónomo. Todos los tableros salen en la misma plantilla Alpaca, así que se ven parecidos y funcionan igual: tú pones los datos y unas pocas frases, y la biblioteca decide el resto.
 
 ```js
 import { dashboard } from 'alpaca-chart';
 import { writeFileSync } from 'node:fs';
 
-writeFileSync('sales.html', dashboard({
-  title: 'How are southern sales doing?',
-  subtitle: 'Sales by month, region and channel, 2024–2025, CLP millions',
-  source: 'Commercial ERP',
-  updated: '2026-01-05',
-  locale: 'en',
-  data: sales,                              // shared rows
-  kpis: [
-    { label: 'Sales 2025', field: 'sales', agg: 'sum', format: 'compact',
-      compare: { field: 'year', current: 2025, previous: 2024 }, trendBy: 'month' },
-    { label: 'Orders 2025', field: 'orders', agg: 'sum', format: 'compact',
-      compare: { field: 'year', current: 2025, previous: 2024 } },
-    { label: 'Online share', value: 0.361, delta: 0.13, format: 'percent', period: 'vs 2024' },
-  ],
-  filters: ['region', 'channel'],
-  charts: [
-    { type: 'line', x: 'month', y: 'sales', series: 'region', highlight: 'Ñuble',
-      title: 'Ñuble grew 37% this year, faster than any other region' },
-    { type: 'choropleth', geo: 'chile', key: 'region', value: 'sales', fitTo: ['Biobío', 'Ñuble', 'Maule', 'Araucanía'],
-      title: 'Biobío makes 36% of sales' },
-    { type: 'bar', x: 'channel', y: 'sales', series: 'year',
-      title: 'Online is the only channel growing strongly' },
-    { type: 'treemap', path: ['region', 'channel'], value: 'sales',
-      title: 'Physical stores are still half the business' },
-  ],
+writeFileSync('ventas.html', dashboard({
+  title: 'Ñuble lidera el crecimiento de ventas en el sur',    // el hallazgo principal, como oración
+  subtitle: 'Ventas mensuales por región y canal, 2024–2025, millones de pesos',
+  source: 'ERP comercial',
+  data: ventas,                                                // con eso basta
 }));
 ```
 
-La página funciona sin JavaScript: cada gráfico se dibuja en el servidor, así que se abre en cualquier navegador, se imprime y se convierte a PDF. Cuando la versión para navegador está disponible (lo está, en Node), la página también recibe tooltips, ampliación de mapas y filtros en vivo. En una aplicación web, `renderDashboard('#board', spec)` dibuja el mismo dashboard dentro de un elemento.
+Con solo `data` el tablero se arma solo: encuentra el campo de tiempo, las medidas y las dimensiones, y elige los KPIs, el gráfico principal, los desgloses, los filtros y algunos hallazgos calculados de los datos. Lo que escribas tú (`kpis`, `charts`, `filters`) reemplaza lo que elegiría.
 
-## Lo que decide por ti
+La página funciona sin JavaScript: cada gráfico se dibuja en el servidor, así que abre en cualquier navegador, se imprime y pasa a PDF. Con la versión para el navegador (en Node siempre está) suma tooltips, zoom en los mapas y filtros en vivo. En una aplicación web, `renderDashboard('#tablero', spec)` dibuja el mismo tablero dentro de un elemento.
 
-Estos valores por defecto vienen de la práctica del diseño de dashboards: *Information Dashboard Design* de Stephen Few, el patrón de lectura en Z y lo que hace difíciles de leer los dashboards de negocio.
+## La plantilla
 
-| Regla | Lo que hace alpaca-chart |
+Un solo diseño para cada tablero y cada informe:
+
+| Parte | Qué es |
 |---|---|
-| **Tamaño** | Cabe cualquier número de gráficos; sobre 6 gráficos o 5 KPI, `lintDashboard` sugiere (sin bloquear) dividir en páginas. |
-| **Primero los números** | Los KPI van en una fila arriba, como máximo 5 (advertencia sobre eso). Cada uno tiene una etiqueta, la cifra, su cambio con una flecha **y** un signo (nunca solo color), el período de comparación y una minilínea opcional. |
-| **Lectura en Z** | El gráfico principal va justo después de los KPI, a todo el ancho: el marcado con `primary: true` o, si no, la primera serie de tiempo. |
-| **Filas completas, sin huecos** | Una cuadrícula de 12 columnas en filas equilibradas: 2 gráficos → 6 + 6 (8 + 4 cuando uno es ancho), 3 → 4 + 4 + 4, 4 → dos filas de dos, 5 → 3 + 2. Los paneles de una fila comparten la altura. |
-| **El ancho sigue al gráfico** | Las series de tiempo, las cartas Gantt, los mapas de calor y los flujos se leen de izquierda a derecha, así que reciben paneles anchos. Las donas, los KPI y los rankings cortos reciben paneles angostos. El mapa de Chile recibe una columna angosta. |
-| **Lo mismo, del mismo color** | Un solo mapa de colores para todos los gráficos: "Ñuble" tiene el mismo color en la línea, el treemap y las barras. `colors` fija colores para toda la página. |
-| **Una sola voz** | Un tema, un idioma y una tipografía para todos los paneles. La fuente aparece una vez, abajo; un gráfico conserva su propia fuente solo cuando es distinta. |
-| **Filtros como botones** | `filters` se convierten en botones cuando un campo tiene hasta 6 valores, y en una lista desplegable cuando tiene más. Filtran todos los gráficos que tienen el campo, recalculan los KPI y dicen qué está filtrado en cada subtítulo. Un filtro sobre el campo `time` de un gráfico lleva ese gráfico al período elegido. |
-| **Teléfonos** | Una columna en orden de lectura; los KPI en dos columnas. |
-| **Impresión** | Los paneles no se cortan entre páginas; la barra de filtros no queda fija en papel. |
+| **Banda** | Una banda azul marino arriba: el antetítulo (Tablero o Informe, la fecha de actualización, el número de gráficos), el `title` como titular, el `subtitle` y la `source`. |
+| **KPIs** | Hasta 5 tarjetas montadas en el borde de la banda: etiqueta, cifra, variación en una píldora con flecha **y** signo (nunca solo color), el periodo de comparación y un minigráfico. |
+| **Intro y lo principal** | `intro` en una columna de lectura; lo principal en una tarjeta numerada, cada hallazgo enlazado a su gráfico. |
+| **Filtros** | Chips (una lista desplegable sobre 6 valores), fijos arriba al bajar por la página. |
+| **Tarjetas** | Cada gráfico es una tarjeta blanca sobre el fondo claro: su titular y bajada en HTML, un selector Gráfico / Tabla / Fuentes a la derecha (funciona sin JavaScript) y descargas SVG / CSV. |
+| **Secciones** | En un informe, secciones numeradas: un titular que dice un hallazgo, su texto, un recuadro opcional, sus KPIs y sus tarjetas. |
+| **Pie** | Fuentes y notas, una vez. |
 
-## Especificación
+Las filas se calculan solas en una grilla de 12 columnas: el gráfico principal (la primera serie de tiempo, o `primary: true`) va a todo el ancho; tablas, flujos y treemaps de dos niveles van solos en su fila; el resto, en pares, o tres angostos juntos. La misma entidad conserva su color en todos los gráficos. En el teléfono es una columna, con los KPIs en dos; en papel, sin filtros ni selectores y con las tarjetas enteras. De noche el fondo es el azul Alpaca y las tarjetas, un azul más claro.
 
-| Opción | Significado |
+## El tablero automático
+
+| Rol | Cómo se encuentra | Pista en el `spec` |
+|---|---|---|
+| Tiempo | El primer campo de fechas o años (o uno numérico llamado año, mes, periodo…). | `time: "mes"` o `false` |
+| Medidas | Campos numéricos que no son identificadores ni coordenadas (hasta 4). Tasas, promedios, precios y puntajes se promedian; el resto se suma. | `measures: ["ventas", "margen"]` |
+| Dimensiones | Campos de texto con 2 a 60 valores, los más cortos primero (hasta 4). | `dimensions: ["region", "canal"]` |
+
+Con esos roles: un KPI por medida (el último periodo frente al anterior, con su tendencia), la línea principal por la dimensión más corta, barras por cada dimensión (las 10 primeras si hay más), la segunda medida por otra dimensión, una dispersión cuando no hay tiempo y filtros en las dimensiones de hasta 8 valores. Los hallazgos van activados (`insights: true`). `auto: false` apaga todo esto. El script de la skill dice lo que eligió (`auto: time "mes" · measures … → 2 KPIs, 4 charts`).
+
+## Spec
+
+| Opción | Qué es |
 |---|---|
-| `title`, `subtitle` | Opcionales. Un encabezado para la página y una línea bajo él. |
-| `source`, `updated`, `note` | Metadatos del pie y del encabezado. |
-| `locale`, `theme`, `font`, `palette` | Se aplican a todos los gráficos (`theme: "noche"` para un dashboard oscuro). |
-| `data` | Filas compartidas. Los gráficos sin `data` las usan; los KPI calculados y los filtros trabajan sobre ellas. |
-| `kpis` | `[{ label, value, delta, period, trend, good, format }]` (fijos) o `[{ label, field, agg, over, scale, compare, trendBy, format }]` (calculados). `agg`: `sum`, `mean`, `median`, `min`, `max`, `count`, `distinct`, `ratio` (con `over`). `compare: { field, current, previous }` muestra el período actual y su cambio. `trendBy: "month"` dibuja la minilínea. |
-| `charts` | Especificaciones de gráficos, como en `plot()`. Por gráfico: `primary: true`, `size: "full" \| "large" \| "medium" \| "small"` o `span` (de 12). |
+| `title`, `subtitle`, `source` | El titular (un hallazgo), qué, dónde y cuándo, y de dónde salen las cifras. |
+| `updated`, `note`, `kicker` | La fecha del antetítulo, una nota al pie y la primera palabra del antetítulo (por defecto Tablero / Informe). |
+| `locale`, `theme`, `font`, `palette` | Para todos los gráficos (`theme: "noche"` para uno oscuro). |
+| `data` | Filas compartidas. Los gráficos sin `data` las usan; los KPIs y los filtros trabajan sobre ellas. |
+| `time`, `measures`, `dimensions`, `auto` | Pistas para el tablero automático, o `auto: false`. |
+| `kpis` | Fijos: `[{ label, value, delta, previous, period, note, trend, good, format, deltaFormat }]`. Calculados: `[{ label, field, agg, over, scale, compare, trendBy, format }]`. `agg`: `sum`, `mean`, `median`, `min`, `max`, `count`, `distinct`, `ratio` (con `over`). `compare: { field, current, previous }`; `trendBy: "mes"` dibuja el minigráfico. Una tasa con `deltaFormat: "points"` cambia en puntos ("+0,4 pts"); una variación que redondea a cero dice "sin cambio". |
+| `charts` | Specs de gráficos, como en `plot()`. `primary: true` marca el principal; `about` agrega una nota a su vista Fuentes; `tabs: false` lo deja sin selector. |
 | `filters` | `["region"]` o `[{ field, label, control: "buttons" \| "select", value }]`. |
-| `layout` | `"auto"` (por defecto), `"executive"` (gráfico principal a todo el ancho y luego pares) o `"grid"` (paneles iguales). |
-| `colors` | `{ "Biobío": "#3A47B8" }` para todos los gráficos. |
-| `intro` | Modo artículo: párrafo(s) de entrada, texto plano. |
-| `sections` | Modo artículo: `[{ title, text, insight, kpis, charts, note, id }]`. Un titular que dice un hallazgo, su texto, un recuadro opcional, sus KPI y sus gráficos. |
-| `insights` | `["oración", …]`, `true` (calculados de los datos) o `false`. |
-| `tabs` | Tarjetas con pestañas Gráfico / Tabla / Fuentes y descargas (por defecto, en el modo artículo). Por gráfico: `tabs: false`, y `about` para la pestaña Fuentes. |
+| `colors` | `{ "Biobío": "#2E5297" }` para todos los gráficos. |
+| `intro`, `sections` | Un informe: párrafos de apertura y `[{ title, text, insight, kpis, charts, note, id }]`. |
+| `insights` | `["oración", …]`, `true` (calculados) o `false`. |
 
-## Modo artículo: un dashboard que se lee como un reportaje
+Las opciones de diseño anteriores siguen funcionando pero ya no hacen falta: `span` y `size` por gráfico, `layout: "executive" | "grid"`, `tabs: true` y `cards: false` para los gráficos sueltos de versiones anteriores.
 
-Un dashboard responde "¿cómo vamos?" de un vistazo. A veces la página tiene que explicar: qué cambió, dónde y por qué importa, como un reportaje de datos. Agrega `intro` y `sections` y la misma llamada arma la página como artículo:
+## Un informe
+
+Cuando la página tiene que explicar qué cambió y por qué, agrega `intro` y `sections`. Misma plantilla, con secciones numeradas:
 
 ```js
 dashboard({
-  title: 'Ñuble es la región que más crece en el sur',              // el hallazgo principal
+  title: 'Ñuble es la región que más crece en el sur',
   subtitle: 'Ventas por mes, región y canal, 2024–2025, millones de pesos',
-  source: 'ERP comercial', updated: '2026-01-05', locale: 'es',
+  source: 'ERP comercial',
   data: ventas,
-  intro: 'Las ventas del sur crecieron 19% en 2025. El alza no fue pareja: …',
-  kpis: [ /* como antes */ ],
-  filters: ['region', 'channel'],
-  insights: true,                                                   // lo principal, calculado de los datos
+  intro: 'Las ventas del sur crecieron 19% en 2025. El alza fue desigual: …',
+  kpis: [{ label: 'Ventas 2025', field: 'ventas', compare: { field: 'año', current: 2025, previous: 2024 }, trendBy: 'mes' }],
   sections: [
-    {
-      title: 'Ñuble creció 37% en 2025, más rápido que las demás regiones', // un hallazgo, en una oración
-      text: 'Las cuatro regiones venden más que hace un año, pero …',        // uno o dos párrafos breves
-      charts: [{ type: 'line', x: 'month', y: 'sales', series: 'region', highlight: 'Ñuble',
-                 title: 'Ventas mensuales por región', subtitle: 'Millones de pesos' }],
-    },
-    {
-      title: 'El canal online es el único que sube con fuerza',
-      text: 'Tienda y mayorista crecen poco …',
-      insight: 'La participación online pasó de 32% en 2024 a 36% en 2025.', // recuadro "Lo principal"
-      charts: [{ type: 'bar', x: 'channel', y: 'sales', series: 'year',
-                 title: 'Ventas por canal y año', about: 'Descontadas las devoluciones.' }],
-    },
+    { title: 'Ñuble creció 37% en 2025, más que cualquier otra región',   // un hallazgo, como oración
+      text: 'Las cuatro regiones venden más que hace un año, pero …',
+      charts: [{ type: 'line', x: 'mes', y: 'ventas', series: 'region', highlight: 'Ñuble',
+                 title: 'Ventas mensuales por región', subtitle: 'Millones de pesos' }] },
+    { title: 'Internet es el único canal que crece con fuerza',
+      insight: 'La participación de internet pasó de 32% en 2024 a 36% en 2025.',
+      charts: [{ type: 'bar', x: 'canal', y: 'ventas', series: 'año', title: 'Ventas por canal y año' }] },
   ],
 });
 ```
 
-Lo que obtienes:
-
-| Parte | Qué hace |
-|---|---|
-| **Encabezado** | El título como titular, el subtítulo como bajada y una línea con la fecha de actualización y la fuente. |
-| **Entrada** | `intro`: texto plano en una columna de lectura de unos 65 caracteres (una lista, o párrafos separados por una línea en blanco). Los gráficos quedan más anchos que el texto. |
-| **Lo principal** | `insights: ["…", "…"]` muestra tus oraciones en un recuadro arriba. `insights: true` calcula unos pocos hallazgos modestos de una línea a partir de los datos, uno por gráfico y enlazado a él: el mayor cambio entre el primer y el último periodo (en puntos si es una tasa), quién encabeza y su parte del total (sólo cuando sumar tiene sentido), el más alto y el más bajo de un mapa, la mayor distancia de un dumbbell. No se inventa nada: un gráfico sin algo seguro que decir no aporta frase, y el recuadro dice que se calcularon. Por defecto aparecen en el modo artículo sólo si no escribiste texto; `insights: false` los apaga. En el idioma del tablero (es, en, pt, fr, de). |
-| **Secciones** | Cada `{ title, text, insight, kpis, charts, note, id }` es una sección numerada: un titular que dice el hallazgo (una oración, no una etiqueta: `lintDashboard` avisa si tiene menos de cuatro palabras), su párrafo, un recuadro opcional, sus KPI y sus gráficos en el orden del autor. |
-| **Tarjetas** | Cada gráfico es una tarjeta: su `title` y `subtitle` en HTML sobre el gráfico (se ajustan como texto) y, abajo, las pestañas **Gráfico**, **Tabla** (los datos que muestra el gráfico, agregados como él, hasta 400 filas en una caja con desplazamiento) y **Fuentes** (fuente, nota, el `about` del gráfico, filas y campos, fecha de actualización). Las pestañas son radios y CSS: funcionan sin JavaScript y en un archivo estático. Con JavaScript aparecen las descargas en **SVG** y **CSV**. La `source` propia de un gráfico va bajo él; la de la página, una vez al final, en "Fuentes y notas". |
-| **Filtros** | Los mismos `filters`, como fichas. Filtran cada gráfico, su tabla y cada KPI calculado, en todas las secciones. |
-| **Ritmo** | Espacio generoso entre secciones, una grilla de 12 columnas en cada una (un gráfico angosto solo en su fila se queda en 800 px), una columna en teléfonos sin desplazamiento horizontal y, al imprimir, sólo los gráficos, sin pestañas y sin cortar tarjetas. |
-
-`kpis` y `charts` de primer nivel siguen funcionando en el modo artículo y van antes de la primera sección. Los colores se comparten entre secciones: "Ñuble" tiene el mismo color en todos los gráficos de la página.
-
-Las tarjetas también sirven en un dashboard clásico: `tabs: true` le da a cada gráfico las pestañas Gráfico / Tabla / Fuentes y las descargas, e `insights: true` agrega el recuadro de lo principal bajo los KPI. `tabs: false` en un gráfico lo deja como gráfico simple.
+Los hallazgos calculados (`insights: true`, y por defecto en un informe sin texto propio) son hechos modestos de una línea sacados de los datos: el mayor cambio entre el primer y el último periodo (en puntos para las tasas), quién encabeza y su parte del total (solo cuando sumar tiene sentido), el más alto y el más bajo de un mapa, la mayor distancia de un dumbbell. Nada se inventa, y la tarjeta dice que fueron calculados. `lintDashboard` marca los titulares de sección que parecen etiquetas.
 
 ## Para agentes
 
 ```js
 import { safeDashboard, toolDefinition } from 'alpaca-chart';
 
-const tool = toolDefinition({ kind: 'dashboard' });   // JSON Schema of the dashboard spec
-const { ok, html, errors, warnings, suggestions } = safeDashboard(input);
+const tool = toolDefinition({ kind: 'dashboard' });   // JSON Schema del spec del tablero
+const { ok, html, plan, errors, warnings, suggestions } = safeDashboard(input);
 ```
 
-`safeDashboard` nunca lanza errores. Revisa el dashboard como un todo (demasiados gráficos o KPI, varios gráficos de torta, temas mezclados, filtros sobre campos que ningún gráfico tiene, paneles sin título) y cada gráfico que contiene, y etiqueta cada problema con el número y el título del gráfico para que el modelo sepa cuál corregir. `planDashboard(spec)` devuelve las decisiones de diseño (paneles, anchos, filas, colores, filtros) sin dibujar nada.
+`safeDashboard` nunca lanza. Revisa el tablero entero (demasiados gráficos o KPIs, varias tortas, temas mezclados, filtros sobre campos que ningún gráfico tiene) y cada gráfico, marcando cada problema con el número y el título del gráfico. `planDashboard(spec)` devuelve las decisiones (paneles, anchos, filas, colores, filtros y, en un tablero automático, `auto: { time, measures, dimensions }`) sin dibujar nada.

@@ -3,7 +3,7 @@
 // intervalo (point). Categorías en un eje, valores numéricos en el otro;
 // `hue` (alias de `series`) separa grupos por color.
 import { el, g, text, dotLayer, polyline, r1 } from '../svg.js';
-import { measure, truncate } from '../text.js';
+import { measure, truncate, wrapBalanced } from '../text.js';
 import { makeFormat } from '../format.js';
 import { niceDomain, niceStep, linear, log, logDomain, band } from '../scale.js';
 import { colorMap, readable } from '../theme.js';
@@ -12,7 +12,7 @@ import { gridX, xLabels, yAxisMargin, yAxisTop, yGrid, yTickLabels, refLinesY, r
 import { createFrame } from '../frame.js';
 import { ctx } from '../context.js';
 import { tipper } from '../tooltip.js';
-import { fiveNumber, kde, scottBandwidth, meanCI, mean, median, sd, sum, finite, quantile, extent } from '../stats.js';
+import { fiveNumber, kde, scottBandwidth, meanCI, mean, median, sd, sum, finite, quantile, extent, sortedNums } from '../stats.js';
 import { esEn as T, isEn } from '../i18n.js';
 
 
@@ -114,7 +114,12 @@ function setup(spec, theme, m, extent, { type, zero = false, dodge = true, rowSt
 
   if (vertical) {
     const top = yAxisTop(theme) + (yTitle ? 18 : 0);
-    const bottom = (m.cat ? 24 : 6) + (xTitle ? 18 : 0) + (runs ? GROUP_BAND : 0);
+    // Nombres largos bajo el eje: en dos líneas antes que recortados (si así caben).
+    const ls = axisSize + 0.5;
+    const stepA = m.cat ? (area.w - 40) / Math.max(1, m.cats.length) : 0;
+    const wrap2 = !!m.cat && !runs && tickEvery === 1 && stepA >= 56 && m.cats.some((c) => measure(c, ls) > stepA - 6);
+    const lineH = Math.round(ls * ctx.textScale * 1.2);
+    const bottom = (m.cat ? 24 : 6) + (wrap2 ? lineH : 0) + (xTitle ? 18 : 0) + (runs ? GROUP_BAND : 0);
     const h0 = area.h - top - bottom;
     if (isLog) { nd = dom ? { min: dom[0], max: dom[1] } : logDomain(lo, hi); ticks = log(nd.min, nd.max, 0, 1).ticks(); tickFmt = fmt; }
     else { const cnt = Math.max(4, Math.round(h0 / 56)); nd = dom ? { min: dom[0], max: dom[1], step: niceStep(dom[1] - dom[0], cnt) } : niceDomain(lo, hi, cnt); ticks = linear(nd.min, nd.max, 0, 1).ticks(nd.step).filter((t) => t >= nd.min - 1e-9 && t <= nd.max + 1e-9); tickFmt = fmt.tick(nd.step); }
@@ -128,12 +133,17 @@ function setup(spec, theme, m, extent, { type, zero = false, dodge = true, rowSt
     body.post.push(yTickLabels(ticks, valS, inner, theme, tickFmt));
     if (yTitle) body.post.push(text(area.x, area.y + 10, yTitle, { fill: theme.lede, fontSize: axisSize, fontWeight: 500 }));
     if (m.cat) {
-      const items = m.cats.map((c) => ({ pos: catS.center(c), label: truncate(c, Math.max(40, catS.step - 6), axisSize + 0.5) }));
-      body.post.push(xLabels(items, inner, theme, { y: inner.y + inner.h + 18, size: axisSize + 0.5, color: theme.lede, every: tickEvery }));
+      if (wrap2) {
+        const mw = Math.max(40, catS.step - 6);
+        body.post.push(g({ class: 'pa-axis pa-axis-x' }, m.cats.flatMap((c) => wrapBalanced(c, mw, ls, 400, 2).map((ln, i) => text(catS.center(c), inner.y + inner.h + 18 + (ctx.textScale - 1) * 10 + i * lineH, ln, { fill: theme.lede, fontSize: ls, textAnchor: 'middle' })))));
+      } else {
+        const items = m.cats.map((c) => ({ pos: catS.center(c), label: truncate(c, Math.max(40, catS.step - 6), axisSize + 0.5) }));
+        body.post.push(xLabels(items, inner, theme, { y: inner.y + inner.h + 18, size: axisSize + 0.5, color: theme.lede, every: tickEvery }));
+      }
       if (runs) body.post.push(groupBandX(runs, (i) => [catS.center(m.cats[i]) - catS.step / 2 + 1, catS.center(m.cats[i]) + catS.step / 2 - 1], inner.y + inner.h + 24 + (xTitle ? 18 : 0), theme, inner.y));
     }
     body.pre.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: inner.y + inner.h + 0.5, y2: inner.y + inner.h + 0.5, stroke: theme.axis, strokeWidth: 1 }));
-    if (xTitle) body.post.push(text(inner.x + inner.w, inner.y + inner.h + 22 + 18 * ctx.textScale, xTitle, { fill: theme.lede, fontSize: axisSize, fontWeight: 500, textAnchor: 'end' }));
+    if (xTitle) body.post.push(text(inner.x + inner.w, inner.y + inner.h + 22 + (wrap2 ? lineH : 0) + 18 * ctx.textScale, xTitle, { fill: theme.lede, fontSize: axisSize, fontWeight: 500, textAnchor: 'end' }));
   } else {
     // `yLabelPosition: 'above'`: el nombre de cada fila va sobre ella (el eje
     // se queda con todo el ancho, para un teléfono).
@@ -187,7 +197,13 @@ function setup(spec, theme, m, extent, { type, zero = false, dodge = true, rowSt
     } else if (m.cat) for (const [ci, c] of m.cats.entries()) {
       if (ci % tickEvery) continue;
       if (above) body.post.push(label(c, catS(c) - 4));
-      else body.post.push(label(c, catS.center(c) + 4.5, { textAnchor: 'end' }));
+      else {
+        // Un nombre que no cabe va en dos líneas si la fila da el alto; si no, recortado.
+        const ls = axisSize + 0.5, lw = labelW - 14;
+        const lines = measure(c, ls) <= labelW - 12 ? [c] : catS.step >= 2 * lineH + 2 ? wrapBalanced(c, lw, ls, 400, 2) : [truncate(c, lw, ls)];
+        const fill = !hl || hl.has(c) ? theme.ink : theme.muted;
+        lines.forEach((ln, i) => body.post.push(text(inner.x - 10, catS.center(c) + 4.5 + (i - (lines.length - 1) / 2) * lineH, ln, { fill, fontSize: ls, textAnchor: 'end' })));
+      }
     }
     if (xTitle) body.post.push(text(inner.x + inner.w, xTop ? area.y + axisSize : inner.y + inner.h + 22 + 18 * ctx.textScale, xTitle, { fill: theme.lede, fontSize: axisSize, fontWeight: 500, textAnchor: 'end' }));
   }
@@ -195,7 +211,10 @@ function setup(spec, theme, m, extent, { type, zero = false, dodge = true, rowSt
   if (spec._domains && typeof spec._domains === 'object') spec._domains.y = [nd.min, nd.max];
   // Líneas de referencia en el eje de valores (metas, umbrales).
   const refs = [].concat(spec.refLines ?? []).filter((r) => r && typeof r === 'object').map((r) => ({ ...r, y: r.value ?? r.y ?? r.x }));
-  if (refs.length) body.post.push(vertical ? refLinesY(refs, valS, inner, theme, fmt) : refLinesX(refs.map((r) => ({ ...r, x: r.y, y: undefined })), valS, inner, theme, fmt));
+  // Se dibujan al final (una función en `post`): el rótulo esquiva las marcas
+  // que el gráfico anote en `occ` (puntos [x, y] de strip/swarm).
+  const occ = [];
+  if (refs.length) body.post.push(() => (vertical ? refLinesY(refs, valS, inner, theme, fmt, { avoid: occ }) : refLinesX(refs.map((r) => ({ ...r, x: r.y, y: undefined })), valS, inner, theme, fmt)));
 
   // `rowLine`: una guía por categoría, de punta a punta del eje de valores,
   // detrás de las marcas (true: continua; "dashed": 2 3).
@@ -219,7 +238,7 @@ function setup(spec, theme, m, extent, { type, zero = false, dodge = true, rowSt
   // `tip(c, h, título, ...líneas)`: el tooltip de un grupo, con sus filas (opciones `tooltip`).
   const TT = tipper(spec, m.data, locale);
   const tip = (c, h, ...lines) => TT(m.rowsOf(c, h), ...lines);
-  const s = { frame, vertical, valS, catS, slot, center, P, fmt, colorOf, body, inner, locale, hl, multiHue, step, placeLabels, tip, TT };
+  const s = { frame, vertical, valS, catS, slot, center, P, fmt, colorOf, body, inner, locale, hl, multiHue, step, placeLabels, tip, TT, occ };
   return s;
 }
 
@@ -274,7 +293,7 @@ function autoHorizontal(spec, m) {
   return m.cats.length > 10 || longest > slot - 10;
 }
 
-const finish = (s, desc, type, css = '') => s.frame.finish([...s.body.pre, ...s.body.marks, ...s.body.post], { desc, type, css });
+const finish = (s, desc, type, css = '') => s.frame.finish([...s.body.pre, ...s.body.marks, ...s.body.post].map((x) => (typeof x === 'function' ? x() : x)), { desc, type, css });
 
 /** Segmento (línea) en coordenadas de categoría/valor. */
 function seg(s, cpos0, v0, cpos1, v1, attrs) {
@@ -426,7 +445,7 @@ export function violin(spec, theme) {
     const right = D.d.map(([v, d]) => s.P(cpos + (side === -1 ? 0 : wOf(d)), v));
     const left = D.d.map(([v, d]) => s.P(cpos - (side === 1 ? 0 : wOf(d)), v)).reverse();
     const pts = side === -1 ? [...D.d.map(([v]) => s.P(cpos, v)), ...left] : side === 1 ? [...right, ...D.d.map(([v]) => s.P(cpos, v)).reverse()] : [...right, ...left];
-    const path = 'M' + pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join('L') + 'Z';
+    const path = polyline(pts) + 'Z';
     const parts = [el('path', { d: path, fill: color, fillOpacity: op, stroke: color, strokeWidth: 1.25, strokeLinejoin: 'round' })];
     const f = D.f;
     const ic = cpos + (side === 0 ? 0 : side * Math.min(half * 0.22, 7));
@@ -469,6 +488,7 @@ export function strip(spec, theme) {
     const parts = vs.map((v, i) => {
       const [x, y] = s.P(cpos + (rand(ci * 7919 + hi2 * 104729 + i) - 0.5) * w, v);
       if (s.placeLabels) tops.set(c, Math.min(tops.get(c) ?? Infinity, y - r));
+      s.occ.push([x, y]);
       return { class: 'pa-m', cx: x, cy: y, r, fill: color, fillOpacity: theme.marks?.dotOpacity ?? 0.85, stroke: theme.surface, strokeWidth: n > 300 ? 0.75 : 1.25, 'data-tip': TT([rows[i]], fmtTipLabel(c, h), s.fmt(v)) };
     });
     parts.splice(0, parts.length, dotMarks(parts, !!spec.leanDots));
@@ -554,6 +574,7 @@ export function swarm(spec, theme) {
       const o = Math.max(-lim, Math.min(lim, grp.offs[i]));
       const [x, y] = s.vertical ? [cpos + o, s.valS(it.v)] : [s.valS(it.v), cpos + o];
       if (s.placeLabels) tops.set(grp.c, Math.min(tops.get(grp.c) ?? Infinity, y - r));
+      s.occ.push([x, y]);
       const color = s.colorOf(grp.c, it.h);
       return { class: 'pa-m', cx: x, cy: y, r, fill: color, fillOpacity: theme.marks?.dotOpacity ?? 0.85, stroke: theme.surface, strokeWidth: r > 2.5 ? 1 : 0.5, 'data-tip': TT([it.row], fmtTipLabel(grp.c, it.h), s.fmt(it.v)) };
     });
@@ -574,13 +595,13 @@ function estimate(vs, est, eb, level = 0.95) {
   if (eb === 'ci' && est !== 'sum') [lo, hi] = est === 'median' ? medianCI(v, level) : meanCI(v, level);
   else if (eb === 'sd') { lo = e - sd(v); hi = e + sd(v); }
   else if (eb === 'se') { const se = sd(v) / Math.sqrt(v.length); lo = e - se; hi = e + se; }
-  else if (eb === 'pi') { const st = [...v].sort((a, b) => a - b); lo = quantile(st, 0.025); hi = quantile(st, 0.975); }
+  else if (eb === 'pi') { const st = sortedNums(v); lo = quantile(st, 0.025); hi = quantile(st, 0.975); }
   return { e, lo, hi, n: v.length };
 }
 
 function medianCI(v, level) {
   // IC de la mediana por orden de estadísticos (aproximación normal binomial).
-  const st = [...v].sort((a, b) => a - b);
+  const st = sortedNums(v);
   const n = st.length;
   const z = level >= 0.99 ? 2.576 : level >= 0.95 ? 1.96 : 1.645;
   const k = Math.max(0, Math.floor(n / 2 - (z * Math.sqrt(n)) / 2));
@@ -608,11 +629,13 @@ export function point(spec, theme) {
   if (vertical && showEnd) {
     // Recalcula el eje de categorías dejando espacio a la derecha.
     s.catS = band(m.cats, s.inner.x, s.inner.x + s.inner.w - endW, { inner: 0.28, outer: 0.12 });
-    s.body.post = s.body.post.filter((p) => !p.startsWith('<g><text') || !m.cat);
+    s.body.post = s.body.post.filter((p) => typeof p !== 'string' || !p.startsWith('<g><text') || !m.cat);
     const axisSize = theme.type?.axis ?? 11.5;
     if (m.cat) s.body.post.push(xLabels(m.cats.map((c) => ({ pos: s.catS.center(c), label: truncate(c, Math.max(40, s.catS.step - 6), axisSize + 0.5) })), s.inner, theme, { y: s.inner.y + s.inner.h + 18, size: axisSize + 0.5, color: theme.lede }));
   }
-  const dodgeW = multi && (spec.dodge ?? true) ? Math.min(s.catS.bandwidth * 0.36, 26) : 0;
+  // Con muchas series, más separación (6 px entre vecinas) para que las barras de error no se apilen.
+  const nH = m.hues.length;
+  const dodgeW = multi && (spec.dodge ?? true) ? Math.min(s.catS.bandwidth * (nH > 5 ? 0.7 : 0.36), Math.max(26, 6 * (nH - 1))) : 0;
   const cposOf = (c, hi2) => s.catS.center(c) + (multi ? (hi2 - (m.hues.length - 1) / 2) * (dodgeW / Math.max(1, m.hues.length - 1)) : 0);
   const lw = theme.marks?.lineWidth ?? 2;
   const ends = [];

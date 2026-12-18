@@ -73,7 +73,7 @@ export const customGeoGallery = [
       source: 'datos ilustrativos',
       data: exportaciones, key: 'region', value: 'mm', legendTitle: 'Exportaciones', format: { decimals: 1 },
       fitTo: ['Biobío', 'Ñuble'],
-      markers: { data: puertos, label: 'puerto', size: 'mt', legend: 'Puerto (área ∝ toneladas)', color: '#E8A33D', maxRadius: 16 },
+      markers: { data: puertos, label: 'puerto', size: 'mt', legend: 'Puerto (área ∝ toneladas)', maxRadius: 16 },
       missing: 'plain',
     },
   },

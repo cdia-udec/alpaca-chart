@@ -1,7 +1,7 @@
 // Diagrama de cuerdas: flujos entre grupos alrededor de un círculo. El largo
 // de cada arco es el total del grupo; cada cinta une dos grupos y su ancho es
 // el flujo. Útil para migraciones, comercio entre bloques o transferencias.
-import { el, g, text, esc } from '../svg.js';
+import { el, g, text, esc, r2 } from '../svg.js';
 import { measure, truncate, wrap } from '../text.js';
 import { makeFormat, shareFmt } from '../format.js';
 import { colorMap, readable, halo } from '../theme.js';
@@ -122,7 +122,8 @@ export function chord(spec, theme) {
     : Math.min(area.w / 2 - (lw + thick + gapL + 6), area.h / 2 - thick - gapL - labelSize * 2.6);
   // Nombres completos si el círculo conserva un buen tamaño; si no, se acortan.
   const full = Math.max(...order.map((i) => Math.max(measure(names[i], labelSize, 600), radial ? 0 : measure(valueOf(i), labelSize - 1.5))));
-  const minR = Math.min(area.w, area.h) * (narrow ? 0.22 : 0.3);
+  // Angosto: los nombres se parten en dos líneas antes de achicar el círculo.
+  const minR = Math.min(area.w, area.h) * (narrow ? 0.29 : 0.3);
   let maxLabel = full;
   if (radiusFor(full) < minR) {
     maxLabel = Math.max(48, radial ? Math.min(area.w, area.h) / 2 - thick - gapL - 4 - minR : area.w / 2 - thick - gapL - 6 - minR);
@@ -135,7 +136,6 @@ export function chord(spec, theme) {
   const cx = area.x + area.w / 2, cy = area.y + area.h / 2;
   const r0 = R, r1 = R + thick;
   const P = (ang, r) => [cx + Math.cos(ang) * r, cy + Math.sin(ang) * r];
-  const f = (v) => v.toFixed(2);
 
   // Un `highlight` que no existe entre los grupos se ignora (si no, todo quedaría atenuado).
   const hlNames = spec.highlight === undefined || spec.highlight === null ? [] : [].concat(spec.highlight).map(String).filter((k) => names.includes(k));
@@ -150,7 +150,15 @@ export function chord(spec, theme) {
     if (!s || !t) continue;
     const [sx0, sy0] = P(s.a0, rr), [sx1, sy1] = P(s.a1, rr), [tx0, ty0] = P(t.a0, rr), [tx1, ty1] = P(t.a1, rr);
     const lg = (x, y) => (y - x > Math.PI ? 1 : 0);
-    const d = `M${f(sx0)},${f(sy0)}A${f(rr)},${f(rr)} 0 ${lg(s.a0, s.a1)} 1 ${f(sx1)},${f(sy1)}Q${f(cx)},${f(cy)} ${f(tx0)},${f(ty0)}A${f(rr)},${f(rr)} 0 ${lg(t.a0, t.a1)} 1 ${f(tx1)},${f(ty1)}Q${f(cx)},${f(cy)} ${f(sx0)},${f(sy0)}Z`;
+    // Control de cada curva: el centro para grupos opuestos; entre vecinos, un
+    // punto hacia el borde (por el centro, dos arcos contiguos dejan una cuña).
+    const Q = (a, b) => {
+      let da = Math.abs(b - a) % TAU; if (da > Math.PI) da = TAU - da;
+      const mid = Math.atan2(Math.sin(a) + Math.sin(b), Math.cos(a) + Math.cos(b));
+      const [qx, qy] = P(mid, rr * 0.95 * Math.max(0, 1 - da / (Math.PI * 0.75)) ** 1.5);
+      return `${r2(qx)},${r2(qy)}`;
+    };
+    const d = `M${r2(sx0)},${r2(sy0)}A${r2(rr)},${r2(rr)} 0 ${lg(s.a0, s.a1)} 1 ${r2(sx1)},${r2(sy1)}Q${Q(s.a1, t.a0)} ${r2(tx0)},${r2(ty0)}A${r2(rr)},${r2(rr)} 0 ${lg(t.a0, t.a1)} 1 ${r2(tx1)},${r2(ty1)}Q${Q(t.a1, s.a0)} ${r2(sx0)},${r2(sy0)}Z`;
     // Color: dirigido → el origen. No dirigido → por defecto el grupo menor
     // del par (así cada zona muestra su color en su cinta con el centro);
     // ribbonColor: 'larger' usa el lado que más envía.
@@ -174,7 +182,7 @@ export function chord(spec, theme) {
     const { a0, a1 } = arc.get(i);
     const [x0, y0] = P(a0, r0 + 1.5), [x1, y1] = P(a1, r0 + 1.5), [x2, y2] = P(a1, r1), [x3, y3] = P(a0, r1);
     const large = a1 - a0 > Math.PI ? 1 : 0;
-    const d = `M${f(x0)},${f(y0)}A${f(r0 + 1.5)},${f(r0 + 1.5)} 0 ${large} 1 ${f(x1)},${f(y1)}L${f(x2)},${f(y2)}A${f(r1)},${f(r1)} 0 ${large} 0 ${f(x3)},${f(y3)}Z`;
+    const d = `M${r2(x0)},${r2(y0)}A${r2(r0 + 1.5)},${r2(r0 + 1.5)} 0 ${large} 1 ${r2(x1)},${r2(y1)}L${r2(x2)},${r2(y2)}A${r2(r1)},${r2(r1)} 0 ${large} 0 ${r2(x3)},${r2(y3)}Z`;
     const dim = hl && !hl.has(names[i]);
     const lines = directed
       ? [names[i], `${T(locale, 'Sale', 'Out')}: ${fmt(out[i])}`, `${T(locale, 'Entra', 'In')}: ${fmt(inn[i])}`]
@@ -196,7 +204,7 @@ export function chord(spec, theme) {
       let deg = (mid * 180) / Math.PI;
       const flip = ca < 0;
       if (flip) deg += 180;
-      labG.push(el('text', { x: f(lx), y: f(ly), transform: `rotate(${deg.toFixed(1)} ${f(lx)} ${f(ly)})`, textAnchor: flip ? 'end' : 'start', dominantBaseline: 'middle', fill, fontSize: labelSize, fontWeight: 600, ...hs }, esc(labelOf(i))));
+      labG.push(el('text', { x: r2(lx), y: r2(ly), transform: `rotate(${deg.toFixed(1)} ${r2(lx)} ${r2(ly)})`, textAnchor: flip ? 'end' : 'start', dominantBaseline: 'middle', fill, fontSize: labelSize, fontWeight: 600, ...hs }, esc(labelOf(i))));
     } else {
       const [lx, ly] = P(mid, r1 + gapL);
       const anchor = Math.abs(ca) < 0.25 ? 'middle' : ca > 0 ? 'start' : 'end';

@@ -36,7 +36,17 @@ export function quantile(sorted, p) {
   const lo = Math.floor(h), hi = Math.ceil(h);
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (h - lo);
 }
-export const median = (vs) => quantile([...vs].sort((a, b) => a - b), 0.5);
+/**
+ * Los valores finitos ordenados de menor a mayor, en un Float64Array: su
+ * `sort()` nativo es ~4× más rápido que `sort((a, b) => a - b)` en 200 mil.
+ */
+export function sortedNums(vs) {
+  const a = new Float64Array(vs.length);
+  let n = 0;
+  for (const v of vs) if (Number.isFinite(v)) a[n++] = v;
+  return (n < a.length ? a.subarray(0, n) : a).sort();
+}
+export const median = (vs) => quantile(sortedNums(vs), 0.5);
 
 /** Cuantil de la normal estándar (Acklam). */
 function zQuantile(p) {
@@ -73,15 +83,19 @@ export function meanCI(vs, level = 0.95) {
 
 /** Resumen para cajas: cuartiles, bigotes a 1,5·RIC y atípicos. */
 export function fiveNumber(vs) {
-  const s = finite(vs).sort((a, b) => a - b);
+  const s = sortedNums(vs);
   const q1 = quantile(s, 0.25), med = quantile(s, 0.5), q3 = quantile(s, 0.75);
   const iqr = q3 - q1;
   const loF = q1 - 1.5 * iqr, hiF = q3 + 1.5 * iqr;
-  const inside = s.filter((v) => v >= loF && v <= hiF);
+  // Ordenados: los atípicos están en las puntas y lo de adentro es un tramo continuo.
+  let i0 = 0, i1 = s.length - 1, tot = 0;
+  while (i0 < s.length && s[i0] < loF) i0++;
+  while (i1 >= i0 && s[i1] > hiF) i1--;
+  for (let i = 0; i < s.length; i++) tot += s[i];
   return {
-    n: s.length, min: s[0], max: s[s.length - 1], q1, median: med, q3, iqr, mean: mean(s),
-    whiskerLo: inside.length ? inside[0] : q1, whiskerHi: inside.length ? inside[inside.length - 1] : q3,
-    outliers: s.filter((v) => v < loF || v > hiF),
+    n: s.length, min: s[0], max: s[s.length - 1], q1, median: med, q3, iqr, mean: s.length ? tot / s.length : NaN,
+    whiskerLo: i1 >= i0 ? s[i0] : q1, whiskerHi: i1 >= i0 ? s[i1] : q3,
+    outliers: [...s.subarray(0, i0), ...s.subarray(i1 + 1)],
   };
 }
 
@@ -93,7 +107,7 @@ export function fiveNumber(vs) {
 export const MAX_BINS = 2000;
 export function histogram(vs, { bins, binWidth, domain } = {}) {
   bins = bins > 0 ? Math.min(MAX_BINS, Math.round(bins)) || 1 : bins;
-  const s = finite(vs).sort((a, b) => a - b);
+  const s = sortedNums(vs);
   if (!s.length) return [];
   let [lo, hi] = domain || [s[0], s[s.length - 1]];
   if (lo === hi) { lo -= 0.5; hi += 0.5; }
@@ -125,7 +139,7 @@ export function histogram(vs, { bins, binWidth, domain } = {}) {
 export function scottBandwidth(vs) {
   const v = finite(vs);
   const s = sd(v);
-  const sorted = [...v].sort((a, b) => a - b);
+  const sorted = sortedNums(v);
   const iqr = quantile(sorted, 0.75) - quantile(sorted, 0.25);
   const sigma = Math.min(s, iqr / 1.349) || s || 1;
   return 1.06 * sigma * v.length ** -0.2;
@@ -173,8 +187,8 @@ export function kde(vs, { bandwidth, adjust = 1, gridSize = 160, extent, cut = 3
 
 /** Función de distribución empírica: [[x, proporción acumulada], ...]. */
 export function ecdf(vs) {
-  const s = finite(vs).sort((a, b) => a - b);
-  return s.map((x, i) => [x, (i + 1) / s.length]);
+  const s = sortedNums(vs);
+  return Array.from(s, (x, i) => [x, (i + 1) / s.length]);
 }
 
 // ── Regresión ──────────────────────────────────────────────────────────────

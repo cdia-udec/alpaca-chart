@@ -454,7 +454,11 @@ function pyramidLayers(spec, theme) {
     over.forEach((o, k) => { if (o.length) parts.push(overMarks(o, k)); });
     if (m.unknown.length) {
       const lab = m.unknown.map((b) => b.label).join(', ');
-      const vals = sides.map((sd) => { const r = m.unknown.reduce((a, b) => a + raw(m, b, sd), 0); return `${sd} ${fmtRaw(r)}`; }).join(' · ');
+      const rs = sides.map((sd) => m.unknown.reduce((a, b) => a + raw(m, b, sd), 0));
+      // Mismos decimales en las dos cifras (no «0,25% · 0,225%»).
+      const decOf = (t) => { const mm = /[.,](\d+)\D*$/.exec(t); return mm ? mm[1].length : 0; };
+      const fu = pct && typeof spec.format !== 'function' ? makeFormat({ type: 'percent', scale: 100, decimals: spec.format?.decimals ?? Math.max(...rs.map((r) => decOf(fmtRaw(r)))) }, locale, rs) : fmtRaw;
+      const vals = sides.map((sd, i) => `${sd} ${fu(rs[i])}`).join(' · ');
       const why = `(${T(locale, 'no se reparte entre los tramos', 'not spread over the brackets')})`;
       const ny = plotTop + plotH + axisH + capH + 13;
       // En un teléfono, en dos líneas: la cifra y por qué va aparte.

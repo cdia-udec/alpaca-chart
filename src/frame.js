@@ -1,7 +1,7 @@
 // Marco común de cada gráfico: título (un hecho), bajada, leyenda, área de
 // trazado y línea de fuente chica a la derecha. Nada de cajas ni filetes.
 import { el, esc, g, text, r2 } from './svg.js';
-import { measure, wrap, truncate } from './text.js';
+import { measure, wrap, wrapBalanced, truncate } from './text.js';
 import { FONT, FONT_CSS } from './theme.js';
 import { ctx } from './context.js';
 import { words } from './i18n.js';
@@ -25,7 +25,7 @@ export function createFrame(spec, theme, defaults = {}) {
   // título sigue en aria-label para lectores de pantalla) y sin tamaño mínimo.
   const chrome = defaults.chrome !== false;
   // Topes de tamaño: un `width` o `height` de 1e9 no debe generar un SVG de cientos de MB.
-  const width = Math.min(MAX_SIDE, Math.max(defaults.minWidth ?? 240, +spec.width || defaults.width || 720));
+  const width = Math.min(MAX_SIDE, Math.max(defaults.minWidth ?? spec._minWidth ?? 240, +spec.width || defaults.width || 720));
   // Con textos más grandes (textScale), el alto por defecto crece para no aplastar los datos.
   const XS = ctx.textScale;
   // En gráficos anchos el alto por defecto crece con el ancho (hasta ~2,8:1),
@@ -44,12 +44,14 @@ export function createFrame(spec, theme, defaults = {}) {
   const P = paddingSides(spec.padding ?? defaults.padding ?? theme.layout?.padding);
   const pad = P.left, padR = P.right, padT = P.top, padB = P.bottom;
   const innerW = width - pad - padR;
+  // Borde derecho dibujable: los rótulos del eje x no sobresalen más allá.
+  ctx.frameRight = width - padR;
   const parts = [];
   let y = padT;
 
   const tw = T.titleWeight ?? 600;
-  const titleLines = chrome && spec.title ? wrap(spec.title, innerW, T.title, tw, 5) : [];
-  const subLines = chrome && spec.subtitle ? wrap(spec.subtitle, innerW, T.subtitle, 400, 5) : [];
+  const titleLines = chrome && spec.title ? wrapBalanced(spec.title, innerW, T.title, tw, 5) : [];
+  const subLines = chrome && spec.subtitle ? wrapBalanced(spec.subtitle, innerW, T.subtitle, 400, 5) : [];
   const header = [];
   const X = ctx.textScale; // alturas de línea crecen con la escala de texto
   const tlh = Math.round(T.title * X * 1.3), slh = Math.round(T.subtitle * X * 1.42);
@@ -188,7 +190,7 @@ export function createFrame(spec, theme, defaults = {}) {
 // teclado) y las de dos familias (red, mapas con zoom).
 const CSS_NET = '.pa-focus .pa-net .pa-m{opacity:.12}.pa-focus .pa-net .pa-m.pa-on{opacity:1}';
 const CSS_MAP = '.pa-zoom path,.pa-zoom circle,.pa-zoom rect{vector-effect:non-scaling-stroke}.pa-zoom-hide{transition:opacity .2s ease}.pa-zoomed .pa-zoom-hide{opacity:0}';
-const BASE_CSS = (accent, type) => `.pa-m{transition:opacity .15s ease}.pa-focus .pa-m{opacity:.28}.pa-focus .pa-m.pa-on{opacity:1}@media (prefers-reduced-motion:reduce){.pa-m{transition:none}}.pa-chart:focus-visible{outline:2px solid ${accent};outline-offset:2px}`
+const BASE_CSS = (accent, type) => `.pa-m{transition:opacity .15s ease}.pa-focus .pa-m{opacity:.28}.pa-focus .pa-m.pa-on{opacity:1}@media (prefers-reduced-motion:reduce){.pa-m{transition:none}}.pa-chart:focus-visible{outline:2px solid ${accent};outline-offset:2px}.pa-key,.pa-crumb,[data-drill],[data-node]{cursor:pointer}`
   + (type === 'network' || type === '*' ? CSS_NET : '')
   + (type === '*' || /^(choropleth|symbolmap|pointmap)$/.test(type) ? CSS_MAP : '');
 
@@ -300,7 +302,7 @@ function drawLegend(items, x0, y0, maxW, theme, opts) {
   // El degradado de una rampa (en <defs>); devuelve su id.
   const gradient = (it) => {
     const gid = (opts.rampId || 'pa-ramp-' + Math.abs(hash(it.stops.join(''))).toString(36)) + (ramps++ ? '-' + ramps : '');
-    out.push(el('defs', {}, el('linearGradient', { id: gid }, it.stops.map((c, i) => el('stop', { offset: `${(i / (it.stops.length - 1)) * 100}%`, stopColor: c })))));
+    out.push(el('defs', {}, el('linearGradient', { id: gid }, it.stops.map((c, i) => el('stop', { offset: `${r2((i / (it.stops.length - 1)) * 100)}%`, stopColor: c })))));
     return gid;
   };
   // El título de una clave en fila, recortado a una parte del ancho.
@@ -318,7 +320,7 @@ function drawLegend(items, x0, y0, maxW, theme, opts) {
       const n = it.colors.length, gap = 2;
       const w = Math.max(60, Math.min(x0 + maxW - x, Math.max(140, n * 46)));
       const sw = (w - gap * (n - 1)) / n;
-      it.colors.forEach((c, i) => out.push(g({ class: 'pa-key', 'data-color': c, style: 'cursor:pointer' }, [
+      it.colors.forEach((c, i) => out.push(g({ class: 'pa-key', 'data-color': c }, [
         el('rect', { x: x + i * (sw + gap), y: y + 1, width: sw, height: 10, rx: i === 0 || i === n - 1 ? 3 : 1, fill: c }),
       ])));
       let last = -Infinity;
@@ -377,8 +379,9 @@ function drawLegend(items, x0, y0, maxW, theme, opts) {
     const cy = y + 6.5 * X;
     const v = it.value !== undefined ? it.value : it.key ? undefined : it.label;
     const val = v !== undefined ? ` data-value="${esc(String(v))}"` : '';
-    const faded = it.off ? 0.45 : it.active === false ? 0.5 : null;
-    out.push(`<g class="pa-key${it.off ? ' pa-key-off' : ''}" data-color="${esc(it.key ?? it.color)}"${val}${it.active ? ' aria-pressed="true"' : ''}${faded ? ` opacity="${faded}"` : ''} style="cursor:pointer">`);
+    // En oscuro lo apagado a 0,5 desaparece contra el navy: 0,7.
+    const faded = it.off ? 0.45 : it.active === false ? (theme.mode === 'dark' ? 0.7 : 0.5) : null;
+    out.push(`<g class="pa-key${it.off ? ' pa-key-off' : ''}" data-color="${esc(it.key ?? it.color)}"${val}${it.active ? ' aria-pressed="true"' : ''}${faded ? ` opacity="${faded}"` : ''}>`);
     out.push(el('rect', { x: x - 3, y: y - 3, width: w - 10, height: rowH - 1, rx: 4, fill: 'transparent' }));
     // Entradas punteadas: línea discontinua o cuadro rayado con borde discontinuo.
     if (it.off) out.push(el('rect', { x: x + 0.75, y: cy - sw / 2 + 0.75, width: sw - 1.5, height: sw - 1.5, rx: 2, fill: 'none', stroke: it.color, strokeWidth: 1.5 }));

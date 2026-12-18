@@ -416,3 +416,20 @@ test('hist atenúa con highlight; ecdf y hist de un grupo usan el color pedido',
   assert.ok(b.includes(`fill="${dim}"`), 'el grupo no destacado va atenuado');
   for (const type of ['ecdf', 'hist', 'kde']) assert.ok(plot({ type, data: rows, x: 'v', color: '#ff0000' }).includes('#ff0000'), type);
 });
+
+test('rendimiento: estadísticos con Float64Array, jerarquías anchas y categorías en Map', async () => {
+  const { sortedNums, fiveNumber, median, ecdf } = await import('../src/stats.js');
+  const { height } = await import('../src/hierarchy.js');
+  assert.deepEqual([...sortedNums([3, NaN, -1, '2', 10, Infinity, 0])], [-1, 0, 3, 10]);
+  assert.equal(median([5, 1, NaN, 3]), 3);
+  const f = fiveNumber([1, 2, 3, 4, 100]);
+  assert.deepEqual([f.whiskerLo, f.whiskerHi, f.outliers], [1, 4, [100]]);
+  assert.ok(Array.isArray(ecdf([2, 1])) && Array.isArray(ecdf([2, 1])[0]));
+  // Math.max(...hijos) desbordaba la pila con ~150 mil hijos.
+  assert.equal(height({ children: Array.from({ length: 200000 }, () => ({ children: [] })) }), 1);
+  // Línea con x categórico: posiciones por Map (antes indexOf por fila).
+  const cats = Array.from({ length: 3000 }, (_, i) => ({ k: 'c' + i, v: i % 7 }));
+  const t = performance.now();
+  assert.match(plot({ type: 'line', data: cats, x: 'k', y: 'v' }), /<svg/);
+  assert.ok(performance.now() - t < 2000);
+});

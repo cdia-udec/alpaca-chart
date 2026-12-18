@@ -18,8 +18,8 @@
 // medio tiene ~40 px a su derecha y «Productos minerales» quedaba en «Produ…».
 // Centrado sobre su nodo, el rótulo dispone del espacio entre las dos etapas
 // vecinas, parte un nombre largo en dos líneas y lleva halo sobre los flujos.
-import { el, g, text, tip, f1 } from '../svg.js';
-import { halo } from '../theme.js';
+import { el, g, text, tip, f1, rd } from '../svg.js';
+import { halo, othersOf } from '../theme.js';
 import { tipper } from '../tooltip.js';
 import { measure, truncate, wrap } from '../text.js';
 import { makeFormat } from '../format.js';
@@ -160,7 +160,7 @@ export function sankey(spec, theme) {
   const cc = Math.max(0, cols.findIndex((c) => c.length > 1));
   const fixed = (n) => (spec.colors && (spec.colors[n.id] ?? spec.colors[n.name])) || meta.get(n.id)?.color;
   for (let i = 0; i < cc; i++) for (const n of cols[i]) n.color = fixed(n) || theme.ink;
-  [...cols[cc]].sort((a, b) => b.value - a.value).forEach((n, i) => { n.color = fixed(n) || (i < theme.categorical.length ? theme.categorical[i] : theme.other); });
+  [...cols[cc]].sort((a, b) => b.value - a.value).forEach((n, i) => { n.color = fixed(n) || (i < theme.categorical.length ? theme.categorical[i] : othersOf(theme)[(i - theme.categorical.length) % othersOf(theme).length]); });
   for (let i = cc + 1; i < cols.length; i++) for (const n of cols[i]) {
     const big = [...n.in].sort((a, b) => b.v - a.v)[0];
     n.color = fixed(n) || (n.in.length ? big.sn.color : theme.categorical[0]);
@@ -195,13 +195,12 @@ export function sankey(spec, theme) {
     body.push(text(x, area0.y + 12, stages[i], { fill: theme.muted, fontSize: 11.5, fontWeight: 600, textAnchor: anchor, letterSpacing: '0.04em' }));
   });
   const pp = Number.isInteger(spec.pathPrecision) ? Math.max(0, Math.min(3, spec.pathPrecision)) : 2;
-  const PREC = 10 ** pp;
   for (const l of [...links].sort((a, b) => b.v - a.v)) {
     // Coordenadas redondeadas como en el resto de la biblioteca (2 decimales;
     // `pathPrecision` 0–3 para menos): sin esto, cada número lleva 15 cifras.
-    const R = (v) => +(Math.round(v * PREC) / PREC);
-    const x0 = R(l.sn.x + NW), x1 = R(l.tn.x), xm = R((l.sn.x + NW + l.tn.x) / 2), w = l.v * ky;
-    const ya = R(l.y0), yb = R(l.y1), yc = R(l.y1 + w), yd = R(l.y0 + w);
+    const PR = (v) => rd(v, pp);
+    const x0 = PR(l.sn.x + NW), x1 = PR(l.tn.x), xm = PR((l.sn.x + NW + l.tn.x) / 2), w = l.v * ky;
+    const ya = PR(l.y0), yb = PR(l.y1), yc = PR(l.y1 + w), yd = PR(l.y0 + w);
     const d = `M${x0},${ya}C${xm},${ya} ${xm},${yb} ${x1},${yb}L${x1},${yc}C${xm},${yc} ${xm},${yd} ${x0},${yd}Z`;
     const share = l.sn.value ? Math.round((l.v / l.sn.value) * 100) : 0;
     linkG.push(el('path', { class: 'pa-m', d, fill: linkColor(l), fillOpacity: theme.link, 'data-key': `${l.s}→${l.t}`, 'data-tip': TT({ [from]: l.s, [to]: l.t }, `${l.sn.name} → ${l.tn.name}`, `${fmt(l.v)} · ${share}% ${T(locale, 'de', 'of')} ${l.sn.name}`) }));
@@ -239,7 +238,8 @@ export function sankey(spec, theme) {
     const lx = centered ? n.x + NW / 2 : isLeft ? n.x - 8 : n.x + NW + 8;
     const anchor = centered ? 'middle' : isLeft ? 'end' : 'start';
     const maxW = centered ? midW : isLeft ? leftW - 10 - leadW : ci === cols.length - 1 ? rightW - 10 - leadW : (inner.w / Math.max(1, cols.length - 1)) * 0.55;
-    const hl = ci > 0 && ci < cols.length - 1 ? halo(theme) : {};
+    // Columnas del medio: el rótulo cae sobre las cintas; un halo ancho lo despega.
+    const hl = ci > 0 && ci < cols.length - 1 ? { ...halo(theme), strokeWidth: 5 } : {};
     const cy = n.y + n.h / 2;
     const L = lab.get(n);
     if (L && centered) {

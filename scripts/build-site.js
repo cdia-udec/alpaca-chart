@@ -3,11 +3,12 @@
 //   node scripts/build-site.js            → _site/        (inglés)
 //   node scripts/build-site.js --lang es  → _site/es/     (español; correr después del inglés)
 //   SITE_BASE=/alpaca-chart/ node scripts/build-site.js
-import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { plot, lint, safePlot, loader, resolve as resolveSpec, TYPES, colorScaleNames, resolveColorScale } from '../src/index.js';
+import { plot, lint, safePlot, describe, loader, resolve as resolveSpec, TYPES, colorScaleNames, resolveColorScale } from '../src/index.js';
 import { FONT_CSS } from '../src/theme.js';
+import { makeFormat } from '../src/format.js';
 import { gallery, ORDER, nameOf, noteOf, sectionName, slug, snippet } from '../examples/gallery.js';
 import { markdown, highlight, esc } from '../site/md.js';
 import { planDashboard } from '../src/dashboard-node.js';
@@ -24,9 +25,13 @@ const LANG = li > 0 && process.argv[li + 1] === 'es' ? 'es' : 'en';
 const ES = LANG === 'es';
 /** Texto en el idioma de esta compilación. */
 const t = (en, es) => (ES ? es : en);
-const SITE_ROOT = join(root, process.env.SITE_OUT || '_site');
+// SITE_OUT puede ser relativo al repo o absoluto (p. ej. una carpeta temporal).
+const SITE_ROOT = resolve(root, process.env.SITE_OUT || '_site');
 const OUT = ES ? join(SITE_ROOT, 'es') : SITE_ROOT;
 const BASE = process.env.SITE_BASE || '/alpaca-chart/';
+const ORIGIN = 'https://cdia-udec.github.io';
+/** URL absoluta de una ruta del sitio en el idioma `lang`. */
+const abs = (path, lang = LANG) => `${ORIGIN}${BASE}${lang === 'es' ? 'es/' : ''}${path}`;
 const { heroSpec, quickSpec, ganttSpec, trendSpec, exchanges, badSpec, fixedSpec, languageSpec } = homeSpecs(LANG);
 const SKILL_CMD = 'npx skills add cdia-udec/alpaca-chart';
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -35,7 +40,9 @@ const BRANCH = 'master';
 const read = (p) => readFileSync(join(root, p), 'utf8');
 
 rmSync(OUT, { recursive: true, force: true });
-const write = (p, s) => { mkdirSync(dirname(join(OUT, p)), { recursive: true }); writeFileSync(join(OUT, p), s); };
+const write = (p, s) => { mkdirSync(dirname(join(OUT, p)), { recursive: true }); writeFileSync(join(OUT, p), s); if (p.endsWith('.html')) PAGES.push(p); };
+/** Páginas HTML de esta compilación, para revisarlas al final (título, descripción, canonical, enlaces). */
+const PAGES = [];
 const copy = (from, to) => { mkdirSync(dirname(join(OUT, to)), { recursive: true }); copyFileSync(join(root, from), join(OUT, to)); };
 
 // ── Recursos ───────────────────────────────────────────────────────────────
@@ -44,7 +51,6 @@ copy('dist/alpaca-chart-geo.js', 'assets/alpaca-chart-geo.js');
 for (const f of ['site.css', 'site.js', 'gallery.js', 'playground.js', 'home.js']) copy('site/' + f, 'assets/' + f);
 copy('schema.json', 'schema.json');
 copy('AGENTS.md', 'AGENTS.md');
-copy('AGENTS.md', 'llms.txt');
 write('.nojekyll', '');
 // La Agent Skill: el SKILL.md suelto y un .zip con la carpeta, listo para subir a la app de Claude.
 // El .zip trae la biblioteca empaquetada y un ejecutor para Node: el sandbox de claude.ai no
@@ -85,6 +91,9 @@ const DASH_EXAMPLES = [
     write(`dashboard/examples/${d.id}.json`, read(`${DASH_SKILL}/examples/${d.id}.json`));
     execFileSync(process.execPath, [join(root, DASH_SKILL, 'scripts/dashboard.cjs'), join(root, DASH_SKILL, 'examples', `${d.id}.json`),
       '-o', join(OUT, 'dashboard/examples', `${d.id}.html`), '--title', d.title], { stdio: ['ignore', 'ignore', 'pipe'] });
+    // Es la salida cruda de la skill (lo que recibe quien la usa); la página indexable es dashboard/<id>/.
+    const f = join(OUT, 'dashboard/examples', `${d.id}.html`);
+    writeFileSync(f, readFileSync(f, 'utf8').replace(/<head>/i, `<head>\n<meta name="robots" content="noindex,follow">\n<link rel="canonical" href="${abs(`dashboard/${d.id}/`)}">`));
   }
 }
 const DASH_SKILL_CMD = `curl -sL https://cdia-udec.github.io${BASE}skill/alpaca-dashboard-skill.zip -o /tmp/alpaca-dashboard.zip && unzip -oq /tmp/alpaca-dashboard.zip -d ~/.claude/skills`;
@@ -95,8 +104,10 @@ const typeOf = (spec) => { try { return resolveSpec(spec).type; } catch { return
 const viewBox = (svg) => { const m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg); return m ? [Math.round(+m[1]), Math.round(+m[2])] : [640, 400]; };
 const examples = gallery.map((ex) => {
   const fixed = isFixed(ex.spec);
-  const light = plot({ ...ex.spec, width: 640, padding: 18 });
-  const dark = fixed ? light : plot({ ...ex.spec, theme: 'noche', width: 640, padding: 18 });
+  // La miniatura va a 640 px; una chispa de 96 px de alto quedaría como una raya.
+  const tw = ex.spec.type === 'spark' ? { width: 640, height: 300, padding: 18 } : { width: 640, padding: 18 };
+  const light = plot({ ...ex.spec, ...tw });
+  const dark = fixed ? light : plot({ ...ex.spec, theme: 'noche', ...tw });
   write(`svg/${ex.id}.svg`, light);
   if (!fixed) write(`svg/${ex.id}-dark.svg`, dark);
   const report = lint(ex.spec);
@@ -135,27 +146,45 @@ write('assets/alpaca-icon.svg', ALPACA_ICON);
 
 // Primera visita con el navegador en español → la versión en español (una sola vez:
 // elegir un idioma con el botón EN/ES queda guardado y manda desde ahí).
-const LANG_BOOT = `<script>(function(){try{var d=document.documentElement,k='pa-lang',s=localStorage.getItem(k),a=d.getAttribute('data-alt');if(!s&&d.lang==='en'&&a&&/^es\\b/i.test(navigator.language||'')&&!/[?&]lang=en/.test(location.search)){localStorage.setItem(k,'es');location.replace(a+location.hash)}}catch(e){}})()</script>`;
+const LANG_BOOT = `<script>(function(){try{var d=document.documentElement,k='pa-lang',s=localStorage.getItem(k),a=d.getAttribute('data-alt');if(!s&&d.lang==='en'&&a&&window.top===window&&/^es\\b/i.test(navigator.language||'')&&!/[?&](lang=en|embed)/.test(location.search)){localStorage.setItem(k,'es');location.replace(a+location.hash)}}catch(e){}})()</script>`;
 const THEME_BOOT = `<script>addEventListener('scroll',function(){document.documentElement.classList.toggle('scrolled',scrollY>8)},{passive:true});(function(){var d=document.documentElement,p='auto';try{p=localStorage.getItem('pa-theme')||'auto'}catch(e){}if(p==='light'||p==='dark')d.setAttribute('data-theme',p);d.setAttribute('data-pref',p)})()</script>`;
 
-function layout({ p, path = '', active = '', title, description, body, scripts = '', bodyClass = '' }) {
+/** JSON-LD de una ruta de migas: [[nombre, ruta], …] desde la portada. */
+const breadcrumbs = (items) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['alpaca-chart', ''], ...items].map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: abs(path) })) });
+
+/** Página completa. `canonical` cambia la URL canónica (por defecto, la propia); `noindex` la saca
+ *  de los buscadores (y del sitemap); `md` enlaza su versión en Markdown; `jsonLd` son datos estructurados. */
+function layout({ p, path = '', active = '', title, description, body, scripts = '', bodyClass = '', canonical = path, noindex = false, md = '', jsonLd = null }) {
   const nav = [['protocol', t('Protocol', 'Protocolo'), 'docs/agents.html'], ['docs', t('Docs', 'Documentación'), 'docs/'], ['examples', t('Examples', 'Ejemplos'), 'examples/'], ['dashboard', 'Dashboards', 'dashboard/'], ['playground', 'Playground', 'playground/'], ['skill', 'Skill', '#skill']];
   const fullTitle = title ? `${title} · alpaca-chart` : t('alpaca-chart · charts and dashboards for AI artifacts', 'alpaca-chart · gráficos y dashboards para artifacts de IA');
   // La misma página en el otro idioma: el español cuelga de /es/.
   const other = ES ? `${p}../${path}` : `${p}es/${path}`;
-  const enUrl = `https://cdia-udec.github.io${BASE}${path}`, esUrl = `https://cdia-udec.github.io${BASE}es/${path}`;
+  const enUrl = abs(path, 'en'), esUrl = abs(path, 'es');
+  const canon = abs(canonical);
+  const ld = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]).map((d) => `<script type="application/ld+json">${JSON.stringify(d).replace(/</g, '\\u003c')}</script>`).join('\n') : '';
   return `<!doctype html>
 <html lang="${LANG}" data-pref="auto" data-alt="${other}"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(fullTitle)}</title>
 <meta name="description" content="${esc(description)}">
-<meta property="og:title" content="${esc(fullTitle)}">
-<meta property="og:description" content="${esc(description)}">
-<meta property="og:type" content="website">
+${noindex ? '<meta name="robots" content="noindex,follow">' : `<link rel="canonical" href="${canon}">
 <link rel="alternate" hreflang="en" href="${enUrl}">
 <link rel="alternate" hreflang="es" href="${esUrl}">
-<link rel="alternate" hreflang="x-default" href="${enUrl}">
+<link rel="alternate" hreflang="x-default" href="${enUrl}">`}
+<meta property="og:title" content="${esc(fullTitle)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:type" content="${path ? 'article' : 'website'}">
+<meta property="og:url" content="${canon}">
+<meta property="og:site_name" content="alpaca-chart">
+<meta property="og:locale" content="${ES ? 'es_CL' : 'en_US'}">
+<meta property="og:locale:alternate" content="${ES ? 'en_US' : 'es_CL'}">
+<meta property="og:image" content="${ORIGIN}${BASE}assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(t('alpaca-chart: charts and dashboards for AI artifacts', 'alpaca-chart: gráficos y dashboards para artifacts de IA'))}">
+<meta name="twitter:card" content="summary_large_image">
+${md ? `<link rel="alternate" type="text/markdown" href="${md}">\n` : ''}<link rel="alternate" type="text/plain" title="llms.txt" href="${p}llms.txt">
 <meta name="theme-color" content="#F4F8F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#082959" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/svg+xml" href="${p}favicon.svg">
@@ -165,7 +194,7 @@ function layout({ p, path = '', active = '', title, description, body, scripts =
 <link rel="stylesheet" href="${p}assets/site.css">
 ${LANG_BOOT}
 ${THEME_BOOT}
-<script src="${p}assets/site.js"></script>
+${ld}
 </head>
 <body class="${bodyClass}">
 <a class="sr-only" href="#main">${t('Skip to content', 'Ir al contenido')}</a>
@@ -186,6 +215,7 @@ ${body}
   <span>alpaca-chart ${esc(pkg.version)} · MIT © Carlos Navarrete · ${t('Example data is illustrative unless a source says otherwise.', 'Los datos de los ejemplos son ilustrativos salvo que la fuente diga otra cosa.')}</span>
   <nav><a href="${p}docs/agents.html">${t('Protocol', 'Protocolo')}</a><a href="${p}docs/">${t('Docs', 'Documentación')}</a><a href="${p}examples/">${t('Examples', 'Ejemplos')}</a><a href="${p}playground/">Playground</a><a href="${p}#skill">Skill</a><a href="${p}llms.txt">llms.txt</a><a href="${REPO}" rel="noopener">GitHub</a><a href="${other}" lang="${ES ? 'en' : 'es'}" data-lang="${ES ? 'en' : 'es'}">${ES ? 'English' : 'Español'}</a></nav>
 </div></footer>
+<script src="${p}assets/site.js"></script>
 ${scripts}
 </body></html>
 `;
@@ -198,6 +228,25 @@ const inlineChart = (spec) => plot({ ...spec, width: 640, padding: 18 });
 
 // ── Documentación ──────────────────────────────────────────────────────────
 // `file` es el original en inglés (base de los enlaces); `es` es su traducción en docs/es/.
+// Título (único en el sitio) y descripción para buscadores de cada página, en ≤ 155 caracteres.
+const DOC_META = {
+  'getting-started': { seo: t('Getting started with alpaca-chart', 'Primeros pasos con alpaca-chart'),
+    desc: t('Install alpaca-chart and draw your first chart from one JSON spec in Node, the browser, the CLI or an AI agent.', 'Instala alpaca-chart y dibuja tu primer gráfico con un spec JSON en Node, el navegador, la terminal o un agente de IA.') },
+  charts: { seo: t('Chart reference: every type and option', 'Referencia de gráficos: cada tipo y opción'),
+    desc: t('Every alpaca-chart type with its fields and options: bars, lines, maps, treemaps, sankeys, Gantt charts and seaborn-style plots.', 'Cada tipo de gráfico de alpaca-chart con sus campos y opciones: barras, líneas, mapas, treemaps, sankeys, cartas Gantt y gráficos estilo seaborn.') },
+  themes: { seo: t('Themes, palettes and fonts', 'Temas, paletas y fuentes'),
+    desc: t('The Alpaca look and how to change it: themes, dark mode, palettes, fonts, text scale and a custom theme for every chart.', 'El estilo Alpaca y cómo cambiarlo: temas, modo oscuro, paletas, fuentes, tamaño del texto y un tema propio para todos los gráficos.') },
+  colorscales: { seo: t('Color scales for heatmaps and maps', 'Escalas de color para heatmaps y mapas'),
+    desc: t('Sequential, diverging and cyclic color scales for heatmaps, maps and ramps, with every name you can pass to colorScale.', 'Escalas de color secuenciales, divergentes y cíclicas para heatmaps, mapas y rampas, con cada nombre que acepta colorScale.') },
+  dashboards: { seo: t('Dashboards from one spec', 'Dashboards con un solo spec'),
+    desc: t('Build a dashboard from one spec: KPIs, charts, maps and filters laid out for you, as a live page or a single HTML file.', 'Arma un dashboard con un solo spec: KPI, gráficos, mapas y filtros ordenados solos, como página viva o un solo archivo HTML.') },
+  api: { seo: t('API reference: plot, safePlot, render', 'Referencia de la API: plot, safePlot, render'),
+    desc: t('Every alpaca-chart function: plot, safePlot, render, describe, lint, toHTML, dashboard, toolDefinition, configure and the loader.', 'Cada función de alpaca-chart: plot, safePlot, render, describe, lint, toHTML, dashboard, toolDefinition, configure y el loader.') },
+  agents: { seo: t('Guide for AI agents', 'Guía para agentes de IA'),
+    desc: t('The short guide to paste into an AI agent\'s system prompt: rules, which chart type to pick and the options agents need most.', 'La guía breve para el prompt de sistema de un agente de IA: reglas, qué tipo de gráfico elegir y las opciones que más usa.') },
+  rendering: { seo: t('SVG rendering and performance', 'Renderizado SVG y rendimiento'),
+    desc: t('Why alpaca-chart draws SVG, how it stays fast with tens of thousands of points, and how charts stay accessible to screen readers.', 'Por qué alpaca-chart dibuja SVG, cómo sigue rápido con decenas de miles de puntos y cómo los gráficos son accesibles para lectores de pantalla.') },
+};
 const DOCS = [
   { slug: 'getting-started', file: 'docs/getting-started.md', label: t('Getting started', 'Primeros pasos'), group: t('Guide', 'Guía') },
   { slug: 'charts', file: 'docs/charts.md', label: t('Chart reference', 'Referencia de gráficos'), group: t('Guide', 'Guía') },
@@ -207,7 +256,7 @@ const DOCS = [
   { slug: 'api', file: 'docs/api.md', label: t('API reference', 'Referencia de la API'), group: t('Reference', 'Referencia') },
   { slug: 'agents', file: 'AGENTS.md', es: 'docs/es/agents.md', label: t('Guide for AI agents', 'Guía para agentes de IA'), group: t('Reference', 'Referencia'), title: t('Guide for AI agents', 'Guía para agentes de IA') },
   { slug: 'rendering', file: 'docs/rendering.md', label: t('SVG and performance', 'SVG y rendimiento'), group: t('Reference', 'Referencia') },
-].map((d) => ({ ...d, es: d.es || d.file.replace(/^docs\//, 'docs/es/') }));
+].map((d) => ({ ...d, es: d.es || d.file.replace(/^docs\//, 'docs/es/'), ...DOC_META[d.slug] }));
 
 /** Texto de una página en el idioma del sitio. La traducción toma los anclajes del inglés,
  *  título por título, para que los enlaces `archivo.md#ancla` sigan funcionando. */
@@ -251,7 +300,7 @@ function examplesFor(level, text) {
   const types = new Set(names.map((n) => typeOf({ type: n })).filter((t) => TYPES.includes(t)));
   const list = examples.filter((e) => types.has(e.type)).slice(0, 6);
   if (!list.length) return '';
-  return `<div class="doc-ex" aria-label="${t('Examples', 'Ejemplos')}">${list.map((e) => `<a href="../examples/#${e.id}"><span class="img">${pics(e, '../')}</span><span class="t">${esc(e.name)}</span></a>`).join('')}</div>`;
+  return `<div class="doc-ex" aria-label="${t('Examples', 'Ejemplos')}">${list.map((e) => `<a href="../examples/${e.id}.html"><span class="img">${pics(e, '../')}</span><span class="t">${esc(e.name)}</span></a>`).join('')}</div>`;
 }
 
 const sidebar = (cur) => {
@@ -280,7 +329,7 @@ for (const [i, d] of DOCS.entries()) {
   // La demo del loader va al final de su sección "Live example" (antes del próximo ###).
   if (d.slug === 'api') html = html.replace(/(<h4 id="live-example">[\s\S]*?)(?=<h3 )/, (m) => `${m}${loaderDemo(LANG)}\n`);
   if (d.slug === 'colorscales') html = html.replace(/<p>\{\{colorscales\}\}<\/p>/, colorScaleGallery());
-  if (d.slug === 'agents') html = html.replace('</h1>', `</h1>\n<p>${t(`A short guide meant to be pasted into an agent's system prompt. The same text is published as plain Markdown at <a href="../AGENTS.md">AGENTS.md</a> and <a href="../llms.txt">llms.txt</a>. To have your AI follow it on its own, <a href="../#skill">install the Agent Skill</a>.`, `Una guía breve pensada para pegarla en el prompt de sistema de un agente. El mismo texto, en inglés, está publicado como Markdown en <a href="../AGENTS.md">AGENTS.md</a> y <a href="../llms.txt">llms.txt</a>. Para que tu IA la siga sola, <a href="../#skill">instala la Agent Skill</a>.`)}</p>`);
+  if (d.slug === 'agents') html = html.replace('</h1>', `</h1>\n<p>${t(`A short guide meant to be pasted into an agent's system prompt. The same text is published as plain Markdown at <a href="../AGENTS.md">AGENTS.md</a>. To have your AI follow it on its own, <a href="../#skill">install the Agent Skill</a>.`, `Una guía breve pensada para pegarla en el prompt de sistema de un agente. El mismo texto está en Markdown en <a href="agents.md">agents.md</a> (y en inglés en <a href="../AGENTS.md">AGENTS.md</a>). Para que tu IA la siga sola, <a href="../#skill">instala la Agent Skill</a>.`)}</p>`);
   const prev = DOCS[i - 1], next = DOCS[i + 1];
   const toc = md.toc.filter((t) => t.level >= 2);
   const title = d.title || md.title;
@@ -294,37 +343,56 @@ ${html}
 </article>
 ${toc.length > 1 ? `<nav class="toc" aria-label="${t('On this page', 'En esta página')}"><h4>${t('On this page', 'En esta página')}</h4><ul>${toc.map((t) => `<li><a class="l${t.level}" href="#${t.id}">${t.html}</a></li>`).join('')}</ul></nav>` : '<div></div>'}
 </div>`;
-  const description = (/<p>([\s\S]*?)<\/p>/.exec(html)?.[1] || '').replace(/<[^>]+>/g, '').slice(0, 200);
-  const page = layout({ p: '../', path: `docs/${d.slug}.html`, active: 'docs', title, description, body, scripts: d.slug === 'api' ? `${libScripts('../', false)}\n<script>${LOADER_JS}</script>` : '' });
-  write(`docs/${d.slug}.html`, page);
-  if (i === 0) write('docs/index.html', page);
+  write(`docs/${d.slug}.md`, docSource(d).replace(/\s*\{#[\w-]+\}\s*$/gm, ''));
+  write(`docs/${d.slug}.html`, layout({ p: '../', path: `docs/${d.slug}.html`, active: 'docs', title: d.seo || title, description: d.desc, body, md: `${d.slug}.md`,
+    jsonLd: breadcrumbs([[t('Docs', 'Documentación'), 'docs/'], [d.label, `docs/${d.slug}.html`]]),
+    scripts: d.slug === 'api' ? `${libScripts('../', false)}\n<script>${LOADER_JS}</script>` : '' }));
+}
+
+// Índice de la documentación: cada página con lo que trae.
+{
+  const groups = [...new Set(DOCS.map((d) => d.group))];
+  const body = `<div class="wrap docs">
+${sidebar(null)}
+<article class="prose">
+<h1 id="top">${t('Documentation', 'Documentación')}</h1>
+<p>${t('Everything alpaca-chart does, one page per topic. Each page is also published as Markdown for AI agents, and <a href="../llms.txt">llms.txt</a> lists them all.', 'Todo lo que hace alpaca-chart, una página por tema. Cada página está publicada también en Markdown para agentes de IA, y <a href="../llms.txt">llms.txt</a> las lista todas.')}</p>
+${groups.map((g) => `<h2>${esc(g)}</h2>\n<ul class="doc-index">${DOCS.filter((d) => d.group === g).map((d) => `<li><a href="${d.slug}.html">${esc(d.label)}</a><span>${esc(d.desc)}</span></li>`).join('')}</ul>`).join('\n')}
+</article>
+<div></div>
+</div>`;
+  write('docs/index.html', layout({ p: '../', path: 'docs/', active: 'docs', title: t('Documentation', 'Documentación'),
+    description: t('alpaca-chart documentation: getting started, every chart type, themes, color scales, dashboards, the API and the guide for AI agents.', 'Documentación de alpaca-chart: primeros pasos, cada tipo de gráfico, temas, escalas de color, dashboards, la API y la guía para agentes de IA.'),
+    body, jsonLd: breadcrumbs([[t('Docs', 'Documentación'), 'docs/']]) }));
 }
 
 // ── Galería ────────────────────────────────────────────────────────────────
+// El índice es liviano: una grilla de miniaturas (SVG estáticos, sin la biblioteca ni los specs).
+// Cada ejemplo tiene su propia página, con el gráfico en vivo, su descripción y su spec.
+/** Texto cortado en palabra completa a `n` caracteres (descripciones para buscadores). */
+const clip = (s, n = 155) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…'; };
+const MAP_TYPES = new Set(['choropleth', 'symbolmap', 'pointmap']);
+// Tipos que en un teléfono se leen mejor con ancho mínimo y desplazamiento horizontal.
+const WIDE_TYPES = new Set(['gantt', 'heatmap', 'corr', 'clustermap', 'pairplot', 'sankey', 'alluvial', 'flowchart', 'ribbon', 'bump', 'dendrogram', 'jointplot']);
+const exUrl = (e) => `${e.id}.html`;
+/** Tarjeta-miniatura de un ejemplo; `p` lleva a la raíz y `href` a la página del ejemplo. */
+const thumb = (e, p, href = exUrl(e)) => `<li class="tcard${e.fixed && (e.spec.theme === 'noche' || e.spec.theme?.extends === 'noche') ? ' always-dark' : ''}" data-search="${esc([e.name, e.note, e.type, e.id, secName(e.section)].join(' '))}">
+  <a href="${href}"><span class="tc-img">${pics(e, p)}</span><span class="tc-txt"><b>${esc(e.name)}</b><code>${esc(e.type)}</code></span></a>
+</li>`;
 {
   const p = '../';
   const secs = ORDER.filter((sec) => examples.some((e) => e.section === sec));
   const extra = [...new Set(examples.map((e) => e.section))].filter((s) => !secs.includes(s));
   const allSecs = [...secs, ...extra];
-  const card = (e) => `<article class="card${(e.spec.theme === 'noche' || e.spec.theme?.extends === 'noche') ? ' always-dark' : ''}" id="${e.id}" data-search="${esc([e.name, e.note, e.type, e.id, secName(e.section)].join(' '))}">
-  <header><h3><a href="#${e.id}">${esc(e.name)}</a></h3><span class="type">${esc(e.type)}</span></header>
-  <p class="note">${esc(e.note).replace(/`([^`]+)`/g, '<code>$1</code>')}</p>
-  <figure class="pa" data-id="${e.id}">${pics(e, p)}</figure>
-  <div class="actions"><details><summary>${t('Show spec', 'Ver spec')}</summary>${codeBlock(snippet(e.spec, { more: t('more rows', 'filas más') }))}</details></div>
-  <a class="pg" href="${p}playground/#ex=${e.id}">${t('Open in playground', 'Abrir en el playground')} →</a>
-</article>`;
-  // La tarjeta del loader: no es un gráfico, así que no entra en la lista de specs.
-  const loaderCard = () => { const lt = loaderText(LANG); return `<article class="card" id="loader" data-search="${esc([lt.name, lt.note, 'loader spinner loading carga', secName('Configuración')].join(' '))}">
-  <header><h3><a href="#loader">${esc(lt.name)}</a></h3><span class="type">loader()</span></header>
-  <p class="note">${esc(lt.note).replace(/`([^`]+)`/g, '<code>$1</code>')}</p>
-  ${loaderDemo(LANG)}
-  <div class="actions"><details><summary>${t('Show code', 'Ver código')}</summary>${codeBlock(loaderSnippet(LANG))}</details></div>
-  <a class="pg" href="${p}docs/api.html#loaderopts">${t('loader() in the API reference', 'loader() en la referencia de la API')} →</a>
-</article>`; };
+  const lt = loaderText(LANG);
+  const loaderThumb = `<li class="tcard" data-search="${esc([lt.name, lt.note, 'loader spinner loading carga', secName('Configuración')].join(' '))}">
+  <a href="${p}docs/api.html#loaderopts"><span class="tc-img tc-loader">${loader({ label: t('loading', 'cargando'), locale: LANG })}</span><span class="tc-txt"><b>${esc(lt.name)}</b><code>loader()</code></span></a>
+</li>`;
+  const ids = examples.map((e) => e.id);
   const body = `<div class="wrap">
 <section class="g-head">
-  <h1>${t(`${examples.length} charts, <em>all live.</em>`, `${examples.length} gráficos, <em>todos en vivo.</em>`)}</h1>
-  <p>${t('Every chart below is drawn in your browser from the spec under “Show spec”: exactly what an agent would send. Hover for values, drag the time sliders, click a treemap group to drill down or a network node to focus it. Chart text uses the default Spanish (Chile) locale; set <code>locale: "en"</code> for English.', 'Cada gráfico se dibuja en tu navegador a partir del spec que está en “Ver spec”: exactamente lo que enviaría un agente. Pasa el cursor para ver los valores, mueve los sliders de tiempo, haz clic en un grupo del treemap para entrar en él o en un nodo de una red para centrarlo. Los textos usan el formato de Chile, el predeterminado; con <code>locale: "en"</code> quedan en inglés.')}</p>
+  <h1>${t(`${examples.length} charts. <em>Pick one.</em>`, `${examples.length} gráficos. <em>Elige uno.</em>`)}</h1>
+  <p>${t('Pick a section or search, then open a chart: its page draws it live, with tooltips and sliders, next to the exact spec an agent would send.', 'Elige una sección o busca, y abre un gráfico: su página lo dibuja en vivo, con tooltips y sliders, junto al spec exacto que enviaría un agente.')}</p>
 </section>
 <div class="g-tools">
   <div class="chips" role="toolbar" aria-label="${t('Filter by section', 'Filtrar por sección')}">
@@ -334,17 +402,53 @@ ${toc.length > 1 ? `<nav class="toc" aria-label="${t('On this page', 'En esta p�
   <label class="search">${ICON.search}<span class="sr-only">${t('Search examples', 'Buscar ejemplos')}</span><input type="search" placeholder="${t('Search: violin, map, slider…  /', 'Buscar: violín, mapa, slider…  /')}" autocomplete="off"></label>
 </div>
 ${allSecs.map((sec) => `<section class="g-sec" id="sec-${slug(sec)}"><h2>${esc(secName(sec))} <span>${examples.filter((e) => e.section === sec).length}</span></h2>
-<div class="g-grid">
-${examples.filter((e) => e.section === sec).map(card).join('\n')}${sec === 'Configuración' ? '\n' + loaderCard() : ''}
-</div></section>`).join('\n')}
+<ul class="t-grid">
+${examples.filter((e) => e.section === sec).map((e) => thumb(e, p)).join('\n')}${sec === 'Configuración' ? '\n' + loaderThumb : ''}
+</ul></section>`).join('\n')}
 <p class="empty" hidden>${t(`No example matches. Try another word, or <a href="${p}playground/">build your own in the playground</a>.`, `Ningún ejemplo coincide. Prueba otra palabra o <a href="${p}playground/">arma el tuyo en el playground</a>.`)}</p>
 </div>`;
-  const specs = examples.map((e) => ({ id: e.id, spec: e.spec, fixed: e.fixed }));
   write('examples/index.html', layout({
-    p, path: 'examples/', active: 'examples', title: t('Examples', 'Ejemplos'),
-    description: t(`${examples.length} live chart examples with code: bars, lines, treemaps, maps, networks, seaborn-style distributions and more.`, `${examples.length} ejemplos de gráficos en vivo con su código: barras, líneas, treemaps, mapas, redes, distribuciones al estilo seaborn y más.`),
-    body, scripts: `${libScripts(p)}\n${jsonScript('pa-specs', specs)}\n<script src="${p}assets/gallery.js"></script>\n<script>${LOADER_JS}</script>`,
+    p, path: 'examples/', active: 'examples', title: t('Chart examples', 'Ejemplos de gráficos'),
+    description: t(`${examples.length} chart examples with their spec: bars, lines, treemaps, maps, networks, Gantt charts, seaborn-style distributions and more.`, `${examples.length} ejemplos de gráficos con su spec: barras, líneas, treemaps, mapas, redes, cartas Gantt, distribuciones al estilo seaborn y más.`),
+    jsonLd: breadcrumbs([[t('Examples', 'Ejemplos'), 'examples/']]),
+    // Los enlaces viejos (examples/#id) llevan a la página del ejemplo.
+    body, scripts: `<script>(function(){var h=location.hash.slice(1),ids=${JSON.stringify(ids)};if(ids.indexOf(h)>=0)location.replace(h+'.html');})()</script>\n<script src="${p}assets/gallery.js"></script>`,
   }));
+
+  // Una página por ejemplo.
+  examples.forEach((e, i) => {
+    const prev = examples[(i - 1 + examples.length) % examples.length], next = examples[(i + 1) % examples.length];
+    const same = examples.filter((x) => x !== e && x.type === e.type);
+    const related = [...same, ...examples.filter((x) => x !== e && x.section === e.section && !same.includes(x))].slice(0, 4);
+    let alt = '';
+    try { alt = describe(e.spec); } catch { /* sin descripción */ }
+    const geo = MAP_TYPES.has(e.type) || !!e.spec.geo;
+    const body = `<div class="wrap ex">
+<nav class="ex-crumbs" aria-label="${t('Breadcrumb', 'Ruta')}"><a href="./">${t('Examples', 'Ejemplos')}</a><span>/</span><a href="./#sec-${slug(e.section)}">${esc(secName(e.section))}</a></nav>
+<header class="ex-head">
+  <h1>${esc(e.name)}</h1>
+  <p class="ex-note">${esc(e.note).replace(/`([^`]+)`/g, '<code>$1</code>')}</p>
+  <p class="ex-meta"><code>type: "${esc(e.type)}"</code>${(String(e.spec.locale || 'es').slice(0, 2) === 'en') !== !ES ? `<span class="ex-lang" lang="${ES ? 'en' : 'es'}">${t('Example in Spanish', 'Ejemplo en inglés')}</span>` : ''}<a href="${p}playground/#ex=${e.id}">${t('Edit in the playground', 'Editar en el playground')} →</a><a href="${p}docs/charts.html">${t('Chart reference', 'Referencia de gráficos')} →</a></p>
+</header>
+<div class="ex-body">
+  <figure class="pa ex-fig${e.fixed && (e.spec.theme === 'noche' || e.spec.theme?.extends === 'noche') ? ' always-dark' : ''}" id="ex-chart">${pics(e, p, { eager: true })}</figure>
+  <aside class="ex-side">
+    ${alt ? `<h2>${t('What it shows', 'Qué muestra')}</h2>\n    <p class="ex-alt">${esc(alt)}</p>\n    <p class="ex-small">${t('Written by <code>describe(spec)</code>: the same alt text the SVG carries.', 'Lo escribe <code>describe(spec)</code>: el mismo texto alternativo que lleva el SVG.')}</p>` : ''}
+    <h2>Spec</h2>
+    ${codeBlock(snippet(e.spec, { more: t('more rows', 'filas más') }))}
+  </aside>
+</div>
+${related.length ? `<section class="ex-rel"><h2>${t('Related', 'Relacionados')}</h2><ul class="t-grid">${related.map((x) => thumb(x, p)).join('\n')}</ul></section>` : ''}
+<nav class="pager ex-pager" aria-label="${t('Examples', 'Ejemplos')}"><a class="prev" href="${exUrl(prev)}"><small>${t('Previous', 'Anterior')}</small>${esc(prev.name)}</a><a class="next" href="${exUrl(next)}"><small>${t('Next', 'Siguiente')}</small>${esc(next.name)}</a></nav>
+</div>`;
+    write(`examples/${e.id}.html`, layout({
+      p, path: `examples/${e.id}.html`, active: 'examples', title: `${e.name} · ${t('example', 'ejemplo')} ${e.type}`,
+      // La nota (única por ejemplo) y, si queda espacio, lo que muestra el gráfico.
+      description: clip(`${e.note.replace(/`/g, '')} ${e.note.length < 110 ? alt : ''}`),
+      jsonLd: breadcrumbs([[t('Examples', 'Ejemplos'), 'examples/'], [e.name, `examples/${e.id}.html`]]),
+      body, scripts: `${libScripts(p, geo)}\n${jsonScript('pa-spec', { spec: e.spec, fixed: e.fixed, minWidth: WIDE_TYPES.has(e.type) ? 600 : 0 })}\n<script>(function(){var d=JSON.parse(document.getElementById('pa-spec').textContent);site.mount(document.getElementById('ex-chart'),d.spec,{fixed:d.fixed,minWidth:d.minWidth});})()</script>`,
+    }));
+  });
 }
 
 // ── Dashboards: una galería y una página por ejemplo ───────────────────────
@@ -363,6 +467,10 @@ ${examples.filter((e) => e.section === sec).map(card).join('\n')}${sec === 'Conf
     const plan = planDashboard(b.spec);
     const types = plan.panels.map((x) => x.spec && x.spec.type).filter(Boolean);
     const maps = types.filter((x) => ['choropleth', 'symbolmap', 'pointmap'].includes(x)).length;
+    // Lo que el tablero dice, en texto: para buscadores y para quien no corre JavaScript.
+    const loc = b.spec.locale || 'es';
+    b.kpiText = (plan.kpis || []).map((k) => { let v = k.value; try { v = makeFormat(k.format, loc)(k.value); } catch { /* valor crudo */ } return `${k.label}: ${v}`; });
+    b.findings = [...(b.spec.charts || []), ...(b.spec.sections || []).flatMap((x) => [x, ...(x.charts || [])])].map((c) => c && c.title).filter((x) => typeof x === 'string');
     b.facts = [`${(plan.kpis || []).length} KPI`, `${types.length} ${t('charts', 'gráficos')}`, maps ? `${maps} ${maps > 1 ? t('maps', 'mapas') : t('map', 'mapa')}` : '', (plan.filters || []).length ? `${plan.filters.length} ${t('filters', 'filtros')}` : '', b.spec.locale === 'en' ? 'EN' : 'ES'].filter(Boolean);
   }
 
@@ -375,6 +483,8 @@ ${examples.filter((e) => e.section === sec).map(card).join('\n')}${sec === 'Conf
 .is-embed body{background:var(--page)}
 .dp-board .pa-dash{padding-inline:0;max-width:none;background:transparent}
 .pa-dfilters{top:var(--top)}.is-embed .pa-dfilters{top:0}
+.dp-pre{padding-block:24px 0}.dp-pre h1{font-size:clamp(28px,3.4vw,44px);letter-spacing:-.04em;line-height:1.05;margin:0 0 10px;font-weight:600;text-wrap:balance}
+.dp-pre p{color:var(--lede);margin:0 0 12px;max-width:70ch}.dp-pre ul{margin:0 0 8px;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--lede)}.dp-kpis{font-family:var(--mono);font-size:12.5px!important}
 </style>`;
 
   boards.forEach((b, i) => {
@@ -383,12 +493,12 @@ ${examples.filter((e) => e.section === sec).map(card).join('\n')}${sec === 'Conf
     write(`dashboard/${b.id}/spec.json`, JSON.stringify(b.spec));
     const body = `<div class="dp">
 <div class="dp-bar"><div class="wrap">
-  <a class="dp-back" href="../">← Dashboards</a>
+  <a class="dp-back" href="../">← ${t('All dashboards', 'Todos los dashboards')}</a>
   <span class="dp-pos">${i + 1} / ${boards.length}</span>
   <span class="dp-name">${esc(b.name)}</span>
   <div class="dp-act">
-    <button class="dp-btn" type="button" data-open-spec aria-controls="dp-spec" aria-expanded="false">${t('Spec', 'Spec')}</button>
-    <a class="dp-btn" href="spec.json" download="${b.id}.json">${ICON.download}JSON</a>
+    <button class="dp-btn" type="button" data-open-spec aria-controls="dp-spec" aria-expanded="false">${t('Spec', 'Ver spec')}</button>
+    <a class="dp-btn" href="spec.json" download="${b.id}.json" title="${t('Download the spec as JSON', 'Descargar el spec en JSON')}">${ICON.download}${t('JSON', 'Descargar JSON')}</a>
     <a class="dp-btn dp-arrow" href="../${prev.id}/" aria-label="${t('Previous', 'Anterior')}: ${esc(prev.name)}" title="${esc(prev.name)}">←</a>
     <a class="dp-btn dp-arrow" href="../${next.id}/" aria-label="${t('Next', 'Siguiente')}: ${esc(next.name)}" title="${esc(next.name)}">→</a>
   </div>
@@ -397,7 +507,14 @@ ${examples.filter((e) => e.section === sec).map(card).join('\n')}${sec === 'Conf
   <p>${b.skill ? t('The JSON the <a href="../#alpaca-dashboard">alpaca-dashboard skill</a> received. The page draws it with <code>renderDashboard(el, spec)</code>.', 'El JSON que recibió la <a href="../#alpaca-dashboard">skill alpaca-dashboard</a>. La página lo dibuja con <code>renderDashboard(el, spec)</code>.') : t('One call: <code>renderDashboard(el, spec)</code>. Long tables are cut to three rows here.', 'Una sola llamada: <code>renderDashboard(el, spec)</code>. Aquí las tablas largas se cortan en tres filas.')}</p>
   ${codeBlock(shortSpec(b.spec), 'json')}
 </div></aside>
-<main class="wrap dp-board" id="board" aria-busy="true">${loading}</main>
+<main class="wrap dp-board" id="board" aria-busy="true">
+<header class="dp-pre">
+  <h1>${esc(b.spec.title || b.name)}</h1>
+  ${b.spec.subtitle || b.note ? `<p>${esc(b.spec.subtitle || b.note)}</p>` : ''}
+  ${b.kpiText.length ? `<ul class="dp-kpis">${b.kpiText.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+  ${b.findings.length ? `<ul class="dp-find">${b.findings.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+</header>
+${loading}</main>
 <nav class="wrap dp-more" aria-label="${t('More dashboards', 'Más dashboards')}">
   <a href="../${next.id}/"><span>${t('Next', 'Siguiente')}</span><b>${esc(next.name)} →</b></a>
   <a href="../"><span>${t('All dashboards', 'Todos los dashboards')}</span><b>${t('Back to the gallery', 'Volver a la galería')}</b></a>
@@ -405,6 +522,7 @@ ${examples.filter((e) => e.section === sec).map(card).join('\n')}${sec === 'Conf
 </div>`;
     write(`dashboard/${b.id}/index.html`, layout({
       p, path: `dashboard/${b.id}/`, active: 'dashboard', title: b.name,
+      jsonLd: breadcrumbs([['Dashboards', 'dashboard/'], [b.name, `dashboard/${b.id}/`]]),
       description: b.note, bodyClass: 'is-dash',
       body: `${EMBED}${DASH_PAGE_CSS}${body}`,
       scripts: `${libScripts(p)}
@@ -427,7 +545,7 @@ b.addEventListener('click',function(){a.hidden=!a.hidden;b.setAttribute('aria-ex
 </header>
 <ul class="dg-grid">
 ${boards.map((b, i) => `  <li class="dg-card">
-    <div class="dg-shot" aria-hidden="true"><iframe src="${b.id}/?embed" tabindex="-1" loading="${i < 2 ? 'eager' : 'lazy'}" title=""></iframe></div>
+    <div class="dg-shot" aria-hidden="true"><iframe src="${b.id}/?embed" tabindex="-1" loading="eager" title=""></iframe></div>
     <div class="dg-txt">
       <p class="dg-kind">${esc(b.kind)}</p>
       <h2><a href="${b.id}/">${esc(b.name)}</a></h2>
@@ -451,7 +569,8 @@ ${boards.map((b, i) => `  <li class="dg-card">
 </section>
 </div>`;
   write('dashboard/index.html', layout({
-    p, path: 'dashboard/', active: 'dashboard', title: 'Dashboards',
+    p, path: 'dashboard/', active: 'dashboard', title: t('Dashboard examples', 'Ejemplos de dashboards'),
+    jsonLd: breadcrumbs([['Dashboards', 'dashboard/']]),
     description: t('Live dashboards built from one spec with alpaca-chart: KPIs, trends, maps and filters that move every chart at once.', 'Dashboards vivos hechos con un solo spec de alpaca-chart: KPI, tendencias, mapas y filtros que mueven todos los gráficos a la vez.'),
     body,
     // Cada miniatura es la página real a 1280 px de ancho, escalada a la tarjeta.
@@ -478,7 +597,8 @@ ${boards.map((b, i) => `  <li class="dg-card">
     x.spec = { ...x.spec, geo: 'file:' + name };
   }
   const groups = [...new Set(presets.map((x) => x.section))];
-  const body = `<div class="wrap pg-page">
+  const body = `<h1 class="sr-only">${t('alpaca-chart playground', 'Playground de alpaca-chart')}</h1>
+<div class="wrap pg-page">
 <section class="pg-editor" aria-label="${t('Spec editor', 'Editor del spec')}">
   <div class="pg-bar">
     <label class="sr-only" for="preset">${t('Start from an example', 'Partir de un ejemplo')}</label>
@@ -499,7 +619,7 @@ ${boards.map((b, i) => `  <li class="dg-card">
 </section>
 </div>`;
   write('playground/index.html', layout({
-    p, path: 'playground/', active: 'playground', title: 'Playground',
+    p, path: 'playground/', active: 'playground', title: t('Playground', 'Playground en vivo'), noindex: true,
     description: t('Edit an alpaca-chart spec and see the chart, its alt text and the linter’s suggestions live.', 'Edita un spec de alpaca-chart y mira en vivo el gráfico, su texto alternativo y las sugerencias del linter.'),
     body, scripts: `${libScripts(p)}\n${jsonScript('pa-presets', presets)}\n${jsonScript('pa-geo-files', geoFiles)}\n<script src="${p}assets/playground.js"></script>`,
   }));
@@ -746,7 +866,7 @@ ${skillBlock}
   <div class="vocab">
     <dl class="dict">${VOCAB.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>
     <div>
-      <p class="words">${typeWords.map((t, i) => `<span class="w"><a href="${FIRST_EX[t] ? `examples/#${FIRST_EX[t]}` : 'docs/charts.html'}">${t}</a>${i < typeWords.length - 1 ? '<span class="sep">/</span>' : ''}</span>`).join(' ')}</p>
+      <p class="words">${typeWords.map((t, i) => `<span class="w"><a href="${FIRST_EX[t] ? `examples/${FIRST_EX[t]}.html` : 'docs/charts.html'}">${t}</a>${i < typeWords.length - 1 ? '<span class="sep">/</span>' : ''}</span>`).join(' ')}</p>
       <p class="words-note">${t('Plus <code>barplot</code>, <code>histplot</code>, <code>violinplot</code>, <code>lmplot</code>… and plain words like <code>timeline</code>, <code>map</code> or <code>roadmap</code>. The full contract is one file: <a href="schema.json">schema.json</a>.', 'Además <code>barplot</code>, <code>histplot</code>, <code>violinplot</code>, <code>lmplot</code>… y palabras simples como <code>timeline</code>, <code>map</code> o <code>roadmap</code>. El contrato completo es un solo archivo: <a href="schema.json">schema.json</a>.')}</p>
     </div>
   </div>
@@ -759,7 +879,7 @@ ${skillBlock}
     <p class="sub">${t('Every chart here came from a spec of a few lines. Sorting, labeling, color, spacing and the mobile layout were decided on this side.', 'Cada gráfico salió de un spec de pocas líneas. El orden, las etiquetas, el color, los espacios y la versión móvil se decidieron de este lado.')}</p>
   </div>
   <div class="plates">
-    ${PLATES.map(([id, w]) => { const e = exById[id]; return `<a class="plate ${w}" href="examples/#${e.id}"><span class="img">${pics(e, p)}</span><span class="cap"><span>${esc(e.name)}</span><code>type: "${esc(e.type)}"</code></span></a>`; }).join('\n    ')}
+    ${PLATES.map(([id, w]) => { const e = exById[id]; return `<a class="plate ${w}" href="examples/${e.id}.html"><span class="img">${pics(e, p)}</span><span class="cap"><span>${esc(e.name)}</span><code>type: "${esc(e.type)}"</code></span></a>`; }).join('\n    ')}
   </div>
 </section>
 
@@ -880,15 +1000,100 @@ ${skillBlock}
     p, path: '', active: '', title: '',
     description: t('An open protocol for AI agents to speak in charts: the model sends one JSON spec, alpaca-chart returns a finished, accessible SVG or the exact fix it needs.', 'Un protocolo abierto para que los agentes de IA hablen en gráficos: el modelo envía un spec JSON y alpaca-chart devuelve un SVG terminado y accesible, o la corrección exacta que le falta.'),
     body,
+    jsonLd: [
+      { '@context': 'https://schema.org', '@type': 'WebSite', name: 'alpaca-chart', url: abs(''), inLanguage: LANG },
+      { '@context': 'https://schema.org', '@type': 'SoftwareSourceCode', name: 'alpaca-chart', description: pkg.description, url: abs(''),
+        codeRepository: REPO, programmingLanguage: 'JavaScript', runtimePlatform: 'Node.js, browser', license: 'https://opensource.org/licenses/MIT',
+        version: pkg.version, keywords: pkg.keywords.join(', '), author: { '@type': 'Person', name: 'Carlos Navarrete' } },
+    ],
     scripts: `${libScripts(p, false)}\n${jsonScript('pa-home', home)}\n<script src="${p}assets/home.js"></script>`,
   }));
 }
 
 // ── 404 (solo en la raíz: GitHub Pages usa un único 404.html) ───────────────
 if (!ES) write('404.html', layout({
-  p: BASE, title: 'Page not found', description: 'Page not found.',
+  p: BASE, title: 'Page not found', description: 'Page not found.', noindex: true,
   body: `<div class="wrap" style="padding-block:96px;min-height:50vh"><p class="kicker">404</p><h1 style="font-size:40px;letter-spacing:-.02em;margin:0 0 12px">This page is not here</h1><p style="color:var(--lede);font-size:18px">Try the <a href="${BASE}docs/">documentation</a>, the <a href="${BASE}examples/">examples</a> or the <a href="${BASE}">home page</a>.</p></div>`,
 }));
+
+// ── Para agentes y buscadores: llms.txt, sitemap.xml y robots.txt ─────────
+{
+  const docLine = (d) => `- [${d.label}](${abs(`docs/${d.slug}.md`)}): ${d.desc}`;
+  const order = [DOCS.find((d) => d.slug === 'agents'), ...DOCS.filter((d) => d.slug !== 'agents')];
+  write('llms.txt', `# alpaca-chart
+
+> ${t(pkg.description, 'La biblioteca de gráficos para artifacts de IA, con el estilo Alpaca: entra un spec JSON y sale un SVG, una página o un dashboard terminado y accesible. Barras, líneas, cartas Gantt, treemaps, sankeys, mapas desde cualquier GeoJSON/TopoJSON, redes y gráficos al estilo seaborn. Cero dependencias.')}
+
+${t('Install with `npm install alpaca-chart`. Call `safePlot(spec)`: it never throws and returns `{ ok, svg, description, errors, warnings, suggestions }`; when `ok` is false, apply each error\'s `fix` and call again. Start with the guide for AI agents.', 'Se instala con `npm install alpaca-chart`. Llama a `safePlot(spec)`: nunca lanza errores y devuelve `{ ok, svg, description, errors, warnings, suggestions }`; si `ok` es false, aplica el `fix` de cada error y vuelve a llamar. Empieza por la guía para agentes de IA.')}
+
+## ${t('Docs', 'Documentación')}
+
+${order.map(docLine).join('\n')}
+
+## ${t('Examples', 'Ejemplos')}
+
+- [${t('Chart examples', 'Ejemplos de gráficos')}](${abs('examples/')}): ${t(`${examples.length} charts, each on its own page with its spec`, `${examples.length} gráficos, cada uno en su página con su spec`)}
+- [Dashboards](${abs('dashboard/')}): ${t('live dashboards built from one spec, with their JSON', 'dashboards vivos hechos con un solo spec, con su JSON')}
+
+## Optional
+
+- [JSON Schema](${ORIGIN}${BASE}schema.json): ${t('every spec option', 'cada opción del spec')}
+- [Agent Skill](${ORIGIN}${BASE}skill/SKILL.md): ${t('makes an assistant use alpaca-chart for every chart', 'hace que un asistente use alpaca-chart en cada gráfico')}
+- [alpaca-dashboard skill](${ORIGIN}${BASE}skill/alpaca-dashboard/SKILL.md): ${t('builds a whole dashboard as a claude.ai Artifact', 'arma un dashboard completo como Artifact de claude.ai')}
+- [${t('All docs in one file', 'Toda la documentación en un archivo')}](${abs('llms-full.txt')})
+${examples.map((e) => `- [${e.name}](${abs(`examples/${e.id}.html`)}): \`type: "${e.type}"\``).join('\n')}
+`);
+  // Un solo archivo: los enlaces relativos de cada doc pasan a URL absolutas.
+  const absLinks = (md, from) => md.replace(/\]\((?!https?:|mailto:)([^)\s]+)\)/g, (m, href) => { try { return `](${new URL(href, from).href})`; } catch { return m; } });
+  write('llms-full.txt', order.map((d) => { const from = abs(`docs/${d.slug}.md`); return `<!-- ${from} -->\n\n${absLinks(docSource(d).replace(/\s*\{#[\w-]+\}\s*$/gm, '').trim(), from)}\n`; }).join('\n\n'));
+  if (!ES) {
+    // Las páginas indexables son las mismas en los dos idiomas: cada una va con su par en /es/.
+    const urls = PAGES.filter((pg) => !/<meta name="robots" content="noindex/.test(readFileSync(join(OUT, pg), 'utf8')))
+      .map((pg) => pg.replace(/(^|\/)index\.html$/, '$1'));
+    write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${urls.flatMap((u) => ['en', 'es'].map((l) => `<url><loc>${abs(u, l)}</loc><xhtml:link rel="alternate" hreflang="en" href="${abs(u, 'en')}"/><xhtml:link rel="alternate" hreflang="es" href="${abs(u, 'es')}"/><xhtml:link rel="alternate" hreflang="x-default" href="${abs(u, 'en')}"/></url>`)).join('\n')}
+</urlset>
+`);
+    write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}${BASE}sitemap.xml\n`);
+    copy('site/og.png', 'assets/og.png');
+  }
+}
+
+// ── Revisión: cada página con título, descripción y canonical, y ningún enlace interno roto ──
+{
+  const fail = [];
+  const seen = { title: new Map(), description: new Map() };
+  for (const pg of PAGES) {
+    const html = readFileSync(join(OUT, pg), 'utf8');
+    const head = html.slice(0, html.indexOf('</head>'));
+    const title = /<title>([^<]*)<\/title>/.exec(head)?.[1].trim();
+    const description = /<meta name="description" content="([^"]*)"/.exec(head)?.[1].trim();
+    const noindex = /<meta name="robots" content="noindex/.test(head);
+    if (!title) fail.push(`${pg}: sin <title>`);
+    if (!description) fail.push(`${pg}: sin meta description`);
+    else if (description.replace(/&#?\w+;/g, '_').length > 200) fail.push(`${pg}: descripción de ${description.length} caracteres`);
+    if (!noindex) {
+      if (!/<link rel="canonical"/.test(head)) fail.push(`${pg}: sin canonical`);
+      if (!/<h1[\s>]/.test(html)) fail.push(`${pg}: sin <h1>`);
+      for (const [k, v] of [['title', title], ['description', description]]) {
+        if (seen[k].has(v)) fail.push(`${pg}: ${k} repetido con ${seen[k].get(v)}`); else seen[k].set(v, pg);
+      }
+    }
+    // Enlaces: sólo el HTML (el código de los <script> no cuenta).
+    const markup = html.replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/g, '$1');
+    for (const [, url] of markup.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
+      if (/^(?:[a-z]+:|#|\/\/)/i.test(url)) continue;
+      let target = url.replace(/[?#].*$/, '');
+      if (!target) continue;
+      target = target.startsWith('/') ? join(SITE_ROOT, target.slice(BASE.length)) : join(OUT, dirname(pg), target);
+      if (target.endsWith('/') || url.replace(/[?#].*$/, '').endsWith('/')) target = join(target, 'index.html');
+      if (!ES && target.startsWith(join(SITE_ROOT, 'es') + '/')) continue; // el español se arma después
+      if (!existsSync(target)) fail.push(`${pg}: enlace roto ${url}`);
+    }
+  }
+  if (fail.length) { console.error(`Revisión del sitio (${LANG}): ${fail.length} problemas\n  ` + fail.join('\n  ')); process.exit(1); }
+}
 
 const n = examples.length;
 console.log(`Sitio (${LANG}): ${DOCS.length} páginas de documentación, ${n} ejemplos → ${posix.relative(root.replace(/\\/g, '/'), OUT.replace(/\\/g, '/')) || OUT}/`);

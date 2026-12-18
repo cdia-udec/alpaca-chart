@@ -15,7 +15,7 @@
 // navegador un clic en la fila la abre o la cierra (data-group /
 // data-collapsed). `critical: true` marca la ruta crítica y, en planes de
 // hasta 120 días, los fines de semana van sombreados (`weekends: false`).
-import { el, g, text } from '../svg.js';
+import { el, g, text, pd } from '../svg.js';
 import { tipper } from '../tooltip.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, parseDate, formatDate, formatNumber, pct } from '../format.js';
@@ -174,7 +174,12 @@ export function gantt(spec, theme) {
   const area = frame.layout(legend);
   const axisH = 26;
   let rowH = rowH0;
-  if (spec.height !== undefined) rowH = Math.max(14, (area.h - axisH - 6) / Math.max(1, n));
+  // Con alto dado (o `aspect`: 1:1, reel…) las filas visibles llenan el alto; con
+  // `aspect`, hasta 46 px (más alto se vería vacío). Las de fases contraídas no cuentan.
+  if (spec.height !== undefined && spec.rowHeight === undefined) {
+    const units = rows.reduce((a, r) => a + (r.type === 'group' ? (spec.groupHeaders === 'compact' ? 0.8 : 1.02) : 1), 0);
+    rowH = Math.max(14, Math.min(spec._aspect ? 46 : Infinity, (area.h - axisH - 8) / Math.max(1, units)));
+  }
   const rowHeight = (r) => (r.type === 'group' ? rowH * (spec.groupHeaders === 'compact' ? 0.8 : 1.02) : rowH);
   const plotH = rows.reduce((a, r) => a + rowHeight(r), 0);
   frame.fit(area.y + axisH + plotH + 8);
@@ -187,7 +192,8 @@ export function gantt(spec, theme) {
   const countText = (r) => `· ${r.tasks.length}`;
   const countW = (r) => measure(countText(r), fs) + 5;
   const labelW = Math.min(area.w * (area.w < 480 ? 0.42 : 0.34), Math.max(...allRows.map((r) => (r.type === 'group' ? GUT + measure(r.name, fs, 600) + countW(r) : measure(r.t.name, fs) + IND)))) + 16;
-  const inner = { x: area.x + labelW, y: area.y + axisH, w: area.w - labelW, h: plotH };
+  // A la derecha, aire para el último hito (rombo) y el rótulo de avance.
+  const inner = { x: area.x + labelW, y: area.y + axisH, w: area.w - labelW - 10, h: plotH };
   const x = linear(t0, t1, inner.x, inner.x + inner.w);
 
   // ── Eje de tiempo (arriba) y grilla ─────────────────────────────────────
@@ -208,7 +214,8 @@ export function gantt(spec, theme) {
   // Las etiquetas del eje que chocarían con la de "Hoy" se omiten.
   const pills = [];
   const pillLabel = (v, label) => { const px = x(v), lw = measure(label, 11, 600) + 10; const lx = Math.min(Math.max(px - lw / 2, inner.x), inner.x + inner.w - lw); pills.push([lx - 6, lx + lw + 6]); return { px, lw, lx }; };
-  const todayLabel = Number.isFinite(todayV) ? `${T(locale, 'Hoy', 'Today')} · ${fmtDay(todayV, false)}` : null;
+  // En un eje angosto, «Hoy» sin la fecha: así no tapa las marcas de los meses.
+  const todayLabel = Number.isFinite(todayV) ? (inner.w < 280 ? T(locale, 'Hoy', 'Today') : `${T(locale, 'Hoy', 'Today')} · ${fmtDay(todayV, false)}`) : null;
   if (todayLabel) pillLabel(todayV, todayLabel);
   for (const r of refs) pillLabel(r.t, r.label || fmtDay(r.t, false));
   const freeOf = (items) => items.filter((tk) => { const w = measure(tk.label, theme.type?.axis ?? 11.5) / 2; return !pills.some(([a, b]) => tk.pos + w > a && tk.pos - w < b); });
@@ -297,7 +304,7 @@ export function gantt(spec, theme) {
     }
     return parts;
   };
-  const diamond = (px, cy, s) => `M${+px.toFixed(2)},${+(cy - s).toFixed(2)}l${s},${s}l${-s},${s}l${-s},${-s}Z`;
+  const diamond = (px, cy, s) => pd`M${px},${cy - s}l${s},${s}l${-s},${s}l${-s},${-s}Z`;
   const fullW = inner.x + inner.w - area.x;
 
   let y = inner.y;
@@ -316,7 +323,7 @@ export function gantt(spec, theme) {
       if (collapsible) parts.push(el('rect', { class: 'pa-hit', x: area.x - 4, y: +y.toFixed(2), width: +(fullW + 4).toFixed(2), height: +h.toFixed(2), fill: 'transparent' }));
       if (collapsible) {
         const cx = area.x + 4;
-        parts.push(el('path', { class: 'pa-chev', d: r.collapsed ? `M${cx - 2},${cy - 4.5}l5,4.5l-5,4.5Z` : `M${cx - 4.5},${cy - 2.5}l9,0l-4.5,5Z`, fill: theme.muted }));
+        parts.push(el('path', { class: 'pa-chev', d: r.collapsed ? pd`M${cx - 2},${cy - 4.5}l5,4.5l-5,4.5Z` : pd`M${cx - 4.5},${cy - 2.5}l9,0l-4.5,5Z`, fill: theme.muted }));
       }
       const cw = countW(r);
       const nameS = truncate(r.name, labelW - 10 - GUT - cw, fs, 600);
@@ -333,13 +340,13 @@ export function gantt(spec, theme) {
         const s = Math.min(5.5, bh * 0.42);
         const msX = ts.filter((t) => t.milestone).map((t) => x(t.start));
         sum.push(...barParts({ xa, xb, by, bh, rx, cy, color: r.color, progress: prog, dashed: ts.every(isDashed), clipId: `${gid}-g${ri}`, avoid: msX.map((p) => [p - s, p + s]), out: hasOut.has('\u0001' + r.name) }));
-        sum.push(el('path', { d: `M${xa},${by + bh - 0.5}v4.5l4.5,-4.5zM${xb},${by + bh - 0.5}v4.5l-4.5,-4.5z`, fill: r.color }));
+        sum.push(el('path', { d: pd`M${xa},${by + bh - 0.5}v4.5l4.5,-4.5zM${xb},${by + bh - 0.5}v4.5l-4.5,-4.5z`, fill: r.color }));
         if (isCrit) sum.push(el('rect', { x: xa - 1, y: by - 1, width: xb - xa + 2, height: bh + 2, rx: rx + 1, fill: 'none', stroke: critColor, strokeWidth: 1.5 }));
         for (const px of msX) sum.push(el('path', { d: diamond(px, cy, s), fill: ink, stroke: theme.surface, strokeWidth: 1.25 }));
         geo = { x0: xa, x1: xb, cy, h: bh };
       } else {
         sum.push(el('rect', { x: xa, y: cy - 1.5, width: Math.max(2, xb - xa), height: 3, rx: 1.5, fill: r.color }),
-          el('path', { d: `M${xa},${cy - 1.5}v6l4,-6zM${xb},${cy - 1.5}v6l-4,-6z`, fill: r.color }));
+          el('path', { d: pd`M${xa},${cy - 1.5}v6l4,-6zM${xb},${cy - 1.5}v6l-4,-6z`, fill: r.color }));
       }
       const span = isTime ? Math.round((r.end - r.start) / DAY) : r.end - r.start;
       const range = `${fmtDay(r.start)} – ${fmtDay(isTime && ts.every((t) => t.milestone || isDay(t.row[endF])) ? r.end - DAY : r.end)}${isTime ? ' · ' + span + ' ' + T(locale, 'días', 'days') : ''}`;
@@ -364,7 +371,7 @@ export function gantt(spec, theme) {
     if (t.milestone) {
       const px = x(t.start), s = Math.min(9, h * 0.36);
       const fill = groups.length ? color : theme.ink;
-      const parts = [el('path', { d: `M${px},${cy - s}L${px + s},${cy}L${px},${cy + s}L${px - s},${cy}Z`, ...(dashedT ? dashedAttrs(H, fill, { width: 1.2 }) : { fill, stroke: crit ? critColor : theme.surface, strokeWidth: crit ? 2 : 1.5 }) })];
+      const parts = [el('path', { d: pd`M${px},${cy - s}L${px + s},${cy}L${px},${cy + s}L${px - s},${cy}Z`, ...(dashedT ? dashedAttrs(H, fill, { width: 1.2 }) : { fill, stroke: crit ? critColor : theme.surface, strokeWidth: crit ? 2 : 1.5 }) })];
       const lab = fmtDay(t.start, false);
       // Si de este hito sale una flecha, la fecha va a la izquierda para no cruzarla
       // (las que llegan lo hacen por arriba).

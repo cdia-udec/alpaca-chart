@@ -221,3 +221,9 @@ test('ariaLabel nombra cualquier gráfico en aria-label (y en <title> con meta) 
   assert.match(bar, /^<svg [^>]*aria-label="Spoken name"/);
   assert.match(bar, />Drawn title<\/text>/);
 });
+
+test('describe(): las entidades se decodifican una sola vez (&amp;lt; no vuelve a ser <)', () => {
+  const d = describe({ type: 'bar', data: [{ c: 'A &lt; B', v: 3 }, { c: 'C', v: 1 }], x: 'c', y: 'v' });
+  assert.match(d, /A &lt; B/);
+  assert.doesNotMatch(d, /A < B/);
+});

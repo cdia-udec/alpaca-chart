@@ -2,7 +2,7 @@
 // resto se agrupa en "Otros"). Etiquetas dentro cuando caben, afuera con
 // líneas guía sin choques, o como tabla-leyenda al lado. Media dona opcional.
 import { tipper } from '../tooltip.js';
-import { el, g, text, arcPath } from '../svg.js';
+import { el, g, text, arcPath, r2 } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, shareFmt } from '../format.js';
 import { textOn, halo, seriesColors } from '../theme.js';
@@ -13,7 +13,6 @@ import { ctx } from '../context.js';
 import { esEn as T } from '../i18n.js';
 import { dodge1D } from '../labels.js';
 
-const f = (n) => n.toFixed(2);
 
 const arc = (cx, cy, R, r, a0, a1) => arcPath(cx, cy, r, R, a0, a1);
 
@@ -29,9 +28,10 @@ export function donut(spec, theme) {
   const half = !!spec.half;
 
   const sums = new Map();
+  let skipped = 0;
   for (const r of data) {
     const v = num(r[valueF]);
-    if (!(v > 0) || !Number.isFinite(v)) continue; // ≤ 0, vacíos e Infinity no tienen ángulo
+    if (!(v > 0) || !Number.isFinite(v)) { skipped++; continue; } // ≤ 0, vacíos e Infinity no tienen ángulo
     const k = String(r[labelF]);
     sums.set(k, (sums.get(k) || 0) + v);
   }
@@ -71,7 +71,8 @@ export function donut(spec, theme) {
   const area = frame.layout([]);
   // Con `aspect` en un formato alto (reel, 4:5; o una media dona en uno
   // cuadrado) la tabla va bajo la dona: al lado la dejaría chica.
-  const tall = !!spec._aspect && (spec._aspect.vertical || area.h > area.w * (half ? 0.6 : 1.05));
+  // Cuadrado (1:1) también: al lado, la dona dejaba medio lienzo vacío arriba y abajo.
+  const tall = !!spec._aspect && (spec._aspect.vertical || area.h > area.w * (half ? 0.6 : 0.8));
   const narrow = area.w < 470 || tall;
   // Etiquetas exteriores solo si dejan un radio digno; si no, tabla-leyenda.
   if (mode === 'outside') {
@@ -143,7 +144,11 @@ export function donut(spec, theme) {
     a = a1;
   }
   const sep = theme.marks?.gap ?? 2;
-  for (const q of geo) {
+  // Una sola parte: el círculo (o anillo) entero, sin la costura radial del arco de 360°.
+  const ring = (r) => `M${r2(cx - r)},${r2(cy)}a${r2(r)},${r2(r)} 0 1,0 ${r2(2 * r)},0a${r2(r)},${r2(r)} 0 1,0 ${r2(-2 * r)},0Z`;
+  if (geo.length === 1 && !half && !isDashed(geo[0].s)) {
+    body.push(el('path', { class: 'pa-m', d: ring(R) + (r0 > 0 ? ring(r0) : ''), fillRule: 'evenodd', ...paint(geo[0].s), 'data-tip': tipOf(geo[0].s) }));
+  } else for (const q of geo) {
     body.push(el('path', { class: 'pa-m', d: arc(cx, cy, R, r0, q.a0, q.a1), ...paint(q.s), stroke: theme.surface, strokeWidth: sep, strokeLinejoin: 'round', 'data-tip': tipOf(q.s) }));
     // Borde discontinuo por dentro del segmento punteado (el borde exterior separa segmentos).
     if (isDashed(q.s)) body.push(el('path', { d: arc(cx, cy, R - sep, r0 > 0 ? r0 + sep : 0, q.a0 + sep / R, q.a1 - sep / R), fill: 'none', stroke: H.stroke(colorOf(q.s)), strokeWidth: 1.2, strokeDasharray: DASH.outline, 'pointer-events': 'none' }));
@@ -183,7 +188,7 @@ export function donut(spec, theme) {
       const ex = cx + (R + 14) * Math.cos(q.mid);
       const lx = cx + side * (R + 26);
       const strong = !hl || hl.has(q.s.k);
-      body.push(el('path', { d: `M${f(p1x)},${f(p1y)}L${f(ex)},${f(it.y)}L${f(lx - side * 4)},${f(it.y)}`, fill: 'none', stroke: theme.muted, strokeWidth: 1, opacity: 0.7 }));
+      body.push(el('path', { d: `M${r2(p1x)},${r2(p1y)}L${r2(ex)},${r2(it.y)}L${r2(lx - side * 4)},${r2(it.y)}`, fill: 'none', stroke: theme.muted, strokeWidth: 1, opacity: 0.7 }));
       const name = truncate(q.s.k, outLabW - measure(pct(q.s.v), 12.5, 600) - 5, 12.5);
       const nameW = measure(name, 12.5);
       const anchor = side > 0 ? 'start' : 'end';
@@ -212,9 +217,12 @@ export function donut(spec, theme) {
 
   // Tabla-leyenda: nombre, % y valor. La identidad nunca depende solo del color.
   if (table) {
-    const lw = narrow ? area.w : Math.min(tableW, area.x + area.w - tx);
     const valW = Math.max(...slices.map((s) => measure(fmt(s.v), 12.5)));
     const pctW = Math.max(...slices.map((s) => measure(pct(s.v), 13, 600)));
+    // Lo justo para nombre, % y valor (mín. 200 px): con pocas partes cortas el % no queda lejos de su nombre.
+    const natW = Math.max(200, 18 + Math.max(...slices.map((s) => measure(s.k, 13))) + 28 + pctW + 14 + valW);
+    const lw = Math.min(natW, narrow ? area.w : Math.min(tableW, area.x + area.w - tx));
+    if (narrow) tx = area.x + (area.w - lw) / 2;
     slices.forEach((s, i) => {
       const y = ty + i * rowH + rowH / 2;
       const strong = !hl || hl.has(s.k);
@@ -225,14 +233,20 @@ export function donut(spec, theme) {
           : el('rect', { x: tx, y: y - 5, width: 10, height: 10, rx: 2.5, fill: colorOf(s) }),
         text(tx + 18, y + 4.5, truncate(s.k, lw - 18 - valW - pctW - 28, 13), { fill: strong ? theme.ink : theme.muted, fontSize: 13 }),
         text(tx + lw - valW - 14, y + 4.5, pct(s.v), { fill: theme.ink, fontSize: 13, fontWeight: 600, textAnchor: 'end' }),
-        text(tx + lw, y + 4.5, fmt(s.v), { fill: theme.muted, fontSize: 12.5, textAnchor: 'end' }),
+        text(tx + lw, y + 4.5, fmt(s.v), { fill: theme.lede, fontSize: 12.5, textAnchor: 'end' }),
       ];
       body.push(g({ 'data-tip': tipOf(s) }, parts));
     });
+    // Lo que no entra en la dona (≤ 0 o vacío) se dice, no se pierde en silencio.
+    if (skipped) {
+      const ny = ty + slices.length * rowH + 14;
+      if (narrow) frame.fit(ny + 6);
+      body.push(text(tx + 18, ny, T(locale, `Se omite${skipped > 1 ? 'n' : ''} ${skipped} valor${skipped > 1 ? 'es' : ''} vacío${skipped > 1 ? 's' : ''}, cero o negativo${skipped > 1 ? 's' : ''}.`, `${skipped} empty, zero or negative value${skipped > 1 ? 's' : ''} left out.`), { fill: theme.muted, fontSize: 11.5 }));
+    }
   }
 
   const kind = isPie ? T(locale, 'Gráfico de torta', 'Pie chart') : T(locale, 'Gráfico de dona', 'Donut chart');
-  const desc = `${kind} ${T(locale, 'de', 'of')} ${humanize(valueF).toLowerCase()}. ` + slices.map((s) => `${s.k} ${pct(s.v)}`).join(', ') + '.';
+  const desc = `${kind} ${T(locale, 'de', 'of')} ${humanize(valueF).toLowerCase()}. ` + slices.map((s) => `${s.k} ${pct(s.v)}`).join(', ') + '.' + (skipped ? T(locale, ` Se omiten ${skipped} valores vacíos, cero o negativos.`, ` ${skipped} empty, zero or negative values left out.`) : '');
   return frame.finish(body, { desc, type: isPie ? 'pie' : 'donut', defs: H.defs() });
 }
 

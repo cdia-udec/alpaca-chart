@@ -5,7 +5,8 @@
 //   node dashboard.cjs board.json -o board.html --title "Ventas en vivo" --live
 //   node dashboard.cjs board.json --lint         errors, warnings and suggestions as JSON
 //   node dashboard.cjs --schema                  JSON Schema of the dashboard spec
-// board.json is a safeDashboard spec: { data, kpis, charts, filters, locale }.
+// board.json is a safeDashboard spec. { title, data } is enough: KPIs, charts and filters
+// are worked out from the data; anything you write (kpis, charts, filters) takes over.
 // The page shows the Alpaca loader, then draws the dashboard light or dark to match the viewer.
 // --live adds an empty `window.loadData = async () => rows` to fill with a runtime capability.
 'use strict';
@@ -48,6 +49,9 @@ try { spec = JSON.parse(fs.readFileSync(input || 0, 'utf8')); }
 catch (e) { console.error(`Could not read the spec: ${e.message}`); process.exit(2); }
 if (!spec || typeof spec !== 'object' || Array.isArray(spec)) { console.error('The spec must be one dashboard object: { data, kpis, charts, filters }.'); process.exit(2); }
 
+// The page says when it was built unless the spec says when the data was updated.
+if (spec.updated == null) spec.updated = new Date().toISOString().slice(0, 10);
+
 // The same checks as safeDashboard: never publish a dashboard with errors.
 const report = ac.lintDashboard(spec);
 if (flag('--lint')) { console.log(JSON.stringify(report, null, 2)); process.exit(report.ok ? 0 : 1); }
@@ -58,6 +62,11 @@ if (!report.ok) {
 }
 // Draw it once here too: a chart that cannot be drawn fails now, not in the viewer's browser.
 const plan = ac.planDashboard(spec);
+// Built on its own from the data: say what it chose, so the agent can check it.
+if (plan.auto) {
+  const a = plan.auto;
+  console.error(`auto: time ${a.time ? `"${a.time}"` : '(none)'} · measures ${a.measures.join(', ') || '(none)'} · dimensions ${a.dimensions.join(', ') || '(none)'} → ${plan.kpis.length} KPIs, ${plan.panels.length} charts${plan.filters.length ? `, filters ${plan.filters.map((f) => f.field).join(', ')}` : ''}`);
+}
 const broken = (plan.panels || []).filter((p) => p.error);
 for (const p of broken) console.error(`error: ${p.id}: ${p.error}`);
 if (broken.length) process.exit(1);
@@ -93,7 +102,7 @@ const html = `<!doctype html>
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ground:#082959;--ink:#E6EEF6;--ink-soft:#9FB4CC;--alert:#E8743F;color-scheme:dark}}
 :root[data-theme="dark"]{--ground:#082959;--ink:#E6EEF6;--ink-soft:#9FB4CC;--alert:#E8743F;color-scheme:dark}
 html,body{margin:0;background:var(--ground);color:var(--ink);font-family:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif}
-#board{max-width:1240px;margin:0 auto;padding:16px;box-sizing:border-box;min-height:100vh;overflow-x:hidden}
+#board{box-sizing:border-box;min-height:100vh;overflow-x:hidden}
 #board>.pa-loader{min-height:70vh}
 #board>.pa-loader span{color:var(--ink-soft)!important}
 .board-error{font:14px/20px 'Geist',system-ui,sans-serif;color:var(--alert);padding:24px 0}

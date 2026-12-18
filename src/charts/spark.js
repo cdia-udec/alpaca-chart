@@ -29,7 +29,8 @@ export function spark(spec, theme) {
   if (series) requireField(data, series, 'series');
   const kind = fieldKind(data, x);
   const cats = kind === 'category' ? uniq(data.map((r) => String(r[x]))) : null;
-  const xv = (v) => (cats ? cats.indexOf(String(v)) : xValue(v, kind));
+  const catPos = cats ? new Map(cats.map((c, i) => [c, i])) : null;
+  const xv = (v) => (cats ? catPos.get(String(v)) ?? -1 : xValue(v, kind));
   const keys = series ? uniq(data.map((r) => String(r[series]))) : [String(y)];
 
   // Puntos por serie, ordenados por x; un y que no es número es un hueco.

@@ -33,10 +33,11 @@ export function kpi(spec, theme) {
   const body = [];
   // Mismo tamaño de cifra en todas las tarjetas (se ajusta a la más ancha).
   const trendOf = (it) => (Array.isArray(it.trend) ? it.trend.map(num).filter(Number.isFinite) : []);
-  const show = (it, extra = trendOf(it)) => it.display ?? (Number.isFinite(num(it.value)) ? makeFormat(it.format ?? spec.format, locale, [num(it.value), ...extra])(num(it.value)) : '—');
+  // Un valor que no es número («$1.250.000.000 M», «N/D») se muestra tal cual; vacío, «—».
+  const show = (it, extra = trendOf(it)) => it.display ?? (Number.isFinite(num(it.value)) ? makeFormat(it.format ?? spec.format, locale, [num(it.value), ...extra])(num(it.value)) : typeof it.value === 'string' && it.value.trim() ? it.value.trim() : '—');
   const shown = items.map((it) => show(it));
   let vSize = 34;
-  while (vSize > 20 && shown.some((s) => measure(s, vSize, 600) > tw - 36)) vSize -= 2;
+  while (vSize > 16 && shown.some((s) => measure(s, vSize, 600) > tw - 36)) vSize -= 2;
   items.forEach((it, i) => {
     const cx = area.x + (i % cols) * (tw + gap);
     const cy = area.y + Math.floor(i / cols) * (th + gap);
@@ -46,7 +47,7 @@ export function kpi(spec, theme) {
     const P = 18;
     parts.push(text(cx + P, cy + P + 12 * X, truncate(it.label ?? '', tw - P * 2, 13), { fill: theme.lede, fontSize: 13 }));
     const valStr = shown[i];
-    parts.push(text(cx + P, cy + P + 12 * X + 10 + vSize * X * 0.92, valStr, { fill: theme.ink, fontSize: vSize, fontWeight: 600, letterSpacing: '-0.015em' }));
+    parts.push(text(cx + P, cy + P + 12 * X + 10 + vSize * X * 0.92, truncate(valStr, tw - P * 2, vSize, 600), { fill: theme.ink, fontSize: vSize, fontWeight: 600, letterSpacing: '-0.015em' }));
 
     // Variación: signo × si subir es bueno. Flecha + texto, nunca solo color.
     let delta = it.delta !== undefined ? num(it.delta) : it.previous !== undefined && num(it.previous) ? (value - num(it.previous)) / Math.abs(num(it.previous)) : NaN;
@@ -71,9 +72,12 @@ export function kpi(spec, theme) {
       parts.push(text(cx + P, y, truncate(it.note, tw - P * 2, 12.5), { fill: theme.lede, fontSize: 12.5 }));
     }
 
-    // Meta: medidor con riel del mismo tono, más claro.
+    // Abajo de la tarjeta, de abajo hacia arriba: la tendencia y, sobre ella, la meta.
+    const hasT = trendOf(it).length > 1;
+    const trendY = cy + th - P - 26;
+    // Meta: medidor con riel del mismo tono, más claro; al pie (no pegado a la variación).
     if (it.target !== undefined) {
-      y += 24 * X;
+      y = Math.max(y + 24 * X, (hasT ? trendY - 12 : cy + th - P) - 6);
       const t = num(it.target);
       const f = Number.isFinite(value) ? Math.max(0, Math.min(1, value / (t || 1))) : 0; // valor no numérico: riel vacío, nunca NaN
       const w = tw - P * 2;
@@ -87,10 +91,10 @@ export function kpi(spec, theme) {
     }
 
     // Tendencia: línea recesiva, último punto en el acento.
-    if (trendOf(it).length > 1) {
+    if (hasT) {
       const vals = trendOf(it);
       const mn = Math.min(...vals), mx = Math.max(...vals);
-      const sx = cx + P, sw = tw - P * 2, sy = cy + th - P - 26, sh = 26;
+      const sx = cx + P, sw = tw - P * 2, sy = trendY, sh = 26;
       const pts = vals.map((v, k) => [sx + (k / (vals.length - 1)) * sw, sy + sh - ((v - mn) / (mx - mn || 1)) * sh]);
       parts.push(el('path', { d: polyline(pts, 1), fill: 'none', stroke: theme.muted, strokeWidth: 1.75, strokeLinejoin: 'round', strokeLinecap: 'round' }));
       const [lx, ly] = pts[pts.length - 1];

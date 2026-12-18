@@ -4,10 +4,11 @@
 //   pairplot  matriz de dispersión: dispersión abajo, distribución en la diagonal, r arriba
 // La escala de color es divergente y SIEMPRE simétrica en [-1, 1]: el mismo
 // color significa la misma fuerza en cualquier gráfico.
-import { el, g, text, barPath, dotLayer, polyline } from '../svg.js';
+import { el, g, text, barPath, dotLayer, polyline, pd } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
 import { ramp, textOn, readable, halo, seriesColors } from '../theme.js';
+import { parseRgb, rgbToHex, liftContrast } from '../rgb.js';
 import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError } from '../data.js';
 import { createFrame } from '../frame.js';
 import { leaves, elbows } from '../tree.js';
@@ -260,8 +261,11 @@ export function corr(spec, theme) {
   const gh = cell * rows.length;
   frame.fit(gy + gh + colLabH + 8);
 
-  const lab = cell >= 70 ? 13 : 11;
-  const showLabels = spec.labels ?? cell >= measure(dec(-0.88), lab) + 8;
+  // Con aire a cada lado (el signo menos es ancho): una cifra que toca el borde
+  // de la celda no se lee. En celdas chicas la cifra baja a 9,5 antes de ocultarse.
+  const roomy = (size) => cell >= measure(dec(-0.88), size) + (size < 10 ? 9 : 14);
+  const lab = cell >= 70 ? 13 : roomy(11) ? 11 : 9.5;
+  const showLabels = spec.labels ?? roomy(lab);
   const body = [];
 
   // Dendrograma arriba (columnas = hojas en orden).
@@ -280,10 +284,14 @@ export function corr(spec, theme) {
       if (!full && order.indexOf(i) <= order.indexOf(j)) return;
       const v = R[i][j];
       const ns = insignificant(i, j);
-      const fill = ns ? theme.tint : colorOf(v);
+      // Sobre fondo oscuro el tinte se funde: la celda apagada lleva un borde, así la matriz conserva su forma.
+      // En oscuro la diagonal (r = 1 por definición) va neutra: el extremo más
+      // claro de la rampa encendería ocho celdas que no dicen nada.
+      const fill = ns ? theme.tint : i === j && theme.mode === 'dark' ? theme.tint2 : colorOf(v);
+      const nsLine = ns && theme.mode === 'dark' ? { stroke: theme.axis, strokeWidth: 1 } : {};
       const x = gx + ci * cell + 1, y = gy + ri * cell + 1, w = Math.max(0, cell - 2);
       const dim = anyHL && !isHL(i) && !isHL(j);
-      const parts = [el('rect', { x, y, width: w, height: w, rx: Math.min(4, cell / 8), fill, opacity: dim ? 0.22 : null })];
+      const parts = [el('rect', { x, y, width: w, height: w, rx: Math.min(4, cell / 8), fill, opacity: dim ? 0.22 : null, ...nsLine })];
       if (showLabels && Number.isFinite(v) && i !== j) {
         parts.push(text(x + w / 2, y + w / 2 + lab * 0.36, fmt(v), { fill: ns || dim ? theme.muted : textOn(fill, theme), fontSize: lab, textAnchor: 'middle', fontWeight: 500, opacity: dim ? 0.7 : null }));
       }
@@ -426,7 +434,7 @@ export function pairplot(spec, theme) {
         if (!c.length) return;
         const yOf = (d) => base - (d / mx) * (base - top);
         const line = polyline(c.map(([x, d]) => [xs(x), yOf(d)]));
-        out.push(el('path', { d: `${line}L${xs(c[c.length - 1][0]).toFixed(2)},${base}L${xs(c[0][0]).toFixed(2)},${base}Z`, fill: colorOf(keys[gi]), fillOpacity: (M.areaOpacity ?? 0.12) * 1.6 }));
+        out.push(el('path', { d: line + pd`L${xs(c[c.length - 1][0])},${base}L${xs(c[0][0])},${base}Z`, fill: colorOf(keys[gi]), fillOpacity: (M.areaOpacity ?? 0.12) * 1.6 }));
         out.push(el('path', { d: line, fill: 'none', stroke: colorOf(keys[gi]), strokeWidth: 1.6 }));
       });
     } else {
@@ -454,12 +462,15 @@ export function pairplot(spec, theme) {
     if (Number.isFinite(v)) {
       const size = Math.min(s * 0.24, 13 + 15 * Math.abs(v));
       const showGroups = K > 1 && K <= 4 && s >= 110;
+      // El color de cada grupo se mide contra el panel teñido (no contra el fondo).
+      const pa = 0.08 + 0.32 * Math.abs(v), pc = parseRgb(ramp(theme.diverging, 0.5 + v / 2)), ps = parseRgb(theme.surface);
+      const panelBg = rgbToHex(pc.map((c, t) => c * pa + ps[t] * (1 - pa)));
       const y0 = showGroups ? cy - (K * 14) / 2 + 2 : cy + size * 0.36;
       out.push(text(cx, y0, formatNumber(v, 2, locale), { fill: readable(ramp(theme.diverging, 0.5 + v / 2), theme, 4.5), fontSize: size, fontWeight: 600, textAnchor: 'middle' }));
       if (showGroups) {
         keys.forEach((key, gi) => {
           const sub = correlations(data.filter((_, t) => hk[t] === key), [vars[i], vars[j]]).r[0][1];
-          out.push(text(cx, y0 + 18 + gi * 14, `${truncate(key, s * 0.55, 10.5)}: ${Number.isFinite(sub) ? formatNumber(sub, 2, locale) : '—'}`, { fill: readable(colorOf(key), theme, 3), fontSize: 10.5, textAnchor: 'middle' }));
+          out.push(text(cx, y0 + 18 + gi * 14, `${truncate(key, s * 0.55, 10.5)}: ${Number.isFinite(sub) ? formatNumber(sub, 2, locale) : '—'}`, { fill: liftContrast(readable(colorOf(key), theme, 4.5), panelBg, 4.5), fontSize: 10.5, textAnchor: 'middle' }));
         });
       }
     }

@@ -2,7 +2,7 @@
 // anillo interior es el primer nivel (color por categoría); los exteriores
 // heredan el color con pasos sutiles de luminosidad. Total al centro.
 import { sum } from '../stats.js';
-import { el, g, text, tip, arcPath, json } from '../svg.js';
+import { el, g, text, tip, arcPath, json, r2 } from '../svg.js';
 import { measure } from '../text.js';
 import { makeFormat } from '../format.js';
 import { textOn } from '../theme.js';
@@ -11,7 +11,6 @@ import { createFrame } from '../frame.js';
 import { buildHierarchy, focusNode, assignColors, shareFmt, breadcrumb, height, SEP } from '../hierarchy.js';
 import { isEn } from '../i18n.js';
 
-const f = (n) => n.toFixed(2);
 
 
 export function sunburst(spec, theme) {
@@ -74,7 +73,7 @@ export function sunburst(spec, theme) {
     body.push(el('path', {
       class: 'pa-m', d: arcPath(cx, cy, a.r0, a.r1, a.a0, a.a1), fill,
       stroke: theme.surface, strokeWidth: Math.min(sep, 1.75), strokeLinejoin: 'round',
-      'data-tip': t, 'data-drill': drill, style: drill ? 'cursor:pointer' : undefined,
+      'data-tip': t, 'data-drill': drill,
     }));
     // Etiqueta: tangencial si cabe a lo largo del arco; si no, radial; si no, nada.
     const mid = (a.a0 + a.a1) / 2;
@@ -95,14 +94,14 @@ export function sunburst(spec, theme) {
         const rr = Math.max(lo, Math.min(hi, (lo + hi) / 2));
         let rot = deg + 90;
         if (Math.sin(mid) > 0) rot -= 180;
-        labels.push(text(0, 0, n.name, { transform: `translate(${f(cx + rr * Math.cos(mid))},${f(cy + rr * Math.sin(mid))}) rotate(${f(rot)})`, textAnchor: 'middle', dy: size * 0.35, fill: ink, fontSize: size, fontWeight: 600, pointerEvents: 'none' }));
+        labels.push(text(0, 0, n.name, { transform: `translate(${r2(cx + rr * Math.cos(mid))},${r2(cy + rr * Math.sin(mid))}) rotate(${r2(rot)})`, textAnchor: 'middle', dy: size * 0.35, fill: ink, fontSize: size, fontWeight: 600, pointerEvents: 'none' }));
         break;
       }
       // Radial: a lo largo del radio, si el anillo es largo y el arco ancho.
       if (w + 10 <= thick && 2 * a.r0 * Math.sin(Math.min(half, Math.PI / 2)) >= size + 3) {
         let rot = deg;
         if (Math.cos(mid) < 0) rot += 180;
-        labels.push(text(0, 0, n.name, { transform: `translate(${f(cx + rm * Math.cos(mid))},${f(cy + rm * Math.sin(mid))}) rotate(${f(rot)})`, textAnchor: 'middle', dy: size * 0.35, fill: ink, fontSize: size, fontWeight: 600, pointerEvents: 'none' }));
+        labels.push(text(0, 0, n.name, { transform: `translate(${r2(cx + rm * Math.cos(mid))},${r2(cy + rm * Math.sin(mid))}) rotate(${r2(rot)})`, textAnchor: 'middle', dy: size * 0.35, fill: ink, fontSize: size, fontWeight: 600, pointerEvents: 'none' }));
         break;
       }
     }

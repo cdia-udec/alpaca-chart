@@ -64,7 +64,9 @@ export function dotplot(spec, theme) {
   // Pilas: en cada tramo, por serie y luego por valor (misma entrada, mismo dibujo).
   const stacks = bins.map(() => []);
   for (const r of rows) stacks[binOf(r)].push(r);
-  for (const st of stacks) st.sort((a, b) => (series ? keys.indexOf(String(a[series])) - keys.indexOf(String(b[series])) : 0) || (categorical ? 0 : num(a[x]) - num(b[x])) || String(a[labelF] ?? '').localeCompare(String(b[labelF] ?? '')));
+  const kPos = series ? new Map(keys.map((k, i) => [String(k), i])) : null;
+  const kOf = (r) => kPos.get(String(r[series])) ?? -1;
+  for (const st of stacks) st.sort((a, b) => (series ? kOf(a) - kOf(b) : 0) || (categorical ? 0 : num(a[x]) - num(b[x])) || String(a[labelF] ?? '').localeCompare(String(b[labelF] ?? '')));
   const maxStack = Math.max(...stacks.map((s) => s.length));
 
   // Líneas de referencia (sólo con x numérico): un valor fijo o un campo de los

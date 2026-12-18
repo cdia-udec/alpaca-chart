@@ -3,6 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { plot, lint, toHTML, configure, safePlot, schema, themes, palettes, ramps, paletteFamilies, familyColors, themeFor, validatePalette, loader, loaderSVG, FONT_CSS, baseCSS, getTheme } from '../src/index.js';
+import { floorRamp, contrast } from '../src/theme.js';
+import { toOklab } from '../src/rgb.js';
 import { baseCSS as fromCore } from '../src/types/bar.js';
 import { ALPACA, colorMap } from '../src/theme.js';
 
@@ -92,7 +94,9 @@ test('palette: familia → categórica y rampas a juego, con variante oscura; lo
   const t = themeFor({ palette: 'nordico' });
   assert.deepEqual([t.categorical, t.sequential, t.diverging], [f.colors, f.sequential, f.diverging]);
   const d = themeFor({ palette: 'nordico', theme: 'noche' });
-  assert.deepEqual([d.categorical, d.sequential], [f.dark, f.sequentialDark]);
+  // En oscuro la rampa sube su extremo bajo hasta 2:1 contra el fondo (mismo orden y tonos).
+  assert.deepEqual([d.categorical, d.sequential], [f.dark, floorRamp(f.sequentialDark, d.surface)]);
+  assert.ok(contrast(d.sequential[0], d.surface) >= 1.95);
   assert.deepEqual(familyColors('nordico', 'dark').categorical, f.dark);
   assert.equal(familyColors('nada'), null);
   assert.deepEqual(themeFor({ palette: 'nordico', ramp: 'teal' }).sequential, ramps.teal);
@@ -227,4 +231,30 @@ test('configure(): fuente y escala de texto globales; el spec siempre gana', asy
     configure(null);
   }
   assert.deepEqual(configure(), {});
+});
+
+test('noche: series, atenuado y «Otros» llegan a 3:1; los rellenos de las rampas a 2:1 con pasos visibles', () => {
+  const t = themes.noche;
+  for (const c of [...t.categorical, t.dim, t.other, ...t.others]) assert.ok(contrast(c, t.surface) >= 3, c);
+  for (const c of [t.sequential[0], t.diverging[3]]) assert.ok(contrast(c, t.surface) >= 1.95, c);
+  // Divergente: el extremo es lo más saturado y lo más visible de cada lado.
+  const L = t.diverging.map((c) => contrast(c, t.surface));
+  assert.ok(L[0] > L[1] && L[1] > L[2] && L[2] > L[3] && L[6] > L[5] && L[5] > L[4] && L[4] > L[3]);
+  // Clases vecinas separables (ΔE OKLab × 100).
+  const dE = (a, b) => { const A = toOklab(a), B = toOklab(b); return 100 * Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
+  for (const r of [t.sequential, t.diverging]) for (let i = 1; i < r.length; i++) assert.ok(dE(r[i], r[i - 1]) >= 6, `${r[i - 1]} → ${r[i]}`);
+});
+
+test('desde la 6ª serie, grises que se turnan: dos vecinas nunca comparten gris', () => {
+  for (const t of [themes.papel, themes.noche]) {
+    const keys = 'ABCDEFGHIJ'.split('');
+    const cm = colorMap(keys, t);
+    const extra = keys.slice(5).map((k) => cm.get(k));
+    for (let i = 1; i < extra.length; i++) assert.notEqual(extra[i], extra[i - 1]);
+    assert.equal(extra[0], t.other);
+  }
+  // Un tema que sólo cambia `other` sigue usando ese gris.
+  const one = colorMap('ABCDEFG'.split(''), getTheme({ other: '#999999' }));
+  assert.equal(one.get('F'), '#999999');
+  assert.equal(one.get('G'), '#999999');
 });

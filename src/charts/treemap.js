@@ -222,7 +222,7 @@ export function treemap(spec, theme) {
     const extra = [spec.showValues ? fmt(n.value) : null, ch !== null ? pctTxt(ch) : null].filter(Boolean).join(' · ');
     parts.push(...tileLabel(n.name, shareText(n), x, y, w, h, textOn(fill, theme), extra || null, relDepth, wrapMode));
     const drill = relDepth === 1 && n.children.length ? json(n.path) : undefined;
-    return linkWrap(hrefOf(n), g({ class: 'pa-m', 'data-tip': tipFor(n), 'data-drill': drill, style: drill ? 'cursor:pointer' : undefined }, parts));
+    return linkWrap(hrefOf(n), g({ class: 'pa-m', 'data-tip': tipFor(n), 'data-drill': drill }, parts));
   }
 
   function drawNode(n, x, y, w, h, relDepth) {
@@ -237,9 +237,11 @@ export function treemap(spec, theme) {
     if (banded) {
       // El título, sobre el fondo y no sobre una tesela.
       // Un bloque ancho lleva el título un poco más grande.
-      const fs = relDepth <= 1 ? (w >= 220 ? 14 : 12.5) : 11.5;
+      const fs0 = relDepth <= 1 ? (w >= 220 ? 14 : 12.5) : 11.5;
       const sub = titleText(n);
       const room = w - 4;
+      // Un nombre que no cabe baja hasta dos puntos y medio antes de recortarse con «…».
+      const fs = [fs0, fs0 - 1.5, fs0 - 2.5].find((f) => measure(n.name, f, 600) <= room) ?? fs0;
       const full = measure(`${n.name}  ${sub}`, fs, 600) <= room;
       const name = full ? n.name : truncate(n.name, room, fs, 600);
       const muted = dim(n);
@@ -261,7 +263,7 @@ export function treemap(spec, theme) {
       if (lab.length) parts.push(g({ class: 'pa-glabel', 'pointer-events': 'none' }, lab));
     }
     const drill = relDepth === 1 ? json(n.path) : undefined;
-    return g({ class: relDepth === 1 ? 'pa-group' : undefined, 'data-tip': relDepth === 1 ? tipFor(n) : undefined, 'data-drill': drill, style: drill ? 'cursor:pointer' : undefined }, parts);
+    return g({ class: relDepth === 1 ? 'pa-group' : undefined, 'data-tip': relDepth === 1 ? tipFor(n) : undefined, 'data-drill': drill }, parts);
   }
 
   const g1 = gapFor(focus.children, 1, narrow);
@@ -335,7 +337,9 @@ function tileLabel(name, pct, x, y, w, h, fill, value, depth, wrapMode = false) 
     if (!wrapMode) return out;
   } else {
     for (const size of sizes) if (withShare(size) || nameOnly(size)) return out;
-    return out;
+    // Una tesela grande pero angosta (una columna alta) no se queda muda: el
+    // nombre va recortado al tamaño mínimo, como en `wrap`.
+    if (w * h < 3600 || h < 48) return out;
   }
   // Ni entero cabe: al tamaño mínimo, en las líneas que quepan, la última
   // (o una palabra más ancha que la tesela) recortada con «…»; con la cifra
@@ -343,7 +347,9 @@ function tileLabel(name, pct, x, y, w, h, fill, value, depth, wrapMode = false) 
   const size = 9.5, lh = size * X * 1.14, pctSize = 9.5;
   if (room < measure('Abc…', size, 600)) return out;
   const cut = (rows) => wrap(name, room, size, 600, rows).map((l) => truncate(l, room, size, 600));
-  const empty = (lines) => lines.every((l) => l === '…' || l.length < 2);
+  // Un muñón («Molibde…», «Aliment… procesa…») se ve peor que la tesela sin
+  // nombre (que igual lo tiene en el tooltip): sólo palabras enteras, salvo con `tileLabels: "wrap"`.
+  const empty = (lines) => lines.every((l) => l === '…' || l.length < 2) || (!wrapMode && lines.some((l) => /…/.test(l)));
   const rows = Math.floor((h - pad) / lh);
   if (rows < 1) return out;
   const lines = cut(rows);

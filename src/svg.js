@@ -1,6 +1,7 @@
 // Constructor mínimo de SVG como texto (funciona en Node y en el navegador).
 
 import { ctx } from './context.js';
+import { fnv } from './rgb.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 // Además de escapar, quita los caracteres que XML 1.0 prohíbe (controles y
@@ -14,6 +15,10 @@ export const esc = (s) => {
   return NEEDS_ESC.test(str) ? str.replace(BAD_XML, '').replace(/[&<>"']/g, (c) => ESC[c]) : str;
 };
 
+const UNESC = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+/** Inverso de `esc` en una sola pasada (`&amp;lt;` vuelve a `&lt;`, no a `<`). */
+export const unesc = (s) => String(s ?? '').replace(/&(?:amp|lt|gt|quot|#39);/g, (m) => UNESC[m]);
+
 /** Redondea a 2 decimales para SVG compactos. */
 export const r2 = (n) => Math.round(n * 100) / 100;
 
@@ -21,9 +26,21 @@ export const r2 = (n) => Math.round(n * 100) / 100;
 /** Redondea a décimas (número). */
 export const r1 = (v) => Math.round(v * 10) / 10;
 export const f1 = (v) => r1(v).toString();
+/** Redondea a `d` decimales (número: sin ceros de cola en el SVG). */
+export const rd = (v, d = 2) => { const k = 10 ** d; return Math.round(v * k) / k; };
+
+/**
+ * Plantilla de trazado con los números a 2 decimales:
+ * pd`M${x},${y}H${x2}` (sin esto, una cuenta como 1/3 deja 15 cifras en el SVG).
+ */
+export const pd = (s, ...v) => {
+  let o = s[0];
+  for (let i = 0; i < v.length; i++) o += (typeof v[i] === 'number' ? r2(v[i]) : v[i]) + s[i + 1];
+  return o;
+};
 
 /** Trazo `M x,y L x,y…` de puntos [x, y], con `digits` decimales. */
-export const polyline = (pts, digits = 2) => pts.map(([x, y], i) => (i ? 'L' : 'M') + x.toFixed(digits) + ',' + y.toFixed(digits)).join('');
+export const polyline = (pts, digits = 2) => pts.map(([x, y], i) => (i ? 'L' : 'M') + rd(x, digits) + ',' + rd(y, digits)).join('');
 
 // ── JSON en atributos ───────────────────────────────────────────────────────
 // Entre comillas simples el JSON no necesita escapar sus comillas dobles (6 bytes
@@ -190,13 +207,6 @@ function capsPath(attrs, d) {
   ]);
 }
 
-/** Hash FNV-1a de 32 bits en base 36 (ids estables por contenido). */
-function fnv(s) {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
-  return (h >>> 0).toString(36);
-}
-
 /**
  * Envuelve una marca en un enlace (`href`, SVG 2). Sólo rutas y http(s): un
  * `javascript:` en los datos no llega al documento.
@@ -210,7 +220,7 @@ export function linkWrap(href, inner) {
 
 /** Sector de anillo (o de torta si r0 ≈ 0) de a0 a a1 radianes; coordenadas con 2 decimales. */
 export function arcPath(cx, cy, r0, r1, a0, a1) {
-  const f = (n) => n.toFixed(2);
+  const f = r2;
   if (a1 - a0 >= Math.PI * 2 - 1e-6) a1 = a0 + Math.PI * 2 - 1e-4;
   const large = a1 - a0 > Math.PI ? 1 : 0;
   const p = (r, a) => `${f(cx + r * Math.cos(a))},${f(cy + r * Math.sin(a))}`;

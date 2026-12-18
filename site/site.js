@@ -37,6 +37,17 @@
   function mount(fig, spec, opts) {
     opts = opts || {};
     if (!window.alpacaChart) return null;
+    // Gráficos anchos (Gantt, calor, redes…) en un teléfono: un ancho mínimo y
+    // desplazamiento horizontal dentro de la figura, en vez de aplastarlos.
+    if (opts.minWidth && fig.clientWidth && fig.clientWidth < opts.minWidth) {
+      var inner = document.createElement('div');
+      inner.style.minWidth = opts.minWidth + 'px';
+      fig.style.overflowX = 'auto';
+      fig.classList.add('is-scroll');
+      fig.innerHTML = '';
+      fig.appendChild(inner);
+      fig = inner;
+    }
     var entry = { fig: fig, spec: spec, fixed: !!opts.fixed, handle: null };
     draw(entry);
     mounted.push(entry);

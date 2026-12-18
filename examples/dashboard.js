@@ -44,9 +44,9 @@ export function salesDashboard(locale = 'es') {
     locale,
     data,
     kpis: [
-      { label: L('Ventas 2025', 'Sales 2025'), field: 'sales', agg: 'sum', format: 'compact', compare: { field: 'year', current: 2025, previous: 2024 }, trendBy: 'month' },
+      { label: L('Ventas 2025, millones de pesos', 'Sales 2025, CLP millions'), field: 'sales', agg: 'sum', format: { type: 'compact', prefix: '$' }, compare: { field: 'year', current: 2025, previous: 2024 }, trendBy: 'month' },
       { label: L('Pedidos 2025', 'Orders 2025'), field: 'orders', agg: 'sum', format: 'compact', compare: { field: 'year', current: 2025, previous: 2024 }, trendBy: 'month' },
-      { label: L('Ticket promedio, miles de pesos', 'Average ticket, CLP thousands'), field: 'sales', agg: 'ratio', over: 'orders', scale: 1000, format: { decimals: 1 }, compare: { field: 'year', current: 2025, previous: 2024 } },
+      { label: L('Ticket promedio, miles de pesos', 'Average ticket, CLP thousands'), field: 'sales', agg: 'ratio', over: 'orders', scale: 1000, format: { decimals: 1, prefix: '$' }, compare: { field: 'year', current: 2025, previous: 2024 } },
       { label: L('Participación online', 'Online share'), value: onShare(y25), format: 'percent', delta: (onShare(y25) - onShare(y24)) / onShare(y24), period: 'vs 2024' },
     ],
     filters: [{ field: 'region', label: L('Región', 'Region') }, { field: 'channel', label: L('Canal', 'Channel') }],

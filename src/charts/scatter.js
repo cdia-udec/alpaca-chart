@@ -61,6 +61,7 @@ export function scatter(spec, theme) {
   const fx = makeFormat(spec.xFormat, locale, pts.map((p) => p.x));
   const fy = makeFormat(spec.yFormat ?? spec.format, locale, pts.map((p) => p.y));
   const fs = size ? makeFormat(spec.sizeFormat, locale, pts.map((p) => p.s)) : null;
+  const hs = size ? humanize(size) : '';
 
   const legend = series && keys.length > 1 ? keys.map((k) => ({ label: k, color: cmap.get(k) })) : [];
   const frame = createFrame(spec, theme, { height: 460 });
@@ -78,8 +79,8 @@ export function scatter(spec, theme) {
   const maxS = extent(pts.map((p) => p.s))[1];
   const rMax = spec.maxRadius ?? Math.min(30, Math.max(12, Math.sqrt((inner.w * inner.h) / Math.max(1, pts.length)) / 3));
   // Las burbujas no se salen del área: margen interno del radio máximo.
-  const bp = size ? rMax * 0.75 : 6;
-  const yS = (yLog ? log : linear)(dy.min, dy.max, inner.y + inner.h - bp, inner.y + bp);
+  const bp = size ? rMax + 2 : 6;
+  let yS = (yLog ? log : linear)(dy.min, dy.max, inner.y + inner.h - bp, inner.y + bp);
   const rOf = (p) => (size ? Math.max(2.5, Math.sqrt(Math.max(0, p.s) / (maxS || 1)) * rMax) : spec.radius ?? (pts.length > 300 ? 3 : 5));
   // Eje y por dentro: si un punto pegado a la izquierda choca con una etiqueta
   // de marca, el rango x arranca pasado la etiqueta más ancha.
@@ -101,6 +102,37 @@ export function scatter(spec, theme) {
   if (spec._xPad > xPad) xPad = Math.min(spec._xPad, inner.w * 0.2);
   if (spec._domains) spec._domains.xPad = xPad;
   const xS = (xLog ? log : linear)(dx.min, dx.max, inner.x + bp + xPad, inner.x + inner.w - bp);
+  // Zonas ocupadas por las marcas: centro y contorno (una burbuja grande tapa más que su centro).
+  const occOf = () => {
+    const o = [];
+    for (const p of pts) {
+      const cx = xS(p.x), cy = yS(p.y), r = rOf(p);
+      o.push([cx, cy]);
+      if (r > 6) for (let a = 0; a < 8; a++) o.push([cx + r * Math.cos(a * Math.PI / 4), cy + r * Math.sin(a * Math.PI / 4)]);
+    }
+    return o;
+  };
+  // Clave de tamaños: si ninguna esquina queda libre, se abre una franja arriba del
+  // área (a la derecha del título del eje y) en vez de tapar datos.
+  let key = null;
+  if (size && spec.sizeKey !== false && maxS > 0) {
+    const nice = (v) => { const e = 10 ** Math.floor(Math.log10(v)); const m = v / e; return (m >= 5 ? 5 : m >= 2 ? 2 : 1) * e; };
+    const v1 = nice(maxS);
+    const vals = [v1, nice(v1 / 4), nice(v1 / 16)].filter((v, i, a) => a.indexOf(v) === i && Math.sqrt(v / maxS) * rMax >= 4);
+    if (vals.length >= 2) {
+      const radii = vals.map((v) => Math.sqrt(v / maxS) * rMax);
+      const R = radii[0];
+      const labs = vals.map((v) => fs(v));
+      const lw = Math.max(measure(hs, 10.5) - 2 * R - 8, ...labs.map((l) => measure(l, 10.5)));
+      key = { radii, R, labs, kw: 2 * R + 8 + lw, kh: 2 * R + 16 };
+      if (quietCorner(occOf(), inner, key.kw, key.kh).n > 0) {
+        const dyb = key.kh + 6;
+        inner.y += dyb; inner.h -= dyb;
+        yS = (yLog ? log : linear)(dy.min, dy.max, inner.y + inner.h - bp, inner.y + bp);
+        key.band = true;
+      }
+    }
+  }
 
   const body = [];
   body.push(yGrid(yTicks, yS, inner, theme, { baseline: NaN }));
@@ -140,7 +172,7 @@ export function scatter(spec, theme) {
   const sorted = [...pts].sort((a, b) => (focus(a) - focus(b)) || b.s - a.s);
   // Tooltips: la capa densa guarda a lo más MAX_TIPS; no se arman los que se descartan.
   const MAX_TIPS = 20000;
-  const hx = humanize(x), hy = humanize(y), hs = size ? humanize(size) : '';
+  const hx = humanize(x), hy = humanize(y);
   const vis = (p) => inPlot(xS(p.x), yS(p.y), inner);
   const TT = tipper(spec, null, locale);
   const circles = sorted.filter(vis).map((p, i) => {
@@ -160,35 +192,30 @@ export function scatter(spec, theme) {
   body.push(dotLayer(circles, { maxTips: MAX_TIPS, caps: spec.denseDots === false ? false : undefined }));
 
   // Clave de tamaños (burbujas): 2–3 círculos de referencia anidados en una esquina libre.
-  if (size && spec.sizeKey !== false && maxS > 0) {
-    const nice = (v) => { const e = 10 ** Math.floor(Math.log10(v)); const m = v / e; return (m >= 5 ? 5 : m >= 2 ? 2 : 1) * e; };
-    const v1 = nice(maxS);
-    const vals = [v1, nice(v1 / 4), nice(v1 / 16)].filter((v, i, a) => a.indexOf(v) === i && Math.sqrt(v / maxS) * rMax >= 4);
-    if (vals.length >= 2) {
-      const radii = vals.map((v) => Math.sqrt(v / maxS) * rMax);
-      const R = radii[0];
-      const labs = vals.map((v) => fs(v));
-      const lw = Math.max(...labs.map((l) => measure(l, 10.5)));
-      const kw = 2 * R + 8 + lw, kh = 2 * R + 16;
-      const occ = sorted.map((p) => [xS(p.x), yS(p.y)]);
+  if (key) {
+    const { radii, R, labs, kw, kh } = key;
+    let left, y0;
+    if (key.band) { left = inner.x + inner.w - kw; y0 = inner.y - kh - 4; }
+    else {
+      const occ = occOf();
       // Lo ya ocupado (R²) pesa como muchos puntos: la clave nunca lo tapa.
       for (const q of taken) for (let i = 0; i < 50; i++) occ.push(q);
       const qc = quietCorner(occ, inner, kw, kh);
-      const left = qc.anchor === 'end' ? qc.x - kw : qc.x;
-      const y0 = qc.y - kh + 3; // borde superior de la caja elegida
-      const cx = left + R, cy0 = y0 + kh - 1;
-      const parts = [text(left, y0 + 10, hs, { fill: theme.muted, fontSize: 10.5, fontWeight: 500 })];
-      let prevY = -Infinity;
-      radii.forEach((r, i) => {
-        const top = cy0 - 2 * r;
-        const ly = Math.max(top, prevY + 11); // rótulos separados aunque los círculos se acerquen
-        prevY = ly;
-        parts.push(el('circle', { cx, cy: cy0 - r, r, fill: 'none', stroke: theme.muted, strokeWidth: 1, opacity: 0.8 }));
-        parts.push(el('path', { d: `M${cx.toFixed(1)},${top.toFixed(1)}H${(cx + R + 1).toFixed(1)}L${(cx + R + 4).toFixed(1)},${ly.toFixed(1)}`, fill: 'none', stroke: theme.muted, strokeWidth: 0.75, opacity: 0.6 }));
-        parts.push(text(cx + R + 6, ly + 3.5, labs[i], { fill: theme.muted, fontSize: 10.5 }));
-      });
-      body.push(g({ class: 'pa-sizekey' }, parts));
+      left = qc.anchor === 'end' ? qc.x - kw : qc.x;
+      y0 = qc.y - kh + 3; // borde superior de la caja elegida
     }
+    const cx = left + R, cy0 = y0 + kh - 1;
+    const parts = [text(left, y0 + 10, hs, { fill: theme.muted, fontSize: 10.5, fontWeight: 500 })];
+    let prevY = -Infinity;
+    radii.forEach((r, i) => {
+      const top = cy0 - 2 * r;
+      const ly = Math.max(top, prevY + 11); // rótulos separados aunque los círculos se acerquen
+      prevY = ly;
+      parts.push(el('circle', { cx, cy: cy0 - r, r, fill: 'none', stroke: theme.muted, strokeWidth: 1, opacity: 0.8 }));
+      parts.push(el('path', { d: `M${cx.toFixed(1)},${top.toFixed(1)}H${(cx + R + 1).toFixed(1)}L${(cx + R + 4).toFixed(1)},${ly.toFixed(1)}`, fill: 'none', stroke: theme.muted, strokeWidth: 0.75, opacity: 0.6 }));
+      parts.push(text(cx + R + 6, ly + 3.5, labs[i], { fill: theme.muted, fontSize: 10.5 }));
+    });
+    body.push(g({ class: 'pa-sizekey' }, parts));
   }
 
   body.push(yTickLabels(yTicks, yS, inner, theme, ytf));

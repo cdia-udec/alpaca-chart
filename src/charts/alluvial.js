@@ -16,7 +16,7 @@
 // Un valor ausente o 0 deja la serie en cero en esa columna: la cinta llega o
 // sale en punta, sin inventar nada entre medio.
 import { tipper } from '../tooltip.js';
-import { el, g, text } from '../svg.js';
+import { el, g, text, r2 } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat, parseDate } from '../format.js';
 import { seriesColors } from '../theme.js';
@@ -111,7 +111,9 @@ export function alluvial(spec, theme) {
     const live = order.filter((s) => V(s, lastP) > 0);
     labW = Math.min(lw, Math.max(0, ...live.map((s) => Math.max(measure(s, 12.5, 500), measure(second(s, lastP), fs))))) + 18;
     const top = area.y + (hasBreakLabel ? 20 : 4);
-    S0 = area.x; SL = area.w - labW - NW;
+    // La primera columna se aparta del borde lo justo para que su año (centrado) no se corte.
+    const lead = Math.max(4, measure(String(periods[0]), 11.5, 500) / 2 - NW / 2 + 2);
+    S0 = area.x + lead; SL = area.w - labW - NW - lead;
     A0 = top; AL = area.h - (top - area.y) - 26;
   }
   const stepPos = (i) => S0 + (span ? (steps[i] / span) * SL : 0);
@@ -135,14 +137,13 @@ export function alluvial(spec, theme) {
     }
   }
 
-  const R = (v) => Math.round(v * 100) / 100;
   // Un rectángulo / una cinta en coordenadas (along, step).
   const rect = (a, h, s0, w, attrs) => (vertical
-    ? el('rect', { x: R(a), y: R(s0), width: R(h), height: w, ...attrs })
-    : el('rect', { x: R(s0), y: R(a), width: w, height: R(h), ...attrs }));
+    ? el('rect', { x: r2(a), y: r2(s0), width: r2(h), height: w, ...attrs })
+    : el('rect', { x: r2(s0), y: r2(a), width: w, height: r2(h), ...attrs }));
   const ribbon = (a0, a1, b0, b1, s0, s1) => {
-    const sm = R((s0 + s1) / 2);
-    [a0, a1, b0, b1, s0, s1] = [a0, a1, b0, b1, s0, s1].map(R);
+    const sm = r2((s0 + s1) / 2);
+    [a0, a1, b0, b1, s0, s1] = [a0, a1, b0, b1, s0, s1].map(r2);
     return vertical
       ? `M${a0},${s0}C${a0},${sm} ${a1},${sm} ${a1},${s1}L${b1},${s1}C${b1},${sm} ${b0},${sm} ${b0},${s0}Z`
       : `M${s0},${a0}C${sm},${a0} ${sm},${a1} ${s1},${a1}L${s1},${b1}C${sm},${b1} ${sm},${b0} ${s0},${b0}Z`;
@@ -151,7 +152,7 @@ export function alluvial(spec, theme) {
   const body = [];
   // Periodos: al pie (horizontal) o a la izquierda (vertical).
   if (vertical) {
-    periods.forEach((p, i) => body.push(text(A0 - 8, R(stepPos(i) + NW / 2 + 4), p, { fill: theme.lede, fontSize: 11.5, fontWeight: 600, textAnchor: 'end' })));
+    periods.forEach((p, i) => body.push(text(A0 - 8, r2(stepPos(i) + NW / 2 + 4), p, { fill: theme.lede, fontSize: 11.5, fontWeight: 600, textAnchor: 'end' })));
   } else {
     body.push(xLabels(periods.map((p, i) => ({ pos: stepPos(i) + NW / 2, label: p })), { x: S0, y: A0, w: SL + NW, h: AL }, theme, { y: A0 + AL + 20, keepLast: true }));
   }
@@ -160,21 +161,21 @@ export function alluvial(spec, theme) {
   periods.forEach((p, i) => {
     if (!broken(i)) return;
     const b = breaks.get(p);
-    const mid = R((stepPos(i - 1) + NW + stepPos(i)) / 2);
+    const mid = r2((stepPos(i - 1) + NW + stepPos(i)) / 2);
     const noteSize = 11;
     if (vertical) {
       const tw = b.label ? measure(b.label, noteSize) + 8 : 0;
       body.push(g({ class: 'pa-break' }, [
-        el('line', { x1: R(area.x + tw), x2: R(A0 + AL), y1: mid, y2: mid, stroke: theme.muted, strokeWidth: 1, strokeDasharray: '3 3' }),
-        b.label ? text(area.x, R(mid + noteSize * 0.36), truncate(b.label, AL + leftW - 40, noteSize), { fill: theme.muted, fontSize: noteSize, fontStyle: 'italic' }) : '',
+        el('line', { x1: r2(area.x + tw), x2: r2(A0 + AL), y1: mid, y2: mid, stroke: theme.muted, strokeWidth: 1, strokeDasharray: '3 3' }),
+        b.label ? text(area.x, r2(mid + noteSize * 0.36), truncate(b.label, AL + leftW - 40, noteSize), { fill: theme.muted, fontSize: noteSize, fontStyle: 'italic' }) : '',
       ]));
     } else {
       const lab = b.label ? truncate(b.label, area.w * 0.6, noteSize) : '';
       const tw = lab ? measure(lab, noteSize) : 0;
       const tx = Math.max(area.x + tw / 2, Math.min(S0 + SL + NW - tw / 2, mid));
       body.push(g({ class: 'pa-break' }, [
-        el('line', { x1: mid, x2: mid, y1: R(A0 - (lab ? 6 : 0)), y2: R(A0 + AL), stroke: theme.muted, strokeWidth: 1, strokeDasharray: '3 3' }),
-        lab ? text(R(tx), R(A0 - 10), lab, { fill: theme.muted, fontSize: noteSize, fontStyle: 'italic', textAnchor: 'middle' }) : '',
+        el('line', { x1: mid, x2: mid, y1: r2(A0 - (lab ? 6 : 0)), y2: r2(A0 + AL), stroke: theme.muted, strokeWidth: 1, strokeDasharray: '3 3' }),
+        lab ? text(r2(tx), r2(A0 - 10), lab, { fill: theme.muted, fontSize: noteSize, fontStyle: 'italic', textAnchor: 'middle' }) : '',
       ]));
     }
   });
@@ -216,7 +217,7 @@ export function alluvial(spec, theme) {
   const live = order.filter((s) => V(s, lastP) > 0);
   const lastI = periods.length - 1;
   if (vertical) {
-    const ly = R(stepPos(lastI) + NW + 15);
+    const ly = r2(stepPos(lastI) + NW + 15);
     let right = -Infinity;
     for (const s of live) {
       const n = node.get(K(s, lastP));
@@ -225,7 +226,7 @@ export function alluvial(spec, theme) {
       const cx = Math.max(A0 + w / 2, Math.min(A0 + AL - w / 2, n.a + n.h / 2));
       if (cx - w / 2 < right + 6) continue;
       right = cx + w / 2;
-      body.push(text(R(cx), ly, lab, { fill: hl && !hl.has(s) ? theme.muted : theme.ink, fontSize: 11, fontWeight: 500, textAnchor: 'middle' }));
+      body.push(text(r2(cx), ly, lab, { fill: hl && !hl.has(s) ? theme.muted : theme.ink, fontSize: 11, fontWeight: 500, textAnchor: 'middle' }));
     }
   } else {
     const xL = stepPos(lastI) + NW + 8;
@@ -242,12 +243,12 @@ export function alluvial(spec, theme) {
       const moved = Math.abs(ny - from) > 2;
       const ink = hl && !hl.has(s) ? theme.muted : theme.ink;
       const parts = [];
-      if (moved) parts.push(el('path', { class: 'pa-leader', d: `M${R(xL - 6)},${R(from)}L${R(xL - 1)},${R(ny)}`, fill: 'none', stroke: theme.muted, strokeWidth: 0.75 }));
+      if (moved) parts.push(el('path', { class: 'pa-leader', d: `M${r2(xL - 6)},${r2(from)}L${r2(xL - 1)},${r2(ny)}`, fill: 'none', stroke: theme.muted, strokeWidth: 0.75 }));
       if (two) {
-        parts.push(text(R(xL + 2), R(at[i] - 2), truncate(s, labW - 14, 12.5, 500), { fill: ink, fontSize: 12.5, fontWeight: 500 }));
-        parts.push(text(R(xL + 2), R(at[i] + 13), truncate(second(s, lastP), labW - 14, 12), { fill: theme.lede, fontSize: 12 }));
+        parts.push(text(r2(xL + 2), r2(at[i] - 2), truncate(s, labW - 14, 12.5, 500), { fill: ink, fontSize: 12.5, fontWeight: 500 }));
+        parts.push(text(r2(xL + 2), r2(at[i] + 13), truncate(second(s, lastP), labW - 14, 12), { fill: theme.lede, fontSize: 12 }));
       } else {
-        parts.push(text(R(xL + 2), R(at[i] + 4), truncate(`${s} ${second(s, lastP)}`, labW - 14, 12, 500), { fill: ink, fontSize: 12, fontWeight: 500 }));
+        parts.push(text(r2(xL + 2), r2(at[i] + 4), truncate(`${s} ${second(s, lastP)}`, labW - 14, 12, 500), { fill: ink, fontSize: 12, fontWeight: 500 }));
       }
       body.push(g({}, parts));
     });
