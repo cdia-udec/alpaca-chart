@@ -16,6 +16,7 @@ import { parseDate } from './format.js';
 import { inferType, TYPES, normalizeType } from './infer.js';
 import { resolveColorScale } from './colorscales.js';
 import { applyAspect, fitAspect } from './aspect.js';
+import { compactOptions, compactSvg } from './compact.js';
 import { expandSkins, mergeSkins, cssVars, plotWithVars, paletteAlternatives, palettesToSkins, collectSkins, skinRules } from './skins.js';
 
 // Los tipos se registran al importarse (src/types/*.js); el núcleo los trae todos.
@@ -121,9 +122,13 @@ export function plot(spec) {
   try { out = plotInner(spec, (s) => { typed = s; }); } finally { depth--; }
   if (!spec || typeof spec !== 'object') return out;
   const full = { ...DEFAULTS, ...spec };
-  if (full.meta === false || full.bare) return out;
-  // Por omisión sólo cambia el aria-label; <title> y JSON-LD con `meta: true`.
-  return withMeta(out, { ...full, type: typed?.type ?? full.type });
+  if (!(full.meta === false || full.bare)) {
+    // Por omisión sólo cambia el aria-label; <title> y JSON-LD con `meta: true`.
+    out = withMeta(out, { ...full, type: typed?.type ?? full.type });
+  }
+  // `compact`: el mismo dibujo en menos bytes (src/compact.js).
+  const co = compactOptions(full.compact);
+  return co ? compactSvg(out, co, { inlineCSS: full.baseCSS !== false }) : out;
 }
 let depth = 0;
 

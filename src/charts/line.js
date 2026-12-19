@@ -687,13 +687,19 @@ export function line(spec, theme, variant = 'line') {
     // Sin runtime (una página con su propia capa de tooltips): una columna por x,
     // cada una con su `data-tip` — el x de encabezado y el valor de cada serie.
     const TT = tipper(spec, m.data, locale);
+    // `compact`: las columnas en un grupo que lleva el relleno transparente
+    // (se hereda) y la clase; cada <rect> sólo su posición y su tooltip.
+    const lean = !!spec.compact;
+    const cols = [];
     cross.forEach((c, j) => {
       const xa = j ? (cross[j - 1].x + c.x) / 2 : inner.x - 4;
       const xb = j < cross.length - 1 ? (c.x + cross[j + 1].x) / 2 : inner.x + inner.w + 4;
       const lines = c.v.map(([k, , , val]) => (multi || m.series ? `${k}: ${val}` : val));
       const t = TT(m.rowsAt.get(crossXs[j]) || [], c.t, ...lines);
-      if (t) body.push(el('rect', { class: 'pa-col', x: +xa.toFixed(2), y: inner.y, width: +Math.max(0, xb - xa).toFixed(2), height: inner.h, fill: 'transparent', 'data-tip': t }));
+      if (t) cols.push(el('rect', { class: lean ? null : 'pa-col', x: +xa.toFixed(2), y: inner.y, width: +Math.max(0, xb - xa).toFixed(2), height: inner.h, fill: lean ? null : 'transparent', 'data-tip': t }));
     });
+    if (lean && cols.length) body.push(g({ class: 'pa-cols', fill: 'transparent' }, cols));
+    else body.push(...cols);
   } else {
     body.push(el('rect', { class: 'pa-cross', x: inner.x - 4, y: inner.y, width: inner.w + 8, height: inner.h, fill: 'transparent', 'data-cross': json(cross), 'data-y0': inner.y, 'data-y1': inner.y + inner.h }));
   }

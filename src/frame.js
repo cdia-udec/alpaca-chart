@@ -1,5 +1,6 @@
 // Marco común de cada gráfico: título (un hecho), bajada, leyenda, área de
 // trazado y línea de fuente chica a la derecha. Nada de cajas ni filetes.
+import { compactCSS } from './compact.js';
 import { el, esc, g, text, r2 } from './svg.js';
 import { measure, wrap, wrapBalanced, truncate } from './text.js';
 import { FONT, FONT_CSS } from './theme.js';
@@ -201,8 +202,10 @@ const BASE_CSS = (accent, type) => `.pa-m{transition:opacity .15s ease}.pa-focus
  * color del contorno de foco (cualquier color CSS, también `var(--x)`); por
  * omisión, `currentColor`.
  */
-export function baseCSS({ accent = 'currentColor' } = {}) {
-  return BASE_CSS(String(accent).replace(/[{}<>;]/g, ''), '*');
+export function baseCSS({ accent = 'currentColor', compact = false } = {}) {
+  // `compact: true`: también las clases de piel y de la raíz que escriben los
+  // gráficos con `compact` y `baseCSS: false` (src/compact.js).
+  return BASE_CSS(String(accent).replace(/[{}<>;]/g, ''), '*') + (compact ? compactCSS() : '');
 }
 
 /** Margen por lado. Por defecto: 8 px arriba y abajo, nada a los lados. */

@@ -289,14 +289,20 @@ export function bar(spec, theme) {
         const w = Math.min(capW, (bw - 2 * (k - 1)) / k);
         const groupW = w * k + 2 * (k - 1);
         const x0 = bx + (bw - groupW) / 2;
+        // Un tooltip igual en todas las barras del grupo (una tarjeta del mes
+        // entero, por ejemplo) va una vez, en el grupo.
+        const tipsOf = vs.map((v, i) => {
+          const er0 = m.errs.get(c)?.[i];
+          const label = (multi ? `${seriesKeys[i]}: ${vf(c, i, v)}` : vf(c, i, v)) + (er0 ? ` (IC ${fmt(er0[0])}–${fmt(er0[1])})` : '');
+          return TT(key(c, i), c, label, dl(c, i));
+        });
+        const shared = vs.length > 1 && tipsOf.every((t) => t === tipsOf[0]) ? tipsOf[0] : null;
         vs.forEach((v, i) => {
           const bxI = x0 + i * (w + 2);
           const yv = yS(v);
           const top = Math.min(yv, y0), h = Math.abs(yv - y0);
           const d = barPath(bxI, top, w, h, v >= 0 ? 'up' : 'down', RAD);
-          const er0 = m.errs.get(c)?.[i];
-          const label = (multi ? `${seriesKeys[i]}: ${vf(c, i, v)}` : vf(c, i, v)) + (er0 ? ` (IC ${fmt(er0[0])}–${fmt(er0[1])})` : '');
-          parts.push(g({ class: 'pa-m', 'data-tip': TT(key(c, i), c, label, dl(c, i)) }, [
+          parts.push(g({ class: 'pa-m', 'data-tip': shared === null ? tipsOf[i] : null }, [
             el('rect', { x: bxI - 1, y: inner.y, width: w + 2, height: inner.h, fill: 'transparent' }),
             el('path', { d, ...paint(c, i) }),
             errBar(m.errs.get(c)?.[i], (e) => [bxI + w / 2, yS(e)], true, theme),
@@ -309,7 +315,7 @@ export function bar(spec, theme) {
             parts.push(text(bxI + w / 2, v >= 0 ? yv - 7 : yv + 15, vf(c, i, v), { fill: strong ? theme.ink : theme.muted, fontSize: SIZES.label, fontWeight: strong ? 600 : 400, textAnchor: 'middle' }));
           }
         });
-        body.push(g({}, [hit, ...parts]));
+        body.push(g({ 'data-tip': shared }, [hit, ...parts]));
       }
     });
     // Línea base

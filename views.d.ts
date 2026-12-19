@@ -18,3 +18,12 @@ export function activeTip(el: Element | null): string | null;
  * (only those matching data-view-target="<selector>", if given). Returns a function that stops listening.
  */
 export function bindViews(root?: Element | Document): () => void;
+/**
+ * The tooltip of any alpaca-chart mark under `el`: `data-tip`, or with `compact` the mark's `data-t` indices resolved
+ * against the root's `data-tips` line table, or in a multi-view map the active view's (activeTip). null if none.
+ */
+export function tipOf(el: Element | null): string | null;
+/** Selector of the elements that carry a tooltip, for closest(): '[data-tip], [data-t]'. */
+export const TIP_SELECTOR: string;
+/** Selector of the elements that declare a mark's color: painting fill/stroke attributes, or `compact` skin classes f<N>/s<N>. */
+export const PAINTED_SELECTOR: string;

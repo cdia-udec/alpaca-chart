@@ -1376,6 +1376,12 @@ export function choropleth(spec0, theme0) {
     && Object.entries(common).every(([k, v]) => !(k === 'data-tip' || k.startsWith('data-vtip-')) || (v ?? '') === '')
     && !(views && views.some((V) => V.hl && featureIndexHas(f, V.hl)));
   let baseOn = false, baseFill = null, baseN = 0;
+  // Con vistas, una región sin dato en todas (clases pv<i>-n) que esas vistas
+  // pintan igual que la base también cabe en el fondo de una pieza.
+  const viewsFold = (cl, fill) => cl.split(' ').slice(1).every((k) => {
+    const mv = /^pv(\d+)-n$/.exec(k);
+    return mv && views[+mv[1]] && views[+mv[1]].rules.get(k) === `fill:${fill}!important`;
+  });
   if (sprite && spec.spriteBase) {
     const isArea = (f) => !isPointGeom(f.geometry) && !isLineGeom(f.geometry);
     const mine = new Set(m.features.filter(isArea).map(spriteId));
@@ -1397,7 +1403,7 @@ export function choropleth(spec0, theme0) {
     // `missing: "context"`: lo que no tiene dato es fondo, sin tooltip.
     const quiet = !has && spec.missing === 'context';
     // El borde, su ancho y la unión van en el grupo (.pa-regions); cada región lleva lo que la distingue.
-    const common = { class: 'pa-m', d, opacity: hl && hlMode === 'dim' && !isHl(f) ? 0.5 : null, 'data-tip': quiet ? undefined : TT(m.rowsOf.get(f) || [], ...tipTxt.split('\n')), 'data-key': regionKey(m, f, locale) };
+    const common = { class: 'pa-m', d, opacity: hl && hlMode === 'dim' && !isHl(f) ? 0.5 : null, 'data-tip': quiet ? undefined : TT(m.rowsOf.get(f) || [], ...tipTxt.split('\n')), 'data-key': spec.regionKeys === false ? undefined : regionKey(m, f, locale) };
     if (views) {
       // Las demás vistas: una clase por vista (su clase de color) y su tooltip en data-vtip-<id>.
       const cls = [];
@@ -1424,7 +1430,14 @@ export function choropleth(spec0, theme0) {
           V.rules.set(k, Object.entries(decl).map(([p, c2]) => `${p}:${c2}!important`).join(';'));
         }
       });
-      if (!(allFlat && Object.values(vtips).every((t) => t === (common['data-tip'] ?? '')))) Object.assign(common, vtips);
+      // Sin tooltip en ninguna vista, la marca no lleva data-vtip-*: vacíos en
+      // todas dicen lo mismo que ausentes (activeTip, setView) y eran ~20 bytes
+      // por vista en cada región.
+      // Una vista cuyo tooltip es el mismo de data-tip no lo repite: activeTip
+      // y setView vuelven a data-tip cuando falta data-vtip-<id> (vacío sí
+      // dice «sin tooltip en esta vista»). Sin tooltip en ninguna vista, nada.
+      const t0 = common['data-tip'] ?? '';
+      for (const [k, t] of Object.entries(vtips)) if (t !== t0) common[k] = t;
       if (cls.length) common.class += ' ' + cls.join(' ');
     }
     const wrap = (x) => linkWrap(hrefOf(f), x);
@@ -1441,7 +1454,7 @@ export function choropleth(spec0, theme0) {
       RD.push(wrap(shape(f, { ...common, fill, stroke, strokeWidth: 1.1, strokeDasharray: DASH.outline, 'data-dashed': '1' })));
     } else if (isLine) R.push(wrap(shape(f, { ...common, fill: 'none', stroke: has ? base : theme.muted, strokeWidth: spec.lineWidth ?? 2.5, strokeLinecap: 'round', 'data-color': has ? base : fill })));
     else if (isPointGeom(f.geometry)) R.push(wrap(shape(f, { ...common, fill, stroke: theme.surface, strokeWidth: 1.2 })));
-    else if (baseOn && !has && !hrefOf(f) && (common['data-tip'] ?? '') === '' && common.class === 'pa-m' && !Object.keys(common).some((k) => k.startsWith('data-vtip-')) && (baseFill === null || baseFill === fill)) { baseFill = fill; baseN++; }
+    else if (baseOn && !has && !hrefOf(f) && (common['data-tip'] ?? '') === '' && (common.class === 'pa-m' || (views && viewsFold(common.class, fill))) && !Object.keys(common).some((k) => k.startsWith('data-vtip-')) && (baseFill === null || baseFill === fill)) { baseFill = fill; baseN++; }
     else {
       const fc = fillP && !viaSprite(f) ? fillP.cls(fill) : null;
       if (d && mergeable(f, common)) {

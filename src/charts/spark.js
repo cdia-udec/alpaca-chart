@@ -7,7 +7,7 @@
 // `series`, hasta unas pocas líneas comparten la misma escala. La línea llena
 // la caja: sólo se descuenta medio trazo y el punto final donde cae.
 import { tipper } from '../tooltip.js';
-import { el, g, r2 } from '../svg.js';
+import { el, g, rd } from '../svg.js';
 import { makeFormat } from '../format.js';
 import { colorMap } from '../theme.js';
 import { extent } from '../stats.js';
@@ -99,6 +99,9 @@ export function spark(spec, theme) {
   const cmap = colorMap(keys, theme, spec.colors);
   const colorOf = (k) => (series ? cmap.get(k) : spec.colors?.[k] ?? (typeof spec.color === 'string' && spec.color.startsWith('#') ? spec.color : theme.categorical[0]));
 
+  // `pathPrecision`: decimales del trazo (2 por omisión; 1 basta en una celda de tabla).
+  const dp = Number.isInteger(spec.pathPrecision) ? Math.max(0, Math.min(3, spec.pathPrecision)) : 2;
+  const r2 = (v) => rd(v, dp);
   const body = [];
   for (const l of lines) {
     const c = colorOf(l.key);

@@ -5,6 +5,7 @@
 //   setView(document.querySelector('#mapa'), 'inmigrantes');
 //   bindViews(document);   // <button data-set-view="inmigrantes"> cambia los mapas de la página
 //   activeTip(e.target);   // el tooltip de la vista que se ve (también con `viewSelector`)
+//   tipOf(e.target);       // el tooltip de cualquier marca: data-tip, data-t (compact) o la vista
 //
 // El SVG ya trae todo: cada vista pinta sus regiones con el <style> que lleva
 // dentro, según el atributo `data-view` de la raíz. Lo único que hace este
@@ -29,11 +30,15 @@ export function setView(target, id) {
     const ids = (svg.getAttribute('data-views') || '').split(' ');
     const cur = svg.getAttribute('data-view');
     if (!ids.includes(want) || cur === want) continue;
-    const marks = svg.querySelectorAll(`[data-vtip-${ids[1] || want}]`);
+    // Una marca lleva data-vtip-<id> sólo en las vistas donde su tooltip no es
+    // el de data-tip (vacío: sin tooltip en esa vista).
+    const sel = ids.slice(1).map((v) => `[data-vtip-${v}]`).join(', ');
+    const marks = sel ? svg.querySelectorAll(sel) : [];
     for (const m of marks) {
       // El tooltip de la primera vista vive en data-tip: se guarda la primera vez.
       if (!m.hasAttribute(`data-vtip-${ids[0]}`)) m.setAttribute(`data-vtip-${ids[0]}`, m.getAttribute('data-tip') || '');
-      const t = m.getAttribute(`data-vtip-${want}`);
+      const own = m.getAttribute(`data-vtip-${want}`);
+      const t = own === null ? m.getAttribute(`data-vtip-${ids[0]}`) : own;
       if (t) m.setAttribute('data-tip', t);
       else m.removeAttribute('data-tip');
     }
@@ -114,3 +119,50 @@ export function bindViews(root = typeof document !== 'undefined' ? document : nu
   root.addEventListener('change', on);
   return () => { root.removeEventListener('click', on); root.removeEventListener('change', on); };
 }
+
+// ── Tooltips en tabla (`compact`) ───────────────────────────────────────────
+// Con `compact`, las líneas de los tooltips de un gráfico van una vez en la
+// raíz (`data-tips`, una por renglón) y cada marca lleva sus índices en base
+// 36 (`data-t="0 4 a"`). La tabla se parte una vez por SVG.
+
+const TABLES = new WeakMap();
+function tableOf(svg) {
+  let t = TABLES.get(svg);
+  if (!t) { t = (svg.getAttribute('data-tips') || '').split('\n'); TABLES.set(svg, t); }
+  return t;
+}
+
+/** El texto de `data-t` de una marca, o null. */
+function tableTip(n) {
+  const refs = n.getAttribute('data-t');
+  if (refs === null) return null;
+  const svg = n.closest('[data-tips]');
+  if (!svg) return null;
+  const t = tableOf(svg);
+  return refs.split(' ').map((i) => t[parseInt(i, 36)] ?? '').join('\n');
+}
+
+/** Selector de lo que lleva tooltip en un SVG de alpaca-chart (para closest()). */
+export const TIP_SELECTOR = '[data-tip], [data-t]';
+
+/**
+ * El tooltip de la marca bajo `el` (sube hasta el elemento con `data-tip`,
+ * `data-t` o `data-vtip-*`): en un mapa con vistas, el de la vista que se ve
+ * (activeTip); con `compact`, armado de la tabla de la raíz. null si no hay.
+ */
+export function tipOf(el) {
+  let n = el;
+  while (n && n.getAttribute && !n.hasAttribute('data-tip') && !n.hasAttribute('data-t') && !n.getAttributeNames().some((a) => a.startsWith('data-vtip-'))) n = n.parentNode;
+  if (!n || !n.getAttribute) return null;
+  if (n.closest('svg[data-views]')) return activeTip(n);
+  const t = n.hasAttribute('data-t') ? tableTip(n) : n.getAttribute('data-tip');
+  return t || null;
+}
+
+/**
+ * Lo que declara su color en una marca: un atributo fill/stroke que pinta, o
+ * (con `compact`) una clase de piel f<N>/s<N>. Para buscar con matches() o
+ * querySelectorAll() el elemento cuyo color computado es el de la marca.
+ */
+export const PAINTED_SELECTOR = '[fill]:not([fill="transparent"]):not([fill="none"]), [stroke]:not([stroke="none"]), '
+  + Array.from({ length: 64 }, (_, i) => `.f${i}, .s${i}`).join(', ');

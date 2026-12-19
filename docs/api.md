@@ -56,7 +56,19 @@ Returns a text description of the chart, such as "Highest: Biobío with 1,240 (3
 
 The skin rules of `bare` specs drawn with `bare: { skinCSS: false }`, to write once in the page instead of once per SVG: `".pa-skins{--pa-k1:#6e86c8}html.classic .pa-skins{--pa-k1:#0b3f8c}"`. Each variable appears once however many specs share it; empty when only page variables change between skins. See [Light marks](themes.md#light-marks-bare).
 
-### `baseCSS({ accent })`
+### `compact: true` (spec option)
+
+For HTML pages with many inline charts and no alpaca-chart runtime: the same drawing, in a browser, in fewer bytes.
+
+- **skins**: a skin color is a class (`class="f3"`) instead of `fill="#hex" style="fill:var(--pa-s3)"`. The rule `.f3{fill:var(--pa-s3)!important}` takes the place of the inline style, so it still wins over the page's own non-important rules. A presentation attribute an inline style already overrides is dropped (except `none` and `transparent`).
+- **root**: no `xmlns`, `font-family="inherit"`, `data-pa-mode/lang/top`, nor the inline size style (moved to `.pa-chart{max-width:100%!important;height:auto!important}`); with no title, the accessible name is the `<desc>` (`aria-labelledby`) instead of the type ("bar").
+- **tips**: the lines of a chart's tooltips go once on the root (`data-tips`, one per line) and each mark carries their base-36 indices (`data-t="0 4 a"`), only when that is smaller and never in a map with views. Read them with `tipOf(el)` from `alpaca-chart/views` (`TIP_SELECTOR` for `closest()`).
+- **hoist**: an inheritable attribute (font-size, text-anchor, stroke-width…) that every child of a `<g>` declares moves to the `<g>` (the most repeated value; the rest stay on their child). Never `fill` or `stroke`.
+- Line hover columns (`crosshair: false`) go in one `<g class="pa-cols" fill="transparent">`.
+
+`compact: { tips: false }` (or `skins`, `root`, `hoist`) turns one part off. The rules go in each SVG's `<style>`, or once in the page with `baseCSS({ compact: true })` and `baseCSS: false`. Not for a standalone SVG file or an `<img>`.
+
+### `baseCSS({ accent, compact })`
 
 The rules every chart carries in its `<style>` and that are the same in all of them (hover dimming, keyboard focus, map zoom; about 430 bytes), to write once in the page's stylesheet when the charts are drawn with `baseCSS: false`. Unlike `bare`, the chart keeps its `role`, `aria-label` and `<desc>`, and what is its own (skins, views) stays in its `<style>`. `accent` is the colour of the focus outline: any CSS colour or `var(--x)`; `currentColor` by default.
 

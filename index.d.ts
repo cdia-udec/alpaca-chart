@@ -467,6 +467,16 @@ export interface Spec {
    * live in content-named variables on `.pa-skins`; `{ skinCSS: false }` leaves their rules to skinCSS(specs), once per page.
    */
   bare?: boolean | { skinCSS?: boolean };
+  /**
+   * For HTML pages with many inline charts (no runtime): the same drawing in fewer bytes. Skin colors as classes
+   * f<N>/s<N>, a leaner root (no xmlns, inherit font-family, runtime data-pa-*, inline size style), tooltips as a line
+   * table on the root (`data-tips`) with indices per mark (`data-t`, read with tipOf() from alpaca-chart/views),
+   * inheritable attributes hoisted to their <g>. Rules in the SVG's <style>, or once per page from
+   * baseCSS({ compact: true }) with `baseCSS: false`. An object turns parts off. Not for standalone SVG files.
+   */
+  /** choropleth: false leaves out each region's data-key, for a map no page script reads. */
+  regionKeys?: boolean;
+  compact?: boolean | { skins?: boolean; root?: boolean; tips?: boolean; hoist?: boolean };
   /** false: the <style> of the SVG leaves out the rules every chart repeats; the page writes them once from baseCSS(). Skins, views and the accessible name stay. */
   baseCSS?: boolean;
   /** wordcloud: extra words to ignore when counting raw text. */
@@ -950,7 +960,7 @@ export declare function plot(spec: Spec): string;
  */
 export declare function skinCSS(specs: Spec | Spec[]): string;
 /** The rules every chart carries in its <style>, to write once in the page's stylesheet when charts are drawn with `baseCSS: false`. `accent`: the colour of the keyboard-focus outline (any CSS colour or var(); default currentColor). */
-export declare function baseCSS(options?: { accent?: string }): string;
+export declare function baseCSS(options?: { accent?: string; compact?: boolean }): string;
 /** Never throws: returns the SVG plus errors, warnings and design suggestions. */
 export declare function safePlot(spec: Spec): SafeResult;
 /** Reviews a spec and suggests improvements without drawing. */
