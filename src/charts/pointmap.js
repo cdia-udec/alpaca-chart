@@ -333,7 +333,7 @@ export function pointmap(spec, theme) {
   const layer = [];
   // 1) Agua (tinte del tema) y respaldo vectorial: se ve si las teselas no cargan.
   layer.push(el('rect', { x: box.x, y: box.y, width: box.w, height: box.h, fill: theme.tint }));
-  const world = worldGeo();
+  const world = spec.basemap === false ? null : worldGeo();
   if (world) {
     const land = dark ? mix(theme.tint, theme.tint2 || theme.tint, 0.6) : theme.surface;
     const offsets = [0, ...(view.mx0 < 0 ? [-1] : []), ...(view.mx1 > 1 ? [1] : [])];

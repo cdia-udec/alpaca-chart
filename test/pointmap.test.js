@@ -211,3 +211,18 @@ test('colorScale (matplotlib) se usa completa en los valores', () => {
   // viridis va de morado oscuro (#440154) a amarillo (#FDE725): el mínimo queda cerca del morado.
   assert.ok([...fills].some((c) => parseInt(c.slice(1, 3), 16) > 0x40 && parseInt(c.slice(5, 7), 16) > 0x40 && parseInt(c.slice(3, 5), 16) < 0x20), [...fills].join(' '));
 });
+
+test('basemap: false quita el contorno del mundo y la atribución «Natural Earth»; el tinte de agua se queda; por defecto no cambia', () => {
+  const spec = { type: 'pointmap', data: ciudadesChile, lon: 'lon', lat: 'lat', tiles: false };
+  const withMap = render(spec), without = render({ ...spec, basemap: false });
+  assert.match(withMap, /Natural Earth/);
+  assert.match(withMap, /class="pa-attribution"/);
+  assert.doesNotMatch(without, /Natural Earth/);
+  assert.doesNotMatch(without, /class="pa-attribution"/);
+  assert.doesNotMatch(without, /a world outline|un contorno del mundo/);
+  assert.ok(without.length < withMap.length);
+  const water = (svg) => svg.match(/<rect x="[^"]+" y="[^"]+" width="[^"]+" height="[^"]+" fill="(#[0-9a-fA-F]+)"/)[1];
+  assert.equal(water(without), water(withMap)); // el tinte de agua sigue ahí
+  assert.equal(render({ ...spec, basemap: true }), withMap);
+  assert.equal(circles(without).length, ciudadesChile.length);
+});

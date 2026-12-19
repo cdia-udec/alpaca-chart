@@ -433,7 +433,7 @@ export interface Spec {
   /** treemap tiles, horizontal bar names, scatter dots, choropleth regions, network nodes (field of `nodes`): field with the URL to link to (paths and http(s) only). */
   href?: string;
   /** scatter/bubble: rows where this field is truthy are hollow dots. network: a field of `nodes` or a list of node ids drawn hollow. */
-  /** scatter/pointmap: above 20 000 points, dots are round-capped zero-length strokes (~10 bytes each); false keeps the two-arc circles. */
+  /** scatter/pointmap: above 1 500 points, dots are round-capped zero-length strokes (~10 bytes each); false keeps the two-arc circles. */
   denseDots?: boolean;
   hollow?: string | string[];
   /** scatter/bubble: rows where this field is falsy are hollow dots. network: a field of `nodes` or a list of ids that stay filled; the rest are hollow. */
@@ -699,6 +699,8 @@ export interface Spec {
   lat?: string;
   lon?: string;
   tiles?: TileProvider | { url: string; attribution?: string; subdomains?: string; maxZoom?: number; retina?: boolean } | false;
+  /** pointmap: false drops the built-in world outline and its "Natural Earth" attribution (the water tint stays). */
+  basemap?: boolean;
   /** Public token / API key for the tile provider (a secret Mapbox "sk." token is rejected). */
   tilesKey?: string;
   tileStyle?: 'muted' | 'original';

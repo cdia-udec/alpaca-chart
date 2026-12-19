@@ -29,7 +29,7 @@ test('200 mil filas en strip, violin y dotplot: sin desbordar la pila', () => {
 
 test('dotLayer: el path relativo cae a ≤ 0.1 px de cada centro y data-near conserva el tooltip', () => {
   const cs = dots(2000);
-  const out = dotLayer(cs.map((c) => ({ ...c })));
+  const out = dotLayer(cs.map((c) => ({ ...c })), { caps: false }); // el camino de arcos
   const paths = [...out.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(paths.length, 2); // un path por estilo
   // Lee los centros: M/m con (dx dy) y luego dos arcos que vuelven al punto de partida.
@@ -50,9 +50,9 @@ test('dotLayer: el path relativo cae a ≤ 0.1 px de cada centro y data-near con
   assert.equal(n.c[n.p[5][3]], cs[5].fill);
 });
 
-test('dotLayer: más de 20 000 puntos van como trazos de punta redonda; caps: false los deja en arcos', () => {
+test('dotLayer: más de `caps` puntos van como trazos de punta redonda; caps: false los deja en arcos', () => {
   const cs = dots(20001);
-  const capped = dotLayer(cs.map((c) => ({ ...c })));
+  const capped = dotLayer(cs.map((c) => ({ ...c })), { caps: 20000 });
   const arcs = dotLayer(cs.map((c) => ({ ...c })), { caps: false });
   const len = (svg) => svg.replace(/data-near='[^']*'/, '').length; // sin la capa de tooltips, igual en ambos
   assert.ok(len(capped) < len(arcs) / 3, `${len(capped)} vs ${len(arcs)}`);
@@ -155,4 +155,32 @@ test('pointmap: cientos de miles de puntos no desbordan la pila', () => {
   const data = Array.from({ length: 140000 }, (_, i) => ({ lon: -75 + (i % 1000) / 100, lat: -40 + (i % 777) / 100, s: i % 9, v: i % 5 }));
   const svg = plot({ type: 'pointmap', title: 't', source: 's', data, size: 's', value: 'v', tiles: false });
   assert.ok(!/NaN|undefined/.test(svg.slice(0, 5000)));
+});
+
+test('dotLayer denso: por defecto, un subtrazo `h0` de punta redonda por punto (< 25 B/punto sin borde); ≤ umbral sigue en <circle>', () => {
+  const plain = (n) => dots(n).map((c) => ({ ...c, stroke: 'none', fill: '#123456' }));
+  const out = dotLayer(plain(5000));
+  assert.equal(count(out, /h0/g), 5000);
+  assert.match(out, /<path d="M[^"]+" fill="none" stroke="#123456" stroke-opacity="0.9" stroke-width="6" stroke-linecap="round"\/>/);
+  assert.doesNotMatch(out, / fill="#123456"/); // el color va en el trazo
+  const bare = out.replace(/data-near='[^']*'/, '');
+  assert.ok(bare.length / 5000 < 25, `${bare.length / 5000} B/punto`);
+  assert.ok(bare.length < dotLayer(plain(5000), { caps: false }).replace(/data-near='[^']*'/, '').length / 3);
+  // En el umbral exacto no cambia: círculos.
+  const sparse = dotLayer(dots(1500));
+  assert.equal(count(sparse, /<circle /g), 1500);
+  assert.doesNotMatch(sparse, /h0/);
+  assert.match(dotLayer(dots(1501)), /h0/);
+});
+
+test('pointmap: 5 000 puntos densos dibujan a < 25 B por punto (sin el índice de tooltips) y `denseDots: false` vuelve a los arcos', () => {
+  const data = Array.from({ length: 5000 }, () => ({ lon: -70.75 + u() * 0.35, lat: -33.6 + u() * 0.25 }));
+  const spec = { type: 'pointmap', data, lon: 'lon', lat: 'lat', tiles: false, basemap: false };
+  const svg = plot(spec);
+  assert.equal(count(svg, /h0/g), 5000);
+  const drawn = svg.replace(/data-near='[^']*'/, '');
+  assert.ok(drawn.length / 5000 < 25, `${drawn.length / 5000} B/punto dibujado`); // el índice data-near (~40 B/punto) es el tooltip
+  const arcs = plot({ ...spec, denseDots: false }).replace(/data-near='[^']*'/, '');
+  assert.doesNotMatch(arcs, /h0/);
+  assert.ok(arcs.length > drawn.length * 3, `${arcs.length} vs ${drawn.length}`);
 });
