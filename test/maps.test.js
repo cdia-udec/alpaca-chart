@@ -391,3 +391,57 @@ test('choropleth con ≤ 1 500 regiones no cambia; con vistas, las reglas de cad
   assert.match(v, /\[data-view="b"\] \.pv1-\d+\{fill:#[0-9A-Fa-f]{6}!important/);
   assert.match(v, /\.pa-map-[\w-]+-fc \.pf0\{fill:/);
 });
+
+test('choropleth merge: true: las regiones que se pintan igual y no llevan nada propio van en un <path> por pintura', () => {
+  const spec = { type: 'choropleth', ...grid(3000, 60), tooltip: false, labels: false, legend: false };
+  const each = plot(spec), one = plot({ ...spec, merge: true });
+  const own = (x) => [...x.matchAll(/<path class="pa-m[ "][^>]*>/g)].map((m) => m[0]);
+  const merged = (x) => [...x.matchAll(/<path class="pa-merged[^>]*>/g)].map((m) => m[0]);
+  assert.equal(own(each).length, 3000);
+  assert.equal(merged(each).length, 0);
+  assert.equal(own(one).length, 0);
+  // Un trazo por color, con todas sus regiones como subtrazos, y sin llaves.
+  const colors = new Set(own(each).map((p) => p.match(/pf\d+/)[0]));
+  assert.equal(merged(one).length, colors.size);
+  assert.equal(merged(one).reduce((n, p) => n + p.match(/ d="([^"]*)"/)[1].split('M').length - 1, 0), 3000);
+  assert.ok(merged(one).every((p) => !/data-key|data-tip|data-vtip/.test(p)));
+  // Cada región sigue en el trazo de su color: los mismos subtrazos que antes, por clase.
+  const subs = (p) => p.match(/ d="([^"]*)"/)[1].split('M').filter(Boolean).sort();
+  for (const c of colors) {
+    const before = own(each).filter((p) => p.includes(c + '"')).flatMap(subs).sort();
+    const after = merged(one).filter((p) => p.includes(c + '"')).flatMap(subs).sort();
+    assert.deepEqual(after, before);
+  }
+  const drop = (each.length - one.length) / 3000;
+  assert.ok(drop > 30, `ahorro ${drop} B/región`);
+  // Sin `merge` nada cambia.
+  assert.equal(plot({ ...spec, merge: false }), each);
+});
+
+test('choropleth merge con vistas: se unen las regiones con la misma clase en cada vista; las vistas siguen pintando', () => {
+  const views = [{ id: 'a', value: 'a' }, { id: 'b', value: 'b', tooltip: false }];
+  const spec = { type: 'choropleth', ...grid(2000), tooltip: false, labels: false, legend: false, views, viewSelector: '.box:has(#v-{id}:checked)' };
+  const each = plot(spec), one = plot({ ...spec, merge: true });
+  const combos = new Set([...each.matchAll(/<path class="pa-m (pv1-\w+ pf\d+)"/g)].map((m) => m[1]));
+  const merged = [...one.matchAll(/<path class="pa-merged (pv1-\w+ pf\d+)"[^>]*>/g)];
+  assert.equal(merged.length, combos.size);
+  assert.deepEqual(new Set(merged.map((m) => m[1])), combos);
+  assert.match(one, /\.box:has\(#v-b:checked\) \.pa-map-[\w-]+ \.pv1-\d+\{fill:#[0-9A-Fa-f]{6}!important|\.box:has\(#v-b:checked\)[^{]*\.pv1-\d+\{fill:/);
+  assert.ok(one.length < each.length / 2);
+});
+
+test('choropleth merge: la región con tooltip, enlace o destacado conserva su <path> y su llave', () => {
+  const base = grid(40, 8);
+  base.data.forEach((d, i) => { if (i === 3) d.url = '/r3'; });
+  // Con tooltip no se une ninguna.
+  const tips = plot({ type: 'choropleth', ...base, labels: false, legend: false, merge: true });
+  assert.equal([...tips.matchAll(/<path class="pa-m[ "]/g)].length, 40);
+  assert.doesNotMatch(tips, /pa-merged/);
+  // Sin tooltip: la enlazada y la destacada quedan aparte, sobre las unidas.
+  const svg = plot({ type: 'choropleth', ...base, labels: false, legend: false, tooltip: false, merge: true, href: 'url', highlight: ['r7'], highlightMode: 'outline' });
+  const own = [...svg.matchAll(/<path class="pa-m"[^>]*data-key="(r\d+)"/g)].map((m) => m[1]);
+  assert.deepEqual(own.sort(), ['r3', 'r7']);
+  assert.ok(svg.indexOf('pa-merged') < svg.indexOf('data-key="r3"'));
+  const n = [...svg.matchAll(/<path class="pa-merged[^>]*>/g)].reduce((k, m) => k + m[0].match(/ d="([^"]*)"/)[1].split('M').length - 1, 0);
+  assert.equal(n, 38);
+});

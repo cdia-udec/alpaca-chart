@@ -437,6 +437,8 @@ export interface Spec {
   denseDots?: boolean;
   /** choropleth: above 1 500 regions the fill is one CSS rule per color (class `pfN`) instead of a `fill` on each path; false keeps the attribute. */
   fillClasses?: boolean;
+  /** choropleth: regions painted alike in every view and with nothing of their own (no tooltip, link, highlight or hatch) are written as one `<path>` per paint. They have no element of their own (no `data-key`). */
+  merge?: boolean;
   hollow?: string | string[];
   /** scatter/bubble: rows where this field is falsy are hollow dots. network: a field of `nodes` or a list of ids that stay filled; the rest are hollow. */
   filled?: string | string[];
