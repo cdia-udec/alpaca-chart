@@ -349,3 +349,45 @@ test('choropleth: la barra de una escala numérica va bajo el mapa; `legend: "to
   assert.equal(mapLegendY(up), 0);
   assert.match(up, /pa-map-legend/);
 });
+
+// ── Relleno por clase en mapas con muchas regiones ──
+const grid = (n, w = 50) => {
+  const features = [], data = [];
+  for (let i = 0; i < n; i++) {
+    const x = (i % w) * 0.001, y = Math.floor(i / w) * 0.001, id = 'r' + i;
+    features.push({ type: 'Feature', properties: { id, name: 'M' + i }, geometry: { type: 'Polygon', coordinates: [[[x, y], [x + 0.0009, y], [x + 0.0009, y + 0.0009], [x, y + 0.0009], [x, y]]] } });
+    data.push({ id, a: (i * 37) % 100, b: (i * 11) % 50 });
+  }
+  return { geo: { type: 'FeatureCollection', features }, key: 'id', data, value: 'a', width: 800, height: 600 };
+};
+
+test('choropleth con > 1 500 regiones: el relleno va en una clase por color, no en cada <path>; fillClasses: false lo deshace', () => {
+  const spec = { type: 'choropleth', ...grid(5000, 100) };
+  const svg = plot(spec), attr = plot({ ...spec, fillClasses: false });
+  const paths = (x) => [...x.matchAll(/<path class="pa-m[^>]*>/g)].map((m) => m[0]);
+  assert.equal(paths(svg).length, 5000);
+  assert.ok(paths(svg).every((p) => !/ fill=/.test(p) && /class="pa-m pf\d+"/.test(p)));
+  assert.ok(paths(attr).every((p) => / fill="#/.test(p)));
+  // Una regla por color, con alcance en el grupo, y la lista de colores en data-fills.
+  const rules = [...svg.matchAll(/\.(pa-map-[\w-]+-fc) \.pf(\d+)\{fill:(#[0-9A-Fa-f]{6})\}/g)];
+  assert.ok(rules.length >= 2 && rules.length <= 9);
+  const fills = JSON.parse(svg.match(/data-fills="([^"]+)"/)[1].replace(/&quot;/g, '"'));
+  assert.equal(fills.length, rules.length);
+  assert.match(svg, new RegExp(`<g class="pa-regions pa-fc ${rules[0][1]}"`));
+  // Mismo color por región que con atributos.
+  const byAttr = paths(attr).map((p) => p.match(/fill="(#\w+)"/)[1]);
+  const byClass = paths(svg).map((p) => fills[+p.match(/pf(\d+)/)[1]]);
+  assert.deepEqual(byClass.map((c) => c.toLowerCase()), byAttr.map((c) => c.toLowerCase()));
+  const drop = (attr.length - svg.length) / 5000;
+  assert.ok(drop > 9, `ahorro ${drop} B/región`);
+});
+
+test('choropleth con ≤ 1 500 regiones no cambia; con vistas, las reglas de cada vista siguen ahí', () => {
+  const small = { type: 'choropleth', ...grid(1500) };
+  assert.equal(plot(small), plot({ ...small, fillClasses: false }));
+  assert.match(plot(small), /<path class="pa-m"[^>]* fill="#/);
+  const v = plot({ type: 'choropleth', ...grid(2000), views: [{ id: 'a', value: 'a' }, { id: 'b', value: 'b' }] });
+  assert.match(v, /<path class="pa-m pv1-\d+ pf\d+"/);
+  assert.match(v, /\[data-view="b"\] \.pv1-\d+\{fill:#[0-9A-Fa-f]{6}!important/);
+  assert.match(v, /\.pa-map-[\w-]+-fc \.pf0\{fill:/);
+});

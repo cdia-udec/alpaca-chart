@@ -181,6 +181,10 @@ export function attach(root) {
   const markColor = (node) => {
     if (!node) return null;
     const dc = node.getAttribute && (node.getAttribute('data-color') || (node.querySelector('[data-color]') || { getAttribute: () => null }).getAttribute('data-color'));
+    // Una región pintada por clase (`pf3`): su color es el 3.º de `data-fills` del grupo.
+    const fc = node.closest && node.closest('.pa-fc');
+    const pf = fc && /(?:^|\s)pf(\d+)(?:\s|$)/.exec(node.getAttribute('class') || '');
+    if (pf) { try { const c = JSON.parse(fc.getAttribute('data-fills') || '[]')[+pf[1]]; if (isLit(c)) return c; } catch (e) {} if (typeof getComputedStyle === 'function') { const f = getComputedStyle(node).fill; if (isLit(f)) return f; } }
     const cands = [node, ...node.querySelectorAll('[fill],[stroke]')];
     if (dc && /^#/.test(dc)) {
       for (const n of cands) if (norm(n.getAttribute && n.getAttribute('fill')) === norm(dc)) return skinned(n, 'fill') || dc;
@@ -376,6 +380,11 @@ export function attach(root) {
     if (!body) return out;
     // Clave "punteado": todas las formas marcadas con data-dashed.
     if (c === 'dashed') { for (const n of body.querySelectorAll('[data-dashed]')) out.add(n.closest('.pa-m') || n); return out; }
+    // Regiones pintadas por clase: las que comparten el color de la clave.
+    for (const grp of body.querySelectorAll('.pa-fc[data-fills]')) {
+      let fl = []; try { fl = JSON.parse(grp.getAttribute('data-fills')) || []; } catch (e) {}
+      fl.forEach((f, i) => { if (norm(f) === c) grp.querySelectorAll('.pf' + i).forEach((x) => out.add(x)); });
+    }
     for (const n of body.querySelectorAll('[fill],[stroke],[data-color]')) {
       if (n.closest('.pa-legend')) continue;
       if (norm(n.getAttribute('fill')) === c || norm(n.getAttribute('stroke')) === c || norm(n.getAttribute('data-color')) === c) {

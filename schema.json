@@ -2853,6 +2853,10 @@
       "type": "boolean",
       "description": "scatter/pointmap: above 1 500 points each dot is a zero-length stroke with a round cap (about 10 bytes instead of 45), the border drawn underneath. false keeps the two-arc circles."
     },
+    "fillClasses": {
+      "type": "boolean",
+      "description": "choropleth: with more than 1 500 regions, the fill goes in one CSS rule per color (a class `pfN` on each region, rules in the map's <style>) instead of a `fill` on every path: about 11 bytes less per region. false keeps a `fill` attribute on each region."
+    },
     "hollow": {
       "description": "scatter/bubble: rows where this field is truthy are drawn as hollow dots (same color as the outline). network: a field of `nodes`, or a list of node ids, drawn hollow: a second encoding without a second color (hollow nodes are named after the filled ones, in a muted ink).",
       "anyOf": [

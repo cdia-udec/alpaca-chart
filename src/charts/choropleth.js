@@ -575,6 +575,28 @@ const numericValue = (spec) => {
 const dotColorOk = (c) => isColor(c) || (typeof c === 'string' && /^var\(\s*--[\w-]+\s*(,\s*[^;{}<>"]+)?\)$/.test(c.trim()));
 
 /**
+ * El relleno de las regiones en mapas con muchas (> `FILL_CLASSES_FROM`): una
+ * clase por color (`pf0`, `pf1`…) y una regla en el <style> del mapa, con
+ * alcance en la clase `<gid>-fc` del grupo, en vez de un `fill` en cada
+ * <path>. El grupo lleva `data-fills` (la lista de colores, por número de
+ * clase) para que la leyenda conectada y el tooltip sepan el color sin leer
+ * estilos. Un color que no cabe en una regla (un patrón, `url(#…)`) sigue en
+ * su `fill`. `fillClasses: false` lo apaga.
+ */
+const FILL_CLASSES_FROM = 1500;
+function fillPainter(gid) {
+  const idx = new Map();
+  const scope = `${gid}-fc`;
+  return {
+    scope,
+    cls(c) { if (!dotColorOk(c)) return null; if (!idx.has(c)) idx.set(c, idx.size); return 'pf' + idx.get(c); },
+    used: () => idx.size > 0,
+    fills: () => JSON.stringify([...idx.keys()]),
+    css() { return [...idx].map(([c, i]) => `.${scope} .pf${i}{fill:${c}}`).join(''); },
+  };
+}
+
+/**
  * Los colores de los puntos (marcadores, extremos de líneas): una clase por
  * color (`pk0`, `pk1`…) y una regla en el <style> del mapa, con alcance en la
  * clase `<gid>-dots` del grupo. Así un punto lleva sólo su posición, su radio
@@ -1343,6 +1365,7 @@ export function choropleth(spec0, theme0) {
   // tienen algo propio van encima. Sólo si el mapa dibuja todas las áreas del
   // archivo (sin `only` ni territorios omitidos) y nada de lo que va encima deja
   // ver lo de abajo (atenuado de `highlight`, rayado de lo provisional).
+  const fillP = spec.fillClasses !== false && !sprite && m.features.length > FILL_CLASSES_FROM ? fillPainter(gid) : null;
   let baseOn = false, baseFill = null, baseN = 0;
   if (sprite && spec.spriteBase) {
     const isArea = (f) => !isPointGeom(f.geometry) && !isLineGeom(f.geometry);
@@ -1410,7 +1433,10 @@ export function choropleth(spec0, theme0) {
     } else if (isLine) R.push(wrap(shape(f, { ...common, fill: 'none', stroke: has ? base : theme.muted, strokeWidth: spec.lineWidth ?? 2.5, strokeLinecap: 'round', 'data-color': has ? base : fill })));
     else if (isPointGeom(f.geometry)) R.push(wrap(shape(f, { ...common, fill, stroke: theme.surface, strokeWidth: 1.2 })));
     else if (baseOn && !has && !hrefOf(f) && (common['data-tip'] ?? '') === '' && common.class === 'pa-m' && !Object.keys(common).some((k) => k.startsWith('data-vtip-')) && (baseFill === null || baseFill === fill)) { baseFill = fill; baseN++; }
-    else R.push(wrap(shape(f, { ...common, fill })));
+    else {
+      const fc = fillP && !viaSprite(f) ? fillP.cls(fill) : null;
+      R.push(wrap(shape(f, fc ? { ...common, class: `${common.class} ${fc}` } : { ...common, fill })));
+    }
     // El anillo de lo destacado: color, ancho y demás en su grupo (.pa-outlines).
     const ring = () => shape(f, { d });
     if (isHl(f)) (viaSprite(f) ? spriteOutlines : outlines).push(ring());
@@ -1429,7 +1455,7 @@ export function choropleth(spec0, theme0) {
   if (sprite) { regions.unshift(viaT(spriteRegions)); dashedRegions.unshift(viaT(spriteDashed)); outlines.unshift(viaT(spriteOutlines)); }
   const shared = { stroke: borderC, strokeWidth: borderW, strokeLinejoin: 'round' };
   const ringG = (R0) => ({ fill: 'none', stroke: R0.stroke, strokeWidth: R0.width, strokeLinejoin: 'round', 'pointer-events': 'none' });
-  const layer = [...layers.filter((L) => L.below).map((L) => drawLayer(L, proj, theme, locale)), g({ class: 'pa-regions', ...shared }, regions), dashedRegions.some(Boolean) ? g({ class: 'pa-regions pa-dashed', ...shared }, dashedRegions) : '', g({ class: 'pa-outlines', ...(outlines.some(Boolean) ? ringG(ring0) : {}) }, outlines), insetFrames(m.features, proj, theme),
+  const layer = [...layers.filter((L) => L.below).map((L) => drawLayer(L, proj, theme, locale)), g(fillP && fillP.used() ? { class: `pa-regions pa-fc ${fillP.scope}`, 'data-fills': fillP.fills(), ...shared } : { class: 'pa-regions', ...shared }, regions), dashedRegions.some(Boolean) ? g({ class: 'pa-regions pa-dashed', ...shared }, dashedRegions) : '', g({ class: 'pa-outlines', ...(outlines.some(Boolean) ? ringG(ring0) : {}) }, outlines), insetFrames(m.features, proj, theme),
     ...layers.filter((L) => !L.below).map((L) => drawLayer(L, proj, theme, locale))];
   if (views) views.forEach((V, i) => { const o = [...(V.spriteOutlines ? [viaT(V.spriteOutlines)] : []), ...V.outlines]; if (o.length) layer.push(g({ class: `pa-outlines pv${i}`, ...ringG(ringOf(V.spec, V.theme)) }, o)); });
   // Líneas: comunes a todas las vistas, o una tanda por vista si alguna trae las suyas.
@@ -1487,7 +1513,7 @@ export function choropleth(spec0, theme0) {
   if (B.edge) after.push(drawEdgeLabels(B.edge, m, proj, B.box, area, theme, locale));
   body.push(...(tall ? layer : zoomLayer(B, layer)), ...after);
   let desc = describeMap(m, fmt, locale, T(locale, 'Mapa coroplético', 'Choropleth map')) + describeExtras(markers, layers, locale, links);
-  if (!views) return frame.finish(body, { desc, type: 'choropleth', defs: noDataPattern(`${gid}-nd`, theme) + H.defs(), css: paint.css() });
+  if (!views) return frame.finish(body, { desc, type: 'choropleth', defs: noDataPattern(`${gid}-nd`, theme) + H.defs(), css: paint.css() + (fillP ? fillP.css() : '') });
   const names = views.map((V) => V.label ?? V.id);
   desc += T(locale, ` ${views.length} vistas: ${names.join(', ')}.`, ` ${views.length} views: ${names.join(', ')}.`);
   // El alcance de las reglas: una clase propia de este mapa (dos mapas con vistas en la misma página no se pisan).
@@ -1495,7 +1521,7 @@ export function choropleth(spec0, theme0) {
   const sel = viewSelectorOf(spec0, locale);
   // Sin `viewSelector`, la vista la dice `data-view` en la raíz; con él, un
   // ancestro (un radio :checked, una clase): la primera se ve si ninguno calza.
-  const css = paint.css() + viewCSS(scope, views.map((V) => V.id), sel, views.map((V) => V.rules));
+  const css = paint.css() + (fillP ? fillP.css() : '') + viewCSS(scope, views.map((V) => V.id), sel, views.map((V) => V.rules));
   return frame.finish(body, { desc, type: 'choropleth', defs: noDataPattern(`${gid}-nd`, theme) + H.defs(), css, root: { class: `pa-views ${scope}`, 'data-view': views[0].id, 'data-views': views.map((V) => V.id).join(' ') } });
 }
 
