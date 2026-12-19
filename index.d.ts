@@ -435,6 +435,8 @@ export interface Spec {
   /** scatter/bubble: rows where this field is truthy are hollow dots. network: a field of `nodes` or a list of node ids drawn hollow. */
   /** scatter/pointmap: above 1 500 points, dots are round-capped zero-length strokes (~10 bytes each); false keeps the two-arc circles. */
   denseDots?: boolean;
+  /** choropleth: above 1 500 regions the fill is one CSS rule per color (class `pfN`) instead of a `fill` on each path; false keeps the attribute. */
+  fillClasses?: boolean;
   hollow?: string | string[];
   /** scatter/bubble: rows where this field is falsy are hollow dots. network: a field of `nodes` or a list of ids that stay filled; the rest are hollow. */
   filled?: string | string[];
