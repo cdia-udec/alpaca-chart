@@ -183,6 +183,8 @@ export function dotLayer(circles, { threshold = 1500, maxTips = 20000, caps = th
     const arc = `a${R} ${R} 0 1 0 ${W} 0 ${R} ${R} 0 1 0 ${-W} 0`;
     return el('path', { d: d.join(arc) + arc, fill: attrs.fill, fillOpacity: attrs.fillOpacity, stroke: attrs.stroke && attrs.stroke !== 'none' ? attrs.stroke : null, strokeWidth: attrs.stroke && attrs.stroke !== 'none' ? Math.min(+attrs.strokeWidth || 1, 0.75) : null });
   });
+  // maxTips = 0: nadie pidió hover, así que no se escribe el índice.
+  if (!near.length) return g({ class: 'pa-dense' }, paths);
   const hover = `<rect class="pa-near" x="${r2(x0)}" y="${r2(y0)}" width="${r2(Math.max(1, x1 - x0))}" height="${r2(Math.max(1, y1 - y0))}" fill="transparent"${jsonAttr('data-near', { c: pal, p: near })}/>`;
   return g({ class: 'pa-dense' }, [...paths, hover]);
 }

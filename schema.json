@@ -928,6 +928,13 @@
         }
       ]
     },
+    "markAttrs": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "pointmap: data-* attributes per dot, each taken from a field of its row ({ \"data-group\": \"field\" }), so the page can restyle or filter dots with CSS without matching them by position. Only names starting with data- (not data-tip/data-color). Written on <circle> marks only (up to 1 500 dots); dense layers merge dots and carry none."
+    },
     "basemap": {
       "type": "boolean",
       "description": "pointmap: false drops the built-in world outline and its \"Natural Earth\" attribution (the water tint stays). Use it for city-scale maps with `tiles: false`, where the 110 m outline is a coarse line and only adds bytes. Default: drawn when there are no tiles."

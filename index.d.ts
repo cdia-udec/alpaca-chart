@@ -701,6 +701,8 @@ export interface Spec {
   tiles?: TileProvider | { url: string; attribution?: string; subdomains?: string; maxZoom?: number; retina?: boolean } | false;
   /** pointmap: false drops the built-in world outline and its "Natural Earth" attribution (the water tint stays). */
   basemap?: boolean;
+  /** pointmap: data-* attributes per dot from a field of its row ({ 'data-group': 'field' }); <circle> marks only (≤ 1 500 dots). */
+  markAttrs?: Record<string, string>;
   /** Public token / API key for the tile provider (a secret Mapbox "sk." token is rejected). */
   tilesKey?: string;
   tileStyle?: 'muted' | 'original';

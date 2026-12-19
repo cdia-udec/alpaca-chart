@@ -226,3 +226,16 @@ test('basemap: false quita el contorno del mundo y la atribución «Natural Eart
   assert.equal(render({ ...spec, basemap: true }), withMap);
   assert.equal(circles(without).length, ciudadesChile.length);
 });
+
+test('pointmap: markAttrs pone data-* por punto y tooltip:false no escribe índice denso', () => {
+  const few = Array.from({ length: 20 }, (_, i) => ({ lat: -33.4 - i * 0.001, lon: -70.6, g: i % 2 ? 'a' : 'b' }));
+  const svg = render({ type: 'pointmap', data: few, tiles: false, basemap: false, markAttrs: { 'data-g': 'g', 'onclick': 'g', 'data-tip': 'g' } });
+  assert.equal((svg.match(/data-g="[ab]"/g) || []).length, 20);
+  assert.ok(!/onclick=/.test(svg));
+  const many = Array.from({ length: 3000 }, (_, i) => ({ lat: -33.4 - (i % 60) * 0.001, lon: -70.6 - Math.floor(i / 60) * 0.001 }));
+  const withTips = render({ type: 'pointmap', data: many, tiles: false, basemap: false });
+  const noTips = render({ type: 'pointmap', data: many, tiles: false, basemap: false, tooltip: false });
+  assert.ok(/data-near=/.test(withTips));
+  assert.ok(!/data-near=/.test(noTips));
+  assert.ok(noTips.length < withTips.length);
+});

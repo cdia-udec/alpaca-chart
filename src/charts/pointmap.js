@@ -386,15 +386,23 @@ export function pointmap(spec, theme) {
   // `tooltip` como en el resto de la biblioteca (campos, omit, false), sobre la fila de cada punto.
   const TT = tipper(spec, data, locale);
   const sorted = [...pts].sort((a, b) => focus(a) - focus(b) || rOf(b) - rOf(a));
+  // `markAttrs`: atributos data-* por punto tomados de un campo de su fila ({ 'data-r': 'campo' }),
+  // para que quien consume la marca la estilice o la filtre sin buscarla por posición. Sólo en la
+  // capa con <circle> (hasta 1 500 puntos): la capa densa funde los puntos y no tiene dónde ponerlos.
+  const markAttrs = Object.entries(spec.markAttrs && typeof spec.markAttrs === 'object' ? spec.markAttrs : {})
+    .filter(([k, f]) => /^data-[a-z0-9-]+$/.test(k) && k !== 'data-tip' && k !== 'data-color' && typeof f === 'string');
   const circles = sorted.map((p) => {
     const c = focus(p) ? colorOf(p) : theme.dim;
     const lines = [p.name || `${deg(p.lat, 'N', 'S', locale)}, ${deg(p.lon > 180 ? p.lon - 360 : p.lon, 'E', T(locale, 'O', 'W'), locale)}`];
     if (hueF) lines.push(`${humanize(hueF)}: ${p.k}`);
     if (sizeF && Number.isFinite(p.s)) lines.push(`${humanize(sizeF)}: ${fs(p.s)}`);
     if (valueF && Number.isFinite(p.v)) lines.push(`${humanize(valueF)}: ${fv(p.v)}`);
-    return { class: 'pa-m', cx: p.x, cy: p.y, r: rOf(p), fill: c, fillOpacity: !focus(p) ? 0.75 : dense ? 0.6 : rMax ? 0.82 : 0.92, stroke: dense ? 'none' : ring, strokeWidth: dense ? null : rMax ? 1.25 : 1.5, 'data-tip': TT([p.r], ...lines), 'data-color': c };
+    const extra = {};
+    for (const [k, f] of markAttrs) if (p.r && p.r[f] != null) extra[k] = String(p.r[f]);
+    return { class: 'pa-m', cx: p.x, cy: p.y, r: rOf(p), fill: c, fillOpacity: !focus(p) ? 0.75 : dense ? 0.6 : rMax ? 0.82 : 0.92, stroke: dense ? 'none' : ring, strokeWidth: dense ? null : rMax ? 1.25 : 1.5, 'data-tip': TT([p.r], ...lines), 'data-color': c, ...extra };
   });
-  layer.push(g({ class: 'pa-points' }, dotLayer(circles, { caps: spec.denseDots === false ? false : undefined })));
+  // Sin tooltip no hay índice de hover en la capa densa (data-near, ~25 B por punto).
+  layer.push(g({ class: 'pa-points' }, dotLayer(circles, { caps: spec.denseDots === false ? false : undefined, maxTips: spec.tooltip === false ? 0 : undefined })));
 
   // 4) Leyenda de tamaños (círculos anidados) en una tarjeta abajo a la izquierda.
   const obstacles = [];

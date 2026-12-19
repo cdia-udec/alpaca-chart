@@ -573,6 +573,7 @@ plot({ type: 'pointmap', data: cities, lon: 'lon', lat: 'lat', size: 'population
 | `tiles` | `"osm"` (default, OpenStreetMap), `"esri-gray"`, `"esri-dark"`, `"carto-light"` / `"carto-dark"` (free key: carto.com/basemaps/apikey), `"mapbox-light"` / `"mapbox-dark"` (public `pk.` token in `tilesKey`; `sk.` tokens are refused), `{ url, attribution, subdomains, maxZoom, retina }`, or `false` (vector world outline only). |
 | `tilesKey` | Key or token for CARTO, Mapbox or Esri. |
 | `basemap` | `false` drops the built-in world outline and its "Natural Earth" attribution (the water tint stays). For city-scale maps with `tiles: false`, where the 110 m outline is a coarse grey line. |
+| `markAttrs` | `{ "data-group": "field" }`: a `data-*` attribute on each dot, from that field of its row, to restyle or filter dots with CSS. On `<circle>` marks only (up to 1 500 dots). With `tooltip: false` the dense layer also skips its hover index. |
 | `denseDots` | Above 1 500 dots (scatter and pointmap) each dot is a zero-length round-capped stroke (`m dx dy h0`, about 10 bytes instead of 45 with two arcs); `false` keeps the two-arc circles. |
 | `tileStyle` | `"muted"` (default) desaturates and tints the tiles to the theme (a navy night map on `noche`); `"original"` keeps them as they are. |
 | `tileOpacity`, `zoom`, `center` | Tile opacity, fixed zoom level and `[lon, lat]` center. |
