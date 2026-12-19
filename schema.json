@@ -2853,6 +2853,10 @@
       "type": "boolean",
       "description": "scatter/pointmap: above 1 500 points each dot is a zero-length stroke with a round cap (about 10 bytes instead of 45), the border drawn underneath. false keeps the two-arc circles."
     },
+    "merge": {
+      "type": "boolean",
+      "description": "choropleth: regions painted alike in every view and with nothing of their own (no tooltip, no link, not highlighted, dimmed or dashed) are written as one <path> per paint instead of one each. For maps of thousands of small regions (city blocks) drawn with `tooltip: false`: about 100 bytes less per region. Those regions have no element of their own (no `data-key`, no hover)."
+    },
     "fillClasses": {
       "type": "boolean",
       "description": "choropleth: with more than 1 500 regions, the fill goes in one CSS rule per color (a class `pfN` on each region, rules in the map's <style>) instead of a `fill` on every path: about 11 bytes less per region. false keeps a `fill` attribute on each region."

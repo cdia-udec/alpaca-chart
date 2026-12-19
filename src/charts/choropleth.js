@@ -1366,6 +1366,15 @@ export function choropleth(spec0, theme0) {
   // archivo (sin `only` ni territorios omitidos) y nada de lo que va encima deja
   // ver lo de abajo (atenuado de `highlight`, rayado de lo provisional).
   const fillP = spec.fillClasses !== false && !sprite && m.features.length > FILL_CLASSES_FROM ? fillPainter(gid) : null;
+  // `merge: true`: las regiones que se pintan igual en todas las vistas y no
+  // llevan nada propio (tooltip, enlace, atenuado, rayado) van juntas en un
+  // solo <path> por pintura. Miles de manzanas pesan entonces lo que pesan sus
+  // coordenadas; a cambio esas regiones no tienen elemento propio (`data-key`).
+  const mergeOn = spec.merge === true && !sprite;
+  const merged = new Map();
+  const mergeable = (f, common) => mergeOn && !hrefOf(f) && (common.opacity ?? null) === null && !isHl(f)
+    && Object.entries(common).every(([k, v]) => !(k === 'data-tip' || k.startsWith('data-vtip-')) || (v ?? '') === '')
+    && !(views && views.some((V) => V.hl && featureIndexHas(f, V.hl)));
   let baseOn = false, baseFill = null, baseN = 0;
   if (sprite && spec.spriteBase) {
     const isArea = (f) => !isPointGeom(f.geometry) && !isLineGeom(f.geometry);
@@ -1435,7 +1444,13 @@ export function choropleth(spec0, theme0) {
     else if (baseOn && !has && !hrefOf(f) && (common['data-tip'] ?? '') === '' && common.class === 'pa-m' && !Object.keys(common).some((k) => k.startsWith('data-vtip-')) && (baseFill === null || baseFill === fill)) { baseFill = fill; baseN++; }
     else {
       const fc = fillP && !viaSprite(f) ? fillP.cls(fill) : null;
-      R.push(wrap(shape(f, fc ? { ...common, class: `${common.class} ${fc}` } : { ...common, fill })));
+      if (d && mergeable(f, common)) {
+        // La misma clase de cada vista y el mismo relleno: un solo trazo.
+        const cls = common.class.replace(/^pa-m\b/, 'pa-merged') + (fc ? ' ' + fc : '');
+        const k = cls + '|' + (fc ? '' : fill);
+        if (!merged.has(k)) merged.set(k, { class: cls, fill: fc ? undefined : fill, d: [] });
+        merged.get(k).d.push(d);
+      } else R.push(wrap(shape(f, fc ? { ...common, class: `${common.class} ${fc}` } : { ...common, fill })));
     }
     // El anillo de lo destacado: color, ancho y demás en su grupo (.pa-outlines).
     const ring = () => shape(f, { d });
@@ -1451,6 +1466,8 @@ export function choropleth(spec0, theme0) {
   }
   // Con sprite, los <use> van en un grupo con la transformación que encuadra y gira el archivo.
   const viaT = (list) => (list.length ? g({ transform: sprite.matrix }, list) : '');
+  // Los trazos unidos van debajo de las regiones que conservan su elemento.
+  if (merged.size) regions.unshift(...[...merged.values()].map((M) => el('path', { class: M.class, d: M.d.join(''), fill: M.fill })));
   if (baseN) spriteRegions.unshift(el('use', { class: 'pa-base', fill: baseFill, href: `${sprite.href}#${SPRITE_ALL}` }));
   if (sprite) { regions.unshift(viaT(spriteRegions)); dashedRegions.unshift(viaT(spriteDashed)); outlines.unshift(viaT(spriteOutlines)); }
   const shared = { stroke: borderC, strokeWidth: borderW, strokeLinejoin: 'round' };
@@ -1536,7 +1553,7 @@ export function choropleth(spec0, theme0) {
 // cambiar un atributo: no hay código de la biblioteca en el navegador.
 
 // Lo que una vista no puede cambiar: las formas, el encuadre y el marco son de todas.
-const VIEW_FIXED = ['type', 'sprite', 'spriteBase', 'geo', 'geoObject', 'key', 'region', 'featureKey', 'nameKey', 'width', 'height', 'projection', 'rotate', 'orientation', 'flipY', 'fitTo', 'views', 'skins', 'facet', 'col', 'layers', 'time', 'only', 'padding', 'title', 'subtitle', 'source', 'dashed', 'href', 'microstates', 'pathPrecision', 'simplify', 'pointRadius', 'antarctica', 'territories', 'viewSelector', 'highlightMode', 'fitPadding', 'idPrefix', 'ariaLabel'];
+const VIEW_FIXED = ['type', 'sprite', 'spriteBase', 'geo', 'geoObject', 'key', 'region', 'featureKey', 'nameKey', 'width', 'height', 'projection', 'rotate', 'orientation', 'flipY', 'fitTo', 'views', 'skins', 'facet', 'col', 'layers', 'time', 'only', 'padding', 'title', 'subtitle', 'source', 'dashed', 'href', 'microstates', 'pathPrecision', 'simplify', 'pointRadius', 'antarctica', 'territories', 'viewSelector', 'highlightMode', 'fitPadding', 'idPrefix', 'ariaLabel', 'merge'];
 
 /** `views` → [{ id, label, spec, theme, hl, links, hasLinks }]; la vista 0 sin su highlight/links (van aparte). */
 export function viewStates(spec) {
