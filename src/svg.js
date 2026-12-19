@@ -135,12 +135,12 @@ export const tip = (...lines) => lines.filter((l) => l !== undefined && l !== nu
  * arcos— y una capa invisible que busca el punto más cercano al pasar el
  * mouse. Es tan rápido como Canvas y conserva lo vectorial (ver docs).
  *
- * Con muchísimos (> `caps`, 20 000; `caps: false` lo apaga), cada punto es un
- * trazo de largo cero con punta redonda (`m dx dy h0`, ~10 bytes en vez de ~45
- * con dos arcos). El borde va debajo: el mismo trazo, más ancho, en el color
+ * Con más de `caps` (por defecto el mismo `threshold`; `caps: false` lo apaga),
+ * cada punto es un trazo de largo cero con punta redonda (`m dx dy h0`, ~10 bytes
+ * en vez de ~45 con dos arcos). El color va en `stroke` y no en `fill`. El borde va debajo: el mismo trazo, más ancho, en el color
  * del borde; los trazos se definen una vez y se dibujan con dos <use>.
  */
-export function dotLayer(circles, { threshold = 1500, maxTips = 20000, caps = 20000 } = {}) {
+export function dotLayer(circles, { threshold = 1500, maxTips = 20000, caps = threshold } = {}) {
   if (circles.length <= threshold) {
     // Un décimo de píxel basta para la posición (el valor por defecto de `el` serían dos decimales).
     const t = (v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v);
