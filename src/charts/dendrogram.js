@@ -19,14 +19,13 @@ import { measure, truncate } from '../text.js';
 import { makeFormat } from '../format.js';
 import { colorMap } from '../theme.js';
 import { niceDomain, linear } from '../scale.js';
-import { requireField, PlotError, num, fieldsOf } from '../data.js';
+import { requireField, ensureData, PlotError, num, fieldsOf } from '../data.js';
 import { createFrame } from '../frame.js';
-import { esEn as T, isEn } from '../i18n.js';
-import { leaves, elbows, cutTree, fromLinkage, fromParents } from '../tree.js';
+import { esEn as T, say } from '../i18n.js';
+import { leaves, postorder, elbows, cutTree, fromLinkage, fromParents } from '../tree.js';
 
 export function dendrogram(spec, theme) {
   const locale = spec.locale || 'es';
-  const en = isEn(locale);
 
   // El árbol, de una de las dos entradas.
   let tree, name;
@@ -37,10 +36,10 @@ export function dendrogram(spec, theme) {
       const n = spec.linkage.length + 1;
       const labels = Array.isArray(spec.labels) ? spec.labels.map(String) : null;
       if (labels && labels.length !== n) throw new PlotError(T(locale, `linkage tiene ${n} hojas y labels tiene ${labels.length}.`, `linkage has ${n} leaves but labels has ${labels.length}.`), T(locale, 'Pasa un rótulo por observación, en el orden de entrada.', 'Pass one label per observation, in input order.'));
-      tree = fromLinkage(spec.linkage, n);
+      tree = fromLinkage(spec.linkage, n, locale);
       name = (leaf) => (labels ? labels[leaf] : String(leaf));
     } else {
-      const data = Array.isArray(spec.data) ? spec.data : [];
+      const data = Array.isArray(spec.data) ? ensureData(spec) : [];
       if (!data.length) throw new PlotError(T(locale, 'Un dendrograma necesita `data` (filas id, parent, height) o `linkage`.', 'A dendrogram needs `data` (rows id, parent, height) or `linkage`.'), 'data: [{ id: "A", parent: "AB", height: 0 }, { id: "AB", parent: null, height: 1.2 }]');
       const idF = spec.id ?? 'id', parentF = spec.parent ?? 'parent', hF = spec.height_field ?? spec.heightField ?? 'height';
       requireField(data, idF, 'id');
@@ -49,7 +48,7 @@ export function dendrogram(spec, theme) {
       const lab = new Map(labelF ? data.map((r) => [String(r[idF]), String(r[labelF] ?? r[idF])]) : []);
       rows = data;
       for (const r of data) rowOf.set(String(r[idF]), r);
-      tree = fromParents(data, idF, parentF, hF);
+      tree = fromParents(data, idF, parentF, hF, locale);
       name = (leaf) => lab.get(leaf) ?? String(leaf);
     }
   } catch (e) {
@@ -60,6 +59,8 @@ export function dendrogram(spec, theme) {
   const order = leaves(tree);
   const n = order.length;
   const maxH = tree.h || 1;
+  // Sin alturas en los datos: el árbol muestra la jerarquía por niveles y no hay eje que leer.
+  const levels = tree.levels === true;
   const horizontal = (spec.orientation ?? 'horizontal') !== 'vertical';
   const fmt = makeFormat(spec.format, locale, [0, maxH]);
   // `tickFormat` (o `xFormat` en horizontal / `yFormat` en vertical): las
@@ -102,7 +103,7 @@ export function dendrogram(spec, theme) {
   const groupOf = new Map();
   groups.forEach((nd, i) => { for (const l of leaves(nd)) groupOf.set(l, i); });
   const nodeGroup = new Map();
-  groups.forEach((nd, i) => { const mark = (x) => { nodeGroup.set(x, i); if (x.left) { mark(x.left); mark(x.right); } }; mark(nd); });
+  groups.forEach((nd, i) => { for (const x of postorder(nd)) nodeGroup.set(x, i); });
 
   // Medidas.
   const fs = 11.5;
@@ -112,10 +113,13 @@ export function dendrogram(spec, theme) {
   const subN = twoLines ? Math.max(1, ...order.map((l) => subLines(l).length)) : 0;
   const SUB_LH = 13;
   const rowH = twoLines ? 34 + (subN - 1) * SUB_LH : 16;
-  const frame = createFrame(spec, theme, { height: horizontal ? Math.min(twoLines ? Math.round((1400 * rowH) / 34) : 900, 80 + n * rowH) : 420 });
+  const frame = createFrame(spec, theme, { height: horizontal ? Math.min(twoLines ? Math.round((1400 * rowH) / 34) : 900, 80 + n * rowH) : 440 });
   const legend = cats.length ? cats.map((c) => ({ label: c, color: smap.get(c) })) : [];
   const area = frame.layout(legend);
-  const leafSpan0 = horizontal ? area.h - 30 : area.w;
+  const hTitle = horizontal ? spec.xLabel ?? spec.yLabel : spec.yLabel ?? spec.xLabel;
+  const axisH = (levels ? 6 : 26) + (hTitle && horizontal ? 16 : 0);
+  // Con alto pedido, las hojas dejan lugar al eje y a su título.
+  const leafSpan0 = horizontal ? area.h - (spec.height === undefined ? 30 : axisH) : area.w;
   let gap = leafSpan0 / n;
   // Alto automático en horizontal: 16 px por hoja hasta 900, después se ralea.
   // Muestra de color al pie de cada hoja.
@@ -131,15 +135,13 @@ export function dendrogram(spec, theme) {
   // a los nombres todo lo demás.
   const posNum = (v) => (Number.isFinite(+v) && v !== null && +v > 0 ? +v : null);
   const treeW = horizontal ? posNum(spec.treeWidth) : null;
-  const labCap = treeW !== null ? Math.max(40, area.w - treeW - groupW - weightW - 8 - swW - 14) : posNum(spec.labelWidth) ?? (horizontal ? area.w * 0.3 : 120);
+  const labCap = treeW !== null ? Math.max(40, area.w - treeW - groupW - weightW - 8 - swW - 14) : posNum(spec.labelWidth) ?? (horizontal ? area.w * (area.w < 480 ? 0.4 : 0.3) : 120);
   // `subWidth: "full"`: las líneas de `sub` corren también bajo la columna
   // de pesos (la barra y la cifra suben a la línea del nombre); la columna de
   // nombres sólo tiene que caber el nombre.
   const subFull = spec.subWidth === 'full' && twoLines && weightW > 0;
   const subW = (l) => (twoLines && subOf(l) !== null ? Math.max(...subLines(l).map((t) => measure(t, fsSub))) - (subFull ? weightW : 0) : 0);
   const labW = (lblMode === false ? 0 : Math.min(labCap, Math.max(...order.map((l) => Math.max(measure(name(l), fs), subW(l))))) + 14) + swW;
-  const hTitle = horizontal ? spec.xLabel ?? spec.yLabel : spec.yLabel ?? spec.xLabel;
-  const axisH = 26 + (hTitle && horizontal ? 16 : 0);
   const inner = horizontal
     ? { x: area.x, y: area.y, w: treeW !== null ? Math.max(60, Math.min(treeW, area.w - labW - groupW - weightW - 8)) : Math.max(60, area.w - labW - groupW - weightW - 8), h: n * gap }
     : { x: area.x, y: area.y + (hTitle ? 16 : 0), w: area.w - groupW, h: Math.max(60, area.h - labW - axisH - (hTitle ? 16 : 0)) };
@@ -175,10 +177,12 @@ export function dendrogram(spec, theme) {
   for (let cnt = 3; cnt >= 1 && !fits(ticks); cnt--) ticks = ticksFor(cnt);
   if (!fits(ticks)) ticks = [0, ticks[ticks.length - 1]].filter((t, i, a) => a.indexOf(t) === i);
   if (!fits(ticks)) ticks = [0];
-  for (const t of ticks) {
+  if (!levels) for (const t of ticks) {
     const p = hs(t);
+    // La primera marca, pegada al borde: su cifra parte ahí (centrada se cortaba).
+    const edge = horizontal && p - measure(tickFmt(t), 11) / 2 < area.x;
     body.push(horizontal
-      ? text(p, inner.y + inner.h + 18, tickFmt(t), { fill: theme.muted, fontSize: 11, textAnchor: 'middle' })
+      ? text(edge ? area.x : p, inner.y + inner.h + 18, tickFmt(t), { fill: theme.muted, fontSize: 11, textAnchor: edge ? 'start' : 'middle' })
       : text(inner.x - 6, p + 4, tickFmt(t), { fill: theme.muted, fontSize: 11, textAnchor: 'end' }));
   }
 
@@ -192,24 +196,23 @@ export function dendrogram(spec, theme) {
   // Con `tooltip`, cada unión lleva su tarjeta: altura, hojas y peso.
   if (spec.tooltip !== undefined && spec.tooltip !== null && spec.tooltip !== false) {
     const hits = [];
-    const walk = (nd) => {
-      if (!nd.left) return leafPos.get(nd.leaf);
-      const pl = walk(nd.left), pr = walk(nd.right);
+    const at = new Map(); // nodo → posición, hojas y peso (null si ninguna lo trae)
+    for (const nd of postorder(tree)) {
+      if (!nd.left) { at.set(nd, { p: leafPos.get(nd.leaf), n: 1, w: weightOf(nd.leaf) }); continue; }
+      const { p: pl, n: nl, w: wl } = at.get(nd.left), { p: pr, n: nr, w: wr } = at.get(nd.right);
+      const me = { p: (pl + pr) / 2, n: nl + nr, w: wl === null && wr === null ? null : (wl ?? 0) + (wr ?? 0) };
+      at.set(nd, me);
       if (nd.id !== undefined || !rows.length) {
-        const ls = leaves(nd);
-        const ws = ls.map(weightOf).filter((v) => v !== null);
         const r = nd.id !== undefined && rowOf.has(nd.id) ? [rowOf.get(nd.id)] : [];
-        const count = T(locale, `${ls.length} hojas`, `${ls.length} leaves`);
+        const count = T(locale, `${me.n} hojas`, `${me.n} leaves`);
         const title = nd.id !== undefined ? name(nd.id) : count;
-        const t = TT(r, title, `${T(locale, 'Altura', 'Height')}: ${fmt(nd.h)}`, nd.id !== undefined ? count : '', ws.length ? `${sizeName}: ${fmtW(ws.reduce((a, b) => a + b, 0))}` : '');
+        const t = TT(r, title, levels ? '' : `${T(locale, 'Altura', 'Height')}: ${fmt(nd.h)}`, nd.id !== undefined ? count : '', me.w !== null ? `${sizeName}: ${fmtW(me.w)}` : '');
         const p = hs(nd.h), a = Math.min(pl, pr), b = Math.max(pl, pr);
         if (t) hits.push(horizontal
           ? el('rect', { class: 'pa-m', x: p - 4, y: a, width: 8, height: Math.max(1, b - a), fill: 'transparent', 'data-tip': t })
           : el('rect', { class: 'pa-m', x: a, y: p - 4, width: Math.max(1, b - a), height: 8, fill: 'transparent', 'data-tip': t }));
       }
-      return (pl + pr) / 2;
-    };
-    walk(tree);
+    }
     body.push(g({ class: 'pa-joins' }, hits));
   }
 
@@ -285,8 +288,9 @@ export function dendrogram(spec, theme) {
   });
   if (!horizontal && spec.height === undefined && groups.length) frame.setHeight(Math.max(frame.height, inner.y + inner.h + labW + 26 + frame.chrome));
 
-  const desc = en
-    ? `Dendrogram of ${n} leaves, joined up to height ${fmt(maxH)}.` + (groups.length ? ` Cut at ${fmt(cut)} gives ${groups.length} groups; largest: ${gNames[groups.map((x) => leaves(x).length).indexOf(Math.max(...groups.map((x) => leaves(x).length)))]}.` : '')
-    : `Dendrograma de ${n} hojas, unidas hasta la altura ${fmt(maxH)}.` + (groups.length ? ` El corte en ${fmt(cut)} da ${groups.length} grupos; el mayor: ${gNames[groups.map((x) => leaves(x).length).indexOf(Math.max(...groups.map((x) => leaves(x).length)))]}.` : '');
+  const sizes = groups.map((x) => leaves(x).length), most = Math.max(...sizes);
+  const desc = levels ? say(locale, ['Dendrograma de {0 hoja|hojas} en {1 nivel|niveles}.', 'Dendrogram of {0 leaf|leaves} in {1 level|levels}.', 'Dendrograma de {0 folha|folhas} em {1 nível|níveis}.', 'Dendrogramme, {0 feuille|feuilles} sur {1 niveau|niveaux}.', 'Dendrogramm mit {0 Blatt|Blättern} in {1 Ebene|Ebenen}.'], n, maxH)
+    : say(locale, ['Dendrograma de {0 hoja|hojas}, unidas hasta la altura {1}.', 'Dendrogram of {0 leaf|leaves}, joined up to height {1}.', 'Dendrograma de {0 folha|folhas}, unidas até a altura {1}.', 'Dendrogramme, {0 feuille|feuilles}, réunies jusqu’à la hauteur {1}.', 'Dendrogramm mit {0 Blatt|Blättern}, verbunden bis Höhe {1}.'], n, fmt(maxH))
+      + (groups.length ? say(locale, [' El corte en {0} da {1 grupo|grupos}; el mayor: {2} ({3 hoja|hojas}).', ' Cut at {0} gives {1 group|groups}; largest: {2} ({3 leaf|leaves}).', ' O corte em {0} dá {1 grupo|grupos}; o maior: {2} ({3 folha|folhas}).', ' La coupe à {0} donne {1 groupe|groupes} ; le plus grand : {2} ({3 feuille|feuilles}).', ' Der Schnitt bei {0} ergibt {1 Gruppe|Gruppen}; größte: {2} ({3 Blatt|Blätter}).'], fmt(cut), groups.length, gNames[sizes.indexOf(most)], most) : '');
   return frame.finish(body, { desc, type: 'dendrogram' });
 }

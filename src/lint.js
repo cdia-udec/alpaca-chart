@@ -1,18 +1,21 @@
 // Revisión de un spec ANTES de dibujar: errores que impiden el gráfico y
 // sugerencias de diseño (de los cursos de visualización para la gestión).
 // Pensado para que un agente corrija su propio spec en un segundo intento.
-import { ensureData, fieldsOf, fieldKind, uniq, num, PlotError, toRows, seriesField } from './data.js';
-import { inferType, TYPES, normalizeType } from './infer.js';
+import { ensureData, fieldsOf, hasField, fieldKind, uniq, num, blank, PlotError, toRows, seriesField, resetKinds, dayMonthOrder, aggregateName, ordinalOrder, yearRole, inferXY } from './data.js';
+import { inferType, inferSeries, inferWide, TYPES, typeNames, normalizeType } from './infer.js';
 import { validatePalette } from './palette.js';
 import { themeFor, themes, palettes, ramps, isColor, familyNames, familyOf } from './theme.js';
-import { resolveColorScale, colorScaleNames, RAINBOW, binnedScale, withMidClass } from './colorscales.js';
+import { byName, resolveColorScale, colorScaleNames, RAINBOW, binnedScale, withMidClass } from './colorscales.js';
 import { schema } from './schema.js';
-import { parseDate } from './format.js';
-import { autoLocale } from './i18n.js';
+import { parseDate, isDateLike, percentScale } from './format.js';
+import { autoLocale, isEn } from './i18n.js';
 import { COLUMN_TYPES, columnType } from './charts/table.js';
 import { VIEW_ID } from './viewcss.js';
 import { NETWORK_LAYOUTS, NETWORK_ALIASES, TILE_PROVIDERS, TILE_FAMILY, TILE_ALIASES } from './enums.js';
 import { parseAspect, NO_ASPECT } from './aspect.js';
+import { childSpecs, mosaic } from './subplots.js';
+import { rowFacet } from './facet.js';
+import { rampHue } from './axes.js';
 
 /** El índice registra aquí un dibujo de prueba (para revisar coincidencias de mapas). */
 let RENDER_PROBE = null;
@@ -20,28 +23,34 @@ export const _setProbe = (fn) => { RENDER_PROBE = fn; };
 
 /** Nunca lanza: si la revisión misma falla con un spec raro, lo dice como aviso y sigue. */
 export function lint(spec = {}) {
+  resetKinds(); // los datos pudieron cambiar desde la última llamada
   try { return lintSpec(spec); }
   catch (e) {
     const type = spec && typeof spec === 'object' && typeof spec.type === 'string' ? spec.type : 'auto';
-    return { ok: true, type, errors: [], warnings: [{ code: 'lint-failed', message: `No se pudo revisar el spec por completo: ${String(e && e.message).split('\n')[0]}`, fix: 'Revisa que cada opción tenga el tipo del schema (`toolDefinition()`): textos donde van textos, listas donde van listas.' }], suggestions: [] };
+    const why = String(e && e.message).split('\n')[0], en = isEn(spec?.locale);
+    return { ok: true, type, errors: [], warnings: [{ code: 'lint-failed', message: en ? `The spec could not be fully checked: ${why}` : `No se pudo revisar el spec por completo: ${why}`, fix: en ? 'Check that every option has the type of the schema (`toolDefinition()`): strings where strings go, lists where lists go.' : 'Revisa que cada opción tenga el tipo del schema (`toolDefinition()`): textos donde van textos, listas donde van listas.' }], suggestions: [] };
   }
 }
 
 function lintSpec(spec = {}) {
   if (!spec || typeof spec !== 'object') spec = {};
+  if (spec.plots !== undefined || /^(subplots?|multiplot|figure|subplot-mosaic)$/i.test(String(spec.type ?? '').trim())) return lintSubplots(spec);
   if (spec.data !== undefined) { const rows = toRows(spec.data); if (rows !== spec.data) spec = { ...spec, data: rows }; }
   // flowchart: `edges` vale como `data` (las conexiones); sin ninguno, basta con `nodes`.
-  if (spec.data === undefined && typeof spec.type === 'string' && normalizeType(spec.type.trim().toLowerCase())[0] === 'flowchart' && (Array.isArray(spec.edges) || Array.isArray(spec.nodes))) spec = { ...spec, data: spec.edges ?? [] };
+  if (spec.data === undefined && typeof spec.type === 'string' && normalizeType(spec.type)[0] === 'flowchart' && (Array.isArray(spec.edges) || Array.isArray(spec.nodes))) spec = { ...spec, data: spec.edges ?? [] };
+  // Una red también puede traer sus conexiones en `edges`.
+  if (spec.data === undefined && Array.isArray(spec.edges)) spec = { ...spec, data: spec.edges };
   // Idioma de los mensajes: el del gráfico (con `locale: "auto"`, y en tablas sin locale, el reconocido del texto).
   const autoLang = spec.locale === 'auto' || (spec.locale === undefined && /^(table|tabla|tables|datatable|data-table|grid)$/i.test(String(spec.type || '')));
-  const en = (autoLang ? autoLocale(spec, Array.isArray(spec.data) ? spec.data : []) : String(spec.locale || '')).toLowerCase().startsWith('en');
+  if (autoLang) spec = { ...spec, locale: autoLocale(spec, Array.isArray(spec.data) ? spec.data : []) };
+  const en = isEn(spec.locale);
   /** Mensajes nuevos: se escriben directo en ambos idiomas. */
   const L = (es, english) => (en ? english : es);
   const errors = [];
   const warnings = [];
   const tips = [];
   const err = (code, message, fix) => errors.push({ code, message, fix });
-  const warn = (code, message, fix) => warnings.push({ code, message, fix });
+  const warn = (code, message, fix, option) => warnings.push({ code, message, fix, ...(option ? { option } : {}) });
   const sug = (code, message, fix) => tips.push({ code, message, fix });
 
   let data = [];
@@ -50,43 +59,57 @@ function lintSpec(spec = {}) {
   // Una red con posiciones dadas puede venir sin aristas: basta la tabla `nodes`.
   const presetNodes = spec.data === undefined && Array.isArray(spec.nodes) && spec.nodes.length && /^(preset|fixed|fija|posiciones)$/i.test(String(spec.layout ?? ''));
   // Un riel puede venir sin filas: todos sus extremos como números.
-  const railOnly = spec.data === undefined && typeof spec.type === 'string' && normalizeType(spec.type.trim())[0] === 'rail';
+  const railOnly = spec.data === undefined && typeof spec.type === 'string' && normalizeType(spec.type)[0] === 'rail';
   // Una pirámide con vistas puede traer los datos sólo en ellas: se revisa la primera.
   const viewData = spec.data === undefined && Array.isArray(spec.views) && spec.views[0] && typeof spec.views[0] === 'object' && spec.views[0].data !== undefined ? spec.views[0].data : undefined;
-  try { data = spec.type === 'kpi' || spec.items || rawWords || presetNodes || linkageOnly || railOnly ? [] : ensureData(viewData !== undefined ? { data: viewData } : spec); } catch (e) { err('data', e.message.split('\n')[0], 'Pasa `data` como arreglo de filas: [{ categoria: "A", valor: 10 }]'); }
-  const type = spec.type && spec.type !== 'auto' ? normalizeType(String(spec.type).trim())[0] : inferType(spec, data);
-  if (!KNOWN_TYPES.has(type)) err('type', `Tipo "${spec.type}" no soportado.`, `Usa uno de: ${[...KNOWN_TYPES].join(', ')}`);
+  try { data = spec.type === 'kpi' || spec.items || rawWords || presetNodes || linkageOnly || railOnly ? [] : ensureData(viewData !== undefined ? { data: viewData, locale: spec.locale } : spec); } catch (e) { err('data', e.message.split('\n')[0], dataFix(spec) ?? L('Pasa `data` como arreglo de filas: [{ categoria: "A", valor: 10 }]', 'Pass `data` as an array of rows: [{ category: "A", value: 10 }]')); }
+  const type = spec.type && spec.type !== 'auto' ? normalizeType(spec.type, spec)[0] : inferType(spec, data);
+  if (!KNOWN_TYPES.has(type)) {
+    const name = String(spec.type).toLowerCase().replace(/[\s_-]+/g, ''), near = NEAREST.find(([re]) => re.test(name))?.[1] ?? didYouMean(name, typeNames());
+    // Con un tipo parecido basta ese: la lista entera tapa la respuesta.
+    err('type', L(`Tipo "${spec.type}" no soportado.`, `Chart type "${spec.type}" is not supported.`), near ? L(`Lo más cercano: \`type: "${normalizeType(near)[0]}"\`.`, `Closest: \`type: "${normalizeType(near)[0]}"\`.`) : L('Usa uno de: ', 'Use one of: ') + TYPES.join(', '));
+  }
+  yearRole(spec.time, spec.facet ?? spec.col, ['line', 'area', 'bar', 'column', 'bump', 'alluvial'].includes(type) ? spec.x : null);
   const fields = fieldsOf(data);
+  // Un campo que recién aparece después de las primeras filas también existe.
+  for (const k of FIELD_ROLES) for (const f of [].concat(spec[k] ?? [])) if (typeof f === 'string' && !fields.includes(f) && data.length > 50 && hasField(data, f)) fields.push(f);
   const check = (f, role) => {
-    for (const ff of [].concat(f ?? [])) if (ff && !fields.includes(ff)) err('field', `El campo "${ff}" (${role}) no existe.`, `Campos disponibles: ${fields.join(', ')}`);
+    for (const ff of [].concat(f ?? [])) if (ff && !fields.includes(ff)) err('field', L(`El campo "${ff}" (${role}) no existe.`, `The field "${ff}" (${role}) does not exist.`), nearField(ff, role, fields, L) + L(`Campos disponibles: ${fields.join(', ')}`, `Available fields: ${fields.join(', ')}`));
   };
   if (data.length) {
     check(spec.x, 'x'); check(spec.y, 'y'); check(seriesField(spec), 'series'); if (type !== 'network') check(spec.size, 'size');
     if (!(type === 'rail' && typeof spec.value !== 'string')) check(spec.value, 'value'); check(spec.label, 'label'); if (!['network', 'flowchart'].includes(type)) check(spec.group, 'group'); check(spec.path, 'path');
     check(spec.from, 'from'); check(spec.to, 'to'); if (type === 'dendrogram') check(spec.sub, 'sub');
   } else if (type !== 'kpi' && !rawWords && !linkageOnly && !railOnly && !errors.length && !(type === 'network' && Array.isArray(spec.nodes) && spec.nodes.length && /^(preset|fixed|fija|posiciones)$/i.test(String(spec.layout ?? '')))) err('empty', 'No hay filas en `data`.', 'Entrega al menos una fila.');
+  if (typeof spec.kind === 'string' && /^(cat|rel|dis)plot$/i.test(String(spec.type))) { const { kind, ...rest } = spec; spec = rest; }
 
   // Título, bajada y fuente son opcionales y libres: lint no opina sobre ellos.
 
   const series = seriesField(spec);
   const nSeries = series && fields.includes(series) ? uniq(data.map((r) => String(r[series]))).length : Array.isArray(spec.y) ? spec.y.length : 1;
-  // Colores de la paleta en uso (8 la de fábrica, 5 las familias minimalistas): desde ahí, gris.
+  // Colores de la paleta en uso (8 la de fábrica, 8 las familias): desde ahí, gris.
   let nColors = 8;
   try { nColors = Math.max(1, themeFor(spec).categorical.length); } catch { /* tema roto: se avisa abajo */ }
-  if (nSeries > nColors) warn('series-max', `${nSeries} series: solo hay ${nColors} colores distinguibles; desde la ${nColors + 1}.ª se pintan en gris.`, 'Agrupa la cola en "Otros", usa `highlight` o divide en varios gráficos.');
+  // Un número con muchos valores va en una rampa: no son series.
+  const ramped = rampHue({ ...spec, type }, data);
+  if (nSeries > nColors && !ramped) warn('series-max', `${nSeries} series: solo hay ${nColors} colores distinguibles; desde la ${nColors + 1}.ª se pintan en gris.`, 'Agrupa la cola en "Otros", usa `highlight` o divide en varios gráficos.');
 
   if (type === 'bar') {
     const x = spec.x ?? fields.find((f) => fieldKind(data, f) === 'category');
     const nCat = x && fields.includes(x) ? uniq(data.map((r) => String(r[x]))).length : 0;
     if (nCat === 1 && nSeries === 1) sug('one-bar', 'Una sola barra no compara nada.', 'Usa `type: "kpi"` para mostrar el número.');
-    if (nCat > 40 && !spec.top) warn('too-many-bars', `${nCat} categorías: se mostrarán las 25 mayores y el resto como "Otros".`, 'Fija `top: N` para controlar el corte.');
-    if (spec.stack && nSeries > 5) sug('stack-many', 'Apilar más de 5 series dificulta comparar los segmentos del medio.', 'Considera barras agrupadas, `highlight` o `stack: "percent"`.');
+    const how = spec.aggregate ?? spec.estimator ?? (spec.ci || spec.errorbar || spec.band ? 'mean' : 'sum');
+    if (nCat > 40 && !spec.top && !['sum', 'count'].includes(how)) warn('bars-cut', L(`${nCat} categorías: se muestran las 25 mayores; el resto se cuenta, porque un «${how}» no se puede sumar en "Otros".`, `${nCat} categories: the 25 largest are shown; the rest are only counted, because a "${how}" cannot be added up into "Other".`), L('Fija `top: N` para resumir la cola en "Otros" con el mismo cálculo.', 'Set `top: N` to summarize the tail as "Other" with the same statistic.'));
+    else if (nCat > 40 && !spec.top) warn('too-many-bars', `${nCat} categorías: se mostrarán las 25 mayores y el resto como "Otros".`, 'Fija `top: N` para controlar el corte.');
+    if (spec.stack && !['diverging', 'marimekko'].includes(spec.stack) && nSeries > 5) sug('stack-many', 'Apilar más de 5 series dificulta comparar los segmentos del medio.', 'Considera barras agrupadas, `highlight` o `stack: "percent"`.');
     if (x && fieldKind(data, x) === 'date' && nCat > 24) sug('bar-time', 'Muchos periodos en barras.', 'Para tendencias largas, `type: "line"` se lee mejor.');
   }
+  if (type === 'bar' || type === 'column' || type === 'count') lintBar(spec, { data, fields, check, warn, sug, L });
   if (type === 'line' || type === 'area') {
     const x = spec.x;
-    if (nSeries > 4 && spec.highlight === undefined) warn('line-many', `${nSeries} líneas: sobre 3-4 el gráfico se vuelve espagueti.`, 'Usa `highlight: "Serie"` para destacar una y atenuar el resto, o separa en varios gráficos.');
-    if (x && fields.includes(x) && fieldKind(data, x) === 'category' && !/^(q|t)\d|^\d/i.test(String(data[0]?.[x]))) sug('line-nominal', 'El eje x tiene categorías sin orden: las líneas sugieren continuidad.', 'Para comparar categorías usa `type: "bar"`.');
+    // Sobre los colores de la paleta ya avisa `series-max`.
+    if (nSeries > 5 && nSeries <= nColors && spec.highlight === undefined && !spec.facet && !spec.col) sug('line-many', `${nSeries} líneas: se cruzan y cuesta seguir una.`, 'Usa `highlight: "Serie"` para destacar una y atenuar el resto, o separa en varios gráficos.');
+    if (x && fields.includes(x) && fieldKind(data, x) === 'category' && !ordinalOrder(data.map((r) => r[x]))) sug('line-nominal', 'El eje x tiene categorías sin orden: las líneas sugieren continuidad.', 'Para comparar categorías usa `type: "bar"`.');
     const pts = x && fields.includes(x) ? uniq(data.map((r) => String(r[x]))).length : 0;
     if (pts && pts < 3) sug('line-few', 'Menos de 3 puntos en el tiempo.', 'Con 2 periodos, barras agrupadas o un `kpi` con variación comunican mejor.');
     if (Array.isArray(spec.y) && spec.y.length === 2 && !spec.index) {
@@ -100,25 +123,24 @@ function lintSpec(spec = {}) {
     const vf = spec.value ?? spec.y ?? fields.find((f) => fieldKind(data, f) === 'number');
     const n = lf ? uniq(data.map((r) => String(r[lf]))).length : 0;
     if (n > 6) warn('donut-slices', `${n} segmentos: sobre 6 la ${shape} no se lee; se agrupan en "Otros".`, 'Usa `type: "bar"` o `type: "treemap"`.');
-    if (n === 2) sug('donut-two', 'Dos segmentos son un solo número.', 'Usa `type: "kpi"` con el porcentaje.');
+    if (n === 2 && !data.some((r) => num(r[vf]) < 0)) sug('donut-two', 'Dos segmentos son un solo número.', 'Usa `type: "kpi"` con el porcentaje.');
     if (vf && n >= 3) {
       const vals = data.map((r) => num(r[vf])).filter((v) => v > 0).sort((a, b) => b - a);
       if (vals.length >= 3 && vals[0] / vals[vals.length - 1] < 1.35) sug('donut-close', 'Los valores son muy parecidos: los ángulos no permiten compararlos.', 'Usa `type: "bar"` ordenado.');
     }
-    if (vf && data.some((r) => num(r[vf]) < 0)) err('negative', `La ${shape} no admite valores negativos.`, 'Usa barras.');
+    if (vf && data.some((r) => num(r[vf]) < 0)) err('negative', L(`La ${shape} no admite valores negativos.`, `${type === 'pie' ? 'Pies' : 'Donuts'} cannot show negative values.`), L('Usa `type: "bar"`.', 'Use `type: "bar"`.'));
   }
   if (type === 'treemap') {
-    const vf = spec.value ?? spec.y ?? fields.find((f) => fieldKind(data, f) === 'number');
-    if (vf && data.some((r) => num(r[vf]) < 0)) warn('negative', 'Los valores negativos se omiten en el treemap.', 'Usa barras para datos con signo.');
     const gf = spec.group ?? (Array.isArray(spec.path) && spec.path.length > 1 ? spec.path[0] : null);
     if (gf && fields.includes(gf) && uniq(data.map((r) => String(r[gf]))).length > 8) warn('groups-max', 'Más de 8 grupos: desde el 8.º van en gris "Otros".', 'Agrupa categorías o usa otro nivel de jerarquía.');
   }
   if (type === 'scatter' || type === 'bubble') {
-    if (nSeries > 3) warn('scatter-colors', `${nSeries} grupos de color en dispersión: solo los 3 primeros colores son distinguibles entre todos los pares para daltonismo.`, 'Usa `highlight`, agrupa o separa en varios gráficos.');
-    if (data.length > 2000) sug('overplot', `${data.length} puntos: puede haber sobreposición.`, 'Reduce `radius` o usa un mapa de calor.');
+    if (nSeries > 3 && spec.highlight === undefined && !ramped && !spec.facet && !spec.col) sug('scatter-colors', `${nSeries} grupos de color en dispersión: solo los 3 primeros colores son distinguibles entre todos los pares para daltonismo.`, 'Usa `highlight`, agrupa o separa en varios gráficos.');
+    for (const f of [spec.x, spec.y]) if (typeof f === 'string' && fields.includes(f) && fieldKind(data, f) === 'category') { err('numeric-axis', L(`"${f}" no es numérico: una dispersión necesita dos medidas.`, `"${f}" is not numeric: a scatter needs two measures.`), L('Usa `type: "strip"` para ver cada punto por categoría, o `type: "bar"` con un valor por categoría.', 'Use `type: "strip"` to see every point per category, or `type: "bar"` with one value per category.')); break; }
+    if (data.length > 2000) sug('overplot', `${data.length} puntos: puede haber sobreposición.`, 'Usa `type: "hexbin"`: el color dice cuántos hay en cada celda.');
   }
   // Campos de facetas y tiempo
-  if (data.length) { check(spec.facet ?? spec.col, 'facet'); check(spec.time, 'time'); check(spec.hue, 'hue'); }
+  if (data.length) { check(spec.facet ?? spec.col, 'facet'); if (rowFacet({ ...spec, type })) check(spec.row, 'row'); check(spec.time, 'time'); check(spec.hue, 'hue'); }
 
   // Paleta propia: se valida con las mismas reglas que la de fábrica.
   const custom = spec.palette || (spec.theme && typeof spec.theme === 'object' && spec.theme.categorical);
@@ -127,18 +149,18 @@ function lintSpec(spec = {}) {
     const n = Math.max(2, Math.min(th.categorical.length, nSeries));
     // Una familia apagada a propósito se valida con su propio piso de croma.
     const fam = familyOf(spec.palette);
-    const rep = validatePalette(th.categorical.slice(0, n), { mode: th.mode, surface: th.surface, pairs: type === 'scatter' || type === 'bubble' ? 'all' : 'adjacent', ...(fam?.minChroma ? { minChroma: fam.minChroma } : {}) });
-    for (const c of rep.checks) if (c.status === 'fail') warn('palette-' + c.name, `Paleta: ${c.detail}`, 'Cambia el orden o los tonos, o usa la paleta de fábrica.');
+    const rep = validatePalette(th.categorical.slice(0, n), { mode: th.mode, surface: th.surface, pairs: type === 'scatter' || type === 'bubble' ? 'all' : 'adjacent', locale: spec.locale, ...(fam?.minChroma ? { minChroma: fam.minChroma } : {}) });
+    for (const c of rep.checks) if (c.status === 'fail') warn('palette-' + c.name, L(`Paleta: ${c.detail}`, `Palette: ${c.detail}`), L('Cambia el orden o los tonos, o usa la paleta de fábrica.', 'Change the order or the tones, or use the default palette.'));
   }
 
   const numericIn = (f) => f && fields.includes(f) && ['number', 'year'].includes(fieldKind(data, f));
   if (['hist', 'kde', 'ecdf'].includes(type)) {
     const f = spec.x ?? spec.y;
     if (f && fields.includes(f) && !numericIn(f)) err('numeric', `"${f}" no es numérico: ${type} necesita una medida.`, 'Para contar categorías usa `type: "countplot"`.');
-    if (data.length < 20) sug('few-obs', `Solo ${data.length} observaciones: la forma de la distribución es poco confiable.`, 'Con pocos datos, `type: "strip"` muestra cada punto.');
+    if (data.length < 20 && !(f && fields.includes(f) && !numericIn(f))) sug('few-obs', `Solo ${data.length} observaciones: la forma de la distribución es poco confiable.`, 'Con pocos datos, `type: "strip"` muestra cada punto.');
   }
   if (['regplot', 'residplot', 'jointplot'].includes(type)) {
-    for (const f of [spec.x, spec.y]) if (f && fields.includes(f) && !numericIn(f)) err('numeric', `"${f}" no es numérico: la regresión necesita dos medidas.`, 'Usa `type: "box"` para comparar una medida entre categorías.');
+    for (const f of [spec.x, spec.y]) if (f && fields.includes(f) && !numericIn(f)) fieldKind(data, f) === 'date' ? err('numeric-date', L(`"${f}" son fechas: este ajuste pide un número.`, `"${f}" holds dates: this fit needs a number.`), L('Usa `type: "scatter"` con `trend: true` (acepta fechas en x), o `type: "line"`.', 'Use `type: "scatter"` with `trend: true` (it takes dates on x), or `type: "line"`.')) : err('numeric', `"${f}" no es numérico: la regresión necesita dos medidas.`, 'Usa `type: "box"` para comparar una medida entre categorías.');
     if (data.length < 8) warn('few-obs', `Solo ${data.length} puntos: la recta y su intervalo son poco confiables.`, 'Muestra los puntos con `type: "scatter"`.');
   }
   if ((type === 'corr' || type === 'pairplot') && data.length) {
@@ -209,6 +231,10 @@ function lintSpec(spec = {}) {
     if ((spec.unit !== undefined && +spec.unit !== 1) || (spec.unit === undefined && total > (spec.maxSquares ?? 400))) warn('waffle-persquare-unit', L('`perSquare` necesita que cada cuadro sea una unidad: con este total un cuadro vale más de una y se vuelve a un tooltip por serie.', '`perSquare` needs each square to be one unit: with this total a square is worth more than one, so it falls back to one tooltip per series.'), L('Sube `maxSquares` sobre el total, o quita `perSquare`.', 'Raise `maxSquares` above the total, or drop `perSquare`.'));
   }
   if (type === 'radar' && nSeries > 4) warn('radar-many', `${nSeries} series en un radar se tapan entre sí.`, 'Usa `highlight`, `facet` o barras agrupadas.');
+  if (['box', 'violin', 'strip', 'swarm', 'hist', 'kde', 'ecdf', 'ridgeline'].includes(type) && !spec.clamp && (spec.xScale === 'log' || spec.yScale === 'log')) {
+    const f = [spec.y, spec.x].find(numericIn), n = f ? data.filter((r) => num(r[f]) <= 0).length : 0;
+    if (n) warn('log-nonpositive', L(`${n} valor(es) ≤ 0 en \`${f}\` quedan fuera: la escala log no los puede mostrar (tampoco entran en la mediana ni en los cuartiles).`, `${n} value(s) ≤ 0 in \`${f}\` are left out: a log scale cannot show them (nor do they enter the median or the quartiles).`), L('Quita la escala log si esos valores importan.', 'Drop the log scale if those values matter.'));
+  }
   if ((type === 'line' || type === 'area') && spec.yScale === 'log' && data.some((r) => num(r[Array.isArray(spec.y) ? spec.y[0] : spec.y]) <= 0)) warn('log-nonpositive', 'Hay valores ≤ 0: la escala log no los puede mostrar.', 'Quita la escala log o filtra esos valores.');
 
   if (type === 'choropleth' || type === 'symbolmap') {
@@ -237,7 +263,6 @@ function lintSpec(spec = {}) {
   if (type === 'wordcloud') {
     if (!data.length && !spec.text) err('empty', 'La nube no tiene palabras.', 'Pasa filas { palabra, valor } o `text: "…"` con el texto a contar.');
     if (data.length && data.length <= 12) sug('wordcloud-few', `Con ${data.length} palabras, una nube compara mal los tamaños.`, 'Para ordenar y comparar, usa `type: "bar"` con `top: 15`.');
-    if (!spec.subtitle) sug('wordcloud-measure', 'Una nube no dice qué mide el tamaño.', 'Escribe en `subtitle` qué se contó: "Menciones en 1.240 respuestas abiertas".');
   }
   if (type === 'gantt' && data.length) {
     const sF = spec.start ?? fields.find((f) => /^(start|inicio|desde|begin|comienzo|from)/i.test(f));
@@ -248,7 +273,11 @@ function lintSpec(spec = {}) {
       if (back.length) warn('gantt-backwards', `${back.length} tarea(s) terminan antes de empezar.`, 'Revisa si `start` y `end` están invertidos.');
     }
     if (data.length > 40) sug('gantt-many', `${data.length} tareas en una sola carta: cuesta encontrar la ruta crítica.`, 'Agrupa por fase con `group`, resume subtareas o usa `facet` por equipo.');
-    if (spec.today === undefined && ![].concat(spec.refLines ?? []).length) sug('gantt-today', 'Una línea de "hoy" dice de un vistazo qué va atrasado.', 'Agrega `today: "2026-03-12"` (o `today: true`).');
+    // Sólo si hoy cae dentro del plan: en uno pasado o futuro la línea no se vería.
+    if (spec.today === undefined && ![].concat(spec.refLines ?? []).length && sF && fields.includes(sF)) {
+      const ts = data.flatMap((r) => [r[sF], eF && r[eF]]).filter(isDateLike).map(parseDate).filter(Number.isFinite), now = Date.now();
+      if (ts.some((t) => t <= now) && ts.some((t) => t >= now)) sug('gantt-today', 'Una línea de "hoy" dice de un vistazo qué va atrasado.', 'Agrega `today: true`.');
+    }
   }
   if (type === 'gantt' && data.length) {
     const gF = spec.group ?? seriesField(spec);
@@ -304,10 +333,42 @@ function lintSpec(spec = {}) {
     else if (+spec.width > 0 && +spec.height > 0) warn('aspect-ignored', L('Con `width` y `height`, `aspect` se ignora.', 'With both `width` and `height`, `aspect` is ignored.'), L('Deja `aspect` con `width` (o `height`) solo, o quita `aspect`.', 'Keep `aspect` with `width` (or `height`) alone, or drop `aspect`.'));
   }
 
+  if (data.length) checkValues(spec, { type, data, fields, check, err, warn, sug, L });
   checkOptions(spec, { type, data, fields, err, warn, sug, L });
 
   if (en) for (const list of [errors, warnings, tips]) list.forEach((it, i) => { list[i] = toEnglish(it); });
   return { ok: errors.length === 0, type, errors, warnings, suggestions: tips };
+}
+
+/** Subplots: se revisa la grilla y cada panel (con lo que hereda); un aviso dice de qué panel es. */
+function lintSubplots(spec) {
+  const en = isEn(spec.locale);
+  const L = (es, english) => (en ? english : es);
+  const out = { errors: [], warnings: [], suggestions: [] };
+  const err = (code, message, fix) => out.errors.push({ code, message, fix });
+  const warn = (code, message, fix) => out.warnings.push({ code, message, fix });
+  const type = 'subplots', plots = spec.plots;
+  const example = 'plots: [{ type: "line", x: "year", y: "sales" }, { type: "bar", x: "region", y: "sales" }]';
+  if (!Array.isArray(plots) || !plots.length) { err('subplots-plots', L('`plots` debe ser una lista de gráficos.', '`plots` must be a list of charts.'), example); return { ok: false, type, ...out }; }
+  if (spec.layout !== undefined) try { mosaic(spec.layout, plots.length, spec.locale); } catch (e) { err('subplots-layout', e.message.split('\n')[0], e.hint); }
+  if (spec.facet !== undefined || spec.col !== undefined) warn('subplots-facet', L('`facet` va en cada panel, no en la grilla: lo hereda cada uno.', '`facet` belongs to a panel, not to the grid: every panel inherits it.'), L('Pon `facet` dentro del panel que lo necesita.', 'Put `facet` inside the panel that needs it.'));
+  for (const [k, n] of [['widths', 'columns'], ['heights', 'rows']]) if (spec[k] !== undefined && !(Array.isArray(spec[k]) && spec[k].every((v) => +v > 0))) err('subplots-' + k, L(`\`${k}\` es una lista de proporciones, una por ${n === 'columns' ? 'columna' : 'fila'}.`, `\`${k}\` is a list of ratios, one per ${n === 'columns' ? 'column' : 'row'}.`), `${k}: [2, 1]`);
+  // Nombres desconocidos de la grilla: una vez, no una por panel.
+  const known = knownOptions(), stray = new Set();
+  for (const k of Object.keys(spec)) if (!known.has(k) && !k.startsWith('_')) {
+    stray.add(k);
+    const near = didYouMean(k, known);
+    warn('unknown-option', L(`Opción desconocida \`${k}\`: se ignora.`, `Unknown option \`${k}\`: it is ignored.`), near ? L(`¿Quisiste decir \`${near}\`?`, `Did you mean \`${near}\`?`) : L('Revisa el nombre en el schema.', 'Check the name in the schema.'));
+  }
+  const kids = childSpecs(spec.type && !/^(subplots?|multiplot|figure|mosaic|subplot-mosaic|auto)$/i.test(String(spec.type).trim()) ? { ...spec, _childType: spec.type } : spec);
+  kids.forEach((s, i) => {
+    if (!s || typeof s !== 'object') { err('subplots-plot', L(`plots[${i}] no es un gráfico.`, `plots[${i}] is not a chart.`), example); return; }
+    const rep = lint(Object.fromEntries(Object.entries(s).filter(([k]) => !stray.has(k))));
+    // Una opción heredada de la grilla que este panel no usa no es un error del panel.
+    const own = (it) => it.code !== 'option-ignored' || plots[i][it.option] !== undefined;
+    for (const k of ['errors', 'warnings', 'suggestions']) for (const it of rep[k].filter(own)) out[k].push({ ...it, message: `plots[${i}]: ${it.message}`, plot: i });
+  });
+  return { ok: !out.errors.length, type, ...out };
 }
 
 // ── English messages (locale: "en") ───────────────────────────────────────
@@ -317,26 +378,22 @@ const qs = (s) => [...String(s).matchAll(/"([^"]*)"/g)].map((m) => m[1]);
 const n0 = (s) => (/(\d+)/.exec(String(s)) || [])[1];
 const after = (s) => String(s ?? '').replace(/^[^:]*:\s*/, '');
 const EN = {
-  data: (m) => [m.message, 'Pass `data` as an array of rows: [{ category: "A", value: 10 }]'],
-  type: (m) => [`Chart type "${qs(m.message)[0]}" is not supported.`, `Use one of: ${after(m.fix)}`],
-  field: (m) => { const [f] = qs(m.message); const role = (/\(([^)]+)\)/.exec(m.message) || [])[1]; return [`The field "${f}" (${role}) does not exist.`, `Available fields: ${after(m.fix)}`]; },
   empty: () => ['`data` has no rows.', 'Pass at least one row.'],
   'series-max': (m) => { const k = +(m.message.match(/solo hay (\d+)/) || [, 8])[1]; return [`${n0(m.message)} series: there are only ${k} distinguishable colors; from the ${k + 1}th on they turn gray.`, 'Fold the tail into "Other", use `highlight` or split into several charts.']; },
   'one-bar': () => ['A single bar compares nothing.', 'Use `type: "kpi"` to show the number.'],
   'too-many-bars': (m) => [`${n0(m.message)} categories: the 25 largest will be shown and the rest folded into "Other".`, 'Set `top: N` to control the cut.'],
   'stack-many': () => ['Stacking more than 5 series makes the middle segments hard to compare.', 'Consider grouped bars, `highlight` or `stack: "percent"`.'],
   'bar-time': () => ['Many periods drawn as bars.', 'For long trends, `type: "line"` reads better.'],
-  'line-many': (m) => [`${n0(m.message)} lines: beyond 3 or 4 the chart turns into spaghetti.`, 'Use `highlight: "Series"` to emphasize one and mute the rest, or split into several charts.'],
+  'line-many': (m) => [`${n0(m.message)} lines: they cross and each one is hard to follow.`, 'Use `highlight: "Series"` to emphasize one and mute the rest, or split into several charts.'],
   'line-nominal': () => ['The x axis holds unordered categories: lines suggest continuity.', 'To compare categories, use `type: "bar"`.'],
   'line-few': () => ['Fewer than 3 points in time.', 'With 2 periods, grouped bars or a `kpi` with its change say it better.'],
   'dual-scale': () => ['The two measures have very different scales (there is no dual axis: it invents correlations).', 'Use `index: true` (base 100) or two separate charts.'],
   'donut-slices': (m) => [`${n0(m.message)} slices: beyond 6 a ${/torta/.test(m.message) ? 'pie' : 'donut'} cannot be read; the rest fold into "Other".`, 'Use `type: "bar"` or `type: "treemap"`.'],
   'donut-two': () => ['Two slices are a single number.', 'Use `type: "kpi"` with the percentage.'],
   'donut-close': () => ['The values are very similar: angles cannot tell them apart.', 'Use a sorted `type: "bar"`.'],
-  negative: (m) => (/dona|torta/.test(m.message) ? [`${/torta/.test(m.message) ? 'Pies' : 'Donuts'} cannot show negative values.`, 'Use bars.'] : ['Negative values are left out of the treemap.', 'Use bars for signed data.']),
   'groups-max': () => ['More than 8 groups: from the 8th on they go into a gray "Other".', 'Merge categories or use another hierarchy level.'],
   'scatter-colors': (m) => [`${n0(m.message)} color groups in a scatter: only the first 3 colors stay distinct across every pair for color-blind readers.`, 'Use `highlight`, merge groups or split into several charts.'],
-  overplot: (m) => [`${n0(m.message)} points: they may overlap.`, 'Reduce `radius` or use a heatmap.'],
+  overplot: (m) => [`${n0(m.message)} points: they may overlap.`, 'Use `type: "hexbin"`: color says how many fall in each cell.'],
   numeric: (m) => { const [f] = qs(m.message); return /regresi/.test(m.message) ? [`"${f}" is not numeric: a regression needs two measures.`, 'Use `type: "box"` to compare a measure across categories.'] : [`"${f}" is not numeric: this chart needs a measure.`, 'To count categories, use `type: "countplot"`.']; },
   'few-obs': (m) => (/recta/.test(m.message) ? [`Only ${n0(m.message)} points: the fit and its interval are unreliable.`, 'Show the points with `type: "scatter"`.'] : [`Only ${n0(m.message)} observations: the shape of the distribution is unreliable.`, 'With little data, `type: "strip"` shows every point.']),
   'few-per-group': (m) => [`Groups with fewer than 5 observations: ${after(m.message).replace(/\.$/, '')}.`, '`type: "strip"` or `points: true` show each observation.'],
@@ -351,16 +408,40 @@ const EN = {
   'gantt-start': () => ['A Gantt chart needs a start date per task.', 'Set `start` and `end` (or `duration`): start: "start", end: "end".'],
   'gantt-backwards': (m) => [`${n0(m.message)} task(s) end before they start.`, 'Check whether `start` and `end` are swapped.'],
   'gantt-many': (m) => [`${n0(m.message)} tasks in one chart: the critical path is hard to find.`, 'Group by phase with `group`, roll up subtasks or use `facet` by team.'],
-  'gantt-today': () => ['A "today" line shows at a glance what is late.', 'Add `today: "2026-03-12"` (or `today: true`).'],
+  'gantt-today': () => ['A "today" line shows at a glance what is late.', 'Add `today: true`.'],
   'wordcloud-few': (m) => [`With ${n0(m.message)} words, a cloud compares sizes poorly.`, 'To rank and compare, use `type: "bar"` with `top: 15`.'],
-  'wordcloud-measure': () => ['A word cloud does not say what its sizes measure.', 'Say what was counted in `subtitle`: "Mentions in 1,240 open answers".'],
   items: () => ['A KPI needs `items`.', 'items: [{ label: "Sales", value: 1250, delta: 0.12, period: "vs 2025" }]'],
 };
 function toEnglish(it) {
-  const f = EN[it.code] || (it.code.startsWith('palette-') ? (m) => [m.message.replace(/^Paleta:/, 'Palette:'), 'Change the order or the hues, or use the default palette.'] : null);
+  const f = EN[it.code];
   if (!f) return it;
   const [message, fix] = f(it);
   return { ...it, message, fix };
+}
+
+/** Opciones propias de las barras: campos que existen, escalas compatibles, combinaciones sin sentido. */
+function lintBar(spec, { data, fields, check, warn, sug, L }) {
+  const nCat = spec.x && fields.includes(spec.x) ? uniq(data.map((r) => String(r[spec.x]))).length : 0;
+  const list = (v) => [].concat(v ?? []).filter((f) => typeof f === 'string');
+  if (data.length) { check(list(spec.line), 'line'); check(list(spec.target), 'target'); if (spec.band && typeof spec.band === 'object' && !Array.isArray(spec.band)) check([spec.band.lower, spec.band.upper], 'band'); }
+  const peak = (f) => data.reduce((m, r) => { const v = Math.abs(num(r[f])); return v > m ? v : m; }, 0);
+  const y = [].concat(spec.y ?? [])[0];
+  if (y && fields.includes(y)) for (const f of [...list(spec.line), ...list(spec.target)]) {
+    if (!fields.includes(f)) continue;
+    const a = peak(y), b = peak(f);
+    if (a && b && Math.max(a, b) / Math.min(a, b) > 10) warn('bar-line-scale', L(`\`${f}\` y \`${y}\` tienen escalas muy distintas: en el mismo eje, una de las dos queda aplastada (no hay doble eje: inventa correlaciones).`, `\`${f}\` and \`${y}\` have very different scales: on the same axis one of them is flattened (there is no dual axis: it invents correlations).`),
+      `{ type: "subplots", columns: 1, data, plots: [{ type: "bar", x: "${spec.x ?? 'x'}", y: "${y}" }, { type: "line", x: "${spec.x ?? 'x'}", y: "${f}" }] }`);
+  }
+  if (spec.yScale === 'log' || spec.xScale === 'log') warn('bar-log', L('Una barra mide desde cero y una escala log no tiene cero: se dibuja en escala lineal.', 'A bar measures from zero and a log scale has no zero: it is drawn on a linear scale.'), L('Usa puntos: `type: "line", connect: false, yScale: "log"`.', 'Use dots: `type: "line", connect: false, yScale: "log"`.'));
+  if (spec.pareto && y && data.some((r) => num(r[y]) < 0)) warn('pareto-negative', L('Un Pareto suma partes de un total: los valores negativos cuentan como cero.', 'A Pareto adds up parts of a total: negative values count as zero.'), L('Quita `pareto` o filtra los negativos.', 'Drop `pareto` or filter out the negatives.'));
+  const s = seriesField(spec);
+  if ((spec.stack === 'diverging' || spec.stack === 'marimekko') && !s && !(Array.isArray(spec.y) && spec.y.length > 1)) warn('stack-series', L(`\`stack: "${spec.stack}"\` necesita \`series\` (las partes de cada barra).`, `\`stack: "${spec.stack}"\` needs \`series\` (the parts of each bar).`), 'series: "…"');
+  if (spec.stack === 'diverging' && s && fields.includes(s)) {
+    const names = uniq(data.map((r) => String(r[s])));
+    if (!Array.isArray(spec.order)) { if (!ordinalOrder(names)) sug('diverging-order', L('Las respuestas van en el orden en que aparecen; la del medio se toma como neutra.', 'The answers go in the order they appear; the middle one is taken as neutral.'), `order: ${JSON.stringify(names)}`); }
+    else { const out = names.filter((n) => !spec.order.map(String).includes(n)); if (out.length) warn('diverging-order', L(`Respuestas fuera de \`order\`, que no se dibujan: ${out.join(', ')}.`, `Answers missing from \`order\`, not drawn: ${out.join(', ')}.`), L('Agrégalas a `order` en su lugar de la escala.', 'Add them to `order` at their place on the scale.')); }
+  }
+  if ((spec.horizontal === false || spec.type === 'column') && nCat > 0 && (+spec.width || 720) / nCat < 13 && fieldKind(data, spec.x) === 'category') sug('labels-thinned', L(`${nCat} columnas: ni en vertical caben todos los nombres.`, `${nCat} columns: not every name fits, even vertically.`), 'horizontal: true');
 }
 
 export { PlotError };
@@ -368,7 +449,127 @@ export { PlotError };
 // ── Opciones: nombres desconocidos, valores fuera de catálogo ─────────────
 // Solo avisan (warnings) salvo cuando el valor no puede funcionar (errors).
 
-const KNOWN_TYPES = new Set([...TYPES, 'pointmap']);
+const KNOWN_TYPES = new Set(TYPES);
+/** Opciones que nombran campos de `data`. */
+const FIELD_ROLES = ['x', 'y', 'series', 'hue', 'color', 'size', 'value', 'label', 'group', 'path', 'from', 'to', 'vars', 'facet', 'col', 'row', 'time', 'key', 'age', 'sex', 'task', 'start', 'end', 'duration', 'progress', 'lat', 'lon', 'axis', 'text', 'rank'];
+
+// ── Qué tipos leen cada opción ────────────────────────────────────────────
+// Lo dice el schema: "rail: …", "bar/line: …; table: …". Una opción cuya
+// descripción parte por tipos es solo de los que nombra; el resto es general.
+// Los tipos de un mismo archivo comparten opciones: basta con que nombre uno.
+const KIN = [['line', 'area'], ['bar', 'column', 'count'], ['donut', 'pie'], ['scatter', 'bubble'], ['hist', 'kde', 'ecdf'], ['box', 'violin', 'strip', 'swarm', 'point'], ['regplot', 'residplot', 'jointplot'], ['choropleth', 'symbolmap']];
+const MAPS = new Set(['choropleth', 'symbolmap', 'pointmap']);
+// Lecturas que la descripción no alcanza a nombrar.
+const ALSO = { compareData: 'treemap', domain: 'radar', dotRadius: 'dumbbell line', labelWidth: 'alluvial', midpoint: 'pointmap table', missingLabel: 'dumbbell', nodeWidth: 'flowchart', rowHeight: 'ribbon', scale: 'pointmap point', sort: 'table waffle', top: 'wordcloud point', total: 'ribbon', fill: 'spark hist' };
+const typesIn = (w) => (/^maps?$/i.test(w) ? [...MAPS] : TYPES.includes(w) ? KIN.find((k) => k.includes(w)) ?? [w] : []);
+const USED_BY = new Map();
+/** Set de tipos que usan la opción, o null si es general (o no se sabe). */
+export function usedBy(key) {
+  if (USED_BY.has(key)) return USED_BY.get(key);
+  const d = String(schema.properties[key]?.description ?? ''), head = d.split(':')[0];
+  const typed = head.length < d.length && head.length <= 90 && typesIn(/^[A-Za-z]*/.exec(head)[0]).length && !/\b((other|every|any|all) (charts?|types?)|facet)\b/i.test(d);
+  const out = typed ? new Set(`${d} ${ALSO[key] ?? ''}`.match(/[A-Za-z]+/g).flatMap(typesIn)) : null;
+  // Para el aviso, sólo los nombrados como título ("bar/line: …"), no los que caen en la prosa.
+  if (out) out.named = uniq([...d.matchAll(/(?:^|[.;] )([^.:;]{1,90}):/g)].flatMap((m) => m[1].match(/[A-Za-z]+/g) ?? []).flatMap((w) => (/^maps?$/i.test(w) ? typesIn(w) : TYPES.includes(w) ? [w] : [])));
+  USED_BY.set(key, out);
+  return out;
+}
+
+// Campo de la medida de cada tipo, y los tipos que reparten un total (un negativo no tiene tamaño).
+const Y_TYPES = new Set(['bar', 'column', 'line', 'area', 'bump', 'alluvial', 'dumbbell', 'radar', 'box', 'violin', 'strip', 'swarm', 'point', 'spark', 'waterfall']);
+const V_TYPES = new Set(['donut', 'pie', 'heatmap', 'treemap', 'sunburst', 'pyramid', 'choropleth', 'symbolmap', 'ribbon', 'sankey', 'chord', 'network', 'waffle', 'wordcloud', 'calendar']);
+const SWARMS = new Set(KIN[5]);
+const PARTS = new Set(['treemap', 'sunburst', 'waffle', 'ribbon', 'alluvial', 'wordcloud', 'chord', 'sankey', 'network']);
+
+/** Valores que no se pueden dibujar o que se leerían mal: antes salía un gráfico vacío o equivocado sin aviso. */
+function checkValues(spec, { type, data, fields, check, err, warn, sug, L }) {
+  if (typeof spec.aggregate === 'string' || typeof spec.estimator === 'string') {
+    try { aggregateName(spec.aggregate ?? spec.estimator, spec.locale); } catch (e) {
+      const near = didYouMean(String(spec.aggregate ?? spec.estimator), ['sum', 'mean', 'median', 'max', 'min', 'count', 'first', 'last', 'average'], String(spec.aggregate ?? spec.estimator).length < 5 ? 1 : 2)?.replace('average', 'mean');
+      err('enum-aggregate', e.message.split('\n')[0], (near ? L(`¿Quisiste decir \`aggregate: "${near}"\`? `, `Did you mean \`aggregate: "${near}"\`? `) : '') + e.hint);
+    }
+  }
+  const counting = spec.aggregate === 'count' || spec.estimator === 'count';
+  const swapped = SWARMS.has(type) && ['number', 'year'].includes(fieldKind(data, spec.x)); // horizontal: la medida va en x
+  const vs = [].concat((Y_TYPES.has(type) ? (swapped ? spec.x : spec.y) : V_TYPES.has(type) ? spec.value ?? spec.y ?? fields.find((f) => fieldKind(data, f) === 'number') : null) ?? []).filter((f) => fields.includes(f));
+  const nums = [];
+  let text; // la primera celda con algo, para mostrarla
+  for (const f of vs) for (const r of data) { const v = r[f], n = num(v); if (Number.isFinite(n)) nums.push(n); if (text === undefined && !blank(v)) text = v; }
+  // Sin medida indicada y sin ninguna en la tabla no hay qué dibujar.
+  if (['bar', 'column', 'line', 'area'].includes(type) && spec.y === undefined && spec.value === undefined && !counting && spec.type !== undefined && !/count/i.test(String(spec.type)) && !fields.some((f) => ['number', 'year'].includes(fieldKind(data, f)))) {
+    err('no-values', L('La tabla no tiene ninguna columna de números.', 'The table has no column of numbers.'), L('Para contar filas por categoría usa `type: "count"`; si no, agrega una columna con números.', 'To count rows per category use `type: "count"`; otherwise add a column of numbers.'));
+  }
+  const numeric = fields.filter((f) => fieldKind(data, f) === 'number');
+  if (vs.length && !nums.length && !counting && !(MAPS.has(type) && text !== undefined)) {
+    err('no-values', text === undefined ? L(`\`${vs[0]}\` no tiene ningún valor.`, `\`${vs[0]}\` has no values.`) : L(`\`${vs[0]}\` no tiene ningún número (p. ej. ${JSON.stringify(text)}).`, `\`${vs[0]}\` has no numbers (e.g. ${JSON.stringify(text)}).`),
+      !numeric.length && text !== undefined && !/^\s*[\d.,]+/.test(String(text)) ? L('No hay columnas con números: para contar filas por categoría usa `type: "count"` y quita `y`.', 'No column has numbers: to count rows per category use `type: "count"` and drop `y`.')
+        : numeric.length && !/^\s*[\d.,]+/.test(String(text)) ? L(`Usa un campo con números: ${numeric.join(', ')}.`, `Use a field with numbers: ${numeric.join(', ')}.`) : L('Usa un campo con números, sin unidades escritas en la celda ("5 km" → 5).', 'Use a field with numbers, without units written in the cell ("5 km" → 5).'));
+  }
+  const neg = nums.filter((v) => v < 0).length;
+  if (neg && PARTS.has(type)) warn('negative', L(`${neg} valor(es) negativo(s) no se dibujan: en \`${type}\` el tamaño es la cantidad.`, `${neg} negative value(s) are not drawn: in \`${type}\` size is the amount.`), L('Usa barras para datos con signo.', 'Use bars for signed data.'));
+  if (neg && spec.stack === 'percent') warn('stack-negative', L('Hay negativos en un apilado al 100%: las partes no suman un total.', 'There are negatives in a 100% stack: the parts do not add up to a whole.'), L('Usa `stack: true` o barras agrupadas.', 'Use `stack: true` or grouped bars.'));
+
+  // Porcentajes: ¿0,5 es 50% o medio punto? Con un valor sobre 1,5 no es evidente.
+  const fmt = spec.format && typeof spec.format === 'object' ? spec.format : { type: spec.format };
+  if (fmt.type === 'percent' && fmt.scale === undefined && nums.length) {
+    const max = nums.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    if (max > 1.5 && percentScale(nums) === 100) warn('percent-scale', L(`Los valores se leen como fracciones: ${max} se escribe ${Math.round(max * 100)}%.`, `Values are read as fractions: ${max} is written ${Math.round(max * 100)}%.`), L('Si ya son porcentajes, usa `format: { type: "percent", scale: 1 }`; si no, `scale: 100` lo deja dicho.', 'If they are already percentages, use `format: { type: "percent", scale: 1 }`; if not, `scale: 100` makes it explicit.'));
+  }
+
+  // Fechas: orden de día y mes sin decidir, y celdas que no se leen.
+  const rows = toRows(spec.data);
+  for (const f of uniq([spec.x, spec.start, spec.time].filter((f) => typeof f === 'string' && fields.includes(f)))) {
+    if (Array.isArray(rows)) {
+      const texts = rows.map((r) => r?.[f]).filter((v) => typeof v === 'string');
+      let unsure = false;
+      const order = dayMonthOrder(texts, isEn(spec.locale), () => { unsure = true; });
+      if (order && unsure) warn('date-order', L(`Las fechas de \`${f}\` ("${texts[0]}") no dicen si va primero el día o el mes: se leyó ${order === 'dmy' ? 'día/mes' : 'mes/día'}.`, `The dates in \`${f}\` ("${texts[0]}") do not say whether the day or the month goes first: read as ${order === 'dmy' ? 'day/month' : 'month/day'}.`), L('Escribe las fechas como "2024-03-15".', 'Write dates as "2024-03-15".'));
+    }
+    if (f === spec.x && fieldKind(data, f) === 'date') {
+      const lost = data.filter((r) => !blank(r[f]) && !isDateLike(r[f]));
+      if (lost.length) warn('date-dropped', L(`${lost.length} fila(s) sin una fecha legible en \`${f}\` no se dibujan: "${lost[0][f]}".`, `${lost.length} row(s) without a readable date in \`${f}\` are not drawn: "${lost[0][f]}".`), L('Corrige esas fechas o quita las filas.', 'Fix those dates or drop the rows.'));
+    }
+  }
+
+  if (type === 'gantt') for (const k of ['end', 'duration', 'progress', 'dependsOn', 'milestone']) check(spec[k], k);
+  if (type === 'gantt' && data.length) {
+    const find = (re) => fields.find((f) => re.test(f));
+    const tF = spec.task ?? spec.label ?? find(/^(task|tarea|actividad|activity|item|nombre|name)/i), dF = spec.dependsOn ?? spec.after ?? find(/^(depends|after|predecessor|predecesor|depende|despues|después)/i);
+    const sF = spec.start ?? find(/^(start|inicio|desde|begin|comienzo|from)/i);
+    if (sF && data.some((r) => isDateLike(r[sF]))) {
+      const lost = data.filter((r) => !isDateLike(r[sF]));
+      if (lost.length) warn('date-dropped', L(`${lost.length} tarea(s) sin una fecha legible en \`${sF}\` no se dibujan: "${lost[0][tF] ?? lost[0][sF]}".`, `${lost.length} task(s) without a readable date in \`${sF}\` are not drawn: "${lost[0][tF] ?? lost[0][sF]}".`), L('Corrige esas fechas o quita las filas.', 'Fix those dates or drop the rows.'));
+    }
+    if (tF && dF) {
+      const names = new Set(data.map((r) => String(r[tF] ?? '').trim()));
+      const stray = uniq(data.flatMap((r) => (blank(r[dF]) || names.has(String(r[dF]).trim()) ? [] : Array.isArray(r[dF]) ? r[dF] : String(r[dF]).split(/[,;|]/)))).map((v) => String(v).trim()).filter((v) => v && !names.has(v));
+      if (stray.length) { const near = didYouMean(stray[0], names); warn('gantt-dependency', L(`\`${dF}\` nombra tareas que no existen: ${stray.slice(0, 4).join(', ')}. Su flecha no se dibuja.`, `\`${dF}\` names tasks that do not exist: ${stray.slice(0, 4).join(', ')}. Their arrow is not drawn.`), near ? L(`¿Quisiste decir "${near}"?`, `Did you mean "${near}"?`) : L('Usa el nombre exacto de la tarea.', 'Use the exact name of the task.')); }
+    }
+  }
+  if (type === 'flowchart' && Array.isArray(spec.nodes) && spec.nodes.length) {
+    const ids = new Set(spec.nodes.map((n) => String(n?.[spec.id ?? 'id'] ?? n?.label)));
+    const stray = uniq(data.flatMap((r) => [r[spec.from ?? ('from' in r ? 'from' : 'source')], r[spec.to ?? ('to' in r ? 'to' : 'target')]]).filter((v) => !blank(v)).map(String)).filter((v) => !ids.has(v));
+    if (stray.length) { const near = didYouMean(stray[0], ids); warn('edge-node', L(`Las conexiones nombran pasos que no están en \`nodes\`: ${stray.slice(0, 4).join(', ')}. Se dibuja una caja nueva por cada uno.`, `The edges name steps that are not in \`nodes\`: ${stray.slice(0, 4).join(', ')}. A new box is drawn for each.`), near ? L(`¿Quisiste decir "${near}"?`, `Did you mean "${near}"?`) : L('Agrégalos a `nodes` o corrige el id.', 'Add them to `nodes` or fix the id.')); }
+  }
+  if (type === 'regplot' && fields.includes(spec.x) && data.length > 1) {
+    const xs = uniq(data.map((r) => num(r[spec.x])).filter(Number.isFinite)), need = (+spec.order || 1) + 1;
+    if (xs.length && xs.length < need) warn('fit-impossible', L(`\`${spec.x}\` tiene ${xs.length} valor(es) distinto(s): no alcanza para el ajuste (necesita ${need}).`, `\`${spec.x}\` has ${xs.length} distinct value(s): not enough for the fit (it needs ${need}).`), L('Usa `type: "strip"` o `type: "box"` para comparar grupos.', 'Use `type: "strip"` or `type: "box"` to compare groups.'));
+  }
+  if (['hist', 'kde', 'ecdf'].includes(type) && typeof spec.x === 'string' && typeof spec.y === 'string') warn('option-ignored', L(`\`${type}\` mide un solo campo: \`y\` se ignora.`, `\`${type}\` measures one field: \`y\` is ignored.`), L('Para dos medidas a la vez usa `type: "hexbin"` (o `"scatter"`).', 'For two measures at once use `type: "hexbin"` (or `"scatter"`).'));
+  // Sin `y` se dibuja la primera medida: que se sepa cuáles quedaron fuera.
+  if (['line', 'area', 'bar', 'column'].includes(type) && !counting && numeric.length > 1 && ['y', 'value', 'line', 'target', 'band'].every((k) => spec[k] === undefined)) {
+    const { x, y } = inferXY(spec, data), rest = numeric.filter((f) => f !== y && f !== x);
+    if (rest.length && !inferWide(data, x)) sug('y-guessed', L(`Sin \`y\` se dibuja \`${y}\`; la tabla también tiene ${rest.slice(0, 5).join(', ')}.`, `Without \`y\`, \`${y}\` is drawn; the table also has ${rest.slice(0, 5).join(', ')}.`), `y: ${json(y)}`);
+  }
+  // Filas que se suman en silencio cuando una categoría sin usar las distingue.
+  if (['line', 'area', 'bar', 'column'].includes(type) && typeof spec.x === 'string' && typeof spec.y === 'string' && fields.includes(spec.x) && !['series', 'hue', 'color', 'aggregate', 'estimator', 'ci', 'errorbar', 'facet', 'col', 'row', 'time', 'band'].some((k) => spec[k] !== undefined)) {
+    const f = inferSeries(data, spec.x, spec.y);
+    const perX = data.length / Math.max(1, uniq(data.map((r) => String(r[spec.x]))).length);
+    // Muchas filas por categoría y nada que las distinga: puede ser una medición (estatura, nota), y sumarla no dice nada.
+    if (!f && perX >= 5 && fieldKind(data, spec.x) === 'category' && fieldKind(data, spec.y) === 'number') sug('rows-summed', L(`Unas ${Math.round(perX)} filas por \`${spec.x}\` se suman en una sola barra o punto.`, `About ${Math.round(perX)} rows per \`${spec.x}\` are added up into one bar or point.`), L('Si es una medición (edad, nota, precio), usa `type: "box"` o `aggregate: "mean"`; si el total es lo que quieres, `aggregate: "sum"`.', 'If it is a measurement (age, score, price), use `type: "box"` or `aggregate: "mean"`; if the total is what you want, `aggregate: "sum"`.'));
+    if (f) sug('rows-summed', L(`Varias filas por \`${spec.x}\` se suman; \`${f}\` las distingue.`, `Several rows per \`${spec.x}\` are added up; \`${f}\` tells them apart.`), L(`Agrega \`series: "${f}"\` para verlas aparte, o \`aggregate: "sum"\` si la suma es lo que quieres.`, `Add \`series: "${f}"\` to see them apart, or \`aggregate: "sum"\` if the total is what you want.`));
+  }
+}
 
 /**
  * Opciones de primer nivel que el código lee y que no están en el schema
@@ -379,7 +580,7 @@ const EXTRA_OPTIONS = `
   ageOrder antarctica axisInside barHeight bw_adjust change changeDomain colWrap col_wrap commonNorm common_norm
   compareField controls current densityNorm edgeLabel element fontFamily fontImport fontScale frac grid invert join
   labelScale labelValues lane lanes latitude legendPosition level lineWidth lng longitude mean note other panelGap
-  panelLabels region scatter shareX shareY sides sizeFormat sizeTitle source_field span swimlanes territories truncate
+  panelLabels region scatter shareX shareY sides sizeFormat sizeTitle source_field span territories truncate
   valueFormat valueScale word filters kpis charts updated primary after area good minLength sizeKey x2 orderBy perPage
   paginate stacked id name description notes meta alt $schema comment
 `.trim().split(/\s+/);
@@ -418,32 +619,137 @@ export function didYouMean(value, candidates, max = 2) {
   return best;
 }
 
+// ── Nombres que otros usan ────────────────────────────────────────────────
+// Un arreglo debe poder aplicarse tal cual: la opción correcta con su valor.
+
+/** Tipos que no hay, con el más cercano que sí. */
+const NEAREST = [[/gauge|velocimetro|bullet|speedometer/, 'kpi'], [/candle|ohlc|velas/, 'line'], [/surface|contour|3d|superficie/, 'heatmap'], [/venn|euler/, 'bar'], [/parallel/, 'line'], [/polar|rose/, 'radar'], [/errorbar/, 'point']];
+
+/** Valores de catálogo con otro nombre. */
+const VALUES = { '%': ['percent'], pct: ['percent'], porcentaje: ['percent'], '100%': ['percent'], 100: ['percent'], normalize: ['percent'], fill: ['percent'], expand: ['percent'], $: ['currency'], usd: ['currency'], dollar: ['currency'], dollars: ['currency'], money: ['currency'], moneda: ['currency'], int: ['integer'], entero: ['integer'], si: ['compact'], short: ['compact'], monotone: ['smooth'], spline: ['smooth'], natural: ['smooth'], basis: ['smooth'], silhouette: ['center'], wiggle: ['center'], 'top-right': ['top'], 'top-left': ['top'], 'bottom-right': ['bottom'], 'bottom-left': ['bottom'], descending: ['desc'], descendente: ['desc'], '-y': ['desc'], ascending: ['asc'], ascendente: ['asc'], y: ['asc'], alphabetical: ['alpha'], logarithmic: ['log'], symlog: ['log'] };
+
+const json = (v) => JSON.stringify(v);
+/** "Usa `x: …`." con el valor dado. */
+const use = (code, L) => L(`Usa \`${code}\`.`, `Use \`${code}\`.`);
+const SAME = Object.entries({
+  top: 'limit topn n head maxitems', xLabel: 'xtitle xaxislabel xaxistitle etiquetax', yLabel: 'ytitle yaxislabel yaxistitle etiquetay', legend: 'showlegend legendposition leyenda',
+  xDomain: 'xlim xrange rangex', yDomain: 'ylim yrange rangey', bins: 'nbins bincount numbins', aggregate: 'agg func aggfunc estadistico', title: 'charttitle heading titulo', subtitle: 'subtitulo', source: 'caption footer footnote fuente',
+  locale: 'language lang idioma', series: 'groupby breakdown split splitby serie colorfield', colors: 'colordiscretemap colormapping', x: 'xfield category categories date fecha categoria', y: 'yfield measure metric medida', label: 'labelfield namefield', value: 'valuefield valor',
+  facet: 'facetcol smallmultiples panels', row: 'facetrow', stack: 'stacking', palette: 'colorpalette paleta', highlight: 'emphasize resaltar destacar', columns: 'ncols cols',
+}).flatMap(([k, l]) => l.split(' ').map((n) => [n, k]));
+const SYNONYMS = new Map(SAME);
+
+/** Arreglo literal de una opción que aquí se llama de otro modo, o null. */
+function synonym(k, spec, type, L) {
+  const v = spec[k], n = k.toLowerCase().replace(/[_-]/g, '');
+  const say = (code) => use(code, L);
+  if (SYNONYMS.has(n) && spec[SYNONYMS.get(n)] === undefined) return say(`${SYNONYMS.get(n)}: ${json(v)}`);
+  if (/^(y2|secondaryy|rightaxis|dualaxis|yaxis2)$/.test(n)) {
+    const ys = typeof v === 'string' && typeof spec.y === 'string' ? json([spec.y, v]) : '["a", "b"]';
+    return L(`No hay doble eje (inventa correlaciones). Usa \`y: ${ys}, index: true\` (base 100), o un panel por medida con \`plots\`.`, `There is no dual axis (it invents correlations). Use \`y: ${ys}, index: true\` (base 100), or one panel per measure with \`plots\`.`);
+  }
+  if (/^(logy|logscale|log|ylog)$/.test(n)) return say('yScale: "log"');
+  if (/^(xlog|logx)$/.test(n)) return say('xScale: "log"');
+  if (/^(smooth|smoothing|tension|spline|interpolate)$/.test(n)) return say('curve: "smooth"');
+  if (/^(datalabels|showlabels|valuelabels|annot|showvalue)$/.test(n)) return say(`labels: ${v !== false}`);
+  if (/^(darkmode|dark)$/.test(n) || v === 'dark') return say('theme: "noche"');
+  if (/^(fontsize|textsize)$/.test(n)) return say('textScale: 1.5');
+  if (/^(stacked|barmode)$/.test(n)) return say(/^(group|dodge)/.test(String(v)) || v === false ? 'stack: false' : 'stack: true');
+  if (/^(sorted|orderby)$/.test(n)) return say('sort: "desc"');
+  if (/^(bands|xband|regions|shadedregions|highlights)$/.test(n)) return say('xBands: [{ from, to, label }]');
+  if (/^(goal|threshold|reference|referencelines?|refline|hlines?|markline|meta)$/.test(n)) return say(`refLines: [{ y: ${typeof v === 'number' ? v : 600}, label: ${L('"Meta"', '"Target"')} }]`);
+  if (/^(vlines?|events)$/.test(n)) return say('annotations: [{ x, label }]');
+  const edge = /^([xy]?)(min|max)$/.exec(n);
+  if (edge && edge[1]) {
+    const get = (m) => Object.entries(spec).find(([q]) => q.toLowerCase().replace(/[_-]/g, '') === edge[1] + m)?.[1];
+    if (typeof (get('min') ?? get('max')) === 'number') return say(`${edge[1]}Domain: [${get('min') ?? 0}, ${get('max') ?? 'max'}]`);
+  }
+  // Los dos extremos de un intervalo.
+  const pair = [['lo', 'hi'], ['low', 'high'], ['lower', 'upper'], ['ymin', 'ymax'], ['cilow', 'cihigh'], ['cilower', 'ciupper']].find((p) => p.includes(n));
+  if (pair) {
+    const get = (m) => Object.entries(spec).find(([q]) => q.toLowerCase().replace(/[_-]/g, '') === m)?.[1] ?? m;
+    return say(`band: { lower: ${json(get(pair[0]))}, upper: ${json(get(pair[1]))} }`);
+  }
+  if (n === 'encoding' && v && typeof v === 'object') {
+    const parts = Object.entries({ x: 'x', y: 'y', color: 'series', size: 'size', column: 'facet', row: 'row' }).filter(([e]) => typeof v[e]?.field === 'string').map(([e, to]) => `${to}: ${json(v[e].field)}`);
+    if (parts.length) return say(parts.join(', '));
+  }
+  return null;
+}
+
+/** Una opción que existe, pero que en este tipo se llama de otro modo. */
+function misplaced(k, v, type, fields) {
+  const field = typeof v === 'string' && fields.includes(v), flows = ['sankey', 'network', 'chord', 'flowchart'].includes(type);
+  if (k === 'source' && field && flows) return `from: ${json(v)}`;
+  if (k === 'target' && field && flows) return `to: ${json(v)}`;
+  if (k === 'group' && field) return `series: ${json(v)}`;
+  if ((k === 'names' || k === 'values') && field) return `${k === 'names' ? 'label' : 'value'}: ${json(v)}`;
+  if (k === 'showValues') return 'labels: true';
+  if (k === 'vars' && type === 'heatmap') return 'type: "corr"';
+  if (k === 'links' && type === 'network' && Array.isArray(v)) return 'data: links';
+  return null;
+}
+
+/** Pista para un campo que no existe: el parecido, o el que se llama como el rol. */
+function nearField(f, role, fields, L) {
+  const flat = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s_-]+/g, '');
+  const near = fields.find((c) => flat(c) === flat(f)) ?? didYouMean(f, fields, String(f).length < 4 ? 1 : 2) ?? (fields.includes(role) ? role : null);
+  const code = /^[a-z]+$/i.test(role) && !['columns', 'vars', 'path', 'line', 'target', 'band'].includes(role) ? `\`${role}: "${near}"\`` : `"${near}"`;
+  return near ? L(`¿Quisiste decir ${code}? `, `Did you mean ${code}? `) : '';
+}
+
+/** `x` e `y` como listas de valores, sin `data`: el mismo gráfico con sus columnas. */
+function dataFix(spec) {
+  if (spec.data !== undefined) return null;
+  const cols = ['x', 'y'].filter((k) => Array.isArray(spec[k]) && spec[k].some((v) => typeof v === 'number') || (Array.isArray(spec[k]) && k === 'x'));
+  if (cols.length < 2) return null;
+  const list = (v) => (json(v).length > 160 ? '[…]' : json(v));
+  return `data: { x: ${list(spec.x)}, y: ${list(spec.y)} }, x: "x", y: "y"`;
+}
+
 const FORMAT_TYPES = ['number', 'compact', 'percent', 'currency', 'integer', 'year'];
 const SCALES = ['linear', 'log'];
+const STACKS = { bar: ['percent', 'diverging', 'marimekko'], area: ['percent', 'center'] };
 const CURVES = ['linear', 'smooth', 'step'];
 const LEGEND_POS = ['top', 'bottom', 'left', 'right', 'arriba', 'abajo', 'izquierda', 'derecha'];
 const NETWORK_LAYOUT_NAMES = [...NETWORK_LAYOUTS, 'preset', ...Object.keys(NETWORK_ALIASES)];
 const TILES = [...Object.keys(TILE_PROVIDERS), ...Object.keys(TILE_FAMILY), 'none', ...Object.keys(TILE_ALIASES)];
 const THEME_KEYS = 'extends mode name surface background ink text lede muted grid axis tint tint2 dim other link accent categorical sequential diverging status font type marks axes layout tooltip radius barRadius'.split(' ');
 const PALETTE_NAMES = () => [...Object.keys(palettes), ...Object.values(colorScaleNames()).flat()];
-const MAPS = new Set(['choropleth', 'symbolmap', 'pointmap']);
-
 function checkOptions(spec, { type, data, fields, err, warn, sug, L }) {
   const q = (v) => (typeof v === 'string' ? `"${v}"` : JSON.stringify(v));
   const enumCheck = (key, value, allowed, example) => {
     if (typeof value !== 'string' || allowed.includes(value)) return;
-    const near = didYouMean(value, allowed);
+    const near = VALUES[value.toLowerCase()]?.find((v) => allowed.includes(v)) ?? didYouMean(value, allowed);
     err('enum-' + key, L(`\`${key}: ${q(value)}\` no es un valor válido.`, `\`${key}: ${q(value)}\` is not a valid value.`),
       (near ? L(`¿Quisiste decir \`${key}: "${near}"\`? `, `Did you mean \`${key}: "${near}"\`? `) : '') + L(`Valores: ${example ?? allowed.map((a) => `"${a}"`).join(', ')}.`, `Values: ${example ?? allowed.map((a) => `"${a}"`).join(', ')}.`));
   };
 
   // 1. Nombres de opciones desconocidos (probablemente un error de tipeo).
-  const known = knownOptions();
+  const known = knownOptions(), said = new Set();
   for (const k of Object.keys(spec)) {
-    if (known.has(k) || k.startsWith('_')) continue;
-    const near = didYouMean(k, known);
+    if (k.startsWith('_')) continue;
+    if (known.has(k) && !(k === 'stacked' && type !== 'table')) {
+      const v = spec[k], by = v === undefined || v === null || v === false ? null : usedBy(k);
+      const other = v === undefined || v === null || v === false || (by ? by.has(type) : k !== 'source') ? null : misplaced(k, v, type, fields);
+      if (other) warn('option-ignored', L(`\`${k}\` no es eso en \`${type}\`.`, `\`${k}\` does not do that in \`${type}\`.`), use(other, L), k);
+      else if (by && !by.has(type) && KNOWN_TYPES.has(type)) warn('option-ignored', L(`\`${k}\` no hace nada en \`${type}\`.`, `\`${k}\` does nothing in \`${type}\`.`), L(`Quítala. La usan: ${by.named.join(', ')}.`, `Drop it. Used by: ${by.named.join(', ')}.`), k);
+      continue;
+    }
+    const same = synonym(k, spec, type, L), like = same ? null : didYouMean(k, known, k.length < 3 ? 0 : k.length < 5 ? 1 : 2);
+    // Un nombre corto a dos letras de otro sólo es una errata si parten igual ("titel" sí, "style" no).
+    const near = like && (k.length > 5 || k[0].toLowerCase() === like[0]) ? like : null;
+    // `lo` y `hi` piden el mismo arreglo: se dice una vez.
+    if (same && said.has(same)) continue;
+    if (same) said.add(same);
     warn('unknown-option', L(`Opción desconocida \`${k}\`: se ignora.`, `Unknown option \`${k}\`: it is ignored.`),
-      near ? L(`¿Quisiste decir \`${near}\`?`, `Did you mean \`${near}\`?`) : L('Revisa el nombre en el schema (`alpaca-chart --schema`).', 'Check the name in the schema (`alpaca-chart --schema`).'));
+      same ?? (near ? L(`¿Quisiste decir \`${near}\`?`, `Did you mean \`${near}\`?`) : L('Quítala: no hay una opción con ese nombre ni parecido.', 'Drop it: no option has that name or a similar one.')));
+  }
+
+  // Un título como objeto se escribía "[object Object]".
+  for (const k of ['title', 'subtitle', 'source', 'xLabel', 'yLabel']) {
+    const v = spec[k];
+    if (v && typeof v === 'object') err('text-option', L(`\`${k}\` debe ser un texto.`, `\`${k}\` must be a string.`), `${k}: ${json(String(typeof v.text === 'string' ? v.text : v.title ?? v.label ?? '…'))}`);
   }
 
   // 2. Valores fuera de catálogo.
@@ -456,7 +762,7 @@ function checkOptions(spec, { type, data, fields, err, warn, sug, L }) {
     warn('clamp-no-domain', L('`clamp` lleva lo de fuera al borde de un dominio, y no hay dominio: no hace nada.', '`clamp` pulls what lies outside onto the edge of a domain, and there is none: it does nothing.'), L('Agrega `xDomain: [mín, máx]` (horizontal) o `yDomain`.', 'Add `xDomain: [min, max]` (horizontal) or `yDomain`.'));
   }
   const f = spec.format;
-  if (typeof f === 'string') enumCheck('format', f, FORMAT_TYPES, '"number", "compact", "percent", "currency", "integer" o { prefix, suffix, decimals }');
+  if (typeof f === 'string') enumCheck('format', f, FORMAT_TYPES, '"number", "compact", "percent", "currency", "integer", { prefix, suffix, decimals }');
   else if (f && typeof f === 'object') {
     if (f.type !== undefined) enumCheck('format', f.type, FORMAT_TYPES);
     if (f.decimals !== undefined && !(Number.isInteger(f.decimals) && f.decimals >= 0 && f.decimals <= 20)) {
@@ -464,12 +770,14 @@ function checkOptions(spec, { type, data, fields, err, warn, sug, L }) {
     }
   } else if (f !== undefined && f !== null && typeof f !== 'function') err('enum-format', L('`format` debe ser un texto o un objeto.', '`format` must be a string or an object.'), 'format: "percent" | { prefix: "$", decimals: 0 }');
   if (spec.stack !== undefined && typeof spec.stack !== 'boolean') {
-    if (spec.stack !== 'percent') {
-      const near = typeof spec.stack === 'string' ? didYouMean(spec.stack, ['percent']) : null;
-      err('enum-stack', L(`\`stack: ${q(spec.stack)}\` no es válido.`, `\`stack: ${q(spec.stack)}\` is not valid.`), (near ? L('¿Quisiste decir `stack: "percent"`? ', 'Did you mean `stack: "percent"`? ') : '') + L('Usa `stack: true` (apilar) o `stack: "percent"` (100%).', 'Use `stack: true` (stacked) or `stack: "percent"` (100%).'));
+    const modes = STACKS[type === 'column' || type === 'count' ? 'bar' : type] || ['percent'];
+    if (!modes.includes(spec.stack)) {
+      const near = typeof spec.stack === 'string' ? VALUES[spec.stack.toLowerCase()]?.find((v) => modes.includes(v)) ?? didYouMean(spec.stack, modes) : null;
+      err('enum-stack', L(`\`stack: ${q(spec.stack)}\` no es válido.`, `\`stack: ${q(spec.stack)}\` is not valid.`), (near ? L(`¿Quisiste decir \`stack: "${near}"\`? `, `Did you mean \`stack: "${near}"\`? `) : '') + L('Usa `stack: true` (apilar) o `stack: "percent"` (100%).', 'Use `stack: true` (stacked) or `stack: "percent"` (100%).'));
     }
   }
   for (const k of ['xScale', 'yScale']) if (spec[k] !== undefined) enumCheck(k, spec[k], SCALES, '"linear", "log"');
+  if (type !== 'table' && spec.sort !== undefined) enumCheck('sort', spec.sort, schema.properties.sort.enum);
   if (spec.curve !== undefined) enumCheck('curve', spec.curve, CURVES);
   if (spec.groupStripe !== undefined) enumCheck('groupStripe', spec.groupStripe, ['grid', 'labels'], '"grid", "labels"');
   if (spec.subWidth !== undefined) enumCheck('subWidth', spec.subWidth, ['label', 'full'], '"label", "full"');
@@ -496,7 +804,7 @@ function checkOptions(spec, { type, data, fields, err, warn, sug, L }) {
   }
   if (spec.legend !== undefined && typeof spec.legend !== 'boolean') {
     const pos = typeof spec.legend === 'string' ? spec.legend : spec.legend && typeof spec.legend === 'object' ? spec.legend.position : undefined;
-    if (pos !== undefined) enumCheck('legend', String(pos).toLowerCase(), LEGEND_POS, 'true, false, "top", "bottom", "left", "right" o { position }');
+    if (pos !== undefined) enumCheck('legend', String(pos).toLowerCase(), LEGEND_POS, 'true, false, "top", "bottom", "left", "right", { position }');
   }
   if (type === 'dendrogram' && typeof spec.size === 'string' && spec.orientation === 'vertical') sug('dendrogram-size-vertical', L('En un dendrograma vertical el peso (`size`) va sólo en el tooltip.', 'In a vertical dendrogram the weight (`size`) only goes to the tooltip.'), L('Usa `orientation: "horizontal"` para ver las barras de peso.', 'Use `orientation: "horizontal"` to see the weight bars.'));
   if (type === 'sankey' && spec.relax !== undefined && spec.relax !== null && typeof spec.relax !== 'boolean' && !(typeof spec.relax === 'number' && spec.relax > 0)) err('enum-relax', L('`relax` es true o la distancia en px entre rótulos.', '`relax` is true or the distance in px between labels.'), 'relax: true | 31');
@@ -507,7 +815,7 @@ function checkOptions(spec, { type, data, fields, err, warn, sug, L }) {
   if (type === 'pairplot' && spec.diag !== undefined) enumCheck('diag', spec.diag, ['hist', 'kde']);
   if (type === 'pairplot' && typeof spec.upper === 'string') enumCheck('upper', spec.upper, ['corr', 'scatter']);
   if (type === 'pointmap') {
-    if (typeof spec.tiles === 'string') enumCheck('tiles', spec.tiles.toLowerCase(), TILES, '"osm", "esri-gray", "esri-dark", "carto-light", "carto-dark", "mapbox-light", "mapbox-dark", { url, attribution } o false');
+    if (typeof spec.tiles === 'string') enumCheck('tiles', spec.tiles.toLowerCase(), TILES, '"osm", "esri-gray", "esri-dark", "carto-light", "carto-dark", "mapbox-light", "mapbox-dark", { url, attribution }, false');
     if (spec.tileStyle !== undefined) enumCheck('tileStyle', spec.tileStyle, ['muted', 'original']);
   }
   // Mapas: vistas, trazos compactos y microestados.
@@ -602,7 +910,7 @@ function checkOptions(spec, { type, data, fields, err, warn, sug, L }) {
       warn('colorscale-rainbow', L(`"${cs.name}" es un arcoíris: inventa bordes, no se lee en escala de grises ni con daltonismo.`, `"${cs.name}" is a rainbow map: it invents edges and fails in grayscale and for color-blind readers.`), L('Usa "viridis" (o "turbo" si necesitas muchos tonos).', 'Use "viridis" (or "turbo" if you need many hues).'));
     }
   }
-  if (typeof spec.palette === 'string' && !palettes[spec.palette] && !resolveColorScale(spec.palette)) {
+  if (typeof spec.palette === 'string' && !byName(palettes, spec.palette) && !resolveColorScale(spec.palette)) {
     const near = didYouMean(spec.palette, PALETTE_NAMES());
     warn('palette-unknown', L(`La paleta "${spec.palette}" no existe: se usa la de fábrica.`, `The palette "${spec.palette}" does not exist: the default is used.`), (near ? L(`¿Quisiste decir "${near}"? `, `Did you mean "${near}"? `) : '') + L('Nombres: familias ("arcilla", "nordico", "tinta"), "okabe-ito", "tab10", "Set2"… o una lista de colores.', 'Names: families ("arcilla", "nordico", "tinta"), "okabe-ito", "tab10", "Set2"… or a list of colors.'));
   }
@@ -615,7 +923,7 @@ function checkOptions(spec, { type, data, fields, err, warn, sug, L }) {
       warn('palette-unknown', L(`La paleta "${n}" de \`palettes\` no existe: esa alternativa usa la de fábrica.`, `The palette "${n}" in \`palettes\` does not exist: that alternative uses the default.`), (near ? L(`¿Quisiste decir "${near}"? `, `Did you mean "${near}"? `) : '') + L(`Familias: ${familyNames().join(', ')}.`, `Families: ${familyNames().join(', ')}.`));
     }
   }
-  if (typeof spec.ramp === 'string' && !ramps[spec.ramp] && !resolveColorScale(spec.ramp)) {
+  if (typeof spec.ramp === 'string' && !resolveColorScale(spec.ramp)) {
     const near = didYouMean(spec.ramp, [...Object.keys(ramps), ...Object.values(colorScaleNames()).flat()]);
     warn('ramp-unknown', L(`La rampa "${spec.ramp}" no existe: se usa la de fábrica.`, `The ramp "${spec.ramp}" does not exist: the default is used.`), near ? L(`¿Quisiste decir "${near}"?`, `Did you mean "${near}"?`) : L('Usa "indigo", "teal", "viridis", "Blues"…', 'Use "indigo", "teal", "viridis", "Blues"…'));
   }
@@ -654,8 +962,11 @@ function checkOptions(spec, { type, data, fields, err, warn, sug, L }) {
     // Fechas y "Otros" pueden no estar escritas igual en los datos: no se marcan.
     const bad = [].concat(v).filter((x) => x !== null && x !== undefined && typeof x !== 'object' && !has(x) && !/^\d{4}(-\d{1,2}){0,2}$/.test(String(x)) && !/^(otros|other|others)$/i.test(String(x))).map(String);
     if (!bad.length) continue;
+    const near = names.size < 5000 ? didYouMean(bad[0], names) : null;
+    // El texto tal como va en los datos (la comparación es en minúsculas).
+    const exact = near && data.flatMap((r) => fields.map((f) => r[f])).find((c) => String(c).toLowerCase() === near);
     warn(key + '-unknown', L(`\`${key}\` nombra valores que no están en los datos: ${bad.slice(0, 4).map((b) => `"${b}"`).join(', ')}.`, `\`${key}\` names values that are not in the data: ${bad.slice(0, 4).map((b) => `"${b}"`).join(', ')}.`),
-      L('Usa el texto exacto de una categoría o serie (se distinguen tildes y espacios).', 'Use the exact text of a category or series (accents and spaces count).'));
+      (exact ? L(`¿Quisiste decir "${exact}"? `, `Did you mean "${exact}"? `) : '') + L('Usa el texto exacto de una categoría o serie (se distinguen tildes y espacios).', 'Use the exact text of a category or series (accents and spaces count).'));
   }
 }
 

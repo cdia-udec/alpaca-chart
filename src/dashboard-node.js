@@ -3,14 +3,17 @@
 // empacado que va dentro. Vive aparte de src/dashboard.js para que la página
 // de dashboard() (src/page-dashboard.js) lleve solo lo que corre en ella:
 // montar filtros, KPIs y tablas sobre el marcado que ya trae.
-import { hasField, kpiMarkup, mountDashboard, storyWords } from './dashboard.js';
+import { isFacet } from './facet.js';
+import { hasField, kpiMarkup, measureKey, mountDashboard, storyWords } from './dashboard.js';
 import { STORY_CSS, cardMarkup, insightsMarkup, insightFor, paragraphs, uidOf, periodLabel } from './dashboard-story.js';
-import { ensureData, num, uniq, fieldKind, humanize, aggregate, push, PlotError, toRows, packTable } from './data.js';
+import { ensureData, num, uniq, fieldKind, humanize, aggregate, push, PlotError, toRows, packTable, entityField, isRateName, isPctName } from './data.js';
 import { parseDate, makeFormat, formatNumber } from './format.js';
 import { esc } from './svg.js';
 import { esEn as T } from './i18n.js';
 import { themeFor, colorMap, FONT_CSS } from './theme.js';
-import { metaOf, stripMeta, pageMeta, datasetOf } from './meta.js';
+import { metaOf, stripMeta, pageMeta, datasetOf, chartsOf } from './meta.js';
+import { isGeoUrl } from './geo/registry.js';
+import { loader } from './loader.js';
 
 let bound = null;
 /** index.js registra plot/resolve/lint aquí (evita una importación circular). */
@@ -34,8 +37,6 @@ export function tidy(spec) {
 // `time`, `measures` y `dimensions` (opcionales) fijan los roles; `kpis`,
 // `charts` y `filters` explícitos mandan sobre lo calculado. Cada gráfico lleva
 // por titular un hallazgo calculado de los datos (nunca el nombre de un campo).
-const RATE_NAME = /(rate|tasa|pct|percent|porcentaje|share|ratio|avg|mean|promedio|media|price|precio|score|puntaje|indice|índice|index|edad|age|temp|margin|margen|proporci|participaci)/i;
-const PCT_NAME = /(rate|tasa|pct|percent|porcentaje|share|ratio|margin|margen|proporci|participaci|%)/i;
 const ID_NAME = /(^id$|_id$|^id_|^cod|code$|^rut$|zip|^lat|^lon|^lng|latitude|longitude)/i;
 const TIME_NAME = /^(year|years|a[ñn]o|anio|fecha|date|day|d[ií]a|mes|month|periodo|period|trimestre|quarter|semana|week)$/i;
 const pick = (v) => (v == null ? null : [].concat(v).filter((x) => typeof x === 'string'));
@@ -50,7 +51,7 @@ export function fieldLabel(f, locale = 'es') {
   if (/^en/i.test(String(locale))) return h + cur;
   const out = h.split(' ').map((w) => {
     const low = w.toLowerCase();
-    let r = ES_WORDS[low] ?? low.replace(/cion$/, 'ción').replace(/sion$/, 'sión');
+    let r = (Object.hasOwn(ES_WORDS, low) ? ES_WORDS[low] : null) ?? low.replace(/cion$/, 'ción').replace(/sion$/, 'sión');
     return w === low ? r : r.charAt(0).toUpperCase() + r.slice(1);
   }).join(' ');
   return out.charAt(0).toUpperCase() + out.slice(1) + cur;
@@ -71,10 +72,10 @@ export function fieldRoles(rows, hints = {}) {
     .filter((f) => f !== time && !measures.includes(f) && kind[f] === 'category' && !ID_NAME.test(f))
     .map((f) => [f, count(f)]).filter(([, n]) => n >= 2 && n <= 60)
     .sort((a, b) => a[1] - b[1]).map(([f]) => f).slice(0, 4);
-  const aggOf = (f) => (RATE_NAME.test(f) ? 'mean' : 'sum');
+  const aggOf = (f) => (isRateName(f) ? 'mean' : 'sum');
   // Una tasa entre 0 y 1 (o un % de 0 a 100 con nombre de porcentaje) se escribe en %.
   const isPct = (f) => {
-    if (!PCT_NAME.test(f)) return false;
+    if (!isPctName(f)) return false;
     const ns = values(f).map(num).filter(Number.isFinite);
     if (!ns.length || Math.min(...ns) < 0) return false;
     const mx = Math.max(...ns);
@@ -101,7 +102,6 @@ export function autoFill(spec) {
   const fmtOf = (f, vals) => makeFormat(isPct(f) ? 'percent' : undefined, locale, vals);
   const pct = (x) => `${formatNumber(x * 100, Math.abs(x) < 0.1 ? 1 : 0, locale, true)}%`;
   const pts = (x) => `${formatNumber(Math.abs(x), 1, locale, true)} ${L('pts', 'pts')}`;
-  const sign = (x) => (x >= 0 ? '+' : '−');
   const order = (v) => (timeKind === 'date' ? parseDate(v) : num(v));
   const periods = time ? uniq(rows.map((r) => r[time]).filter((v) => v !== undefined && v !== null && v !== '')).sort((a, b) => order(a) - order(b)) : [];
   const per = (v) => periodLabel(v, locale);
@@ -223,9 +223,9 @@ export const CARD_KEYS = ['about', 'tabs', 'primary', 'size', 'span'];
 
 
 // Ancho (de 12) según el tipo: lo que se lee de izquierda a derecha, ancho.
-const WIDE = new Set(['line', 'area', 'gantt', 'heatmap', 'sankey', 'flowchart', 'network', 'jointplot']);
+const WIDE = new Set(['line', 'area', 'heatmap', 'sankey', 'flowchart', 'network', 'jointplot']);
 const NARROW = new Set(['donut', 'pie', 'radar', 'kpi', 'hist', 'kde', 'ecdf', 'count']);
-const AUTO_HEIGHT = new Set(['kpi', 'gantt', 'flowchart', 'table']);
+const AUTO_HEIGHT = new Set(['kpi', 'gantt', 'calendar', 'flowchart', 'table', 'subplots']);
 
 function spanFor(s) {
   if (s.size === 'full' || s.span === 12) return 12;
@@ -233,8 +233,9 @@ function spanFor(s) {
   if (s.size === 'large') return 8;
   if (s.size === 'medium') return 6;
   if (s.size === 'small') return 4;
-  if (s.facet) return 12;
-  if (s.type === 'flowchart' || s.type === 'sankey') return 12;
+  if (isFacet(s) || s.type === 'subplots') return 12;
+  // Una Gantt o un calendario miden lo que piden sus filas: junto a otro gráfico dejarían un hueco debajo.
+  if (['flowchart', 'sankey', 'gantt', 'calendar'].includes(s.type)) return 12;
   if (WIDE.has(s.type)) return 8;
   if (s.type === 'choropleth' || s.type === 'symbolmap') return s.geo === 'chile' || s.geo === undefined ? 4 : 6;
   if (NARROW.has(s.type)) return 4;
@@ -275,8 +276,10 @@ export function packRows(spans) {
  * Filas balanceadas: el principal solo (o con un compañero angosto) y el
  * resto en filas de 2 o 3, siempre completas: 2 → 6+6 (8+4 si uno es ancho),
  * 3 → 4+4+4, 4 → 2+2, 5 → 3+2, 7 → 3+2+2…
+ * `round[i]`: una dona que, si quedara sola, va al lado del principal (8+4):
+ * a todo el ancho deja media tarjeta vacía.
  */
-export function balancedRows(spans, hasPrimary) {
+export function balancedRows(spans, hasPrimary, round = []) {
   const rows = [];
   let idx = spans.map((_, i) => i);
   if (hasPrimary && idx.length) {
@@ -299,7 +302,8 @@ export function balancedRows(spans, hasPrimary) {
   }
   for (const row of groups) {
     const k = row.length;
-    if (k === 1) rows.push([{ i: row[0], span: 12 }]);
+    if (k === 1 && round[row[0]] && hasPrimary && rows[0].length === 1 && rows[0][0].span === 12) rows[0] = [{ ...rows[0][0], span: 8 }, { i: row[0], span: 4 }];
+    else if (k === 1) rows.push([{ i: row[0], span: 12 }]);
     else if (k === 2) {
       const [a, b] = row;
       // 8 + 4 sólo junto a uno angosto (dona, pocas barras); si no, mitad y mitad.
@@ -310,8 +314,49 @@ export function balancedRows(spans, hasPrimary) {
   return rows;
 }
 
-/** Campo que identifica las entidades coloreadas de un gráfico. */
-const colorField = (s) => s.series ?? s.hue ?? (Array.isArray(s.path) ? s.path[0] : null) ?? s.group ?? (['donut', 'pie'].includes(s.type) ? s.label ?? s.x : null) ?? (s.type === 'treemap' ? s.label : null);
+/**
+ * Anchos entre 700 y 1000 px, donde un tercio de página no se lee: la fila se
+ * vuelve a armar completa, en mitades (con el principal, 7 + 5); si es impar,
+ * el más ancho de los extremos toma la fila entera.
+ */
+export function mediumSpans(row, spans, main = -1) {
+  const n = row.length;
+  if (n === 1) return [12];
+  if (n === 2) return row.map(({ i }) => (main < 0 || !row.some((c) => c.i === main) ? 6 : i === main ? 7 : 5));
+  const full = n % 2 ? (spans[row[0].i] >= spans[row[n - 1].i] ? 0 : n - 1) : -1;
+  return row.map((_, k) => (k === full ? 12 : 6));
+}
+
+const isRound = (s) => s.type === 'donut' || s.type === 'pie';
+
+// Gráficos de una sola tinta cuando no hay campo de color: esa tinta es la de su medida.
+const DIST = new Set(['hist', 'kde', 'ecdf', 'dotplot']);
+const ONE_INK = new Set(['bar', 'count', 'countplot', 'line', 'area', 'box', 'violin', 'strip', 'swarm', 'point', 'scatter', 'regplot', 'residplot', ...DIST]);
+/** La medida de un gráfico sin campo de color ("#": cuenta filas), o null. */
+function measureOf(s) {
+  if (!ONE_INK.has(s.type) || entityField(s) || [s.color, s.skins, s.palettes].some((v) => v != null) || !Array.isArray(s.data)) return null;
+  const f = [].concat((DIST.has(s.type) ? s.x ?? s.y : s.y ?? s.value) ?? []);
+  if (f.length > 1) return null;
+  if (!f.length) return '#';
+  const isNum = (k) => k !== undefined && s.data.some((r) => r && Number.isFinite(num(r[k])));
+  return isNum(f[0]) ? f[0] : isNum(s.x) ? s.x : '#';
+}
+
+/**
+ * ¿El gráfico va con su propia tinta, sin los colores comunes de las entidades?
+ * Las respuestas en escala y las crestas (rampa), y uno de una sola tinta cuando
+ * sólo algunas de sus categorías tienen color: medio pintado, las demás parecerían
+ * la entidad que lleva ese color.
+ */
+function ownInk(s, colors) {
+  if (s.stack === 'diverging') return true;
+  if (s.type === 'ridgeline') return !entityField(s);
+  if (measureOf(s) === null || DIST.has(s.type)) return false;
+  const cat = [s.x, s.y].find((k) => typeof k === 'string' && s.data.some((r) => r && r[k] != null && r[k] !== '' && !Number.isFinite(num(r[k]))));
+  if (!cat) return false;
+  const keys = uniq(s.data.map((r) => r?.[cat]).filter((v) => v != null && v !== '').map(String));
+  return keys.some((k) => Object.hasOwn(colors, k)) && !keys.every((k) => Object.hasOwn(colors, k));
+}
 
 /**
  * Plan del dashboard: decide orden, anchos, colores comunes, filtros y KPIs.
@@ -341,7 +386,11 @@ export function planDashboard(spec = {}) {
     const s0 = { ...base, ...c, ...(c.data === undefined && shared ? { data: shared } : {}) };
     if (spec.theme !== undefined && c.theme === undefined && !stock) s0.theme = spec.theme;
     let s;
-    try { s = core().resolve(s0); } catch (e) { s = { ...s0, _error: e.message }; }
+    try {
+      s = core().resolve(s0);
+      // Subplots: cada panel dice su tipo (la pestaña Tabla y los colores lo miran).
+      if (Array.isArray(s.plots)) s.plots = s.plots.map((p) => (p && typeof p === 'object' ? { ...p, type: core().resolve(chartsOf({ ...s, plots: [p] })[0]).type } : p));
+    } catch (e) { s = { ...s0, _error: e.message }; }
     return { i: n++, group: gi - 1, spec: s, primary: !!c.primary, raw: c };
   }));
   let charts = all[0];
@@ -350,12 +399,24 @@ export function planDashboard(spec = {}) {
   if (spec.layout === 'grid') primary = null;
   if (primary && spec.order !== 'given') charts = [primary, ...charts.filter((c) => c !== primary)];
   const every = [...charts, ...all.slice(1).flat()];
+  // Los valores distintos de unas filas, una vez por data (casi siempre es la misma en todo el tablero).
+  const seen = new Map();
+  const valuesOf = (data) => {
+    if (seen.has(data)) return seen.get(data);
+    const out = new Set();
+    for (const r of data) if (r && typeof r === 'object') for (const v of Object.values(r)) if (typeof v === 'string' || typeof v === 'number') out.add(v);
+    seen.set(data, new Set([...out].map(String)));
+    return seen.get(data);
+  };
   // Las claves (valores de texto y nombres de series anchas) que un gráfico puede pintar;
   // null si no se pueden saber (sin data en filas).
   const keysOf = (cs) => {
-    if (!Array.isArray(cs.data)) return null;
-    const out = new Set([].concat(cs.y ?? []).filter((v) => typeof v === 'string'));
-    for (const r of cs.data) if (r && typeof r === 'object') for (const v of Object.values(r)) if (typeof v === 'string' || typeof v === 'number') out.add(String(v));
+    if (!chartsOf(cs).every((c) => Array.isArray(c.data))) return null;
+    const out = new Set(chartsOf(cs).flatMap((c) => c.y ?? []).filter((v) => typeof v === 'string'));
+    // En un árbol sólo el primer nivel lleva color propio: el resto lo hereda de su rama.
+    const tree = cs.type === 'treemap' || cs.type === 'sunburst' ? entityField(cs) : null;
+    if (tree) return new Set(cs.data.map((r) => String(r?.[tree])));
+    for (const data of new Set(chartsOf(cs).map((c) => c.data))) for (const v of valuesOf(data)) out.add(v);
     return out;
   };
   // Colores comunes: misma entidad, mismo color en todos los gráficos (de todas las secciones).
@@ -363,13 +424,14 @@ export function planDashboard(spec = {}) {
   // Por campo: cada dimensión (región, canal…) parte del primer color de la
   // paleta, así cinco colores alcanzan para cinco regiones aunque haya canales.
   const byField = new Map();
-  for (const c of every) {
-    const f = colorField(c.spec);
-    if (!f || !Array.isArray(c.spec.data)) continue;
+  const leaves = every.flatMap((c) => chartsOf(c.spec));
+  for (const c of leaves) {
+    const f = c.stack === 'diverging' ? null : entityField(c); // una escala de respuestas lleva su rampa, no colores de entidad
+    if (!f || !Array.isArray(c.data)) continue;
     if (!byField.has(f)) byField.set(f, new Map());
     const tot = byField.get(f);
-    const vf = c.spec.value ?? (typeof c.spec.y === 'string' ? c.spec.y : null);
-    for (const r of c.spec.data) { const k = r[f]; if (k === undefined || k === null) continue; tot.set(String(k), (tot.get(String(k)) || 0) + (vf && Number.isFinite(num(r[vf])) ? Math.abs(num(r[vf])) : 1)); }
+    const vf = c.value ?? (typeof c.y === 'string' ? c.y : null);
+    for (const r of c.data) { const k = r[f]; if (k === undefined || k === null) continue; tot.set(String(k), (tot.get(String(k)) || 0) + (vf && Number.isFinite(num(r[vf])) ? Math.abs(num(r[vf])) : 1)); }
   }
   const colors = {};
   for (const tot of byField.values()) {
@@ -377,6 +439,13 @@ export function planDashboard(spec = {}) {
     for (const [k, col] of colorMap(keys, theme, spec.colors || {})) if (!(k in colors)) colors[k] = col;
   }
   Object.assign(colors, spec.colors || {});
+  // Una medida, un color: en sus gráficos sin campo de color y en la tendencia de
+  // su KPI. La primera lleva el de la marca; las demás, tonos que no usa ninguna entidad.
+  const measures = uniq([...leaves.map(measureOf), ...[...spec.kpis, ...spec.sections.flatMap((s) => s.kpis)].filter((k) => k.trendBy || k.trend).map(measureKey)].filter((m) => m != null));
+  const busy = new Set(Object.values(colors)), later = theme.categorical.slice(1);
+  const tones = [theme.categorical[0], ...later.filter((c) => !busy.has(c)), ...later.filter((c) => busy.has(c))];
+  const measureColors = Object.fromEntries(measures.map((m, i) => [m, spec.colors?.[m] ?? tones[i % tones.length]]));
+  const inked = (s) => { const m = measureOf(s); return m === null ? undefined : measureColors[m]; };
   // Fuente común: una vez al pie; se quita de los gráficos que la repiten.
   const source = spec.source;
   // Tarjetas con pestañas Gráfico / Tabla / Fuentes: en el modo artículo, o con `tabs: true`.
@@ -401,12 +470,13 @@ export function planDashboard(spec = {}) {
     if (!top && explicit) return packRows(list.map((c) => spanFor(c.spec)));
     // En una sección, el orden es el del texto: el primero va ancho si es ancho (o principal).
     const spans = list.map((c) => spanFor(c.spec));
-    return balancedRows(spans, top ? !!primary : spans[0] >= 8 || !!(list[0] && list[0].primary));
+    return balancedRows(spans, top ? !!primary : spans[0] >= 8 || !!(list[0] && list[0].primary), list.map((c, k) => isRound(c.spec) && (k === 1 || (top && spec.order !== 'given'))));
   };
   const panels = [];
   let r = 0;
   [charts, ...all.slice(1)].forEach((list, gi) => rowsOf(list, gi === 0).forEach((row) => {
-    row.forEach(({ i, span }) => {
+    const medium = mediumSpans(row, list.map((c) => spanFor(c.spec)), gi === 0 && primary ? list.indexOf(primary) : -1);
+    row.forEach(({ i, span }, at) => {
       const c = list[i];
       // Un solo destacado va en el acento del tema (plot() lo pinta): el color
       // compartido no lo tapa, salvo que el dashboard lo haya fijado a mano.
@@ -415,11 +485,17 @@ export function planDashboard(spec = {}) {
       // Sólo los colores de entidades que este gráfico muestra: un color fijado para otra
       // dimensión no le quita tonos de la paleta a sus propias series.
       const present = keysOf(c.spec);
-      const common = Object.fromEntries(Object.entries(colors).filter(([k]) => k !== spot && (!present || present.has(k))));
-      const s = { ...c.spec, colors: { ...common, ...(c.spec.colors || {}) } };
+      const own = ownInk(c.spec, colors);
+      const common = Object.fromEntries(Object.entries(own ? spec.colors || {} : colors).filter(([k]) => k !== spot && (!present || present.has(k))));
+      const s = { ...c.spec, colors: { ...common, ...(c.spec.colors || {}) }, _pinned: { ...(spec.colors || {}), ...(c.spec.colors || {}) } };
+      if (Array.isArray(s.plots)) s.plots = s.plots.map((p, k) => { const color = inked(chartsOf({ ...c.spec, plots: [c.spec.plots[k]] })[0] ?? {}); return color ? { ...p, color } : p; });
+      else { const color = inked(s); if (color) s.color = color; }
       if (source && s.source === source) delete s.source;
       // Alto común por fila (los que se dimensionan solos, se respetan).
-      if (s.height === undefined && !AUTO_HEIGHT.has(s.type)) s.height = span >= 12 ? (story ? 420 : 380) : row.length >= 3 ? 340 : 360;
+      // Con el título dentro del SVG (`cards: false`), la fila suma lo que mide: no le quita alto al trazado.
+      const headed = !cards && row.some(({ i: j }) => list[j].spec.title || list[j].spec.subtitle) ? 64 : 0;
+      const rowHeight = s.height === undefined && !AUTO_HEIGHT.has(s.type) && !isFacet(s);
+      if (rowHeight) s.height = headed + (span >= 12 ? (story ? 460 : 430) : row.length >= 3 ? 370 : 400);
       // En tarjetas, el titular, la bajada y la fuente van en HTML (se ajustan al ancho
       // y se leen como texto); el SVG queda con el gráfico.
       let head = null;
@@ -430,9 +506,9 @@ export function planDashboard(spec = {}) {
       }
       const panelTabs = cards && tabs !== false && c.raw.tabs !== false && s.type !== 'table'; // una tabla ya es su propia tabla
       for (const k of CARD_KEYS) delete s[k];
-      // En un artículo, un gráfico angosto que va solo en su fila no se estira a todo el ancho.
-      const solo = story && row.length === 1 && spanFor(c.spec) < 8 && !c.raw.span && !c.raw.size;
-      panels.push({ id: `p${c.i}`, row: r, span, section: c.group, ...(solo ? { solo: true } : {}), spec: s, error: c.spec._error || null, ...(cards ? { head, tabs: panelTabs } : {}) });
+      // Una dona sola en su fila (y, en un artículo, cualquier gráfico angosto) no se estira a todo el ancho.
+      const solo = (story || isRound(s)) && row.length === 1 && spanFor(c.spec) < 8 && !c.raw.span && !c.raw.size;
+      panels.push({ id: `p${c.i}`, row: r, span, medium: medium[at], section: c.group, ...(solo ? { solo: true } : {}), ...(rowHeight ? { rowHeight } : {}), spec: s, error: c.spec._error || null, ...(cards ? { head, tabs: panelTabs } : {}) });
     });
     r++;
   }));
@@ -446,7 +522,7 @@ export function planDashboard(spec = {}) {
     const vals = uniq(pool.filter((row) => hasField(row, o.field)).map((row) => row[o.field]).filter((v) => v !== undefined && v !== null && v !== ''));
     const kind = pool.length ? fieldKind(pool, o.field) : 'category';
     vals.sort((a, b) => (kind === 'date' ? parseDate(a) - parseDate(b) : kind === 'year' || kind === 'number' ? num(a) - num(b) : 0));
-    return { field: o.field, label: o.label ?? o.field.charAt(0).toUpperCase() + o.field.slice(1), values: vals.map(String), control: o.control ?? (vals.length <= 6 ? 'buttons' : 'select'), value: o.value ?? o.default ?? null, all: o.all ?? T(locale, 'Todos', 'All') };
+    return { field: o.field, label: o.label ?? fieldLabel(o.field, locale), values: vals.map(String), control: o.control ?? (vals.length <= 6 ? 'buttons' : 'select'), value: o.value ?? o.default ?? null, all: o.all ?? T(locale, 'Todos', 'All') };
   }).filter((f) => f.values.length > 1);
   // Texto del artículo.
   const intro = paragraphs(spec.intro);
@@ -479,7 +555,7 @@ export function planDashboard(spec = {}) {
   return {
     title: spec.title ?? '', subtitle: spec.subtitle ?? '', source, updated: spec.updated ?? null, note: spec.note ?? null, kicker: spec.kicker ?? null, auto: spec._auto ?? null,
     locale, base, theme: { mode: theme.mode, surface: theme.surface, ground: stock ? GROUND[stock] : theme.surface, stock: !!stock, ink: theme.ink, lede: theme.lede, muted: theme.muted, grid: theme.grid, axis: theme.axis, tint: theme.tint, accent: theme.categorical[0], good: theme.status.good, bad: theme.status.critical, font: theme.font?.family, fontImport: theme.font?.import },
-    kpis, data: shared, panels, filters, colors,
+    kpis, data: shared, panels, filters, colors, measureColors,
     ...(story || cards || insights.length ? { story, cards, uid, intro, sections, insights, insightsAuto: auto && insights.length > 0 } : {}),
   };
 }
@@ -533,8 +609,8 @@ export const DASH_CSS = `
 .pa-dfoot ul{margin:0;padding:0;list-style:none;max-width:90ch}
 .pa-made{display:inline-flex;align-items:center;gap:6px;margin:0;white-space:nowrap}
 .pa-made svg{width:12px;height:12px}
-@media (max-width:1000px){.pa-panel{grid-column:span max(6,var(--s))}.pa-kpis[data-n='4'],.pa-kpis[data-n='5']{grid-template-columns:repeat(2,minmax(0,1fr))}.pa-kpis[data-n='5'] .pa-kpi:first-child{grid-column:1/-1}}
-@media (max-width:700px){.pa-dash.pa-lift{--lift:40px}.pa-grid{grid-template-columns:minmax(0,1fr)}.pa-panel{grid-column:auto}.pa-kpis,.pa-kpis[data-n]{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pa-kpis[data-n='1'] .pa-kpi,.pa-kpis[data-n='3'] .pa-kpi:first-child,.pa-kpis[data-n='5'] .pa-kpi:first-child{grid-column:1/-1}.pa-kpi{padding:12px 14px}.pa-kpi .v{font-size:24px}.pa-facets{width:90%;opacity:.6}.pa-dash .pa-dfilters{position:static}}
+@media (max-width:1000px){.pa-panel{grid-column:span var(--m,var(--s))}.pa-kpis[data-n='4'],.pa-kpis[data-n='5']{grid-template-columns:repeat(2,minmax(0,1fr))}.pa-kpis[data-n='5'] .pa-kpi:first-child{grid-column:1/-1}}
+@media (max-width:700px){.pa-dash.pa-lift{--lift:40px}.pa-grid{grid-template-columns:minmax(0,1fr)}.pa-panel{grid-column:auto}.pa-kpis,.pa-kpis[data-n]{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pa-kpis[data-n='1'] .pa-kpi,.pa-kpis[data-n='3'] .pa-kpi:first-child,.pa-kpis[data-n='5'] .pa-kpi:first-child{grid-column:1/-1}.pa-kpi{padding:12px 14px}.pa-kpi .v{font-size:24px}.pa-facets{width:90%;opacity:.6}.pa-eyebrow span+span::before{display:none}.pa-dash .pa-dfilters{position:static}}
 @media print{.pa-dash{background:#fff}.pa-hero{-webkit-print-color-adjust:exact;print-color-adjust:exact}.pa-dash .pa-dfilters{display:none}.pa-panel,.pa-kpi{break-inside:avoid}.pa-kpi,.pa-card{box-shadow:none}}
 ${STORY_CSS}`;
 
@@ -569,7 +645,7 @@ export function dashboardMarkup(plan, svgs = {}) {
     return `<div class="pa-dfilter" role="group" aria-label="${esc(f.label)}"><span>${esc(f.label)}</span>${opts}</div>`;
   }).join('');
   const nav = filters ? `<nav class="pa-dfilters" aria-label="${T(locale, 'Filtros', 'Filters')}">${filters}</nav>` : '';
-  const panelHtml = (p) => `<section class="pa-panel${p.solo ? ' pa-solo' : ''}" style="--s:${p.span}" aria-label="${esc((p.head && p.head.title) || p.spec.title || p.spec.ariaLabel || p.spec.type)}">${plan.cards ? cardMarkup(p, plan, svgs[p.id]) : p.error ? `<p class="pa-err">${esc(p.error)}</p>` : `<figure class="pa" data-panel="${p.id}">${svgs[p.id] || ''}</figure>`}</section>`;
+  const panelHtml = (p) => `<section class="pa-panel${p.solo ? ' pa-solo' : ''}" style="--s:${p.span}${p.medium && p.medium !== p.span ? `;--m:${p.medium}` : ''}" aria-label="${esc((p.head && p.head.title) || p.spec.title || p.spec.ariaLabel || p.spec.type)}">${plan.cards ? cardMarkup(p, plan, svgs[p.id]) : p.error ? `<p class="pa-err">${esc(p.error)}</p>` : `<figure class="pa" data-panel="${p.id}">${svgs[p.id] || ''}</figure>`}</section>`;
   const grid = (ps) => (ps.length ? `<div class="pa-grid">${ps.map(panelHtml).join('')}</div>` : '');
   const slot = (key, kpis) => (kpis && kpis.length ? `<div class="pa-kslot" data-k="${key}">${kpiMarkup(plan, plan.data, kpis)}</div>` : '');
   const prose = (ps, cls = '') => (ps && ps.length ? `<div class="pa-prose${cls}">${ps.map((t) => `<p>${esc(t)}</p>`).join('')}</div>` : '');
@@ -612,7 +688,7 @@ ${secs}
 /** Navegador: dibuja un dashboard dentro de un elemento. */
 export function renderDashboard(target, spec) {
   const host = typeof target === 'string' ? document.querySelector(target) : target;
-  if (!host) throw new PlotError('No encontré el elemento destino.', 'renderDashboard("#tablero", spec)');
+  if (!host) throw new PlotError(T(spec?.locale, 'No encontré el elemento destino.', 'Target element not found.'), 'renderDashboard("#tablero", spec)');
   if (typeof document !== 'undefined' && !document.getElementById('pa-dash-css')) {
     const st = document.createElement('style'); st.id = 'pa-dash-css'; st.textContent = DASH_CSS; document.head.appendChild(st);
   }
@@ -688,10 +764,14 @@ export function packPlan(plan) {
  * sin JavaScript, sirven para PDF) y, si está la biblioteca para el
  * navegador, tooltips y filtros.
  */
-export function dashboard(spec) {
-  const plan = planDashboard(spec);
+export const dashboard = (spec) => pageOf(planDashboard(spec));
+
+function pageOf(plan) {
   const svgs = {}, lds = [];
+  const canLoad = !!core().bundleSource?.();
   for (const p of plan.panels) if (!p.error) {
+    // Un mapa por URL se descarga en el navegador: hasta entonces, el loader.
+    if (canLoad && isGeoUrl(p.spec.geo)) { svgs[p.id] = loader({ locale: plan.locale }); continue; }
     try {
       const svg = core().plot({ ...p.spec, width: p.solo ? 800 : p.span >= 12 ? 1200 : p.span >= 8 ? 800 : p.span >= 6 ? 600 : 400 });
       // El JSON-LD de cada gráfico va al <head>; las filas compartidas, una sola vez.
@@ -732,7 +812,17 @@ export function safeDashboard(spec) {
   let rep;
   try { rep = lintDashboard(spec || {}); }
   catch (e) { return { ok: false, html: null, plan: null, errors: [{ code: 'render', message: String(e.message).split('\n')[0], fix: e.hint || 'Revisa que `charts` sea una lista de specs y `kpis` una lista de objetos.' }], warnings: [], suggestions: [] }; }
-  if (!rep.ok) return { ...rep, html: null, plan: null };
-  try { const html = dashboard(spec); return { ...rep, ok: true, html, plan: planDashboard(spec) }; }
+  // Errores de un gráfico: el resto del tablero se dibuja igual y ese panel dice qué le falta.
+  if (rep.errors.some((e) => e.chart === undefined)) return { ...rep, html: null, plan: null };
+  try {
+    const plan = planDashboard(spec), html = pageOf(plan);
+    // Un gráfico que no se pudo dibujar deja su aviso en la página, y aquí el error.
+    const told = new Set(rep.errors.map((e) => e.chart));
+    const failed = plan.panels.filter((p) => p.error && !told.has(+p.id.slice(1))).map((p) => {
+      const i = +p.id.slice(1), t = p.head?.title ?? p.spec.title;
+      return { code: 'render', chart: i, message: `${T(plan.locale, 'Gráfico', 'Chart')} ${i + 1}${t ? ` («${String(t).slice(0, 40)}»)` : ''}: ${String(p.error).split('\n')[0]}`, fix: T(plan.locale, 'Prueba ese gráfico solo con safePlot(spec) y corrige sus campos.', 'Try that chart alone with safePlot(spec) and fix its fields.') };
+    });
+    return { ...rep, ok: rep.ok && !failed.length, errors: [...rep.errors, ...failed], html, plan };
+  }
   catch (e) { return { ...rep, ok: false, html: null, plan: null, errors: [...rep.errors, { code: 'render', message: e.message.split('\n')[0], fix: e.hint || 'Revisa `charts`, `kpis` y `data` del dashboard.' }] }; }
 }

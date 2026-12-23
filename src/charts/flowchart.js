@@ -2,19 +2,23 @@
 // simplificado), carriles opcionales por unidad, formas por tipo y
 // conectores ortogonales con esquinas suaves que no atraviesan nodos.
 import { sum } from '../stats.js';
-import { el, g, text, r1, pd } from '../svg.js';
+import { el, g, text, r1, pd, hitsAny } from '../svg.js';
 import { tipper } from '../tooltip.js';
 import { measure, wrap, truncate } from '../text.js';
-import { colorMap, readable, textOn, mix } from '../theme.js';
-import { ensureData, uniq, PlotError } from '../data.js';
+import { colorMap, textOn, mix } from '../theme.js';
+import { ensureData, uniq, blank, PlotError } from '../data.js';
 import { createFrame, chartId } from '../frame.js';
-import { esEn as T, isEn } from '../i18n.js';
+import { esEn as T, say } from '../i18n.js';
+import { listText } from '../meta.js';
 
-const FS = 12.5, EDGE_FS = 11;
+const FS = 12.5, FS_MIN = 9.5, FS_READ = 10.5, EDGE_FS = 11;
+// Parte del ancho de un rombo que ocupa su texto (y, si hace falta, hasta cuánto).
+const DEC = 0.64, DEC_MAX = 0.74;
+// Alto de la línea con el carril, cuando va dentro del nodo.
+const TAG_H = 14;
 
 export function flowchart(spec, theme) {
   const locale = spec.locale || 'es';
-  const en = isEn(locale);
 
   // ── Entrada ───────────────────────────────────────────────────────────────
   const edgeRows = spec.edges ? ensureData({ data: spec.edges }) : spec.data ? ensureData(spec) : [];
@@ -44,14 +48,16 @@ export function flowchart(spec, theme) {
   // ── Ciclos: DFS marca aristas de retorno ─────────────────────────────────
   const state = new Map();
   const roots = N.filter((n) => !inc.get(n.id).length);
-  const visit = (id) => {
-    state.set(id, 1);
-    for (const e of out.get(id)) {
+  const visit = (root) => {
+    const stack = [[root, 0]];
+    state.set(root, 1);
+    while (stack.length) {
+      const top = stack[stack.length - 1], e = out.get(top[0])[top[1]++];
+      if (!e) { state.set(top[0], 2); stack.pop(); continue; }
       const st = state.get(e.t);
       if (st === 1) e.back = true;
-      else if (!st) visit(e.t);
+      else if (!st) { state.set(e.t, 1); stack.push([e.t, 0]); }
     }
-    state.set(id, 2);
   };
   for (const n of [...roots, ...N]) if (!state.get(n.id)) visit(n.id);
   const fwd = edges.filter((e) => !e.back && e.s !== e.t);
@@ -73,6 +79,7 @@ export function flowchart(spec, theme) {
   // ── Carriles y orden dentro de cada capa (baricentros) ───────────────────
   const laneKeys = spec.lanes ?? uniq(N.map((n) => n.lane).filter((v) => v !== null && v !== undefined && v !== '').map(String));
   const hasLanes = laneKeys.length > 0 && spec.swimlanes !== false;
+  const laned = hasLanes || !!spec._laneTag;
   // Índice de carril con un Map (indexOf por nodo era cuadrático con miles de carriles).
   const laneIdx = new Map();
   laneKeys.forEach((k, i) => { if (!laneIdx.has(String(k))) laneIdx.set(String(k), i); });
@@ -86,13 +93,13 @@ export function flowchart(spec, theme) {
   const layers = Array.from({ length: L }, () => []);
   for (const n of N) layers[layer.get(n.id)].push(n);
   const pos = new Map();
-  const reindex = () => layers.forEach((ls) => ls.forEach((n, i) => pos.set(n.id, laneOf(n) * 1000 + i)));
+  const reindex = (ls) => ls.forEach((n, i) => pos.set(n.id, laneOf(n) * 1000 + i));
   layers.forEach((ls) => ls.sort((a, b) => laneOf(a) - laneOf(b)));
-  reindex();
+  layers.forEach(reindex);
   const bary = (n, nbrs) => { const ps = nbrs.map((id) => pos.get(id)).filter((v) => v !== undefined); return ps.length ? sum(ps) / ps.length : pos.get(n.id); };
   for (let sweep = 0; sweep < 6; sweep++) {
-    for (let l = 1; l < L; l++) { layers[l].sort((a, b) => laneOf(a) - laneOf(b) || bary(a, inc.get(a.id).filter((e) => !e.back).map((e) => e.s)) - bary(b, inc.get(b.id).filter((e) => !e.back).map((e) => e.s))); reindex(); }
-    for (let l = L - 2; l >= 0; l--) { layers[l].sort((a, b) => laneOf(a) - laneOf(b) || bary(a, out.get(a.id).filter((e) => !e.back).map((e) => e.t)) - bary(b, out.get(b.id).filter((e) => !e.back).map((e) => e.t))); reindex(); }
+    for (let l = 1; l < L; l++) { layers[l].sort((a, b) => laneOf(a) - laneOf(b) || bary(a, inc.get(a.id).filter((e) => !e.back).map((e) => e.s)) - bary(b, inc.get(b.id).filter((e) => !e.back).map((e) => e.s))); reindex(layers[l]); }
+    for (let l = L - 2; l >= 0; l--) { layers[l].sort((a, b) => laneOf(a) - laneOf(b) || bary(a, out.get(a.id).filter((e) => !e.back).map((e) => e.t)) - bary(b, out.get(b.id).filter((e) => !e.back).map((e) => e.t))); reindex(layers[l]); }
   }
 
   // ── Colores por grupo (o neutros) ────────────────────────────────────────
@@ -115,12 +122,19 @@ export function flowchart(spec, theme) {
   const backRoom = roomL + roomR;
   const lrColW = area.w / L;
   // LR cuando hay pocas capas y cada columna deja nodos de ≥ 92 px; si no, TB.
-  const longestWord = Math.max(...N.map((n) => Math.max(...String(n.label).split(/\s+/).map((w) => measure(w, FS, 600)))));
+  const longestIn = (n) => Math.max(...String(n.label).split(/\s+/).map((w) => measure(w, FS, 600)));
+  const longestWord = Math.max(...N.map(longestIn));
+  // Lo que pide cada nodo para que su palabra más larga quepa con la letra a escala `k`.
+  const needOf = (n, k) => { const w = (longestIn(n) * k) / 0.92; return n.type === 'decision' ? w / DEC_MAX : w + (n.type === 'data' ? 34 : 22); };
+  const wordNeed = (k) => Math.max(...N.map((n) => needOf(n, k)));
   const dir = spec.direction ? String(spec.direction).toUpperCase() : L <= 6 && lrColW - 46 >= Math.max(hasLanes ? 110 : 80, longestWord + 26) ? 'LR' : 'TB';
-  // LR imposible (columnas de menos de 60 px): se vuelve a TB.
-  const TB = dir !== 'LR' || lrColW < 60;
-  // Espacio entre capas: en LR se ajusta para que todas las columnas quepan.
-  const gapU = TB ? 40 : Math.max(20, Math.min(46, lrColW - 64));
+  // Espacio entre capas en LR: cede antes que el texto, pero deja lugar al rótulo de su conexión.
+  const edgeLabW = Math.max(0, ...fwd.filter((e) => e.label).map((e) => measure(e.label, EDGE_FS, 600) + 24));
+  const gapLR = Math.max(24, Math.min(46, lrColW - wordNeed(1)), Math.min(60, edgeLabW));
+  const wLR = (area.w - 2 - (L - 1) * gapLR) / L;
+  // LR imposible (una palabra no cabe ni con la letra mínima): se vuelve a TB.
+  const TB = dir !== 'LR' || wLR < Math.max(40, wordNeed(FS_MIN / FS));
+  const gapU = TB ? 40 : gapLR;
   const gapV = area.w < 480 ? 10 : 18; // entre nodos de una misma capa
   let laneHead = hasLanes ? 26 : 0;
   const lanePad = hasLanes ? (area.w < 480 ? 5 : 10) : 0;
@@ -150,9 +164,12 @@ export function flowchart(spec, theme) {
       laneW.push(Math.min(maxW, (crossW - (C - 1) * gapV) / C));
     }
   } else {
-    laneW.push(Math.max(40, Math.min(maxW, lrColW - gapU)));
+    laneW.push(Math.min(maxW, wLR));
   }
   const widthOf = (n) => (TB ? Math.max(64, hasLanes ? laneW[laneOf(n)] : laneW[0]) : laneW[0]);
+  // Angosto: si las palabras no caben enteras en su columna, los carriles pasan a una
+  // línea sobre el texto de cada paso y el diagrama usa todo el ancho.
+  if (TB && hasLanes && nLanes > 1 && spec.swimlanes !== true && N.some((n) => widthOf(n) < needOf(n, FS_READ / FS))) return flowchart({ ...spec, swimlanes: false, _laneTag: true }, theme);
   // Títulos de carril: hasta 2 líneas si no caben en el ancho de la banda.
   const laneTitleLines = hasLanes ? laneKeys.map((k, i) => (TB ? wrap(k, laneBand[i][1] - laneBand[i][0] - 12, 12, 600, 2) : [k])) : [];
   if (hasLanes && TB) laneHead = laneTitleLines.some((l) => l.length > 1) ? 40 : 26;
@@ -161,23 +178,28 @@ export function flowchart(spec, theme) {
   for (const n of N) {
     const isDec = n.type === 'decision';
     const w = widthOf(n);
-    const tw = Math.max(30, isDec ? w * 0.64 : n.type === 'data' ? w - 34 : w - 22);
     const wt = n.type === 'start' || n.type === 'end' ? 600 : 500;
+    const longest = Math.max(...String(n.label).split(/\s+/).map((wd) => measure(wd, FS, wt)));
+    // Un rombo da más ancho a una palabra larga a cambio de alto.
+    const dec = Math.max(DEC, Math.min(DEC_MAX, longest / 0.92 / w));
+    const tw = Math.max(30, isDec ? w * dec : n.type === 'data' ? w - 34 : w - 22);
     // Margen de seguridad: las fuentes reales pueden ser algo más anchas que la medición.
     const twSafe = tw * 0.92;
-    const longest = Math.max(...String(n.label).split(/\s+/).map((wd) => measure(wd, FS, wt)));
-    n.fs = longest > twSafe ? Math.max(9.5, FS * (twSafe / longest)) : FS;
+    n.fs = longest > twSafe ? Math.max(FS_MIN, FS * (twSafe / longest)) : FS;
     n.lh = Math.round(n.fs * 1.3);
-    n.lines = wrap(n.label, twSafe, n.fs, wt);
-    const th = n.lines.length * n.lh;
+    n.lines = wrap(hyphenate(n.label, twSafe + 0.5, n.fs, wt), twSafe + 0.5, n.fs, wt);
+    n.tag = spec._laneTag && !blank(n.lane) ? truncate(String(n.lane), twSafe, 10.5) : '';
+    n.th = n.lines.length * n.lh + (n.tag ? TAG_H : 0);
+    const th = n.th;
     n.w = w;
-    n.h = isDec ? Math.max(58, Math.ceil(th / 0.4) + 4) : Math.max(n.type === 'start' || n.type === 'end' ? 36 : 42, th + 20);
+    n.h = isDec ? Math.max(58, Math.ceil(th / (1.04 - dec)) + 4) : Math.max(n.type === 'start' || n.type === 'end' ? 36 : 42, th + 20);
   }
 
   // ── Posiciones en coordenadas abstractas: u = flujo, v = transversal ─────
   const fu = (n) => (TB ? n.h : n.w), fv = (n) => (TB ? n.w : n.h);
   const rowSize = layers.map((ls) => Math.max(0, ...ls.map(fu)));
-  const u0 = TB ? area.y + laneHead : area.x;
+  // LR: el borde del primer nodo entra entero, y un diagrama angosto va centrado.
+  const u0 = TB ? area.y + laneHead : area.x + Math.max(1, (area.w - sum(rowSize) - (L - 1) * gapU) / 2);
   const rowStart = [];
   let acc = u0;
   for (let l = 0; l < L; l++) { rowStart.push(acc); acc += rowSize[l] + gapU; }
@@ -218,24 +240,35 @@ export function flowchart(spec, theme) {
   }
   for (const n of N) { n.u1 = n.u0 + fu(n); n.uc = (n.u0 + n.u1) / 2; n.v0 = n.vc - fv(n) / 2; n.v1 = n.vc + fv(n) / 2; }
 
+  /** ¿Un retorno puede salir por el costado que mira a su margen? Así no se confunde con la salida hacia adelante. */
+  const sideExit = (e) => {
+    const s = nodes.get(e.s), ls = layer.get(e.s);
+    if (e.s === e.t) return false;
+    // Ese costado puede estar tomado por otro retorno que llega o sale.
+    if (s.type !== 'decision' && ls < L - 1 && backs.some((x) => x !== e && x.side === e.side && (x.s === e.s || x.t === e.s))) return false;
+    if (layers[ls].some((n) => n !== s && (n.vc - s.vc) * e.side > 0)) return false;
+    // Ese costado de la decisión puede estar tomado por una salida hacia adelante.
+    const ahead = out.get(s.id).filter((x) => !x.back && x.s !== x.t);
+    return s.type !== 'decision' || ahead.length < 2 || !ahead.some((x) => (nodes.get(x.t).vc - s.vc) * e.side > -1);
+  };
+
   // Alto final.
-  const contentBottom = TB ? u0 + contentU : Math.max(...laneBand.map((b) => b[1]));
+  // Un retorno que sale de la última capa por abajo (no por su costado) pide su lugar.
+  const under = TB && backs.some((e) => layer.get(e.s) === L - 1 && !sideExit(e));
+  const contentBottom = TB ? u0 + contentU + (under ? gapU / 2 : 0) : Math.max(...laneBand.map((b) => b[1]));
   const extraBack = !TB ? roomR : 0;
   // Con `aspect` también: el diagrama mide lo que mide y el formato lo encuadra.
   if (spec.height === undefined || spec._aspect) {
     frame.setHeight(contentBottom + extraBack + 8 + frame.chrome);
     area = { ...area, h: frame.bottom - area.y };
-  }
+  } else frame.contain(contentBottom + extraBack + 8);
   const P = (u, v) => (TB ? [v, u] : [u, v]); // abstracto → pantalla
 
   // ── Ruteo ortogonal ──────────────────────────────────────────────────────
   const free = (v, l, pad = 8) => layers[l].every((n) => v < n.v0 - pad || v > n.v1 + pad);
-  const corridorCandidates = (s, t) => {
-    const c = [t.vc, s.vc];
-    const allV = N.flatMap((n) => [n.v0 - gapV / 2, n.v1 + gapV / 2]);
-    c.push(...allV.sort((a, b) => Math.abs(a - (s.vc + t.vc) / 2) - Math.abs(b - (s.vc + t.vc) / 2)));
-    return c;
-  };
+  // Sin repetir: los nodos de una columna dan los mismos corredores.
+  const corridors = uniq(N.flatMap((n) => [n.v0 - gapV / 2, n.v1 + gapV / 2]));
+  const corridorCandidates = (s, t) => [t.vc, s.vc, ...[...corridors].sort((a, b) => Math.abs(a - (s.vc + t.vc) / 2) - Math.abs(b - (s.vc + t.vc) / 2))];
   let maxV = Math.max(...N.map((n) => n.v1)), minV = Math.min(...N.map((n) => n.v0));
   if (hasLanes) { maxV = Math.max(maxV, laneBand[laneBand.length - 1][1]); minV = Math.min(minV, laneBand[0][0]); }
   const routes = [];
@@ -250,7 +283,7 @@ export function flowchart(spec, theme) {
       // Sale por el hueco tras su capa, rodea por el margen y entra por arriba del destino.
       const vb = e.side < 0 ? minV - 10 - 9 * kL++ : maxV + 10 + 9 * kR++;
       // Entra por el costado del destino que mira al margen.
-      pts = [[s.u1, s.vc], [ugS, s.vc], [ugS, vb], [t.uc, vb], [t.uc, e.side < 0 ? t.v0 : t.v1]];
+      pts = [...(sideExit(e) ? [[s.uc, e.side < 0 ? s.v0 : s.v1], [s.uc, vb]] : [[s.u1, s.vc], [ugS, s.vc], [ugS, vb]]), [t.uc, vb], [t.uc, e.side < 0 ? t.v0 : t.v1]];
       routes.push({ e, pts: simplify(pts), back: true });
       continue;
     }
@@ -303,7 +336,7 @@ export function flowchart(spec, theme) {
     laneKeys.forEach((k, i) => {
       const [b0, b1] = laneBand[i];
       if (TB) {
-        const y0 = area.y, y1 = contentBottom + (backs.length ? 0 : 0) + 6;
+        const y0 = area.y, y1 = contentBottom + 6;
         parts.push(el('rect', { x: b0, y: y0, width: b1 - b0, height: y1 - y0, rx: 10, fill: theme.tint, opacity: 0.7 }));
         laneTitleLines[i].forEach((ln, j) => parts.push(text((b0 + b1) / 2, y0 + 17 + j * 14, ln, { fill: theme.lede, fontSize: 12, fontWeight: 600, textAnchor: 'middle' })));
       } else {
@@ -317,24 +350,53 @@ export function flowchart(spec, theme) {
 
   // Conectores
   const edgeParts = [], labelParts = [];
+  // Rótulos de las conexiones: en el tramo y el punto donde no tapan un nodo, otro
+  // rótulo ni otra conexión; a igualdad, cerca de la salida y en un tramo largo.
+  const placed = [];
+  const shapes = N.map((n) => { const [x, y] = P(n.uc, n.vc); return { x, y, a: n.w / 2, b: n.h / 2, dec: n.type === 'decision' }; });
+  const onNode = ([x0, y0, x1, y1], q) => {
+    const dx = Math.max(x0 - q.x, q.x - x1, 0), dy = Math.max(y0 - q.y, q.y - y1, 0);
+    return q.dec ? dx / q.a + dy / q.b < 1 : dx < q.a && dy < q.b;
+  };
+  const segs = routes.flatMap((r) => r.pts.slice(1).map((b, i) => ({ r, p: [...P(...r.pts[i]), ...P(...b)] })));
+  const crosses = (box, [ax, ay, bx, by]) => Math.max(ax, bx) > box[0] && Math.min(ax, bx) < box[2] && Math.max(ay, by) > box[1] && Math.min(ay, by) < box[3];
+  const placeEdgeLabel = (r, pts) => {
+    let best = null;
+    // En una línea; si así no hay lugar limpio, en dos.
+    for (const lines of [[truncate(r.e.label, 160, EDGE_FS, 600)], wrap(r.e.label, 84, EDGE_FS, 600, 2)]) {
+      const w = Math.max(...lines.map((s) => measure(s, EDGE_FS, 600))) + 12, h = 5 + 13 * lines.length;
+      let gone = 0; // camino recorrido hasta el tramo
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [ax, ay] = pts[i], [bx, by] = pts[i + 1], len = Math.hypot(bx - ax, by - ay);
+        // En un tramo largo se prueba también cada ~20 px: entre dos nodos siempre queda un hueco.
+        const more = len > 160 ? Array.from({ length: Math.min(60, Math.floor(len / 20)) }, (_, k, m = Math.min(60, Math.floor(len / 20))) => (k + 0.5) / m) : [];
+        for (const t of [0.5, 0.35, 0.65, 0.2, 0.8, ...more]) {
+          // Dentro del lienzo: un rótulo ancho sobre el margen se corre hacia adentro.
+          const cx = Math.max(area.x + w / 2, Math.min(area.x + area.w - w / 2, ax + (bx - ax) * t));
+          const cy = Math.max(area.y + h / 2, ay + (by - ay) * t);
+          const box = [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2];
+          const room = ax === bx ? len - h : len - w; // el tramo se sigue viendo a los lados
+          const cost = 1000 * shapes.filter((q) => onNode(box, q)).length + (hitsAny(box, placed) ? 1000 : 0)
+            + 40 * segs.filter((q) => q.r !== r && crosses(box, q.p)).length
+            + (gone + len * t) / 20 + Math.max(0, 16 - room) / 2 + (lines.length - 1) * 5;
+          if (!best || cost < best.cost) best = { cost, box, lines };
+        }
+        gone += len;
+      }
+      if (best.cost < 1000 || lines.length > 1) break;
+    }
+    return best;
+  };
   for (const r of routes) {
     const screen = r.pts.map(([u, v]) => P(u, v));
     edgeParts.push(el('path', { d: roundPath(screen, 8), fill: 'none', stroke: edgeColor, strokeWidth: 1.4, strokeLinejoin: 'round', markerEnd: `url(#${mid})` }));
     if (r.e.label) {
-      // Etiqueta sobre el tramo más largo de los dos primeros.
-      let best = 0, bl = -1;
-      for (let i = 0; i < Math.min(2, screen.length - 1); i++) {
-        const l = Math.hypot(screen[i + 1][0] - screen[i][0], screen[i + 1][1] - screen[i][1]);
-        if (l > bl) { bl = l; best = i; }
-      }
-      const [ax, ay] = screen[best], [bx, by] = screen[best + 1];
-      const t = bl > 70 ? 0.4 : 0.5;
-      const lx = ax + (bx - ax) * t, ly = ay + (by - ay) * t;
-      const elab = truncate(r.e.label, 140, EDGE_FS, 600); // etiqueta larguísima: no se sale del lienzo
-      const w = measure(elab, EDGE_FS, 600) + 12;
+      const { box, lines } = placeEdgeLabel(r, screen);
+      placed.push(box);
+      const [x0, y0, x1, y1] = box;
       labelParts.push(g({ class: 'pa-edge-label' }, [
-        el('rect', { x: lx - w / 2, y: ly - 9, width: w, height: 18, rx: 9, fill: theme.surface, stroke: theme.grid, strokeWidth: 1 }),
-        text(lx, ly + 4, elab, { fill: theme.lede, fontSize: EDGE_FS, fontWeight: 600, textAnchor: 'middle' }),
+        el('rect', { x: x0, y: y0, width: x1 - x0, height: y1 - y0, rx: 9, fill: theme.surface, stroke: theme.grid, strokeWidth: 1 }),
+        ...lines.map((s, i) => text((x0 + x1) / 2, y0 + 13 + i * 13, s, { fill: theme.lede, fontSize: EDGE_FS, fontWeight: 600, textAnchor: 'middle' })),
       ]));
     }
   }
@@ -365,22 +427,52 @@ export function flowchart(spec, theme) {
       shape = el('rect', { x, y, width: n.w, height: n.h, rx: 9, fill, stroke, strokeWidth: sw });
     }
     const bold = n.type === 'start' || n.type === 'end' ? 600 : 500;
-    const ty0 = y + n.h / 2 - (n.lines.length * n.lh) / 2 + n.lh * 0.74;
+    const top = y + n.h / 2 - n.th / 2;
+    const ty0 = top + (n.tag ? TAG_H : 0) + n.lh * 0.74;
     const texts = n.lines.map((l, i) => text(x + n.w / 2, ty0 + i * n.lh, l, { fill: tcol, fontSize: n.fs, fontWeight: bold, textAnchor: 'middle' }));
+    if (n.tag) texts.unshift(text(x + n.w / 2, top + 9.5, n.tag, { fill: fill === (c || neutral) ? tcol : theme.muted, fontSize: 10.5, textAnchor: 'middle' }));
     const kind = { start: T(locale, 'Inicio', 'Start'), end: T(locale, 'Fin', 'End'), decision: T(locale, 'Decisión', 'Decision'), data: T(locale, 'Dato', 'Data'), note: T(locale, 'Nota', 'Note'), process: T(locale, 'Paso', 'Step') }[n.type] || '';
     nodeParts.push(g({ class: 'pa-m', 'data-tip': TT(n.row ? [n.row] : [], n.label, n.detail, [kind, n.lane, n.group].filter(Boolean).join(' · ')) }, [shape, ...texts]));
   }
   body.push(g({ class: 'pa-nodes' }, nodeParts));
   body.push(g({}, labelParts));
-  void readable;
 
   const decisions = N.filter((n) => n.type === 'decision').length;
-  const desc = en
-    ? `Flow chart with ${N.length} steps${decisions ? `, ${decisions} decisions` : ''}${hasLanes ? ` across ${nLanes} lanes (${laneKeys.join(', ')})` : ''}. Starts at "${(roots[0] || N[0]).label}".`
-    : `Diagrama de flujo con ${N.length} pasos${decisions ? `, ${decisions} decisiones` : ''}${hasLanes ? ` en ${nLanes} carriles (${laneKeys.join(', ')})` : ''}. Comienza en "${(roots[0] || N[0]).label}".`;
+  const desc = say(locale, [
+    'Diagrama de flujo con {0 paso|pasos}{1}{2}. Comienza en «{3}».',
+    'Flow chart with {0 step|steps}{1}{2}. Starts at "{3}".',
+    'Fluxograma com {0 passo|passos}{1}{2}. Começa em "{3}".',
+    'Organigramme, {0 étape|étapes}{1}{2}. Commence à « {3} ».',
+    'Flussdiagramm mit {0 Schritt|Schritten}{1}{2}. Beginnt bei „{3}“.',
+  ], N.length,
+    decisions ? say(locale, [', {0 decisión|decisiones}', ', {0 decision|decisions}', ', {0 decisão|decisões}', ', {0 décision|décisions}', ', {0 Entscheidung|Entscheidungen}'], decisions) : '',
+    laned ? say(locale, [' en {0 carril|carriles} ({1})', ' across {0 lane|lanes} ({1})', ' em {0 raia|raias} ({1})', ', {0 couloir|couloirs} ({1})', ', {0 Bahn|Bahnen} ({1})'], laneKeys.length, listText(laneKeys, 6, locale)) : '',
+    (roots[0] || N[0]).label);
   const svg = frame.finish(body, { desc, type: 'flowchart', defs });
   if (spec._layout) Object.assign(spec._layout, { direction: TB ? 'TB' : 'LR', nodes: N.map((n) => { const [x, y] = TB ? [n.v0, n.u0] : [n.u0, n.v0]; return { id: n.id, x, y, w: n.w, h: n.h }; }) });
   return svg;
+}
+
+// Dónde se puede partir una palabra: entre vocal y consonante (V-CV) o entre dos
+// consonantes (VC-CV) que no formen un grupo (tr, bl, ch…).
+const VOWEL = /[aeiouáéíóúüàâêôãõäöy]/i, GROUP = /^([bcdfgkpt][rl]|[clr]h|ll|rr|[nsptg]h|qu|gu|ck)$/i;
+const syllable = (c, i) => VOWEL.test(c[i + 1] ?? '') && !VOWEL.test(c[i])
+  && (VOWEL.test(c[i - 1]) || (VOWEL.test(c[i - 2] ?? '') && !GROUP.test(c[i - 1] + c[i])));
+
+/** Parte con guion las palabras que no caben en `max` ni con la letra mínima. */
+function hyphenate(label, max, size, weight) {
+  return String(label).split(/\s+/).map((w) => {
+    let c = [...w], out = '';
+    while (measure(c.join(''), size, weight) > max) {
+      // El corte más largo que cabe, de preferencia entre sílabas; nunca menos de dos letras a un lado.
+      let cut = 0, hard = 0;
+      for (let i = 2; i <= c.length - 2 && measure(c.slice(0, i).join('') + '-', size, weight) <= max; i++) { hard = i; if (syllable(c, i)) cut = i; }
+      if (!hard) break;
+      out += c.slice(0, cut || hard).join('') + '- ';
+      c = c.slice(cut || hard);
+    }
+    return out + c.join('');
+  }).join(' ');
 }
 
 function simplify(pts) {

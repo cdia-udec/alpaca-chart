@@ -42,7 +42,7 @@ export function pageBundle(specs, read, { dashboard = false } = {}) {
   const entry = dashboard ? 'page-dashboard' : 'page';
   if (!P.mods.has(entry)) return null;
   const typeEntries = new Set(), geoEntries = new Set();
-  let maps = false;
+  let maps = false, remote = false; // remote: algún `geo` se descarga al abrir la página
   for (const s of specs) {
     if (!s || typeof s !== 'object') continue;
     const t = Object.hasOwn(P.types, s.type) && P.types[s.type]; // hasOwn: "constructor" no es un tipo
@@ -53,7 +53,7 @@ export function pageBundle(specs, read, { dashboard = false } = {}) {
       const names = [];
       if (s.type === 'pointmap') names.push('world'); // contorno de respaldo bajo las teselas
       else if (s.geo === undefined) names.push('chile');
-      if (typeof s.geo === 'string' && !isGeoUrl(s.geo)) names.push(s.geo);
+      if (typeof s.geo === 'string') { if (isGeoUrl(s.geo)) remote = true; else names.push(s.geo); }
       for (const L of [].concat(s.layers || [])) if (L && typeof L.geo === 'string' && !isGeoUrl(L.geo)) names.push(L.geo);
       for (const n of names) { const k = String(n).toLowerCase(), g = Object.hasOwn(P.geo, k) && P.geo[k]; if (g) geoEntries.add(g); }
     }
@@ -73,10 +73,14 @@ export function pageBundle(specs, read, { dashboard = false } = {}) {
   const req = (id) => `__req(${JSON.stringify(id)})`;
   const tail = [`global.alpacaChart = ${req(entry)};`];
   // Con mapas: el registro de geometrías (las de dist/alpaca-chart-geo.js se
-  // registran en window.alpacaChart) y, para `geo` por URL, el loader.
+  // registran en window.alpacaChart). El loader, solo si algún `geo` es una URL.
   if (maps) {
-    for (const id of ['geo/registry', 'loader']) add(P.mods, id);
-    tail.push(`Object.assign(global.alpacaChart, ${req('geo/registry')});`, `${req('runtime')}._bindRemote({ isGeoUrl: ${req('geo/registry')}.isGeoUrl, loader: ${req('loader')}.loader });`);
+    add(P.mods, 'geo/registry');
+    tail.push(`Object.assign(global.alpacaChart, ${req('geo/registry')});`);
+  }
+  if (remote) {
+    add(P.mods, 'loader');
+    tail.push(`${req('runtime')}._bindRemote({ isGeoUrl: ${req('geo/registry')}.isGeoUrl, loader: ${req('loader')}.loader });`);
   }
   for (const id of [...typeEntries, ...geoEntries]) tail.push(`${req(id)};`);
   return `${P.prelude}${out.join('\n')}\n${tail.join('\n')}\n})(typeof window !== 'undefined' ? window : globalThis);\n`;

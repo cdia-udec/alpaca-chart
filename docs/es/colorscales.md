@@ -39,7 +39,7 @@ plot({ ...spec, palette: 'Set2' });
 plot({ ...spec, palette: 'viridis' });   // a continuous map, sampled into distinct colors
 ```
 
-La paleta por defecto está validada para deficiencias de visión del color; `lint` revisa cualquier otra paleta que traigas (consulta [Temas](themes.md#validating-a-palette)).
+La paleta por defecto está validada para deficiencias de visión del color; `lint` revisa cualquier otra paleta que traigas (consulta [Temas](themes.md#validar-una-paleta)).
 
 ## ¿Cuál usar?
 

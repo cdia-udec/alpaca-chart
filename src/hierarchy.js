@@ -1,13 +1,15 @@
 // Jerarquías para treemap y sunburst: filas planas + campos de ruta → árbol
 // agregado, ordenado de mayor a menor. También colores por familia, foco
 // (drill-down) y migas de pan.
-import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError } from './data.js';
+import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, highlightSet, blank } from './data.js';
 import { shareFmt } from './format.js';
 
 export { shareFmt };
 import { el, g, text, json } from './svg.js';
 import { measure, truncate } from './text.js';
-import { isEn } from './i18n.js';
+import { ctx } from './context.js';
+import { legendAsked } from './frame.js';
+import { isEn, esEn as T } from './i18n.js';
 
 /** Resuelve los campos de ruta y valor desde el spec (path | group+label | label | x). */
 function hierarchyFields(spec, data) {
@@ -20,7 +22,7 @@ function hierarchyFields(spec, data) {
   }
   path = path.filter(Boolean);
   const value = spec.value ?? spec.y ?? (typeof spec.size === 'string' ? spec.size : null) ?? fields.find((f) => fieldKind(data, f) === 'number');
-  if (!path.length) throw new PlotError('No encontré un campo de categorías para la jerarquía.', 'Indica path: ["grupo", "elemento"] o label: "campo".');
+  if (!path.length) throw new PlotError(T(spec.locale, 'No encontré un campo de categorías para la jerarquía.', 'No category field found for the hierarchy.'), T(spec.locale, 'Indica path: ["grupo", "elemento"] o label: "campo".', 'Set path: ["group", "item"] or label: "field".'));
   path.forEach((p, i) => requireField(data, p, `path[${i}]`));
   requireField(data, value, 'value');
   return { path, value };
@@ -28,21 +30,28 @@ function hierarchyFields(spec, data) {
 
 /**
  * Construye el árbol. Nodo: { name, path, depth, value, children, parent }.
- * `depth` (opcional) agrega todo bajo ese nivel.
+ * `depth` (opcional) agrega todo bajo ese nivel. Una fila sin los últimos
+ * niveles termina en su padre; `rest` le da a ese resto un hijo "(sin dato)"
+ * cuando tiene hermanos (el treemap llena el grupo entero con sus hijos).
+ * `skipped`: valores negativos o infinitos que no tienen área.
  */
-export function buildHierarchy(spec) {
+export function buildHierarchy(spec, { rest = false, allowEmpty = false } = {}) {
   const data = ensureData(spec);
+  const none = T(spec.locale, '(sin dato)', '(no data)');
+  let skipped = 0;
   const { path, value } = hierarchyFields(spec, data);
   const levels = Math.max(1, Math.min(path.length, spec.depth ?? path.length));
   const root = { name: '', path: [], depth: 0, value: 0, children: [], map: new Map() };
   for (const r of data) {
     const v = num(r[value]);
-    if (!(v > 0)) continue;
+    if (!(v > 0) || v === Infinity) { if (v < 0 || v === Infinity) skipped++; continue; }
     let node = root;
     root.value += v;
-    for (let d = 0; d < levels; d++) {
+    let last = levels;
+    while (last > 1 && blank(r[path[last - 1]])) last--;
+    for (let d = 0; d < last; d++) {
       const raw = r[path[d]];
-      const name = raw === null || raw === undefined || raw === '' ? '—' : String(raw);
+      const name = blank(raw) ? none : String(raw);
       if (!node.map.has(name)) {
         const child = { name, path: [...node.path, name], depth: d + 1, value: 0, children: [], map: new Map(), parent: node };
         node.map.set(name, child);
@@ -52,9 +61,28 @@ export function buildHierarchy(spec) {
       node.value += v;
     }
   }
+  if (!root.children.length && !allowEmpty) throw new PlotError(T(spec.locale, `No hay valores positivos en \`${value}\`.`, `No positive values in \`${value}\`.`), T(spec.locale, 'Una jerarquía parte un total: necesita al menos un valor mayor que 0 (se omiten ceros, negativos y vacíos).', 'A hierarchy splits a total: it needs at least one value greater than 0 (zero, negative and empty values are skipped).'));
+  if (rest) (function fill(n) {
+    if (!n.children.length) return;
+    n.children.forEach(fill);
+    const left = n.value - n.children.reduce((a, c) => a + c.value, 0);
+    if (left > n.value * 1e-9) n.children.push({ name: none, path: [...n.path, none], depth: n.depth + 1, value: left, children: [], parent: n });
+  })(root);
   const sortRec = (n) => { n.children.sort((a, b) => b.value - a.value); n.children.forEach(sortRec); delete n.map; };
   sortRec(root);
-  return { root, fields: path.slice(0, levels), valueField: value, data };
+  return { root, fields: path.slice(0, levels), valueField: value, data, skipped };
+}
+
+/** Lo que quedó fuera por no tener área (negativos, infinitos), dicho en palabras; '' si nada. */
+export const skippedText = (n, locale) => (!n ? '' : n > 1
+  ? T(locale, `Se omiten ${n} valores negativos.`, `${n} negative values left out.`)
+  : T(locale, 'Se omite 1 valor negativo.', '1 negative value left out.'));
+
+/** La misma nota, dibujada al pie del área: { svg, area } con el área que queda. */
+export function skippedNote(n, area, theme, locale) {
+  if (!n) return { svg: '', area };
+  const h = 16 * ctx.textScale;
+  return { svg: text(area.x, area.y + area.h - 2, skippedText(n, locale), { fill: theme.muted, fontSize: 11.5 }), area: { ...area, h: area.h - h - 4 } };
 }
 
 /** Busca un nodo por ruta; si no existe, devuelve el más profundo que coincida. */
@@ -84,25 +112,43 @@ export const height = (n) => {
 /**
  * Colores por familia: el primer nivel visible toma la paleta categórica en
  * orden de tamaño (desde el 8.º, "Otros" en gris); los descendientes heredan
- * el color con una variación de luminosidad sutil por hermano.
+ * el color. `colors` manda por nombre sólo en el primer nivel: más abajo, un
+ * nombre que se repite entre familias (o que otro gráfico de la página ya
+ * pintó) no le quita el color a su grupo; ahí vale la ruta entera
+ * ("Minería › Cobre") o el nombre destacado con `highlight`.
  */
 export function assignColors(displayRoot, theme, spec, { single = false } = {}) {
   const top = displayRoot.children;
+  const own = spec.colors || {};
+  const hl = highlightSet(spec);
   const n = theme.categorical.length;
   const fold = top.length > n;
   top.forEach((c, i) => {
-    const fixed = spec.colors && spec.colors[c.name];
+    const fixed = own[c.name];
     c.color = fixed || (single ? theme.categorical[0] : fold && i >= n - 1 ? theme.other : theme.categorical[i] || theme.other);
     c.folded = !fixed && !single && fold && i >= n - 1;
   });
   const rec = (node) => node.children.forEach((c, i) => {
     // Color sólido por categoría completa: sin degradé entre hermanos.
-    if (node !== displayRoot) c.color = (spec.colors && spec.colors[c.name]) || node.color;
+    if (node !== displayRoot) c.color = (spec.colors && own[c.path.join(SEP)]) || (hl && hl.has(c.name) && own[c.name]) || node.color;
     rec(c);
   });
   rec(displayRoot);
 }
 
+/**
+ * Entradas de leyenda del primer nivel. Con `highlight` (`dim`: ¿nodo apagado?)
+ * una familia sin ninguna marca de su color va atenuada, como sus marcas; si
+ * todas lo están (se destaca algo de más abajo), la leyenda no dice nada y no va.
+ */
+export function familyLegend(root, theme, spec, { dim = () => false, active, label = (c) => c.name } = {}) {
+  const locale = spec.locale || 'es';
+  const lit = (n, color) => (!dim(n) && n.color === color) || n.children.some((c) => lit(c, color));
+  const out = root.children.filter((c) => !c.folded).map((c) => ({ label: label(c), value: c.name, color: lit(c, c.color) ? c.color : theme.dim, shape: 'square', active: active === undefined ? undefined : active === c.name }));
+  if (!legendAsked(spec) && spec.legend !== true && highlightSet(spec) && out.every((it) => it.color === theme.dim)) return [];
+  if (root.children.some((c) => c.folded)) out.push({ label: T(locale, 'Otros', 'Other'), color: theme.other, shape: 'square' });
+  return out;
+}
 
 export const SEP = ' › ';
 

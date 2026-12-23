@@ -46,7 +46,7 @@ Revisa un spec sin dibujarlo y devuelve `{ ok, type, errors, warnings, suggestio
 
 ### `dashboard(spec)` · `safeDashboard(spec)` · `renderDashboard(el, spec)`
 
-Un dashboard HTML autocontenido con una disposición según buenas prácticas, colores compartidos, KPI y filtros. `safeDashboard` nunca lanza excepciones y devuelve `{ ok, html, plan, errors, warnings, suggestions }`; `renderDashboard` dibuja dentro de un elemento en el navegador; `lintDashboard` revisa; `planDashboard` devuelve las decisiones de disposición. Consulta [Tableros](dashboards.md).
+Un dashboard HTML autocontenido con una disposición según buenas prácticas, colores compartidos, KPI y filtros. `safeDashboard` nunca lanza excepciones y devuelve `{ ok, html, plan, errors, warnings, suggestions }`; un gráfico que no se puede dibujar da `ok: false` con un error que lo nombra, y aun así el `html` con los demás; `renderDashboard` dibuja dentro de un elemento en el navegador; `lintDashboard` revisa; `planDashboard` devuelve las decisiones de disposición. Consulta [Tableros](dashboards.md).
 
 ### `describe(spec)`
 
@@ -56,7 +56,19 @@ Devuelve una descripción en texto del gráfico, como "Mayor: Biobío con 1.240 
 
 Las reglas de las pieles de specs `bare` dibujados con `bare: { skinCSS: false }`, para escribirlas una vez en la página en vez de una vez por SVG: `".pa-skins{--pa-k1:#6e86c8}html.classic .pa-skins{--pa-k1:#0b3f8c}"`. Cada variable va una vez aunque la compartan muchos specs; vacío si sólo cambian variables de la página entre pieles. Ver [Marcas livianas](themes.md#marcas-livianas-bare).
 
-### `baseCSS({ accent })`
+### `compact: true` (opción del spec)
+
+Para páginas HTML con muchos gráficos en línea y sin el código de interacción de alpaca-chart: el mismo dibujo, en un navegador, en menos bytes.
+
+- **skins**: el color de una piel es una clase (`class="f3"`) en vez de `fill="#hex" style="fill:var(--pa-s3)"`. La regla `.f3{fill:var(--pa-s3)!important}` reemplaza al estilo en línea, así que sigue ganando a las reglas de la página sin `!important`.
+- **root**: sin `xmlns`, `font-family="inherit"`, `data-pa-mode/lang/top` ni el estilo de tamaño (pasa a la clase `.pa-chart`). Sin título, el nombre accesible es el `<desc>` (`aria-labelledby`).
+- **tips**: las líneas de los tooltips van una vez en la raíz (`data-tips`) y cada marca lleva sus índices en base 36 (`data-t="0 4 a"`), sólo si ocupa menos y nunca en un mapa con vistas. Se leen con `tipOf(el)`, de `alpaca-chart/views` (`TIP_SELECTOR` para `closest()`).
+- **hoist**: un atributo heredable (font-size, text-anchor, stroke-width…) que declaran todos los hijos de un `<g>` pasa al `<g>`. Nunca `fill` ni `stroke`.
+- Las columnas de hover de las líneas (`crosshair: false`) van en un solo `<g class="pa-cols" fill="transparent">`.
+
+`compact: { tips: false }` (o `skins`, `root`, `hoist`) apaga una parte. Las reglas van en el `<style>` de cada SVG, o una vez en la página con `baseCSS({ compact: true })` y `baseCSS: false`. No sirve para un archivo SVG suelto ni un `<img>`.
+
+### `baseCSS({ accent, compact })`
 
 Las reglas que cada gráfico lleva en su `<style>` y son iguales en todos (atenuado al pasar, foco de teclado, zoom de mapas; unos 430 bytes), para escribirlas una vez en la hoja de la página cuando los gráficos se dibujan con `baseCSS: false`. A diferencia de `bare`, el gráfico conserva `role`, `aria-label` y `<desc>`, y lo propio (pieles, vistas) queda en su `<style>`. `accent` es el color del contorno de foco: cualquier color CSS o `var(--x)`; por omisión, `currentColor`.
 
@@ -81,7 +93,9 @@ chart.destroy();                                // remove listeners and markup
 |---|---|
 | `controls` | `false` oculta los controles de tiempo aunque el spec los pida (`slider: true`). |
 
-El controlador expone `svg` (el elemento `<svg>` actual) y `spec`.
+El controlador expone `svg` (el elemento `<svg>` actual), `spec` y `view`: lo que el lector cambió desde que se dibujó, como el orden, la página y la búsqueda de una tabla, el período o el grupo ampliado. `render(el, { ...spec, ...view })` recupera ese estado.
+
+Los gráficos también se leen con el teclado y al tacto: consulta [En el navegador](charts.md#en-el-navegador).
 
 ### `attach(root)`
 
@@ -139,7 +153,7 @@ Acepta cualquier opción del spec: `font`, `textScale`, `locale`, `theme`, `pale
 
 ### `registerTheme(name, theme)`
 
-Registra un tema con nombre (combinado sobre `extends`, `papel` por defecto) para que `theme: name` y `configure({ theme: name })` puedan usarlo. Consulta [Temas](themes.md#your-own-theme-everywhere).
+Registra un tema con nombre (combinado sobre `extends`, `papel` por defecto) para que `theme: name` y `configure({ theme: name })` puedan usarlo. Consulta [Temas](themes.md#tu-propio-tema-en-todas-partes).
 
 ```js
 registerTheme('acme', { background: '#FFF', text: '#111', categorical: 'tab10', grid: { dash: '2 3' } });
@@ -152,7 +166,7 @@ Todos los nombres de escalas de color agrupados por tipo (`sequential`, `divergi
 
 ### `validatePalette(colors, opts?)`
 
-Revisa una paleta propia con las mismas pruebas que pasa la paleta incluida. Consulta [temas](themes.md#validating-a-palette).
+Revisa una paleta propia con las mismas pruebas que pasa la paleta incluida. Consulta [temas](themes.md#validar-una-paleta).
 
 ```js
 validatePalette(['#223C6A', '#E69B0A', '#D21428'], { mode: 'light', surface: '#FFFFFF' });
@@ -165,9 +179,11 @@ Registra tu propio GeoJSON para que los specs puedan usar `geo: name`. Chile y e
 
 ## Para agentes
 
-### `toolDefinition({ name?, flavor? })`
+### `toolDefinition({ name?, flavor?, kind?, compact? })`
 
-Devuelve una definición de herramienta construida a partir del JSON Schema: `flavor: "anthropic"` (por defecto) entrega `{ name, description, input_schema }` y `flavor: "openai"` entrega `{ type: "function", function: { … } }`.
+Devuelve una definición de herramienta construida a partir del JSON Schema: `flavor: "anthropic"` (por defecto) entrega `{ name, description, input_schema }` y `flavor: "openai"` entrega `{ type: "function", function: { … } }`. `kind: "dashboard"` describe un tablero en vez de un gráfico.
+
+La definición completa ocupa unos 109.000 caracteres. `compact: true` deja los tipos y las opciones principales en unos 9.000: úsala cuando el contexto es escaso, y deja que los errores de `safePlot` guíen lo demás.
 
 ```js
 import Anthropic from '@anthropic-ai/sdk';
@@ -208,7 +224,7 @@ El JSON Schema de un spec, publicado también como [`schema.json`](../schema.jso
 |---|---|
 | `alpaca-chart` | Todo lo anterior (módulo ES). |
 | `alpaca-chart/core` | `plot()`, `configure()`, temas, pieles y todos los tipos salvo mapas y tablas. Sin geometrías incluidas, lint, esquema ni tableros: para empaquetadores sin tree-shaking. |
-| `alpaca-chart/types/<archivo>` | La base más una familia: `line` (line, area), `bar` (bar, column, count), `scatter`, `treemap`, `sunburst`, `donut`, `dist`, `regplot`, `categorical`, `radar`, `network`, `chord`, `pyramid`, `flowchart`, `gantt`, `wordcloud`, `heatmap`, `corr`, `sankey`, `kpi`. Se combinan importando varias. |
+| `alpaca-chart/types/<archivo>` | La base más una familia: `line` (line, area), `bar` (bar, column, count), `scatter`, `treemap`, `sunburst`, `donut`, `dist`, `regplot`, `categorical`, `radar`, `network`, `chord`, `pyramid`, `flowchart`, `gantt`, `wordcloud`, `heatmap`, `corr`, `sankey`, `kpi`, `waterfall`, `ridgeline`, `hexbin`, `calendar`, `subplots`, `choropleth` (registra también `symbolmap`), `pointmap`, `bump`, `waffle`, `dendrogram`, `dotplot`, `dumbbell`, `ribbon`, `alluvial`, `rail`, `spark`. Las dos de mapas vienen sin geometrías: pasa la tuya. Se combinan importando varias. |
 | `alpaca-chart/maps` | La base más `choropleth`, `symbolmap`, `pointmap` y `registerGeo()`, sin las geometrías incluidas: pasa tu propio GeoJSON/TopoJSON. |
 | `alpaca-chart/table` | La base más `table`. |
 | `alpaca-chart/schema.json` | El JSON Schema. |

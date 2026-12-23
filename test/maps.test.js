@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { plot, safePlot, lint, toFeatureCollection } from '../src/index.js';
+import { getTheme } from '../src/theme.js';
 import '../src/geo/chile.js';
 import '../src/geo/world.js';
 import '../src/geo/usa.js';
@@ -230,7 +231,7 @@ test('colorScale con cortes dados: closed "right", cortes repetidos o vacíos, e
   assert.deepEqual(r.map((t) => rule.get(attr(t, 'class').split(' ').find((c) => c.startsWith('pv1-')))), data.map((d) => binColor(d.b, brB)));
   const one = plot({ ...base, colorScale: { breaks: [], colors: ['#123456'] } });
   assert.deepEqual([...new Set(regions(one).map((t) => attr(t, 'fill')))], ['#123456']);
-  assert.throws(() => plot({ ...base, colorScale: { breaks: [], colors: ['#123456', '#654321'] } }), /0 cortes van 1/);
+  assert.throws(() => plot({ ...base, colorScale: { breaks: [], colors: ['#123456', '#654321'] } }), /0 breaks need 1 colors/);
 });
 
 test('legend: false quita también la barra de una escala numérica', () => {
@@ -444,4 +445,67 @@ test('choropleth merge: la región con tooltip, enlace o destacado conserva su <
   assert.ok(svg.indexOf('pa-merged') < svg.indexOf('data-key="r3"'));
   const n = [...svg.matchAll(/<path class="pa-merged[^>]*>/g)].reduce((k, m) => k + m[0].match(/ d="([^"]*)"/)[1].split('M').length - 1, 0);
   assert.equal(n, 38);
+});
+
+test('symbolmap: highlight en el acento, negativos vacíos con su clave', () => {
+  const t = getTheme();
+  const data = [{ s: 'TX', v: 30 }, { s: 'CA', v: 39 }, { s: 'IL', v: -12 }];
+  const svg = plot({ type: 'symbolmap', geo: 'usa', key: 's', value: 'v', data, highlight: 'TX', locale: 'en' });
+  const c = [...svg.matchAll(/<circle[^>]*data-color="([^"]+)"[^>]*>/g)].map((m) => m[0]);
+  assert.equal(c.filter((x) => x.includes(`fill="${t.accent}"`)).length, 1);
+  assert.equal(c.filter((x) => x.includes(`fill="${t.muted}"`)).length, 1);
+  assert.match(svg, />Negative</);
+  assert.ok(!plot({ type: 'symbolmap', geo: 'usa', key: 's', value: 'v', data: data.slice(0, 2) }).includes('Negativo'));
+});
+
+const regiones = (f) => getGeo('chile').features.map((x, i) => ({ region: x.properties.name, valor: f(i) }));
+
+test('facet de mapas: una sola escala de color con su leyenda; ningún panel corta las filas de Chile', () => {
+  const data = [2020, 2021].flatMap((anio) => regiones((i) => i + (anio - 2020) * 100).map((r) => ({ ...r, anio })));
+  const svg = plot({ type: 'choropleth', geo: 'chile', data, key: 'region', value: 'valor', facet: 'anio', width: 600 });
+  const fills = svg.split('<svg x=').slice(1);
+  assert.equal(fills.length, 2);
+  const colors = fills.map((s) => new Set([...s.matchAll(/<path class="pa-m"[^>]*data-key="[^"]+"[^>]*fill="(#[0-9a-f]+)"/gi)].map((m) => m[1])));
+  assert.ok(colors[0].size && colors[1].size && [...colors[0]].filter((c) => colors[1].has(c)).length <= 1, 'valores de 0 a 15 y de 100 a 115 no comparten colores');
+  assert.equal(svg.split('>Valor<').length, 2, 'una leyenda para todos');
+  for (const s of fills) assert.match(s, />Magallanes</);
+});
+
+test('mapa bajo: la columna de nombres nunca se sale; quedan los valores más altos', () => {
+  const svg = plot({ type: 'choropleth', geo: 'chile', data: regiones((i) => i), key: 'region', value: 'valor', height: 200, width: 600 });
+  const ys = [...svg.matchAll(/<text x="[\d.]+" y="([\d.]+)"/g)].map((m) => +m[1]);
+  assert.ok(Math.max(...ys) <= 200);
+  assert.match(svg, />Magallanes</);
+  assert.doesNotMatch(svg, />Arica y Parinacota</);
+});
+
+test('mundo cortado en Bering: Rusia de una pieza y más ancho; con fitTo, sprite o Antártida, como siempre', () => {
+  const at = (o) => { const s = plot({ type: 'choropleth', geo: 'world', data: [{ p: 'RUS', v: 1 }, { p: 'CHL', v: 2 }], key: 'p', value: 'v', pathPrecision: null, ...o }); return [.../data-key="RUS"/.test(s) ? s.match(/<path[^>]*data-key="RUS"[^>]*>/)[0].matchAll(/([\d.]+),([\d.]+)/g) : []].map((m) => +m[1]); };
+  const span = (xs) => Math.max(...xs) - Math.min(...xs);
+  assert.ok(span(at({})) * 1.2 < span(at({ antarctica: true })), 'Chukotka queda junto al resto, no al otro lado del mapa');
+  assert.equal(span(at({ fitTo: [-180, -56, 180, 84] })) > span(at({})), true);
+});
+
+test('cuantiles con muchos ceros: el cero queda en su clase y el resto conserva las demás', () => {
+  const sc = colorScale([...Array(40).fill(0), 3, 8, 12, 20, 33, 45, 60, 90], {}, getTheme('claro'));
+  assert.equal(sc.colors.length, 5);
+  assert.equal(sc.cls(0), 0);
+  assert.ok(sc.cls(3) > 0 && sc.cls(90) === 4);
+});
+
+test('nombres: variantes de otras fuentes calzan; lo que no, trae el más parecido o microstates', () => {
+  const un = (geo, ks, locale) => { const _unmatched = []; plot({ type: 'choropleth', geo, locale, data: ks.map((k) => ({ k, v: 1 })), key: 'k', value: 'v', _unmatched }); return _unmatched; };
+  assert.deepEqual(un('chile', ['VIII Región', 'CL-BI', 'Magallanes y Antártica']), []);
+  assert.deepEqual(un('world', ['Türkiye', 'Korea, Rep.', 'Congo, Dem. Rep.', 'Iran (Islamic Republic of)', 'Lao PDR']), []);
+  assert.deepEqual(un('chile', ['Biobbio', 'Foo']), ['Biobbio (¿Biobío?)', 'Foo']);
+  assert.deepEqual(un('world', ['Singapore', 'Brazli'], 'en'), ['Singapore (microstates: true)', 'Brazli (Brazil?)']);
+});
+
+test('symbolmap: la leyenda de tamaños dice qué mide y legend: false la quita; un destacado chico se ve', () => {
+  const data = getGeo('usa').features.map((f, i) => ({ s: f.properties.name, casos: f.properties.name === 'Texas' ? 1 : 1000 * i }));
+  const spec = { type: 'symbolmap', geo: 'usa', data, key: 's', value: 'casos', highlight: 'Texas' };
+  const svg = plot(spec);
+  assert.match(svg, /pa-size-legend"[^>]*><text[^>]*>Casos</);
+  assert.doesNotMatch(plot({ ...spec, legend: false }), /pa-size-legend/);
+  assert.ok(+/<circle[^>]*r="([\d.]+)"[^>]*data-tip="Texas/.exec(svg)[1] >= 4);
 });

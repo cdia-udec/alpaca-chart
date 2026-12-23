@@ -355,3 +355,27 @@ test('heatmap y corr: `legend: "top"` sigue dejando la barra arriba', () => {
   const corrTop = plot({ type: 'corr', data: rows, legend: 'top' });
   assert.ok(legendY(corr) > legendY(corrTop));
 });
+
+test('heatmap: valores a ambos lados de 0, escala divergente; celda vacía rayada con su nota; decimales parejos', () => {
+  const data = [['a', 'p', -2.5], ['a', 'q', 3], ['b', 'p', 1.25]].map(([x, y, v]) => ({ x, y, v }));
+  const svg = plot({ type: 'heatmap', data, x: 'x', y: 'y', value: 'v' });
+  assert.ok(texts(svg).includes('sin dato') && texts(svg).includes('3,00') && texts(svg).includes('−2,50'));
+  assert.ok(texts(svg).includes('−3')); // la rampa es simétrica en torno a 0
+  assert.ok(!texts(plot({ type: 'heatmap', data, x: 'x', y: 'y', value: 'v', diverging: false, missing: 'tint' })).includes('sin dato'));
+});
+
+test('heatmap: años desordenados van en orden; uno de mayor a menor se respeta; un solo valor no lleva rampa', () => {
+  const at = (years) => { const svg = plot({ type: 'heatmap', data: years.map((y, i) => ({ z: 'a', y, v: i })), x: 'y', y: 'z', value: 'v' }); return [...svg.matchAll(/>(20\d\d)<\/text>/g)].map((m) => +m[1]); };
+  assert.deepEqual(at([2016, 2018, 2015, 2017]), [2015, 2016, 2017, 2018]);
+  assert.deepEqual(at([2018, 2017, 2016]), [2018, 2017, 2016]);
+  assert.doesNotMatch(plot({ type: 'heatmap', data: [{ a: 'x', b: 'y', v: 3 }], x: 'a', y: 'b', value: 'v' }), /linearGradient/);
+});
+
+test('fechas ISO como nombres: columnas de heatmap y paneles por mes; el total negativo no tapa su nombre', () => {
+  const data = ['2024-01', '2024-02'].flatMap((m) => ['a', 'b'].map((r, i) => ({ m, r, v: i + 1 })));
+  assert.match(plot({ type: 'heatmap', data, x: 'm', y: 'r', value: 'v', meta: false }), />ene 2024</);
+  assert.match(plot({ type: 'bar', data, x: 'r', y: 'v', facet: 'm', locale: 'en', meta: false }), />Jan 2024</);
+  const w = plot({ type: 'waterfall', horizontal: false, data: [{ k: 'x', v: 10 }, { k: 'y', v: -40 }], x: 'k', y: 'v', meta: false });
+  const ys = [...w.matchAll(/<text[^>]* y="([\d.]+)"[^>]*>(−30|Total)</g)].map((m) => [m[2], +m[1]]);
+  assert.ok(Math.abs(ys[0][1] - ys[1][1]) > 12, JSON.stringify(ys));
+});

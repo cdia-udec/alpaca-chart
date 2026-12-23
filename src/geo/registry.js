@@ -7,6 +7,7 @@
 //   · un TopoJSON (Topology); `geoObject` elige el objeto (por defecto, el primero)
 //   · en el navegador, una URL (render() la descarga; ver runtime.js)
 import { PlotError } from '../data.js';
+import { esEn as T } from '../i18n.js';
 import { isPathsGeo, pathsToFeatures } from './paths.js';
 
 const REG = new Map();
@@ -20,20 +21,21 @@ export function registerGeo(name, geo, aliases = []) {
 /** ¿Parece una URL o una ruta a un archivo .json / .geojson / .topojson? */
 export const isGeoUrl = (s) => typeof s === 'string' && (/^(https?:)?\/\//i.test(s) || /^(\.{0,2}\/|data:)/.test(s) || /\.(geo|topo)?json(\?.*)?$/i.test(s));
 
-export function getGeo(geo, objectName) {
-  if (geo && typeof geo === 'object') return toFeatureCollection(geo, objectName);
+export function getGeo(geo, objectName, locale = 'es') {
+  if (geo && typeof geo === 'object') return toFeatureCollection(geo, objectName, locale);
   if (isGeoUrl(geo)) {
     throw new PlotError(
-      `"${geo}" es una URL o un archivo: plot() es sincrónico y no descarga nada.`,
-      "En Node, lee el archivo y pásalo como objeto: geo: JSON.parse(fs.readFileSync('mapa.geojson', 'utf8')). En el navegador, render(el, spec) sí acepta la URL."
+      T(locale, `"${geo}" es una URL o un archivo: plot() es sincrónico y no descarga nada.`, `"${geo}" is a URL or a file: plot() is synchronous and downloads nothing.`),
+      T(locale, "En Node, lee el archivo y pásalo como objeto: geo: JSON.parse(fs.readFileSync('mapa.geojson', 'utf8')). En el navegador, render(el, spec) sí acepta la URL.", "In Node, read the file and pass it as an object: geo: JSON.parse(fs.readFileSync('map.geojson', 'utf8')). In the browser, render(el, spec) does accept the URL.")
     );
   }
   const fc = REG.get(String(geo || '').toLowerCase());
   if (!fc) {
     const known = [...new Set(REG.keys())];
     throw new PlotError(
-      `No hay una geometría registrada con el nombre "${geo}".`,
-      known.length ? `Disponibles: ${known.join(', ')}. O pasa un GeoJSON o TopoJSON en \`geo\`.` : "Importa 'alpaca-chart/geo/chile', 'alpaca-chart/geo/usa' o 'alpaca-chart/geo/world', o pasa un GeoJSON en `geo`."
+      T(locale, `No hay una geometría registrada con el nombre "${geo}".`, `No geometry is registered under the name "${geo}".`),
+      known.length ? T(locale, `Disponibles: ${known.join(', ')}. O pasa un GeoJSON o TopoJSON en \`geo\`.`, `Available: ${known.join(', ')}. Or pass a GeoJSON or TopoJSON in \`geo\`.`)
+        : T(locale, "Importa 'alpaca-chart/geo/chile', 'alpaca-chart/geo/usa' o 'alpaca-chart/geo/world', o pasa un GeoJSON en `geo`.", "Import 'alpaca-chart/geo/chile', 'alpaca-chart/geo/usa' or 'alpaca-chart/geo/world', or pass a GeoJSON in `geo`.")
     );
   }
   return fc;
@@ -45,43 +47,43 @@ const GEOMS = new Set(['Point', 'MultiPoint', 'LineString', 'MultiLineString', '
 const cache = new WeakMap();
 
 /** Cualquier forma de GeoJSON / TopoJSON → FeatureCollection. */
-export function toFeatureCollection(geo, objectName) {
-  if (!geo || typeof geo !== 'object') throw new PlotError('`geo` debe ser un nombre registrado, un GeoJSON o un TopoJSON.', 'geo: "chile" | "usa" | "world" | { type: "FeatureCollection", features: [...] }');
-  if (Array.isArray(geo)) return { type: 'FeatureCollection', features: geo.map(asFeature) };
+export function toFeatureCollection(geo, objectName, locale = 'es') {
+  if (!geo || typeof geo !== 'object') throw new PlotError(T(locale, '`geo` debe ser un nombre registrado, un GeoJSON o un TopoJSON.', '`geo` must be a registered name, a GeoJSON or a TopoJSON.'), 'geo: "chile" | "usa" | "world" | { type: "FeatureCollection", features: [...] }');
+  if (Array.isArray(geo)) return { type: 'FeatureCollection', features: geo.map((f) => asFeature(f, locale)) };
   if (geo.type === 'FeatureCollection') {
-    if (!Array.isArray(geo.features)) throw new PlotError('El FeatureCollection no tiene `features`.');
-    return geo.features.every((f) => f && f.type === 'Feature') ? geo : { ...geo, features: geo.features.map(asFeature) };
+    if (!Array.isArray(geo.features)) throw new PlotError(T(locale, 'El FeatureCollection no tiene `features`.', 'The FeatureCollection has no `features`.'));
+    return geo.features.every((f) => f && f.type === 'Feature') ? geo : { ...geo, features: geo.features.map((f) => asFeature(f, locale)) };
   }
   if (geo.type === 'Feature') return { type: 'FeatureCollection', features: [geo] };
   // Trazos SVG ya proyectados por id ({ paths, points?, names? }): se leen una vez por objeto.
   if (isPathsGeo(geo)) {
     const memo = cache.get(geo) || {};
-    if (!memo.paths) { memo.paths = pathsToFeatures(geo); cache.set(geo, memo); }
+    if (!memo.paths) { memo.paths = pathsToFeatures(geo, locale); cache.set(geo, memo); }
     return memo.paths;
   }
   if (GEOMS.has(geo.type)) return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: geo }] };
   if (geo.type === 'Topology') {
     const key = objectName ?? '';
     const memo = cache.get(geo) || {};
-    if (!memo[key]) { memo[key] = topoFeatures(geo, objectName); cache.set(geo, memo); }
+    if (!memo[key]) { memo[key] = topoFeatures(geo, objectName, locale); cache.set(geo, memo); }
     return memo[key];
   }
-  throw new PlotError(`No reconozco este \`geo\` (type: "${geo.type}").`, 'Usa un GeoJSON (FeatureCollection, Feature o geometría), un TopoJSON (type: "Topology") o trazos ya proyectados ({ paths: { id: "M…Z" } }).');
+  throw new PlotError(T(locale, `No reconozco este \`geo\` (type: "${geo.type}").`, `This \`geo\` is not recognized (type: "${geo.type}").`), T(locale, 'Usa un GeoJSON (FeatureCollection, Feature o geometría), un TopoJSON (type: "Topology") o trazos ya proyectados ({ paths: { id: "M…Z" } }).', 'Use a GeoJSON (FeatureCollection, Feature or geometry), a TopoJSON (type: "Topology") or projected paths ({ paths: { id: "M…Z" } }).'));
 }
 
-function asFeature(f) {
+function asFeature(f, locale) {
   if (f && f.type === 'Feature') return f;
   if (f && GEOMS.has(f.type)) return { type: 'Feature', properties: {}, geometry: f };
-  throw new PlotError('Cada elemento de `geo` debe ser un Feature de GeoJSON.');
+  throw new PlotError(T(locale, 'Cada elemento de `geo` debe ser un Feature de GeoJSON.', 'Each item of `geo` must be a GeoJSON Feature.'));
 }
 
 // ── TopoJSON (decodificador mínimo, sin dependencias) ──────────────────────
-function topoFeatures(topo, objectName) {
+function topoFeatures(topo, objectName, locale) {
   const names = Object.keys(topo.objects || {});
-  if (!names.length) throw new PlotError('El TopoJSON no tiene objetos.');
+  if (!names.length) throw new PlotError(T(locale, 'El TopoJSON no tiene objetos.', 'The TopoJSON has no objects.'));
   const name = objectName ?? names[0];
   const obj = topo.objects[name];
-  if (!obj) throw new PlotError(`El TopoJSON no tiene el objeto "${name}".`, `Objetos disponibles: ${names.join(', ')}. Indícalo con \`geoObject\`.`);
+  if (!obj) throw new PlotError(T(locale, `El TopoJSON no tiene el objeto "${name}".`, `The TopoJSON has no object "${name}".`), T(locale, `Objetos disponibles: ${names.join(', ')}. Indícalo con \`geoObject\`.`, `Available objects: ${names.join(', ')}. Name it with \`geoObject\`.`));
   const tf = topo.transform;
   // Arcos absolutos (deshace la cuantización y la codificación delta).
   const arcs = (topo.arcs || []).map((arc) => {

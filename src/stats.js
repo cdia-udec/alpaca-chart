@@ -2,6 +2,7 @@
 // de confianza, histogramas, densidad (KDE), regresiones y ECDF.
 // Determinista (sin bootstrap aleatorio) para que el SVG sea reproducible.
 import { niceStep } from './scale.js';
+import { esEn } from './i18n.js';
 
 export const finite = (vs) => vs.filter((v) => Number.isFinite(v));
 export const sum = (vs) => vs.reduce((a, b) => a + b, 0);
@@ -81,6 +82,52 @@ export function meanCI(vs, level = 0.95) {
   return [m - h, m + h];
 }
 
+/** IC de la mediana por orden de estadísticos (aproximación normal binomial). */
+function medianCI(vs, level) {
+  const st = sortedNums(vs), n = st.length;
+  // El −0,5 es la corrección de continuidad: sin ella, con n = 50 o 100 cubre menos del 95%.
+  const k = Math.max(0, Math.floor((n - 1 - zQuantile(0.5 + level / 2) * Math.sqrt(n)) / 2));
+  return [st[k], st[n - 1 - k]];
+}
+
+/** Resume los valores finitos en uno: suma por defecto. NaN si no hay ninguno. */
+export function aggregate(values, how = 'sum') {
+  const v = finite(values);
+  if (!v.length) return NaN;
+  switch (how) {
+    case 'mean': case 'avg': return mean(v);
+    case 'median': return median(v);
+    case 'max': return extent(v)[1];
+    case 'min': return extent(v)[0];
+    case 'count': return v.length;
+    case 'last': return v[v.length - 1];
+    case 'first': return v[0];
+    default: return sum(v);
+  }
+}
+
+/**
+ * Valor resumido con su intervalo, para barras, líneas y puntos por igual.
+ * `errorbar`: 'ci' (del estimador, no siempre de la media), 'sd', 'se' o 'pi'
+ * (percentiles). `level`: 0,95 o 95. Devuelve { value, lo, hi, label }: `lo` y
+ * `hi` son null cuando no hay intervalo que mostrar (una suma o un máximo, un
+ * solo dato, sin `errorbar`) y `label` lo nombra ("IC 95%", "± DE"…).
+ */
+export function estimate(values, { estimator = 'mean', errorbar = 'ci', level = 0.95, locale } = {}) {
+  const v = finite(values), n = v.length;
+  const none = { value: aggregate(v, estimator), lo: null, hi: null, label: '' };
+  const isMedian = estimator === 'median';
+  if (n < 2 || !(isMedian || estimator === 'mean' || estimator === 'avg')) return none;
+  const lv = Math.min(0.9999, level >= 1 ? level / 100 : level);
+  const e = none.value, pc = `${+(lv * 100).toFixed(2)}%`;
+  const out = (lo, hi, label) => ({ value: e, lo, hi, label });
+  if (errorbar === 'ci') return out(...(isMedian ? medianCI(v, lv) : meanCI(v, lv)), esEn(locale, `IC ${pc}`, `${pc} CI`));
+  if (errorbar === 'sd') { const d = sd(v); return out(e - d, e + d, esEn(locale, '± DE', '± SD')); }
+  if (errorbar === 'se') { const d = sd(v) / Math.sqrt(n); return out(e - d, e + d, esEn(locale, '± EE', '± SE')); }
+  if (errorbar === 'pi') { const st = sortedNums(v); return out(quantile(st, 0.5 - lv / 2), quantile(st, 0.5 + lv / 2), esEn(locale, `rango ${pc}`, `${pc} range`)); }
+  return none;
+}
+
 /** Resumen para cajas: cuartiles, bigotes a 1,5·RIC y atípicos. */
 export function fiveNumber(vs) {
   const s = sortedNums(vs);
@@ -94,7 +141,8 @@ export function fiveNumber(vs) {
   for (let i = 0; i < s.length; i++) tot += s[i];
   return {
     n: s.length, min: s[0], max: s[s.length - 1], q1, median: med, q3, iqr, mean: s.length ? tot / s.length : NaN,
-    whiskerLo: i1 >= i0 ? s[i0] : q1, whiskerHi: i1 >= i0 ? s[i1] : q3,
+    // Con pocos datos el cuartil interpolado puede pasar al último dato no atípico: el bigote no entra en la caja.
+    whiskerLo: i1 >= i0 ? Math.min(s[i0], q1) : q1, whiskerHi: i1 >= i0 ? Math.max(s[i1], q3) : q3,
     outliers: [...s.subarray(0, i0), ...s.subarray(i1 + 1)],
   };
 }
@@ -102,14 +150,21 @@ export function fiveNumber(vs) {
 /**
  * Histograma con anchos "bonitos". Por defecto, regla de Freedman–Diaconis
  * acotada a 5–50 barras. Opciones: bins (número), binWidth, domain [a,b].
+ * Enteros de rango corto (notas, hijos): una barra centrada en cada valor; con
+ * bordes enteros, el último valor se sumaría al penúltimo.
  */
 // Tope de barras: un `bins` o `binWidth` absurdo (1e7) no debe agotar la memoria.
 export const MAX_BINS = 2000;
 export function histogram(vs, { bins, binWidth, domain } = {}) {
-  bins = bins > 0 ? Math.min(MAX_BINS, Math.round(bins)) || 1 : bins;
+  bins = bins > 0 ? Math.min(MAX_BINS, Math.round(bins)) || 1 : undefined;
   const s = sortedNums(vs);
   if (!s.length) return [];
   let [lo, hi] = domain || [s[0], s[s.length - 1]];
+  if (lo === hi && !domain && !bins && !(binWidth > 0)) {
+    // Un solo valor: su barra al centro, con un tramo vacío a cada lado.
+    const w = Number.isInteger(lo) ? 1 : 10 ** Math.floor(Math.log10(Math.abs(lo)));
+    return [-1, 0, 1].map((i) => ({ x0: +(lo + (i - 0.5) * w).toPrecision(15), x1: +(lo + (i + 0.5) * w).toPrecision(15), count: i ? 0 : s.length }));
+  }
   if (lo === hi) { lo -= 0.5; hi += 0.5; }
   let step = binWidth > 0 && (hi - lo) / binWidth <= MAX_BINS ? binWidth : binWidth > 0 ? (hi - lo) / MAX_BINS : 0;
   if (!step) {
@@ -122,7 +177,9 @@ export function histogram(vs, { bins, binWidth, domain } = {}) {
     }
     step = bins ? (hi - lo) / bins : niceStep(hi - lo, n);
   }
-  const start = bins ? lo : +(Math.floor(lo / step + 1e-9) * step).toPrecision(15);
+  const unit = !bins && !domain && (binWidth > 0 ? step === 1 : step <= 1 || hi - lo <= 12) && s.every(Number.isInteger);
+  if (unit) { step = 1; lo -= 0.5; hi += 0.5; }
+  const start = bins || unit ? lo : +(Math.floor(lo / step + 1e-9) * step).toPrecision(15);
   const count = Math.max(1, Math.ceil((hi - start) / step - 1e-9));
   const out = Array.from({ length: count }, (_, i) => ({ x0: +(start + i * step).toPrecision(15), x1: +(start + (i + 1) * step).toPrecision(15), count: 0 }));
   for (const v of s) {
@@ -150,16 +207,26 @@ const extentOf = extent;
 const KDE_BIN_MIN = 2048;
 
 /**
+ * Límites naturales de una medida: sin negativos no hay densidad bajo 0, y una
+ * proporción (`percent`) no pasa de 1. [-Infinity, Infinity] si no hay ninguno.
+ */
+export const naturalBounds = (lo, hi, percent = false) => [lo >= 0 ? 0 : -Infinity, percent && lo >= 0 && hi <= 1 ? 1 : Infinity];
+
+/**
  * Densidad por kernel gaussiano. Devuelve [[x, densidad], ...] en una grilla.
  * `cut` extiende la grilla `cut` anchos de banda más allá de los extremos.
+ * `bounds` [a, b]: fuera no hay densidad, y lo que el kernel pondría allí se
+ * refleja hacia adentro (el área sigue siendo 1 y el borde no cae a la mitad).
  */
-export function kde(vs, { bandwidth, adjust = 1, gridSize = 160, extent, cut = 3, clip } = {}) {
+export function kde(vs, { bandwidth, adjust = 1, gridSize = 160, extent, cut = 3, clip, bounds } = {}) {
   const v = finite(vs);
   if (!v.length) return [];
   const bw = (bandwidth ?? scottBandwidth(v)) * adjust || 1;
   const [vmin, vmax] = extentOf(v);
   let [lo, hi] = extent || [vmin - cut * bw, vmax + cut * bw];
   if (clip) { lo = Math.max(lo, clip[0]); hi = Math.min(hi, clip[1]); }
+  const [bLo, bHi] = bounds || [-Infinity, Infinity];
+  if (!extent) { lo = Math.max(lo, bLo); hi = Math.min(hi, bHi); }
   const k = 1 / (v.length * bw * Math.sqrt(2 * Math.PI));
   // Muchos valores: binning lineal en ~1024 nodos (cada valor reparte su peso
   // entre los dos nodos vecinos). Error despreciable frente al ancho de banda.
@@ -173,13 +240,22 @@ export function kde(vs, { bandwidth, adjust = 1, gridSize = 160, extent, cut = 3
     }
     xsK = Array.from({ length: B }, (_, j) => vmin + j * dx);
   }
-  const out = [];
-  for (let i = 0; i < gridSize; i++) {
-    const x = lo + ((hi - lo) * i) / (gridSize - 1);
+  const at = (x) => {
     let d = 0;
     if (ws) {
       for (let j = 0; j < xsK.length; j++) { if (!ws[j]) continue; const u = (x - xsK[j]) / bw; if (u > -6 && u < 6) d += ws[j] * Math.exp(-0.5 * u * u); }
     } else for (const xi of v) { const u = (x - xi) / bw; if (u > -6 && u < 6) d += Math.exp(-0.5 * u * u); }
+    return d;
+  };
+  const out = [];
+  for (let i = 0; i < gridSize; i++) {
+    const x = lo + ((hi - lo) * i) / (gridSize - 1);
+    let d = 0;
+    if (x >= bLo && x <= bHi) {
+      d = at(x);
+      if (2 * bLo - x > vmin - 6 * bw) d += at(2 * bLo - x);
+      if (2 * bHi - x < vmax + 6 * bw) d += at(2 * bHi - x);
+    }
     out.push([x, d * k]);
   }
   return out;
@@ -218,15 +294,17 @@ function inverse(A) {
 
 /**
  * Regresión polinomial por mínimos cuadrados (order 1 = lineal), con banda de
- * confianza para la media de y. Devuelve { coef, predict(x), band(x) → [lo,hi], r2, n }.
+ * confianza para la media de y. Devuelve { ok, coef, predict(x), band(x) → [lo,hi], r2, n }.
+ * Con tantos puntos como coeficientes el ajuste pasa por todos (banda de ancho 0).
+ * `ok: false`: sin ajuste posible (faltan puntos, o todos tienen el mismo x); predice la media.
  */
 export function polyfit(xs, ys, { order = 1, level = 0.95 } = {}) {
   const pts = xs.map((x, i) => [x, ys[i]]).filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
   const n = pts.length;
   const p = order + 1;
-  if (n <= p) {
+  if (new Set(pts.map((q) => q[0])).size < p) {
     const my = mean(pts.map((q) => q[1]));
-    return { coef: [my], predict: () => my, band: () => [my, my], r2: 0, n };
+    return { ok: false, coef: [my], predict: () => my, band: () => [my, my], r2: 0, n };
   }
   // Centrar x mejora la estabilidad numérica.
   const mx = mean(pts.map((q) => q[0]));
@@ -240,9 +318,9 @@ export function polyfit(xs, ys, { order = 1, level = 0.95 } = {}) {
   const sse = sum(resid.map((r) => r * r));
   const my = mean(pts.map((q) => q[1]));
   const sst = sum(pts.map(([, y]) => (y - my) ** 2));
-  const s2 = sse / (n - p);
+  const s2 = n > p ? sse / (n - p) : 0;
   const inv = inverse(XtX);
-  const t = tQuantile(n - p, 0.5 + level / 2);
+  const t = n > p ? tQuantile(n - p, 0.5 + level / 2) : 0;
   const band = (x) => {
     const r = row(x);
     let v = 0;
@@ -251,15 +329,16 @@ export function polyfit(xs, ys, { order = 1, level = 0.95 } = {}) {
     const yh = predict(x);
     return [yh - h, yh + h];
   };
-  return { coef: beta, center: mx, predict, band, r2: sst ? 1 - sse / sst : 0, n };
+  return { ok: true, coef: beta, center: mx, predict, band, r2: sst ? 1 - sse / sst : 0, n };
 }
 
 /** Pearson r. */
 export function pearson(xs, ys) {
-  const pts = xs.map((x, i) => [x, ys[i]]).filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
-  const mx = mean(pts.map((p) => p[0])), my = mean(pts.map((p) => p[1]));
-  let sxy = 0, sxx = 0, syy = 0;
-  for (const [x, y] of pts) { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; syy += (y - my) ** 2; }
+  const ok = (i) => Number.isFinite(xs[i]) && Number.isFinite(ys[i]);
+  let n = 0, mx = 0, my = 0, sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < xs.length; i++) if (ok(i)) { n++; mx += xs[i]; my += ys[i]; }
+  mx /= n; my /= n;
+  for (let i = 0; i < xs.length; i++) if (ok(i)) { const dx = xs[i] - mx, dy = ys[i] - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; }
   return sxx && syy ? sxy / Math.sqrt(sxx * syy) : 0;
 }
 
@@ -268,8 +347,9 @@ export function pearson(xs, ys) {
  * Como x está ordenado, los r vecinos más cercanos forman una ventana contigua
  * (dos punteros, sin ordenar distancias). Con muchos puntos (> 400) se ajusta
  * solo en ~200 anclas y se interpola entre ellas (el `delta` de statsmodels).
+ * `anchorsOnly`: sólo las anclas (la misma línea, sin sus puntos intermedios).
  */
-export function lowess(xs, ys, { frac = 2 / 3, iters = 2, delta } = {}) {
+export function lowess(xs, ys, { frac = 2 / 3, iters = 2, delta, anchorsOnly = false } = {}) {
   const pts = xs.map((x, i) => [x, ys[i]]).filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y)).sort((a, b) => a[0] - b[0]);
   const n = pts.length;
   if (n < 3) return pts;
@@ -293,9 +373,10 @@ export function lowess(xs, ys, { frac = 2 / 3, iters = 2, delta } = {}) {
       const h = Math.max(x0 - X[lo], X[hiI] - x0) || 1e-12;
       let sw = 0, swx = 0, swy = 0, swxx = 0, swxy = 0;
       for (let j = lo; j <= hiI; j++) {
-        const u = Math.abs(X[j] - x0) / h;
-        const w = u < 1 ? (1 - u ** 3) ** 3 * robust[j] : 0;
-        sw += w; swx += w * X[j]; swy += w * Y[j]; swxx += w * X[j] ** 2; swxy += w * X[j] * Y[j];
+        // Multiplicar y no `**`: es el bucle que más cuesta (anclas × vecinos × pasadas).
+        const x = X[j], u = Math.abs(x - x0) / h, c = 1 - u * u * u;
+        const w = u < 1 ? c * c * c * robust[j] : 0, wx = w * x;
+        sw += w; swx += wx; swy += w * Y[j]; swxx += wx * x; swxy += wx * Y[j];
       }
       const den = sw * swxx - swx * swx;
       fit[i] = Math.abs(den) < 1e-12 ? swy / (sw || 1) : ((swxx * swy - swx * swxy) + (sw * swxy - swx * swy) * x0) / den;
@@ -312,5 +393,5 @@ export function lowess(xs, ys, { frac = 2 / 3, iters = 2, delta } = {}) {
     const m = median(res) || 1e-12;
     robust = res.map((e) => { const u = e / (6 * m); return u < 1 ? (1 - u * u) ** 2 : 0; });
   }
-  return pts.map(([x], i) => [x, fit[i]]);
+  return (anchorsOnly ? anchors : [...pts.keys()]).map((i) => [X[i], fit[i]]);
 }

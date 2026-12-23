@@ -7,20 +7,20 @@
 // …]` pone marcas propias en el eje (p. ej. los tramos de ingreso que publica
 // la fuente) en vez de las automáticas.
 import { tipper } from '../tooltip.js';
-import { el, g, text, tip } from '../svg.js';
+import { dotLayer, el, g, text, tip } from '../svg.js';
 import { measure } from '../text.js';
 import { makeFormat } from '../format.js';
 import { colorMap, readable } from '../theme.js';
 import { niceDomain, linear } from '../scale.js';
 import { extent, MAX_BINS } from '../stats.js';
-import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, PlotError, highlightSet, seriesField } from '../data.js';
+import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, PlotError, highlightSet, seriesField, ordinalOrder } from '../data.js';
 import { createFrame } from '../frame.js';
 import { xLabels } from '../axes.js';
-import { esEn as T, isEn } from '../i18n.js';
+import { esEn as T, say } from '../i18n.js';
+import { fieldName } from '../meta.js';
 
 export function dotplot(spec, theme) {
   const locale = spec.locale || 'es';
-  const en = isEn(locale);
   const data = ensureData(spec);
   const fields = fieldsOf(data);
   const x = spec.x ?? spec.value ?? fields.find((f) => fieldKind(data, f) === 'number') ?? fields[0];
@@ -42,9 +42,11 @@ export function dotplot(spec, theme) {
   if (!rows.length) throw new PlotError(T(locale, `"${x}" no tiene valores para dibujar.`, `"${x}" has no values to plot.`), T(locale, 'Revisa el nombre del campo.', 'Check the field name.'));
   const vals = categorical ? [] : rows.map((r) => num(r[x]));
   const fmt = makeFormat(spec.format, locale, vals);
-  let bins, binOf, center, lo = 0, w = 1;
+  let bins, binOf, center, lo = 0, w = 1, unit = false;
   if (categorical) {
     bins = uniq(rows.map((r) => String(r[x])));
+    bins = Array.isArray(spec.order) ? spec.order.map(String) : ordinalOrder(bins) ?? bins;
+    rows = rows.filter((r) => bins.includes(String(r[x])));
     const at = new Map(bins.map((b, i) => [b, i]));
     binOf = (r) => at.get(String(r[x])) ?? -1;
   } else {
@@ -53,8 +55,12 @@ export function dotplot(spec, theme) {
     [lo, hi] = extent(vals);
     w = +(spec.bin ?? spec.binWidth) || (hi - lo) / Math.min(MAX_BINS, Math.max(1, Math.round(spec.bins ?? 30))) || 1;
     if ((hi - lo) / w > MAX_BINS) w = (hi - lo) / MAX_BINS; // tope de columnas
+    // Enteros: tramos de ancho entero y centrados en ellos (el 5 se dibuja sobre el 5, no en 5,5).
+    const auto = !spec.bin && !spec.binWidth && spec.bins === undefined;
+    if ((auto || w === 1) && vals.every(Number.isInteger)) { w = Math.ceil(w - 1e-9); unit = w === 1; lo = Math.floor(lo / w) * w - 0.5; }
+    else if (lo === hi) lo -= w / 2;
     // Origen redondo: los tramos caen en múltiplos del ancho.
-    lo = Math.floor(lo / w) * w;
+    else lo = Math.floor(lo / w) * w;
     const nb = Math.max(1, Math.floor((hi - lo) / w) + 1);
     bins = Array.from({ length: nb }, (_, i) => i);
     binOf = (r) => Math.min(nb - 1, Math.floor((num(r[x]) - lo) / w + 1e-9));
@@ -105,17 +111,26 @@ export function dotplot(spec, theme) {
     xs.value = sc;
     binPx = Math.abs(sc(lo + w) - sc(lo));
   }
-  const maxD = spec.dotSize ?? 14;
+  const maxD = spec.dotSize ?? Math.max(14, Math.min(24, 200 / maxStack)); // pilas bajas, puntos más grandes
   // `dotRadius`: el radio en px, sin el tope del ancho del tramo (con un tramo
   // fino los puntos de tramos vecinos se tocan, pero se leen); con `height`
   // se achica sólo si la pila más alta no cabe.
   const fixedR = Number.isFinite(+spec.dotRadius) && spec.dotRadius !== null && +spec.dotRadius > 0 ? +spec.dotRadius : null;
   const pad = (dd) => (dd > 6 ? 0.75 : 0.25);
   let d = fixedR !== null ? 2 * fixedR + (2 * fixedR + 1.5 > 6 ? 1.5 : 0.5) : Math.max(2, Math.min(binPx, maxD));
-  if (spec.height !== undefined) d = Math.max(2, Math.min(d, (inner.h - refTop) / maxStack));
-  else { inner.h = maxStack * d + 4 + (hl && labelF ? 20 : 0) + refTop; frame.fit(inner.y + inner.h + axisH); }
+  // Una pila que pasa el alto (el pedido, o 440 px) se achica; si los puntos
+  // quedarían de menos de 3 px, cada tramo los reparte en varias columnas.
+  const H = spec.height !== undefined ? inner.h - refTop : fixedR !== null ? Infinity : 440;
+  let across = 1;
+  if (maxStack * d > H) {
+    const d0 = d;
+    d = H / maxStack;
+    if (d < 3) for (d = Math.min(d0, binPx / 2); d > 0.3; d *= 0.96) { across = Math.max(1, Math.floor(binPx / d)); if (Math.ceil(maxStack / across) * d <= H) break; }
+  }
+  const tall = Math.ceil(maxStack / across);
+  if (spec.height === undefined) { inner.h = tall * d + 4 + (hl && labelF ? 20 : 0) + refTop; frame.fit(inner.y + inner.h + axisH); }
   const base = inner.y + inner.h;
-  const r = Math.max(1, d / 2 - pad(d));
+  const r = Math.max(Math.min(1, d / 2), d / 2 - pad(d));
 
   const body = [];
   // Eje.
@@ -126,7 +141,10 @@ export function dotplot(spec, theme) {
     body.push(xLabels(custom.map(([v, l]) => ({ pos: xs.value(v), label: l })), inner, theme, { y: base + 18 }));
     for (const [v] of custom) body.push(el('line', { x1: xs.value(v), x2: xs.value(v), y1: base, y2: base + 5, stroke: theme.axis, strokeWidth: 1 }));
   } else {
-    const nd = niceDomain(lo, lo + bins.length * w, Math.max(3, Math.round(inner.w / 110)));
+    const nd = niceDomain(lo, lo + bins.length * w, unit && bins.length <= inner.w / 32 ? bins.length : Math.max(4, Math.round(inner.w / 80)));
+    // Un eje de enteros no lleva marcas en 2,5.
+    if (unit && nd.step < 1) nd.step = 1;
+    if (unit) { nd.step = Math.ceil(nd.step); nd.min = Math.ceil(nd.min / nd.step) * nd.step; }
     const tks = [];
     for (let t = nd.min; t <= nd.max + 1e-9; t += nd.step) if (t >= lo - 1e-9 && t <= lo + bins.length * w + 1e-9) tks.push(t);
     const tf = fmt.tick ? fmt.tick(nd.step, tks) : fmt;
@@ -135,25 +153,27 @@ export function dotplot(spec, theme) {
 
   // Puntos: los destacados al final, encima.
   const TT = tipper(spec, null, spec.locale || 'es');
-  const marks = [], top = [];
+  const marks = [], top = [], dense = rows.length > 1500 ? [] : null;
   stacks.forEach((st, i) => st.forEach((row, k) => {
     const c = colorOf(row);
-    const cx = xs(i), cy = base - (k + 0.5) * d;
+    const cx = xs(i) + ((k % across) - (across - 1) / 2) * d, cy = base - (Math.floor(k / across) + 0.5) * d;
     const on = isHL(row);
     const lines = [
       labelF ? String(row[labelF]) : (categorical ? String(row[x]) : fmt(num(row[x]))),
       labelF ? `${spec.xLabel ?? x}: ${categorical ? String(row[x]) : fmt(num(row[x]))}` : '',
       series ? `${series}: ${row[series]}` : '',
     ];
+    if (dense && !on) { dense.push({ class: 'pa-m', cx, cy, r, fill: c, fillOpacity: hl ? 0.3 : theme.marks?.dotOpacity ?? 0.9, 'data-tip': TT([row], ...lines) }); return; }
     const dot = el('circle', { cx, cy, r: on ? r + 1 : r, fill: c, fillOpacity: hl && !on ? 0.3 : theme.marks?.dotOpacity ?? 0.9, stroke: on ? theme.ink : null, strokeWidth: on ? 1.75 : null });
     (on ? top : marks).push(g({ class: 'pa-m', 'data-tip': TT([row], ...lines), 'data-color': c }, [dot]));
     if (on && labelF) {
       const t = String(row[labelF]);
       const tx = Math.min(inner.x + inner.w - measure(t, 12, 600), Math.max(inner.x, cx - measure(t, 12, 600) / 2));
       // El nombre va sobre la pila entera, no encima de los puntos de arriba.
-      top.push(text(tx, base - st.length * d - 6, t, { fill: readable(c, theme), fontSize: 12, fontWeight: 600 }));
+      top.push(text(tx, base - Math.ceil(st.length / across) * d - 6, t, { fill: readable(c, theme), fontSize: 12, fontWeight: 600 }));
     }
   }));
+  if (dense) marks.push(dotLayer(dense));
   if (refs.length) {
     // Detrás de los puntos: la línea; encima de todo, el rótulo (sin salirse del área).
     const lines = [], labels = [];
@@ -186,9 +206,13 @@ export function dotplot(spec, theme) {
   }
 
   const big = stacks.reduce((b, s, i) => (s.length > stacks[b].length ? i : b), 0);
-  const where = categorical ? bins[big] : `${fmt(lo + big * w)}–${fmt(lo + (big + 1) * w)}`;
-  const desc = en
-    ? `Dot plot of ${rows.length} observations of ${x}. Most in ${where} (${stacks[big].length}).`
-    : `Gráfico de puntos de ${rows.length} observaciones de ${x}. La mayoría en ${where} (${stacks[big].length}).`;
+  const where = categorical ? bins[big] : unit ? fmt(lo + big + 0.5) : `${fmt(lo + big * w)}–${fmt(lo + (big + 1) * w)}`;
+  const desc = say(locale, [
+    'Gráfico de puntos de {0 observación|observaciones} de {1}. La mayor concentración: {2} ({3}).',
+    'Dot plot of {0 observation|observations} of {1}. Most in {2} ({3}).',
+    'Gráfico de pontos de {0 observação|observações} de {1}. Maior concentração: {2} ({3}).',
+    'Diagramme à points, {0 observation|observations} : {1}. Le plus fréquent : {2} ({3}).',
+    'Punktdiagramm, {0 Beobachtung|Beobachtungen}: {1}. Am häufigsten: {2} ({3}).',
+  ], rows.length, fieldName(spec.xLabel, x, locale), where, stacks[big].length);
   return frame.finish(body, { desc, type: 'dotplot' });
 }

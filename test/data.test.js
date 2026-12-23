@@ -2,8 +2,13 @@
 // tablas en páginas y tableros, y formatos de número y porcentaje por idioma.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plot, safePlot, lint, toRows, packTable, dashboard, planDashboard, toHTML, formatNumber, formatCompact, makeFormat } from '../src/index.js';
+import { plot, resolve, safePlot, lint, toRows, packTable, dashboard, planDashboard, toHTML, formatNumber, formatCompact, makeFormat } from '../src/index.js';
 import { pct, deltaPct } from '../src/format.js';
+import { fieldKind, ordinalOrder, num } from '../src/data.js';
+import { parseDate } from '../src/format.js';
+import { normalizeType, inferType } from '../src/infer.js';
+import { estimate, polyfit, histogram } from '../src/stats.js';
+import { gallery } from '../examples/gallery.js';
 import { unpackPlan } from '../src/dashboard.js';
 import { packPlan } from '../src/dashboard-node.js';
 
@@ -129,4 +134,106 @@ test('format: una función escribe etiquetas, tooltips y marcas', () => {
   assert.match(svg, />40 u\.</);
   assert.match(svg, /data-tip="[^"]*40 u\./);
   assert.equal(safePlot({ ...base, format: (v) => String(v) }).ok, true);
+});
+
+// ── Lectura por columna ─────────────────────────────────────────────────────
+const desc = (spec) => { const r = safePlot(spec); assert.ok(r.ok, JSON.stringify(r.errors)); return r.description; };
+const codes = (spec) => { const r = lint(spec); return [...r.errors, ...r.warnings, ...r.suggestions].map((x) => x.code); };
+
+test('decimales como texto: el separador lo decide la columna', () => {
+  assert.equal(num('0.125'), 0.125); assert.equal(num('-0,375'), -0.375); assert.equal(num('1.234'), 1234); assert.ok(Number.isNaN(num(Infinity)));
+  const d = (a, b) => desc({ type: 'bar', data: [{ c: 'x', v: a }, { c: 'y', v: b }], x: 'c', y: 'v' });
+  assert.match(d('1.234', '1.5'), /y con 1,5 .*x con 1,23/);
+  assert.match(d('1.234', '5.678'), /y con 5\.678/);
+  assert.deepEqual(toRows('a;v\nx;1.240,5\ny;2.300').map((r) => num(r.v)), [1240.5, 2300]);
+});
+
+test('años: por el nombre, por el paso o por el eje; una venta de 2.100 no lo es', () => {
+  const col = (f, vs) => fieldKind(vs.map((v) => ({ [f]: v })), f);
+  assert.equal(col('ventas', [1500, 2100, 1200]), 'number');
+  assert.equal(col('año', [1992, 2002, 2017]), 'year');
+  assert.equal(col('k', [2020, 2021, 2022]), 'year');
+  assert.equal(col('ventas_año', [1500, 2600]), 'number');
+  assert.match(desc({ data: [{ region: 'A', v: 1500 }, { region: 'B', v: 2100 }] }), /B con 2\.100/);
+  // El eje de una línea y el de una dispersión siguen sin separador.
+  assert.match(plot({ type: 'line', data: [{ q: 1990, v: 1 }, { q: 2002, v: 2 }, { q: 2017, v: 3 }], x: 'q', y: 'v' }), />2000</);
+  assert.match(plot({ type: 'scatter', data: [{ año: 1990, v: 1 }, { año: 2002, v: 2 }, { año: 2017, v: 3 }], x: 'año', y: 'v' }), />2000</);
+});
+
+test('fechas: barras, trimestres, semanas, meses en cinco idiomas; orden de día y mes por columna', () => {
+  const day = (s) => new Date(parseDate(s)).toISOString().slice(0, 10);
+  for (const [s, d] of [['2024/03/05', '2024-03-05'], ['Q3 2023', '2023-07-01'], ['2024-T2', '2024-04-01'], ['2024-W05', '2024-01-29'], ['ene 2024', '2024-01-01'], ['Dec-24', '2024-12-01'], ['4 août 2024', '2024-08-04'], ['März 2024', '2024-03-01'], ['15 de março de 2024', '2024-03-15'], ['15/03/2024', '2024-03-15'], ['03/15/2024', '2024-03-15']]) assert.equal(day(s), d, s);
+  for (const s of ['Mar 12', '1.2.10', '2010/11', 'Marzo', '31/02/2024', 'Zona 2024']) assert.ok(Number.isNaN(parseDate(s)), s);
+  const line = (fs, o) => ({ type: 'line', data: fs.map((f, v) => ({ f, v: v + 3 })), x: 'f', y: 'v', ...o });
+  assert.match(desc(line(['15/03/2024', '01/02/2024', '10/01/2024'])), /de 10 ene 2024 a 15 mar 2024\. De 5 a 3 /);
+  assert.match(desc(line(['03/15/2024', '02/01/2024', '01/10/2024'], { locale: 'en' })), /of v, Jan 10, 2024 to/);
+  assert.ok(codes(line(['01/02/2024', '02/03/2024', '03/04/2024'])).includes('date-order'));
+  const nd = line(Array.from({ length: 12 }, (_, i) => (i === 4 ? 'pendiente' : `2024-${String(i + 1).padStart(2, '0')}`)));
+  assert.match(desc(nd), /dic 2024/); assert.ok(codes(nd).includes('date-dropped'));
+});
+
+test('porcentaje: un valor sobre 1,5 no cambia la escala; lint avisa', () => {
+  assert.equal(makeFormat('percent', 'es', [0.5, 2.4])(2.4), '240%');
+  assert.equal(makeFormat('percent', 'es', [0.4, 12, 30])(12), '12%');
+  assert.ok(codes({ type: 'bar', format: 'percent', data: [{ c: 'a', v: 0.5 }, { c: 'b', v: 2.4 }], x: 'c', y: 'v' }).includes('percent-scale'));
+});
+
+test('estimate, aggregate, polyfit e histogram', () => {
+  assert.equal(estimate([1, 2, 3, 4, 100], { estimator: 'median' }).value, 3);
+  assert.deepEqual(estimate([1, 2, 3], { estimator: 'sum' }), { value: 6, lo: null, hi: null, label: '' });
+  assert.equal(estimate([1, 2, 3], { errorbar: 'pi', level: 90, locale: 'en' }).label, '90% range');
+  const g = [1, 2, 3, 4, 100].map((y) => ({ x: 'a', y }));
+  assert.match(desc({ type: 'bar', aggregate: 'mediana', data: g, x: 'x', y: 'y' }), / a: 3\./);
+  assert.ok(codes({ type: 'bar', aggregate: 'moda', data: g, x: 'x', y: 'y' }).includes('enum-aggregate'));
+  const two = polyfit([0, 10], [0, 100]);
+  assert.ok(Math.abs(two.predict(5) - 50) < 1e-9 && two.r2 === 1);
+  assert.equal(polyfit([1, 1, 1], [0, 5, 10]).ok, false);
+  assert.ok(histogram([1, 2, 3], { bins: -4 }).every((b) => b.x1 > b.x0));
+});
+
+test('ordinalOrder: meses, días, trimestres, tramos y nombres numerados; null si no es claro', () => {
+  for (const o of [['Ene', 'Feb', 'Mar'], ['Lun', 'Mar', 'Dom'], ['Mo', 'Di', 'So'], ['segunda', 'terça-feira', 'sábado'], ['Q1', 'Q3'], ['Q4 2023', 'Q1 2024'], ['Semana 2', 'Semana 10'], ['Menos de 18', '18-24', '25 a 64', '65+'], ['T1', 'T2', '(sin dato)']]) assert.deepEqual(ordinalOrder([...o].sort()), o);
+  for (const o of [['Norte', 'Sur'], ['A1', 'B2'], ['2', '10'], ['Enero']]) assert.equal(ordinalOrder(o), null);
+});
+
+test('tipos: nombres con espacios, "chart" o en español; los que faltan cargar lo dicen', () => {
+  for (const [n, t] of [['bar chart', 'bar'], ['PieChart', 'pie'], ['heat_map', 'heatmap'], ['Gráfico de líneas', 'line'], ['gantt-chart', 'gantt'], ['cascada', 'waterfall'], ['joyplot', 'ridgeline']]) assert.equal(normalizeType(n)[0], t, n);
+  assert.deepEqual(normalizeType('likert'), ['bar', { stack: 'diverging' }]);
+  assert.equal(normalizeType('ranking', { x: 'a', y: 'v' })[0], 'bar');
+  assert.equal(normalizeType('ranking', { x: 'a', y: 'v', series: 's' })[0], 'bump');
+  assert.equal(normalizeType('mosaic', { plots: [] })[0], 'subplots');
+  assert.match(lint({ type: 'scater', data: rows, x: 'region', y: 'sales' }).errors[0].fix, /"scatter"/);
+  for (const type of ['constructor', 'valueOf']) { const r = safePlot({ type, data: rows }); assert.equal(r.ok, false); assert.equal(r.svg, null); }
+});
+
+test('inferencia: roles nombrados, serie que falta, una medida, edad × sexo', () => {
+  const long = ['A', 'B'].flatMap((region) => [2020, 2021].map((year, i) => ({ region, year, v: i + 1 })));
+  assert.match(desc({ data: long }), /A: .*B: /s);
+  assert.ok(codes({ type: 'line', data: long, x: 'year', y: 'v' }).includes('rows-summed'));
+  assert.equal(inferType({}, [{ v: 3 }, { v: 4 }]), 'hist');
+  assert.equal(inferType({ label: 'c', value: 'v' }, [{ c: 'a', s: 'p', v: 3 }, { c: 'b', s: 'q', v: 4 }]), 'bar');
+  assert.equal(inferType({}, [{ edad: '0-14', sexo: 'H', n: 3 }, { edad: '0-14', sexo: 'M', n: 4 }]), 'pyramid');
+});
+
+test('lint: opciones que el tipo no usa, valores que no se dibujan', () => {
+  const data = [{ c: 'a', s: 'p', v: 3 }, { c: 'b', s: 'q', v: -4 }];
+  for (const o of [{ type: 'bar', yScale: 'log' }, { type: 'scatter', x: 'v', cluster: true }, { type: 'hist', x: 'v' }, { type: 'heatmap', bins: 4 }]) assert.ok(codes({ data, x: 'c', y: 'v', ...o }).includes('option-ignored'), o.type);
+  // La galería no usa ninguna opción de más: si esto falla, la descripción de la opción en el schema no nombra al tipo.
+  for (const { id, spec } of gallery) assert.ok(!codes(spec).includes('option-ignored'), id);
+  for (const type of ['sunburst', 'waffle', 'treemap']) assert.ok(codes({ type, data, path: ['c'], label: 'c', value: 'v' }).includes('negative'), type);
+  assert.ok(codes({ type: 'bar', data: data.map((r) => ({ ...r, v: '5 km' })), x: 'c', y: 'v' }).includes('no-values'));
+  assert.ok(codes({ type: 'flowchart', nodes: [{ id: 'a' }], edges: [{ from: 'a', to: 'zz' }] }).includes('edge-node'));
+  // Un campo que aparece recién en la fila 61 existe.
+  assert.ok(safePlot({ type: 'bar', data: Array.from({ length: 80 }, (_, i) => (i < 60 ? { a: 'k' } : { a: 'k', z: i })), x: 'a', y: 'z' }).ok);
+  assert.throws(() => toHTML([]), /spec/);
+});
+
+test('data como texto JSON, { values: filas } y { labels, datasets }', () => {
+  const rows = [{ a: 'x', v: 1 }, { a: 'y', v: 2 }];
+  assert.deepEqual(toRows(JSON.stringify(rows)), rows);
+  assert.deepEqual(toRows({ values: rows }), rows);
+  assert.deepEqual(toRows({ labels: ['x', 'y'], datasets: [{ label: 'S', data: [1, 2] }] }), [{ label: 'x', value: 1 }, { label: 'y', value: 2 }]);
+  assert.equal(toRows({ labels: ['x', 'y'], datasets: [{ label: 'S', data: [1, 2] }, { label: 'T', data: [3, 4] }] })[2].series, 'T');
+  assert.equal(resolve({ type: 'bar', data: { labels: ['x', 'y'], datasets: [{ label: '2023', data: [1, 2] }, { label: '2024', data: [3, 4] }] } }).series, 'series');
+  assert.equal(toRows('[roto'), '[roto');
 });

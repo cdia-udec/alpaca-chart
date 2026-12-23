@@ -6,7 +6,7 @@ import { themeFor, FONT_CSS } from './theme.js';
 import { ensureData, fieldKind, uniq, num, PlotError } from './data.js';
 import { parseDate, formatDate } from './format.js';
 import { dateUnit } from './scale.js';
-import { words } from './i18n.js';
+import { words, esEn } from './i18n.js';
 import { paddingSides } from './frame.js';
 import { timeValues } from './base.js';
 
@@ -65,23 +65,21 @@ function ensureAssets() {
 .pa-ends{position:absolute;left:0;right:0;top:22px;display:flex;justify-content:space-between;font-size:10.5px;color:var(--pa-muted);pointer-events:none}
 .pa-now{flex:none;font-weight:600;color:var(--pa-ink);font-size:12.5px;min-width:4ch;text-align:right}
 .pa-chart [data-drill],.pa-chart [data-node],.pa-chart [data-group]{cursor:pointer}
-.pa-chart [data-group]:focus-visible,.pa-chart .pa-key:focus-visible{outline:2px solid var(--pa-accent,#2E5297);outline-offset:1px}
+.pa-chart [data-group]:focus-visible,.pa-chart .pa-key:focus-visible{outline:2px solid var(--pa-accent);outline-offset:1px}
 .pa-live .pa-chev{opacity:1!important}
-.pa-chart .pa-gh:hover .pa-hit{fill:var(--pa-tint,#ECEEF8);fill-opacity:.5}
+.pa-chart .pa-gh:hover .pa-hit{fill:var(--pa-tint);fill-opacity:.5}
+.pa-chart [data-drill]:focus-visible{outline:2px solid var(--pa-accent);outline-offset:-2px}
 .pa-chart [data-node]:focus-visible{outline:none;stroke:var(--pa-accent);stroke-width:3px}
 .pa-search{position:absolute;z-index:2;box-sizing:border-box;margin:0;font:inherit;font-size:13px;color:var(--pa-ink);background-color:var(--pa-surface);background-repeat:no-repeat;background-position:10px center;border:1px solid var(--pa-line);border-radius:8px;padding:0 10px 0 32px;outline:none;transition:border-color .15s,box-shadow .15s;-webkit-appearance:none;appearance:none}
 .pa-search::placeholder{color:var(--pa-muted);opacity:1}
 .pa-search:hover{border-color:var(--pa-muted)}
 .pa-search:focus-visible,.pa-search:focus{border-color:var(--pa-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--pa-accent) 22%,transparent)}
 .pa-chart .pa-th[data-sort]:focus-visible,.pa-chart .pa-pg:focus-visible{outline:2px solid var(--pa-accent);outline-offset:-2px}
+@media print{.pa-ctl,.pa-search{display:none!important}}
 @media (prefers-reduced-motion: reduce){.pa-m{transition:none!important}.pa-search{transition:none}}`;
   document.head.appendChild(st);
 }
 
-/**
- * Dibuja `spec` en un elemento (o selector) del navegador.
- * Devuelve { svg, spec, update(spec), destroy() }.
- */
 const geoCache = new Map();
 /** Descarga (una vez por URL) un GeoJSON o TopoJSON. */
 export function loadGeo(url) {
@@ -103,44 +101,84 @@ export function loadGeo(url) {
  * `ready` (una promesa) mientras llega el archivo.
  */
 function renderRemote(host, spec, opts) {
-  let inner = null, pending = null, dead = false;
+  let inner = null, dead = false, now = spec, geo = null;
+  const isUrl = (s) => !!s && typeof s.geo === 'string' && remote.isGeoUrl(s.geo);
   const handle = {
     get svg() { return inner?.svg ?? null; },
-    get spec() { return inner?.spec ?? spec; },
-    update(s) { if (inner) return inner.update(s); pending = s; },
+    get spec() { return inner?.spec ?? now; },
+    get view() { return inner?.view ?? {}; },
+    // El mismo mapa: se redibuja con lo ya descargado. Otro: se descarga antes.
+    update(s) {
+      const same = isUrl(s) && s.geo === now.geo;
+      now = s;
+      if (same) { if (inner) inner = inner.update({ ...s, geo }); return handle; }
+      inner?.destroy();
+      inner = null;
+      if (isUrl(s)) load(); else inner = render(host, s, opts);
+      return handle;
+    },
     destroy() { dead = true; inner?.destroy(); },
   };
-  host.setAttribute('aria-busy', 'true');
-  // Mientras llega el archivo: el loader de la alpaca (spec.loading: false lo apaga).
-  if (spec.loading !== false) host.innerHTML = remote.loader({ locale: spec.locale, label: typeof spec.loading === 'string' && spec.loading !== 'spinner' ? spec.loading : undefined, kind: spec.loading === 'spinner' ? 'spinner' : 'alpaca' });
-  handle.ready = loadGeo(spec.geo).then((geo) => {
-    host.removeAttribute('aria-busy');
-    if (dead) return handle;
-    inner = render(host, { ...(pending || spec), geo }, opts);
-    return handle;
-  }, (e) => {
-    host.removeAttribute('aria-busy');
-    host.innerHTML = `<p style="font:13px system-ui;color:#C9531A">${String(e.message).replace(/</g, '&lt;')}</p>`;
-    throw e;
-  });
+  function load() {
+    const url = now.geo, s = now;
+    host.setAttribute('aria-busy', 'true');
+    // Mientras llega el archivo: el loader de la alpaca (spec.loading: false lo apaga).
+    if (s.loading !== false) host.innerHTML = remote.loader({ locale: s.locale, label: typeof s.loading === 'string' && s.loading !== 'spinner' ? s.loading : undefined, kind: s.loading === 'spinner' ? 'spinner' : 'alpaca' });
+    const stale = () => dead || now.geo !== url;
+    handle.ready = loadGeo(url).then((g) => {
+      if (stale()) return handle;
+      host.removeAttribute('aria-busy');
+      geo = g;
+      inner = render(host, { ...now, geo }, opts);
+      return handle;
+    }, (e) => {
+      if (stale()) return handle;
+      host.removeAttribute('aria-busy');
+      host.innerHTML = `<p role="alert" style="font:13px system-ui;color:${themeFor(now).status.critical}">${String(e.message).replace(/</g, '&lt;')}</p>`;
+      throw e;
+    });
+  }
+  load();
   return handle;
 }
 
+// Lo que un lector cambia al usar un gráfico (periodo, orden, foco…).
+const VIEW = ['timeValue', 'xRange', 'exclude', 'focus', 'collapsed', 'query', 'sortBy', 'sort', 'sortOrder', 'page'];
+/** Lo que cambió entre `a` (como se dibujó) y `b` (como quedó), también por panel en subplots. */
+const viewDiff = (a, b) => {
+  const d = {};
+  for (const k of VIEW) if (a[k] !== b[k]) d[k] = b[k];
+  if ('exclude' in d) d.colors = b.colors; // excluir fija los colores de lo que queda
+  if (Array.isArray(b.plots) && b.plots !== a.plots) d.plots = b.plots.map((p, i) => viewDiff(a.plots[i], p));
+  return d;
+};
+/** Une dos cambios de vista (el último manda), panel por panel. */
+export const mergeView = (a, b) => ({ ...a, ...b, ...(a.plots && b.plots ? { plots: b.plots.map((p, i) => ({ ...a.plots[i], ...p })) } : {}) });
+/** El spec con los cambios del lector encima. */
+export const withView = (spec, view) => ({ ...spec, ...view, ...(view.plots && Array.isArray(spec.plots) ? { plots: spec.plots.map((p, i) => ({ ...p, ...view.plots[i] })) } : { plots: spec.plots }) });
+
+/**
+ * Dibuja `spec` en un elemento (o selector) del navegador.
+ * Devuelve { svg, spec, view, update(spec), destroy() }.
+ */
 export function render(target, spec, opts = {}) {
   const host = typeof target === 'string' ? document.querySelector(target) : target;
-  if (!host) throw new PlotError('No encontré el elemento destino.', 'render("#grafico", spec) o render(elemento, spec)');
+  if (!host) throw new PlotError(esEn(spec?.locale, 'No encontré el elemento destino.', 'Target element not found.'), 'render("#grafico", spec) o render(elemento, spec)');
   if (spec && typeof spec.geo === 'string' && typeof fetch !== 'undefined' && remote && remote.isGeoUrl(spec.geo)) return renderRemote(host, spec, opts);
   ensureAssets();
   let state = resolveFn ? resolveFn(spec) : { ...spec };
+  const first = state;
   // Fuente propia (configure({ font }) o spec.font): se carga una sola vez.
   const theme = themeFor(state);
   if (theme.font?.import) stylesheet(theme.font.import);
   host.innerHTML = '';
   const chart = document.createElement('div');
+  chart.style.cssText = themeVars(theme);
   const ctl = document.createElement('div');
   host.appendChild(chart);
   host.appendChild(ctl);
   let timer = null, ro = null, raf = 0;
+  const W = words(state.locale);
 
   const width = () => state.width ?? Math.max(280, Math.round(chart.clientWidth || host.clientWidth || 720));
   // Tabla: caja de búsqueda (sobre 20 filas, o `search: true`), pegada a la franja que la tabla reserva.
@@ -149,7 +187,6 @@ export function render(target, spec, opts = {}) {
     let n = 0;
     try { n = ensureData(state).length; } catch { n = 0; }
     if (state.search === true || n > 20) {
-      const W = words(state.locale);
       search = document.createElement('input');
       search.type = 'search'; search.className = 'pa-search';
       search.placeholder = W.search + '…'; search.setAttribute('aria-label', W.search);
@@ -181,6 +218,16 @@ export function render(target, spec, opts = {}) {
     for (const c of chart.querySelectorAll('circle[data-node]')) m.set(c.getAttribute('data-node'), [+c.getAttribute('cx'), +c.getAttribute('cy')]);
     return m;
   };
+  // Subplots: el estado de un clic (foco, orden, página…) es del panel donde
+  // ocurrió; en cualquier otro gráfico (y en la leyenda común), del spec.
+  const panelOf = (n) => {
+    if (state.type !== 'subplots' || !n) return -1;
+    let i = -1;
+    for (let p = n.closest('[data-pa-panel]'); p; p = p.parentNode && p.parentNode.closest ? p.parentNode.closest('[data-pa-panel]') : null) i = +p.getAttribute('data-pa-panel');
+    return i;
+  };
+  const viewOf = (n) => { const i = panelOf(n); return i < 0 ? state : { ...state.plots[i], type: chart.querySelector(`[data-pa-panel="${i}"]`)?.getAttribute('data-pa-type') }; };
+  const patch = (n, p) => { const i = panelOf(n); state = i < 0 ? { ...state, ...p } : { ...state, plots: state.plots.map((s, j) => (j === i ? { ...s, ...p } : s)) }; };
   const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const animateFrom = (before) => {
     if (reduced || !before.size || typeof Element === 'undefined' || !Element.prototype.animate) return;
@@ -216,29 +263,70 @@ export function render(target, spec, opts = {}) {
   const onLegend = (key, e) => {
     const v = key.getAttribute('data-value');
     if (v === null || key.getAttribute('data-color') === 'dashed') return false;
-    const ex = [].concat(state.exclude ?? []).map(String);
+    const st = viewOf(key);
+    const ex = [].concat(st.exclude ?? []).map(String);
     if (e.shiftKey || key.classList.contains('pa-key-off')) {
       const next = ex.includes(v) ? ex.filter((x) => x !== v) : [...ex, v];
       // Colores fijos: los de la leyenda actual, para que nada cambie de color.
-      const colors = { ...(state.colors || {}) };
-      for (const k of chart.querySelectorAll('.pa-key[data-value]')) {
+      const colors = { ...(st.colors || {}) };
+      for (const k of (key.ownerSVGElement || chart).querySelectorAll('.pa-key[data-value]')) {
         const c = k.getAttribute('data-color');
         if (/^#/.test(c || '') && !k.classList.contains('pa-key-off') && !(k.getAttribute('data-value') in colors)) colors[k.getAttribute('data-value')] = c;
       }
-      const f = Array.isArray(state.focus) && state.focus[0] === v ? undefined : state.focus;
-      state = { ...state, exclude: next.length ? next : undefined, colors, focus: f };
+      const f = Array.isArray(st.focus) && st.focus[0] === v ? undefined : st.focus;
+      patch(key, { exclude: next.length ? next : undefined, colors, focus: f });
       draw();
       return true;
     }
-    if (state.type === 'treemap' || state.type === 'sunburst') {
-      const cur = Array.isArray(state.focus) ? state.focus : [];
-      state = { ...state, focus: cur.length === 1 && cur[0] === v ? [] : [v] };
+    if (st.type === 'treemap' || st.type === 'sunburst') {
+      const cur = Array.isArray(st.focus) ? st.focus : [];
+      patch(key, { focus: cur.length === 1 && cur[0] === v ? [] : [v] });
       draw();
       return true;
     }
     return false;
   };
+  // Un redibujo reemplaza el SVG: el foco del teclado vuelve al mismo control
+  // (o al gráfico, si ya no está), para que Tab sigan donde iban y Esc funcione.
+  const keepFocus = () => {
+    const el = document.activeElement;
+    if (!el || el === chart || !chart.contains(el)) return () => {};
+    const k = ['data-node', 'data-group', 'data-drill', 'data-sort', 'data-arrow', 'data-page', 'data-value'].find((a) => el.hasAttribute(a));
+    const v = k && el.getAttribute(k), p = panelOf(el);
+    return () => {
+      const same = k ? [...chart.querySelectorAll(`[${k}][tabindex]`)].find((n) => n.getAttribute(k) === v && panelOf(n) === p && (k !== 'data-page' || !n.hasAttribute('data-arrow'))) : null;
+      const n = same || (k === 'data-arrow' || k === 'data-page' ? chart.querySelector('.pa-pg-on[tabindex]') : null) || chart.querySelector('svg');
+      if (n) n.focus({ preventScroll: true });
+    };
+  };
+  // Red: una sola parada de tabulación; las flechas van al nodo más cercano hacia ese lado.
+  const roving = () => {
+    const nets = new Map();
+    for (const n of chart.querySelectorAll('circle[data-node]')) { const k = n.ownerSVGElement; if (!nets.has(k)) nets.set(k, []); nets.get(k).push(n); }
+    for (const list of nets.values()) {
+      const at = list.map((n) => [+n.getAttribute('cx'), +n.getAttribute('cy')]);
+      const stop = (i) => list.forEach((n, j) => n.setAttribute('tabindex', j === i ? '0' : '-1'));
+      stop(Math.max(0, list.findIndex((n) => n.getAttribute('data-node') === String(viewOf(n).focus))));
+      list.forEach((n, i) => {
+        n.addEventListener('focus', () => stop(i));
+        n.addEventListener('keydown', (e) => {
+          const [dx, dy] = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key] || [0, 0];
+          let to = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : -1;
+          if (dx || dy) {
+            let best = Infinity;
+            at.forEach(([x, y], j) => {
+              const u = (x - at[i][0]) * dx + (y - at[i][1]) * dy, w = Math.abs((x - at[i][0]) * dy) + Math.abs((y - at[i][1]) * dx);
+              if (u > 0.5 && u + 2 * w < best) { best = u + 2 * w; to = j; }
+            });
+          } else if (to < 0) return;
+          e.preventDefault();
+          if (to >= 0) list[to].focus();
+        });
+      });
+    }
+  };
   const draw = () => {
+    const refocus = keepFocus();
     const before = nodePos();
     const fills = regionFills();
     chart.innerHTML = plotFn({ ...state, width: width(), _search: !!search });
@@ -252,13 +340,18 @@ export function render(target, spec, opts = {}) {
     // Red: clic en un nodo lo lleva al centro y destaca sus conexiones; otro clic (o Esc) vuelve.
     for (const n of chart.querySelectorAll('[data-node]')) {
       const id = n.getAttribute('data-node');
-      const go = () => { state = { ...state, focus: String(state.focus) === id ? undefined : id }; draw(); };
+      const go = () => { patch(n, { focus: String(viewOf(n).focus) === id ? undefined : id }); draw(); };
       // Solo los círculos son paradas de tabulación; las etiquetas también responden al clic.
       if (n.tagName.toLowerCase() !== 'circle') { n.addEventListener('click', go); continue; }
-      n.setAttribute('aria-label', (n.getAttribute('data-tip') || id).split('\n')[0]);
+      n.setAttribute('aria-label', (n.getAttribute('data-tip') || id).replace(/\n/g, '. '));
       asButton(n, go);
     }
-    for (const n of chart.querySelectorAll('[data-drill]')) asButton(n, () => { state = { ...state, focus: JSON.parse(n.getAttribute('data-drill')) }; draw(); });
+    roving();
+    for (const n of chart.querySelectorAll('[data-drill]')) {
+      // Un sector del sunburst no lleva texto: su nombre es lo que dice su tooltip.
+      if (!n.textContent && n.hasAttribute('data-tip')) n.setAttribute('aria-label', n.getAttribute('data-tip').replace(/\n/g, '. '));
+      asButton(n, () => { patch(n, { focus: JSON.parse(n.getAttribute('data-drill')) }); draw(); });
+    }
     // Gantt: clic en una fase la pliega en una barra-resumen; otro clic la despliega.
     // Alt + clic pliega o despliega todas.
     const groups = [...chart.querySelectorAll('[data-group]')];
@@ -267,36 +360,25 @@ export function render(target, spec, opts = {}) {
       if (!n.querySelector('.pa-chev')) continue; // collapsible: false
       const name = n.getAttribute('data-group');
       n.setAttribute('aria-expanded', n.getAttribute('data-collapsed') === 'true' ? 'false' : 'true');
-      const go = (e) => {
-        let cur = state.collapsed === true ? [...groupsAll] : [].concat(state.collapsed || []).map(String);
+      asButton(n, (e) => {
+        const st = viewOf(n);
+        let cur = st.collapsed === true ? [...groupsAll] : [].concat(st.collapsed || []).map(String);
         if (e && e.altKey) cur = cur.length === groupsAll.length ? [] : [...groupsAll];
         else cur = cur.includes(name) ? cur.filter((g) => g !== name) : [...cur, name];
-        state = { ...state, collapsed: cur };
+        patch(n, { collapsed: cur });
         draw();
-        const again = [...chart.querySelectorAll('[data-group]')].find((m) => m.getAttribute('data-group') === name);
-        if (again && e && e.type === 'keydown') again.focus();
-      };
-      asButton(n, go);
+      });
     }
     // Tabla: paso de página y orden por columna (clic o Enter/Espacio; ←/→ en el paginador).
     placeSearch();
-    const refocus = (sel) => { const m = chart.querySelector(sel); if (m) m.focus(); return !!m; };
-    // Las flechas ‹ › llevan data-arrow; tras el cambio se busca la misma flecha.
-    const refocusSame = (arrow, p) => (arrow ? refocus(`[data-arrow="${arrow}"][data-page]`) : refocus(`[data-page="${p}"]:not([data-arrow])`));
     for (const n of chart.querySelectorAll('[data-page]')) {
       const p = +n.getAttribute('data-page');
-      const arrow = n.getAttribute('data-arrow');
-      asButton(n, (e) => {
-        state = { ...state, page: p };
-        draw();
-        // Con teclado el foco sigue en el mismo botón (o en la página actual si esa flecha se apagó).
-        if (e && e.type === 'keydown' && !refocusSame(arrow, p)) refocus('.pa-pg-on');
-      });
+      asButton(n, () => { patch(n, { page: p }); draw(); });
       // ←/→ recorren el paginador.
       n.addEventListener('keydown', (e) => {
         const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
         if (!d) return;
-        const pages = [...chart.querySelectorAll('[data-page]')];
+        const pages = [...chart.querySelectorAll('[data-page]')].filter((m) => panelOf(m) === panelOf(n));
         const k = pages.indexOf(n) + d;
         if (pages[k]) { e.preventDefault(); pages[k].focus(); }
       });
@@ -305,7 +387,7 @@ export function render(target, spec, opts = {}) {
       const f = n.getAttribute('data-sort');
       n.setAttribute('aria-label', `${words(state.locale).sort} ${n.textContent}`);
       // Primer clic: el orden natural (cifras de mayor a menor, texto A→Z); segundo: al revés; tercero: el orden original.
-      const go = (e) => {
+      const go = () => {
         const cur = n.getAttribute('aria-sort');
         const numeric = n.getAttribute('data-num') === '1';
         const first = numeric ? 'desc' : 'asc';
@@ -314,12 +396,12 @@ export function render(target, spec, opts = {}) {
         if (cur === 'none' || !cur) next = { sortBy: f, sort: first };
         else if (cur === firstAria) next = { sortBy: f, sort: first === 'desc' ? 'asc' : 'desc' };
         else next = { sortBy: undefined, sort: undefined };
-        state = { ...state, ...next, sortOrder: undefined, page: 1 };
+        patch(n, { ...next, sortOrder: undefined, page: 1 });
         draw();
-        if (e && e.type === 'keydown') refocus(`.pa-th[data-sort="${CSS.escape ? CSS.escape(f) : f}"]`);
       };
       asButton(n, go, null); // un encabezado de columna sigue siéndolo
     }
+    refocus();
   };
   const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
 
@@ -345,7 +427,7 @@ export function render(target, spec, opts = {}) {
     ctl.hidden = false;
     const labels = vals.map(String);
     const buttons = mode === 'buttons' || (mode === 'auto' && vals.length <= 8 && labels.join('').length <= 64);
-    const play = state.play === false ? null : button();
+    const play = state.play === false ? null : button(W);
     if (play) ctl.append(play);
     let setUI;
     if (buttons) {
@@ -377,7 +459,7 @@ export function render(target, spec, opts = {}) {
       const now = document.createElement('span'); now.className = 'pa-now';
       ctl.append(track, now);
       input.addEventListener('input', () => { stop(); set(+input.value); });
-      setUI = (k) => { input.value = k; input.style.setProperty('--pa-p', (100 * k) / (vals.length - 1) + '%'); now.textContent = labels[k]; };
+      setUI = (k) => { input.value = k; input.style.setProperty('--pa-p', (100 * k) / (vals.length - 1) + '%'); now.textContent = labels[k]; input.setAttribute('aria-valuetext', labels[k]); };
     }
     const set = (k) => {
       i = k; setUI(k);
@@ -387,11 +469,11 @@ export function render(target, spec, opts = {}) {
     if (play) play.addEventListener('click', () => {
       if (timer) return stop();
       if (i >= vals.length - 1) set(0);
-      setIcon(play, 'pause');
+      setIcon(play, 'pause', W);
       // Un contenedor sacado de la página sin destroy(): el reloj no sigue redibujando un gráfico suelto.
       timer = setInterval(() => { if (!host.isConnected) return teardown(); if (i >= vals.length - 1) return stop(); set(i + 1); }, state.playInterval ?? 1200);
     });
-    function stop() { clearInterval(timer); timer = null; if (play) setIcon(play, 'play'); }
+    function stop() { clearInterval(timer); timer = null; if (play) setIcon(play, 'play', W); }
     setUI(i);
   }
 
@@ -414,7 +496,7 @@ export function render(target, spec, opts = {}) {
       if (a >= 0) lo = a; if (b >= 0) hi = b;
     }
     const track = document.createElement('div'); track.className = 'pa-track pa-dual';
-    const a = range(0, xs.length - 1, lo, 'Desde'), b = range(0, xs.length - 1, hi, 'Hasta');
+    const a = range(0, xs.length - 1, lo, W.from), b = range(0, xs.length - 1, hi, W.to);
     const ends = document.createElement('div'); ends.className = 'pa-ends';
     ends.innerHTML = '<span></span><span></span>';
     ends.children[0].textContent = fmtX(xs[0]); ends.children[1].textContent = fmtX(xs[xs.length - 1]);
@@ -427,6 +509,7 @@ export function render(target, spec, opts = {}) {
       if (i1 - i0 < 1) { if (document.activeElement === a) a.value = i0 = Math.max(0, i1 - 1); else b.value = i1 = Math.min(n, i0 + 1); }
       track.style.setProperty('--pa-a', (100 * i0) / n + '%');
       track.style.setProperty('--pa-b', (100 * i1) / n + '%');
+      a.setAttribute('aria-valuetext', fmtX(xs[i0])); b.setAttribute('aria-valuetext', fmtX(xs[i1]));
       now.textContent = `${fmtX(xs[i0])} – ${fmtX(xs[i1])}`;
       state = { ...state, xRange: i0 === 0 && i1 === n ? undefined : [xs[i0].v, xs[i1].v] };
       schedule();
@@ -438,10 +521,17 @@ export function render(target, spec, opts = {}) {
   // El oyente se guarda para quitarlo en update()/destroy(): si no, cada redibujo (filtros de un dashboard) suma uno más.
   const onEsc = (e) => {
     if (e.key !== 'Escape') return;
-    if (state.focus !== undefined && state.type === 'network') { state = { ...state, focus: undefined }; draw(); return; }
-    // Treemap/sunburst: Esc sube un nivel; en la raíz, vuelve a sumar lo excluido.
-    if (Array.isArray(state.focus) && state.focus.length) { state = { ...state, focus: state.focus.slice(0, -1) }; draw(); return; }
-    if (state.exclude && [].concat(state.exclude).length) { state = { ...state, exclude: undefined }; draw(); }
+    // Red: suelta el nodo. Treemap/sunburst: sube un nivel. En la raíz, vuelve a sumar lo excluido.
+    const undo = (st) => (st.focus !== undefined && st.focus !== null && !Array.isArray(st.focus) ? { focus: undefined }
+      : Array.isArray(st.focus) && st.focus.length ? { focus: st.focus.slice(0, -1) }
+      : st.exclude && [].concat(st.exclude).length ? { exclude: undefined } : null);
+    // En subplots, el panel que tiene el foco; si no lo tiene ninguno, el primero con algo que deshacer.
+    const own = panelOf(e.target);
+    const at = [own, -1, ...(state.type === 'subplots' ? state.plots.keys() : [])].find((i) => undo(i < 0 ? state : state.plots[i]));
+    if (at === undefined) return;
+    const p = undo(at < 0 ? state : state.plots[at]);
+    state = at < 0 ? { ...state, ...p } : { ...state, plots: state.plots.map((s, j) => (j === at ? { ...s, ...p } : s)) };
+    draw();
   };
   host.addEventListener('keydown', onEsc);
 
@@ -464,6 +554,8 @@ export function render(target, spec, opts = {}) {
   return {
     get svg() { return chart.querySelector('svg'); },
     get spec() { return state; },
+    /** Lo que el lector cambió desde que se dibujó: { timeValue, sortBy, focus… }. */
+    get view() { return viewDiff(first, state); },
     update(next) { teardown(); return render(host, next, opts); },
     destroy() { teardown(); host.innerHTML = ''; },
   };
@@ -491,14 +583,14 @@ function range(min, max, value, label) {
   i.setAttribute('aria-label', label);
   return i;
 }
-function button() {
+function button(W) {
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'pa-play';
-  setIcon(b, 'play');
+  setIcon(b, 'play', W);
   return b;
 }
-function setIcon(b, kind) {
-  b.setAttribute('aria-label', kind === 'play' ? 'Reproducir' : 'Pausar');
+function setIcon(b, kind, W) {
+  b.setAttribute('aria-label', W[kind]);
   b.setAttribute('aria-pressed', kind === 'play' ? 'false' : 'true');
   b.innerHTML = kind === 'play'
     ? '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.6 1.4v7.2L8.6 5z" fill="currentColor" stroke="currentColor" stroke-width=".8" stroke-linejoin="round"/></svg>'

@@ -186,6 +186,14 @@ test('bump: slope con extremos, rangos dados, angosto, highlight, skins; necesit
   assert.equal(safePlot({ type: 'bump', data: bumpData, x: 'y', y: 'v' }).ok, false);
 });
 
+test('slope: el valor en el eje, «nombre valor» en ambos extremos; `scale: "rank"` vuelve al puesto', () => {
+  const svg = plot({ ...bump, type: 'slope' });
+  assert.ok(texts(svg).includes('88') && texts(svg).includes('Comercio'));
+  assert.match(svg, /data-tip="Comercio\n2024: 88\nChange: \+18"/);
+  assert.doesNotMatch(svg, />1\. /);
+  assert.match(plot({ ...bump, type: 'slope', scale: 'rank' }), />1\. Minería</);
+});
+
 const ventas = [{ region: 'Biobío', ventas: 1240 }, { region: 'Ñuble', ventas: 610 }, { region: 'Araucanía', ventas: 880 }];
 
 test('barras ordenadas de mayor a menor y etiquetadas', () => {
@@ -205,4 +213,164 @@ test('stackGap: px between stacked segments; 0 joins them; default 2', () => {
   const vert = { ...base, horizontal: false };
   assert.notEqual(plot({ ...vert, stackGap: 0 }), plot(vert));
   assert.ok(lint({ ...base, stackGap: -1 }).errors.some((e) => e.code === 'enum-stackGap'));
+});
+
+// ── orden, «Otros», rótulos ─────────────────────────────────────────────────
+
+const order = (svg) => [...new Set(tips(svg).map((t) => t.split('\n')[0]))];
+const rows = (o) => Object.entries(o).map(([c, v]) => ({ c, v }));
+
+test('bar: meses, días y tramos conservan su orden; sort y top lo cambian', () => {
+  const data = rows({ mar: 30, ene: 40, abr: 80, feb: 60 });
+  assert.deepEqual(order(plot({ type: 'bar', data, x: 'c', y: 'v' })), ['ene', 'feb', 'mar', 'abr']);
+  assert.deepEqual(order(plot({ type: 'bar', data, x: 'c', y: 'v', sort: 'desc' })), ['abr', 'feb', 'ene', 'mar']);
+  assert.deepEqual(order(plot({ type: 'bar', data: rows({ '65+': 9, '0-14': 1, '15-64': 5 }), x: 'c', y: 'v' })), ['0-14', '15-64', '65+']);
+  assert.deepEqual(order(plot({ type: 'bar', data, x: 'c', y: 'v', order: ['abr', 'ene', 'feb', 'mar'] })), ['abr', 'ene', 'feb', 'mar']);
+});
+
+test('bar: un «Otros» de los datos se suma a la cola y va al final; un promedio se recalcula', () => {
+  const t = tips(plot({ type: 'bar', data: rows({ Otros: 50, a: 40, b: 30, c: 20, d: 10 }), x: 'c', y: 'v', top: 2 }));
+  assert.deepEqual(t, ['a\n40', 'b\n30', 'Otros\n80']);
+  assert.ok(tips(plot({ type: 'bar', data: rows({ a: 10, b: 9, c: 2, d: 4 }), x: 'c', y: 'v', top: 2, aggregate: 'mean' })).includes('Otros\n3'));
+  const many = Array.from({ length: 60 }, (_, i) => ({ c: `ciudad ${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(97 + (i >> 3))}`, v: 20 + (i % 7) }));
+  const r = safePlot({ type: 'bar', data: many, x: 'c', y: 'v', aggregate: 'mean' });
+  assert.ok(!r.svg.includes('Otros') && r.svg.includes('y 35 categorías más') && r.warnings.some((w) => w.code === 'bars-cut'));
+});
+
+test('bar: rótulos con los mismos decimales; «1 categoría» en singular', () => {
+  const t = texts(plot({ type: 'bar', data: rows({ x: 47, y: 2.98, z: 19.8 }), x: 'c', y: 'v' }));
+  for (const v of ['47,0', '3,0', '19,8']) assert.ok(t.includes(v), v);
+  assert.match(plot({ type: 'bar', data: rows({ x: 3 }), x: 'c', y: 'v' }), /en 1 categoría\./);
+});
+
+test('nombres largos: columnas, líneas y mapas de calor los escriben todos', () => {
+  const names = ['Subsecretaría de Desarrollo Regional', 'Ministerio de Vivienda y Urbanismo', 'Dirección General de Aguas', 'Servicio Nacional de Turismo', 'Corporación de Fomento'];
+  const data = names.map((c, i) => ({ c, v: 50 - i * 9, k: 'A' }));
+  for (const width of [360, 720]) for (const spec of [{ type: 'column', x: 'c', y: 'v' }, { type: 'line', x: 'c', y: 'v' }, { type: 'heatmap', x: 'c', y: 'k', value: 'v' }]) {
+    const t = texts(plot({ data, width, ...spec })).join('|');
+    for (const n of names) assert.ok(t.includes(n.split(' ')[0]), `${spec.type} ${width}: ${n}`);
+  }
+});
+
+test('bar: los rótulos de dos líneas de referencia no se pisan; la meta sobre el máximo se ve', () => {
+  const data = rows({ a: 574, b: 310 });
+  const spec = { type: 'bar', data, x: 'c', y: 'v', refLines: [{ y: 600, label: 'Meta' }, { y: 620, label: 'Media' }] };
+  const box = (svg, t) => { const m = new RegExp(`<text x="([\\d.]+)" y="([\\d.]+)"[^>]*>${t}<`).exec(svg); assert.ok(m, t); return [+m[1], +m[2]]; };
+  for (const horizontal of [false, true]) {
+    const svg = plot({ ...spec, horizontal }), a = box(svg, 'Meta · 600'), b = box(svg, 'Media · 620');
+    assert.ok(Math.abs(a[1] - b[1]) >= 14 || Math.abs(a[0] - b[0]) > 60);
+  }
+});
+
+test('bar: annotations nombra una categoría; yScale log avisa', () => {
+  for (const horizontal of [false, true]) assert.ok(texts(plot({ type: 'bar', data: rows({ a: 5, b: 3 }), x: 'c', y: 'v', horizontal, annotations: [{ x: 'b', label: 'Nueva ley' }] })).includes('Nueva ley'));
+  assert.ok(safePlot({ type: 'bar', data: rows({ a: 5, b: 3 }), x: 'c', y: 'v', yScale: 'log' }).warnings.some((w) => w.code === 'bar-log'));
+});
+
+// ── variantes ───────────────────────────────────────────────────────────────
+
+const mt = [{ c: 'a', v: 10, t: 12 }, { c: 'b', v: 8, t: 6 }, { c: 'd', v: 5, t: 5 }];
+
+test('lollipop, line y target: marcas, leyenda y tooltip', () => {
+  assert.equal(count(plot({ type: 'bar', data: mt, x: 'c', y: 'v', mark: 'lollipop' }), /<circle /g), 3);
+  const svg = plot({ type: 'bar', data: mt, x: 'c', y: 'v', line: 't', labelsFor: { t: 'Meta' } });
+  assert.ok(texts(svg).includes('Meta') && tips(svg).includes('a\n10\nMeta: 12'));
+  assert.equal(count(svg, /<circle /g), 3);
+  assert.ok(tips(plot({ type: 'bar', data: mt, x: 'c', y: 'v', target: 't', horizontal: true })).includes('b\n8\nT: 6 (133%)'));
+  const w = safePlot({ type: 'bar', data: mt.map((r) => ({ ...r, t: r.t * 100 })), x: 'c', y: 'v', line: 't' }).warnings.find((k) => k.code === 'bar-line-scale');
+  assert.match(w.fix, /subplots/);
+});
+
+test('band: barras de error dadas; un sum no inventa intervalo', () => {
+  const data = mt.map((r) => ({ ...r, lo: r.v - 1, hi: r.v + 2 }));
+  assert.ok(tips(plot({ type: 'bar', data, x: 'c', y: 'v', band: { lower: 'lo', upper: 'hi', label: 'IC 90%' } })).includes('a\n10 (IC 90%: 9–12)'));
+  assert.ok(!/IC 95/.test(plot({ type: 'barplot', data: [...mt, ...mt], x: 'c', y: 'v', estimator: 'sum' })));
+});
+
+test('pareto: de mayor a menor, acumulado hasta 100% en un solo eje', () => {
+  const svg = plot({ type: 'bar', data: rows({ a: 10, b: 50, c: 40 }), x: 'c', y: 'v', pareto: 80 });
+  assert.deepEqual(tips(svg), ['b\n50\n% acumulado: 50%', 'c\n40\n% acumulado: 90%', 'a\n10\n% acumulado: 100%']);
+  assert.match(svg, /2 categorías mayores suman 90% de 100/);
+});
+
+const lk = ['p1', 'p2'].flatMap((q, i) => ['Mal', 'Regular', 'Bien'].map((a, j) => ({ q, a, n: [[2, 4, 4], [6, 2, 2]][i][j] })));
+
+test('stack diverging: la neutra partida en cero, sumas positivas a los dos lados, el orden de `order`', () => {
+  const spec = { type: 'bar', data: lk, x: 'q', y: 'n', series: 'a', stack: 'diverging', order: ['Mal', 'Regular', 'Bien'] };
+  const svg = plot(spec), t = texts(svg);
+  for (const v of ['20%', '40%', '60%']) assert.ok(t.includes(v), v);
+  assert.ok(!t.some((x) => x.startsWith('−')));
+  assert.deepEqual(order(svg), ['p1', 'p2']);
+  assert.ok(safePlot({ ...spec, order: ['Mal', 'Bien'] }).warnings.some((w) => w.code === 'diverging-order'));
+  assert.ok(safePlot({ ...spec, facet: 'q' }).ok);
+});
+
+test('marimekko y funnel: anchos por total, porcentaje del inicio y del paso anterior', () => {
+  const mk = plot({ type: 'bar', data: lk.map((r) => ({ ...r, n: r.q === 'p1' ? r.n * 3 : r.n })), x: 'q', y: 'n', series: 'a', stack: 'marimekko' });
+  assert.ok(tips(mk).some((t) => t.startsWith('p1\nTotal: 30 (75%)')));
+  const f = plot({ type: 'bar', data: rows({ Visitas: 200, Registro: 50, Pago: 25 }), x: 'c', y: 'v', mark: 'funnel' }), t = texts(f);
+  for (const v of ['100%', '25%', '13%', '50%']) assert.ok(t.includes(v), v);
+  assert.deepEqual(order(f), ['Visitas', 'Registro', 'Pago']);
+});
+
+test('slope: el rótulo derecho cabe, no se pierden series en silencio, fechas con nombre de mes y refLines', () => {
+  const mk = (names, xs) => names.flatMap((s, i) => xs.map((x, j) => ({ x, s, v: 30 + i * 7 + j * 5 })));
+  const base = { type: 'slope', x: 'x', y: 'v', series: 's', width: 360 };
+  const svg = plot({ ...base, data: mk(['Norte', 'Sur', 'Este', 'Oeste'], [2015, 2025]) });
+  const [, x, v] = svg.match(/>Oeste<\/text><text x="([\d.]+)"[^>]*>(\d+)</);
+  assert.ok(+x + measure(v, 12, 700) * 1.05 <= 360);
+  const many = plot({ ...base, data: mk(Array.from({ length: 25 }, (_, i) => `C${i + 1}`), [2015, 2025]) });
+  assert.equal(count(many, /class="pa-bump-s"/g), 25);
+  const d = plot({ ...base, data: mk(['A', 'B'], ['2024-01', '2024-02']), refLines: [{ y: 33, label: 'Meta' }] });
+  assert.match(d, />ene 2024</);
+  assert.match(d, />Meta · 33</);
+});
+
+test('bump: la destacada que termina bajo las N lleva su nombre y su puesto real', () => {
+  const data = Array.from({ length: 9 }, (_, i) => [[1, i === 8 ? 99 : 50 - i], [2, 50 - i]].map(([x, v]) => ({ x, s: `C${i + 1}`, v }))).flat();
+  assert.match(plot({ type: 'bump', data, x: 'x', y: 'v', series: 's', top: 3, highlight: 'C9' }), />9\. C9</);
+});
+
+test('bar: las cifras que no caben sobre sus columnas dejan su lugar al eje; `labels: true` escribe las que no se pisan', () => {
+  const data = Array.from({ length: 16 }, (_, i) => ({ a: 2010 + i, v: 12000 + i * 531 }));
+  const spec = { type: 'column', data, x: 'a', y: 'v' };
+  const figures = (s) => (s.match(/font-weight="600"[^>]*>\d\d\.\d{3}</g) || []).length;
+  assert.equal(figures(plot({ ...spec, width: 360 })), 0);
+  assert.match(plot({ ...spec, width: 360 }), />20 mil</);
+  assert.equal(figures(plot({ ...spec, width: 1100 })), 16);
+  const some = figures(plot({ ...spec, width: 360, labels: true }));
+  assert.ok(some > 3 && some < 16, String(some));
+});
+
+test('bar: `labels: true` también en barras agrupadas; sin ningún dato va al final y dice «sin dato»', () => {
+  const data = [['A', 'x', 31], ['A', 'y', 42], ['B', 'x', 53], ['B', 'y', 64]].map(([c, s, v]) => ({ c, s, v }));
+  for (const horizontal of [true, false]) for (const v of [31, 42, 53, 64]) assert.match(plot({ type: 'bar', data, x: 'c', y: 'v', series: 's', labels: true, horizontal }), new RegExp(`font-size="11"[^>]*>${v}<`));
+  const rows = [['A', 3], ['B', null], ['C', -2]].map(([c, v]) => ({ c, v }));
+  const svg = plot({ type: 'bar', data: rows, x: 'c', y: 'v', horizontal: true });
+  assert.ok(svg.indexOf('>C</text>') < svg.indexOf('>B</text>'));
+  const st = plot({ type: 'bar', data: [...data, { c: 'Z', s: 'x', v: null }], x: 'c', y: 'v', series: 's', stack: true });
+  assert.match(st, />sin dato<\/text>/);
+});
+
+test('columnas apiladas y marimekko: la leyenda al costado va en el orden de las partes', () => {
+  const data = ['A', 'B'].flatMap((c) => ['uno', 'dos', 'tres'].map((s, i) => ({ c, s, v: i + 2 })));
+  const at = (o) => { const s = plot({ type: 'bar', data, x: 'c', y: 'v', series: 's', width: 720, ...o }); return s.indexOf('>uno<') < s.indexOf('>tres<'); };
+  for (const stack of [true, 'percent', 'marimekko']) { assert.equal(at({ stack, legend: 'right' }), false); assert.equal(at({ stack }), true); }
+  assert.equal(at({ stack: true, legend: 'right', horizontal: true }), true);
+});
+
+test('bar + line: un rótulo sobre una barra lleva fondo; waterfall en columnas nombra todos los pasos', () => {
+  const data = [['Ene', 320, 200], ['Feb', 290, 350]].map(([m, v, t]) => ({ m, v, t }));
+  const svg = plot({ type: 'column', data, x: 'm', y: 'v', line: 't', width: 480 });
+  assert.equal((svg.match(/<rect[^>]*height="14"[^>]*rx="3"/g) || []).length, 1);
+  const steps = ['Ventas', 'Costo directo', 'Remuneraciones', 'Arriendo', 'Otros ingresos', 'Impuestos'];
+  const wf = plot({ type: 'waterfall', data: steps.map((p, i) => ({ p, v: i ? -50 : 900 })), x: 'p', y: 'v', width: 420, horizontal: false });
+  for (const p of steps) assert.ok(wf.includes(`>${p}</text>`), p);
+});
+
+test('column: un «sin dato» que no cabe a lo ancho va de pie, y no apaga las cifras que sí caben', () => {
+  const data = Array.from({ length: 12 }, (_, i) => ({ a: 2010 + i, v: i === 4 ? null : 20 + i }));
+  const svg = plot({ type: 'column', data, x: 'a', y: 'v', width: 480 });
+  assert.match(svg, /rotate\(-90 [^>]*>sin dato</);
+  assert.match(svg, />31<\/text>/);
 });

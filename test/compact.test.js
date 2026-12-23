@@ -95,7 +95,7 @@ for (const [name, spec] of Object.entries(SPECS)) {
 test('compact: las reglas de piel van en el <style> del gráfico, o una vez en la página con baseCSS: false', () => {
   const s = { ...SPECS.bar, skins };
   const inl = plot({ ...s, compact: true });
-  assert.match(inl, /<style>[^<]*:where\(\.pa-chart\) \.f0\{fill:var\(--pa-s0\)!important\}/);
+  assert.match(inl, /<style>[^<]*:where\(\.pa-chart\) \.f(\d+)\{fill:var\(--pa-s\1\)!important\}/);
   const out = plot({ ...s, compact: true, baseCSS: false });
   assert.doesNotMatch(out, /\.f0\{/);
   assert.match(out, /class="[^"]*\bf\d+\b/);
@@ -115,7 +115,7 @@ test('compact: la raíz sin lo que una página no usa; nombrada por su descripci
   // Con título, el nombre sigue siendo el título.
   assert.match(plot({ ...SPECS.bar, title: 'Matrícula', compact: true }), /^<svg[^>]*aria-label="Matrícula"/);
   // Cada parte se apaga sola.
-  assert.match(plot({ ...SPECS.bar, compact: { root: false } }), /^<svg xmlns=/);
+  assert.match(plot({ ...SPECS.bar, compact: { root: false } }), /^<svg [^>]*xmlns=/);
 });
 
 test('compact: tooltips en una tabla en la raíz; tipOf los arma', () => {

@@ -46,7 +46,7 @@ Reviews a spec without drawing it and returns `{ ok, type, errors, warnings, sug
 
 ### `dashboard(spec)` · `safeDashboard(spec)` · `renderDashboard(el, spec)`
 
-A self-contained HTML dashboard with best-practice layout, shared colors, KPIs and filters. `safeDashboard` never throws and returns `{ ok, html, plan, errors, warnings, suggestions }`; `renderDashboard` draws into an element in the browser; `lintDashboard` reviews; `planDashboard` returns the layout decisions. See [Dashboards](dashboards.md).
+A self-contained HTML dashboard with best-practice layout, shared colors, KPIs and filters. `safeDashboard` never throws and returns `{ ok, html, plan, errors, warnings, suggestions }`; a chart that cannot be drawn gives `ok: false` with an error that names it, and still the `html` with the rest; `renderDashboard` draws into an element in the browser; `lintDashboard` reviews; `planDashboard` returns the layout decisions. See [Dashboards](dashboards.md).
 
 ### `describe(spec)`
 
@@ -61,7 +61,7 @@ The skin rules of `bare` specs drawn with `bare: { skinCSS: false }`, to write o
 For HTML pages with many inline charts and no alpaca-chart runtime: the same drawing, in a browser, in fewer bytes.
 
 - **skins**: a skin color is a class (`class="f3"`) instead of `fill="#hex" style="fill:var(--pa-s3)"`. The rule `.f3{fill:var(--pa-s3)!important}` takes the place of the inline style, so it still wins over the page's own non-important rules. A presentation attribute an inline style already overrides is dropped (except `none` and `transparent`).
-- **root**: no `xmlns`, `font-family="inherit"`, `data-pa-mode/lang/top`, nor the inline size style (moved to `.pa-chart{max-width:100%!important;height:auto!important}`); with no title, the accessible name is the `<desc>` (`aria-labelledby`) instead of the type ("bar").
+- **root**: no `xmlns`, `font-family="inherit"`, `data-pa-mode/lang/top`, nor the inline size style (moved to `.pa-chart{max-width:100%!important;height:auto!important}`); with no title, the accessible name is the `<desc>` (`aria-labelledby`).
 - **tips**: the lines of a chart's tooltips go once on the root (`data-tips`, one per line) and each mark carries their base-36 indices (`data-t="0 4 a"`), only when that is smaller and never in a map with views. Read them with `tipOf(el)` from `alpaca-chart/views` (`TIP_SELECTOR` for `closest()`).
 - **hoist**: an inheritable attribute (font-size, text-anchor, stroke-width…) that every child of a `<g>` declares moves to the `<g>` (the most repeated value; the rest stay on their child). Never `fill` or `stroke`.
 - Line hover columns (`crosshair: false`) go in one `<g class="pa-cols" fill="transparent">`.
@@ -93,7 +93,9 @@ chart.destroy();                                // remove listeners and markup
 |---|---|
 | `controls` | `false` hides time controls even when the spec asks for them (`slider: true`). |
 
-The handle exposes `svg` (the current `<svg>` element) and `spec`.
+The handle exposes `svg` (the current `<svg>` element), `spec` and `view`: what the reader changed since it was drawn, such as the sort, page and search of a table, the period or the zoomed group. `render(el, { ...spec, ...view })` brings that state back.
+
+Charts also read by keyboard and by touch: see [In the browser](charts.md#in-the-browser).
 
 ### `attach(root)`
 
@@ -177,9 +179,11 @@ Registers your own GeoJSON so specs can use `geo: name`. Chile and the world are
 
 ## For agents
 
-### `toolDefinition({ name?, flavor? })`
+### `toolDefinition({ name?, flavor?, kind?, compact? })`
 
-Returns a tool definition built from the JSON Schema: `flavor: "anthropic"` (default) gives `{ name, description, input_schema }`, `flavor: "openai"` gives `{ type: "function", function: { … } }`.
+Returns a tool definition built from the JSON Schema: `flavor: "anthropic"` (default) gives `{ name, description, input_schema }`, `flavor: "openai"` gives `{ type: "function", function: { … } }`. `kind: "dashboard"` describes a dashboard instead of a chart.
+
+The full definition takes about 109,000 characters. `compact: true` keeps the types and main options in about 9,000: use it when context is short, and let the errors of `safePlot` guide the rest.
 
 ```js
 import Anthropic from '@anthropic-ai/sdk';
@@ -220,7 +224,7 @@ The JSON Schema of a spec, also published as [`schema.json`](../schema.json) and
 |---|---|
 | `alpaca-chart` | Everything above (ES module). |
 | `alpaca-chart/core` | `plot()`, `configure()`, themes, skins and every chart type except maps and tables. No bundled geometries, lint, schema or dashboards: for bundlers without tree-shaking. |
-| `alpaca-chart/types/<file>` | The base plus one family: `line` (line, area), `bar` (bar, column, count), `scatter`, `treemap`, `sunburst`, `donut`, `dist`, `regplot`, `categorical`, `radar`, `network`, `chord`, `pyramid`, `flowchart`, `gantt`, `wordcloud`, `heatmap`, `corr`, `sankey`, `kpi`. Import several to combine them. |
+| `alpaca-chart/types/<file>` | The base plus one family: `line` (line, area), `bar` (bar, column, count), `scatter`, `treemap`, `sunburst`, `donut`, `dist`, `regplot`, `categorical`, `radar`, `network`, `chord`, `pyramid`, `flowchart`, `gantt`, `wordcloud`, `heatmap`, `corr`, `sankey`, `kpi`, `waterfall`, `ridgeline`, `hexbin`, `calendar`, `subplots`, `choropleth` (also registers `symbolmap`), `pointmap`, `bump`, `waffle`, `dendrogram`, `dotplot`, `dumbbell`, `ribbon`, `alluvial`, `rail`, `spark`. The two map entries bring no geometries: pass your own. Import several to combine them. |
 | `alpaca-chart/maps` | The base plus `choropleth`, `symbolmap`, `pointmap` and `registerGeo()`, without the bundled geometries: pass your own GeoJSON/TopoJSON. |
 | `alpaca-chart/table` | The base plus `table`. |
 | `alpaca-chart/schema.json` | The JSON Schema. |

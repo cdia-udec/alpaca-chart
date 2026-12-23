@@ -163,7 +163,7 @@ export const gallery = [
   {
     id: 'calor',
     name: 'Mapa de calor',
-    note: 'Rampa secuencial de un solo tono. Los valores se escriben en la celda cuando caben, en blanco o tinta según el contraste.',
+    note: 'Rampa secuencial de claro a oscuro, divergente cuando los valores cruzan el 0. Los valores se escriben en la celda cuando caben, en blanco o tinta según el contraste.',
     spec: { type: 'heatmap', title: 'Los lunes a mediodía se concentra la demanda de atención', subtitle: 'Atenciones promedio por día y hora', source: SRC, data: atenciones, x: 'hora', y: 'dia', value: 'atenciones' },
   },
   {
@@ -194,8 +194,8 @@ export const gallery = [
   },
   {
     id: 'familia-paletas',
-    name: 'Paletas minimalistas',
-    note: '`palette: "nordico"` usa una familia minimalista: cinco colores apagados, validados para daltonismo, con rampas a juego y variante oscura. `palettes: ["nordico", "arcilla", "tinta"]` escribe las alternativas en el mismo SVG: `data-palette` en la página elige cuál se ve.',
+    name: 'Familias de paletas',
+    note: '`palette: "nordico"` usa una de las 14 familias: ocho colores validados para daltonismo, con rampas a juego y variante oscura. `palettes: ["nordico", "arcilla", "tinta"]` escribe las alternativas en el mismo SVG: `data-palette` en la página elige cuál se ve.',
     spec: { type: 'area', palette: 'nordico', palettes: ['nordico', 'arcilla', 'tinta'], title: 'Ñuble pasó de 19% a 27% de las ventas del sur entre 2022 y 2025', subtitle: 'Participación mensual de cada región en las ventas, %', source: SRC, data: ventasMensuales, x: 'mes', y: 'ventas', series: 'region', stack: 'percent', curve: 'smooth' },
   },
 ];

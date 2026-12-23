@@ -64,6 +64,17 @@ test('hojas de estilo de fuentes solo de servicios de fuentes, salvo que el cód
   assert.equal(themeFor({ theme: { font: { family: 'x;background:url(https://e/b)' } } }).font.family.includes(';'), false);
 });
 
+test('un color nunca apunta fuera del documento: url(https://…) no llega a fill ni a stroke', () => {
+  for (const u of ['url(https://evil.example/x)', 'url( "//evil.example/x")', 'u\\72l(https://evil.example/x)']) {
+    for (const s of [{ ...bar, labelColor: u }, { ...bar, colors: u }, { type: 'network', data: [{ a: 'x', b: 'y' }], from: 'a', to: 'b', edgeColor: u }]) {
+      const r = safePlot(s);
+      assert.ok(r.svg && !/(fill|stroke)="[^"]*evil/.test(r.svg), u);
+    }
+  }
+  assert.equal(el('rect', { fill: 'url(https://evil.example/x)', stroke: 'u\\72l(//e)' }), '<rect fill="currentColor" stroke="currentColor"/>');
+  assert.equal(el('rect', { fill: 'url(#g)' }), '<rect fill="url(#g)"/>');
+});
+
 // ── JSON en atributos (data-cross, data-drill, data-near) ───────────────────
 // Comillas simples, sin &quot;, y < > & ' escapados como \u00XX dentro de las cadenas.
 

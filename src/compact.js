@@ -18,7 +18,7 @@
 //           data-pa-mode/lang/top del runtime y el style de tamaño, que pasa a
 //           la clase `pa-chart` (con !important, como el style que reemplaza).
 //           Sin título ni ariaLabel, el nombre accesible es la descripción
-//           (aria-labelledby) en vez del tipo («bar»), que no dice nada.
+//           (aria-labelledby), que empieza igual que el aria-label.
 //  · tips   los tooltips de un gráfico comparten líneas (el año de una
 //           columna, la categoría de un grupo, la fuente): van una vez en la
 //           raíz (`data-tips`, una línea por renglón) y cada marca lleva sus
@@ -150,14 +150,17 @@ function skinClasses(node, used) {
 const ROOT_STYLE = 'max-width:100%;height:auto;font-variant-numeric:lining-nums';
 const RUNTIME_ATTRS = ['data-pa-mode', 'data-pa-lang', 'data-pa-top'];
 
+const textOf = (node) => (node ? node.kids.filter((k) => typeof k === 'string').join('') : '');
+
 function lean(svg) {
   del(svg, 'xmlns');
   if (get(svg, 'font-family') === 'inherit') del(svg, 'font-family');
   for (const k of RUNTIME_ATTRS) del(svg, k);
   if (get(svg, 'style') === ROOT_STYLE) del(svg, 'style');
-  // «bar», «line»: el nombre que pone el dibujo cuando nadie dio uno.
+  // Sin título ni ariaLabel, el nombre es el comienzo de la descripción (o el
+  // tipo): se nombra con ella y no se escribe dos veces.
   const label = get(svg, 'aria-label'), by = get(svg, 'aria-describedby');
-  if (label !== null && by && label === get(svg, 'data-pa-type')) {
+  if (label !== null && by && (label === get(svg, 'data-pa-type') || textOf(elems(svg).find((k) => get(k, 'id') === by)).startsWith(label))) {
     del(svg, 'aria-label');
     del(svg, 'aria-describedby');
     set(svg, 'aria-labelledby', by);

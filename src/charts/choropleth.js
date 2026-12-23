@@ -15,11 +15,13 @@ import { resolve } from '../base.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, aggregate, PlotError, push, pick, findField, LON_NAMES, LAT_NAMES } from '../data.js';
 import { createFrame, hash, idBase, chartId, legendAsked, legendPosition } from '../frame.js';
 import { quantile } from '../stats.js';
+import { niceDown } from '../scale.js';
 import { getGeo } from '../geo/registry.js';
 import { ISO2, microstateFeatures } from '../geo/iso.js';
-import { mercator, equalEarth, planar, projections, makeProjection, fit, aspectOf, pathD, centroid, rings, polygonsOf, isPointGeom, isLineGeom } from '../geo/projection.js';
+import { mercator, equalEarth, planar, projections, makeProjection, pacificCut, chordAt, fit, aspectOf, boxOf, boxOfFeatures, pathD, centroid, rings, polygonsOf, isPointGeom, isLineGeom } from '../geo/projection.js';
 import { dashedMatcher, hatcher, dashedAttrs, dashedDefaultLabel, DASH } from '../dashed.js';
-import { esEn as T, isEn } from '../i18n.js';
+import { esEn as T, isEn, say } from '../i18n.js';
+import { fieldName, listText, extremesText } from '../meta.js';
 import { viewSelectorOf, viewCSS, checkViews } from '../viewcss.js';
 import { dodge1D } from '../labels.js';
 
@@ -38,6 +40,7 @@ export function normKey(s) {
   return String(s ?? '')
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
     .toLowerCase()
+    .replace(/^\s*([ivx]+|\d+)a?\s+region\s*$/, '$1') // «VIII Región»
     .replace(/^\s*(region|provincia|comuna)\s+(metropolitana\s+de\s+)?(de\s+la\s+|del\s+|de\s+los\s+|de\s+las\s+|de\s+)?/, (m, a, metro) => (metro ? 'metropolitana' : ''))
     .replace(/[^a-z0-9]/g, '')
     .replace(/^0+(?=\d)/, ''); // códigos con cero a la izquierda: "08" = 8, "004" = 4
@@ -86,6 +89,23 @@ function bestProperty(features, keys, already) {
     if (n > bestN) { best = k; bestN = n; }
   }
   return best;
+}
+
+/** El nombre más parecido a una clave que no calzó ("Biobbio" → "Biobío"), a una o dos letras de distancia. */
+function closestName(key, idx, locale) {
+  const a = normKey(key), max = a.length > 5 ? 2 : a.length > 3 ? 1 : 0;
+  let best = null, bestD = max + 1;
+  for (const [b, f] of max ? idx : []) {
+    if (Math.abs(a.length - b.length) >= bestD || b.length < 4) continue;
+    let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const next = [i];
+      for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      row = next;
+    }
+    if (row[b.length] < bestD) { bestD = row[b.length]; best = f; }
+  }
+  return best && nameOf(best, locale);
 }
 
 /** Copia las features con `name` resuelto (nameKey explícito o adivinado). */
@@ -160,6 +180,13 @@ export function colorScale(values, spec, theme) {
     const n = Math.max(2, Math.min(9, spec.classes ?? Math.min(5, v.length)));
     const raw = Array.from({ length: n - 1 }, (_, k) => (mode === 'equal' ? min + (range * (k + 1)) / n : quantile(v, (k + 1) / n)));
     breaks = roundBreaks(raw, range, min, max);
+    // Muchos valores iguales al menor (ceros): los cuantiles caen todos ahí y se
+    // pierden clases. El menor queda solo en la suya y los demás se reparten.
+    const rest = v.filter((x) => x > min);
+    if (mode === 'quantile' && breaks.length < n - 1 && v.length - rest.length > v.length / n && new Set(rest).size > breaks.length) {
+      const low = niceDown(rest[0]);
+      breaks = [low > min ? low : rest[0], ...(n > 2 ? roundBreaks(Array.from({ length: n - 2 }, (_, k) => quantile(rest, (k + 1) / (n - 1))), max - rest[0], rest[0], max) : [])];
+    }
   }
   const n = breaks.length + 1;
   // La clase más baja tiene que distinguirse del fondo (sobre papel, ≥ 1,3:1).
@@ -172,6 +199,17 @@ export function colorScale(values, spec, theme) {
 function classed(breaks, colors, min, max) {
   const cls = (x) => { let i = 0; while (i < breaks.length && x >= breaks[i]) i++; return i; };
   return { mode: 'classes', breaks, colors, min, max, cls, color: (x) => colors[cls(x)] };
+}
+
+/** Nueve colores de una escala continua, de su menor a su mayor valor. */
+const rampOf = (sc) => Array.from({ length: 9 }, (_, i) => sc.color(sc.min + ((sc.max - sc.min) * i) / 8));
+
+/** La misma escala como leyenda común de una grilla (facet), que la dibuja una vez para todos los paneles. */
+function gridLegend(sc, theme, fmt, title, missing, locale) {
+  const items = sc.mode === 'categories' ? sc.cats.map((c) => ({ type: 'key', label: c, color: sc.color(c), shape: 'square' }))
+    : sc.mode === 'classes' ? [{ type: 'steps', colors: sc.colors, labels: sc.breaks.map((b) => fmt(b)), title }]
+      : [{ type: 'ramp', stops: rampOf(sc), min: fmt(sc.min), max: fmt(sc.max), domain: [sc.min, sc.max], format: fmt, title }];
+  return missing ? [...items, { type: 'key', label: T(locale, 'Sin dato', 'No data'), shape: 'square', dashed: true, color: theme.axis, fill: theme.tint, stroke: theme.muted }] : items;
 }
 
 /** Leyenda escalonada (o degradado), pegada al mapa. Devuelve { svg, h }. */
@@ -192,34 +230,41 @@ function legendBar(sc, x, y, maxW, theme, fmt, { title, missing, locale, gid, gr
   const wrapX = 140 + extra > x + maxW - lx;
   // Ancha (como un eje): una buena parte del ancho, sin pasar de 460 px.
   const free = x + maxW - lx - (wrapX ? 0 : extra);
-  const barW = Math.max(Math.min(120, free), Math.min(free, 460, Math.max(200, free * 0.62)));
+  let barW = Math.max(Math.min(120, free), Math.min(free, 460, Math.max(200, free * 0.62)));
   const by = y + 4;
   if (sc.mode === 'classes') {
     const n = sc.colors.length, gap = 2;
-    const sw = (barW - gap * (n - 1)) / n;
+    let sw, labels;
+    // Etiquetas en los cortes; los extremos (mín. y máx.) en las puntas.
+    // Los extremos solo se rotulan si caen fuera de los cortes (con cortes fijos, un año puede no llegar a la última clase).
+    const lay = () => {
+      sw = (barW - gap * (n - 1)) / n;
+      const ends = [
+        ...(sc.min < sc.breaks[0] || !sc.breaks.length ? [{ x: lx, v: sc.min, anchor: 'start' }] : []),
+        ...(sc.max !== sc.min && (!sc.breaks.length || sc.max >= sc.breaks[sc.breaks.length - 1]) ? [{ x: lx + barW, v: sc.max, anchor: 'end' }] : []),
+      ];
+      // Si no caben todas, los extremos mandan: dicen de dónde a dónde va la escala.
+      const all = [...ends, ...sc.breaks.map((b, i) => ({ x: lx + (i + 1) * (sw + gap) - gap / 2, v: b, anchor: 'middle' }))];
+      const boxes = [];
+      labels = all.filter((L) => {
+        L.s = fmt(L.v);
+        const w = measure(L.s, size), a = L.anchor === 'start' ? L.x : L.anchor === 'end' ? L.x - w : L.x - w / 2;
+        if (boxes.some(([p, q]) => a < q + 6 && a + w > p - 6)) return false;
+        return boxes.push([a, a + w]);
+      });
+      return labels.length === all.length;
+    };
+    // Una barra más ancha antes que un corte sin rótulo.
+    if (!lay() && free > barW) { barW = Math.min(free, 460); lay(); }
     // Cada clase es una clave conectada: al pasar encima se destacan sus regiones.
     sc.colors.forEach((c, i) => out.push(g({ class: 'pa-key', 'data-color': c }, [
       el('rect', { x: lx + i * (sw + gap), y: by - 4, width: sw + gap, height: 18, fill: 'transparent' }),
       el('rect', { x: lx + i * (sw + gap), y: by, width: sw, height: 10, rx: i === 0 || i === n - 1 ? 3 : 1, fill: c }),
     ])));
-    // Etiquetas en los cortes; los extremos (mín. y máx.) en las puntas.
-    // Los extremos solo se rotulan si caen fuera de los cortes (con cortes fijos, un año puede no llegar a la última clase).
-    const labels = [
-      ...(sc.min < sc.breaks[0] || !sc.breaks.length ? [{ x: lx, v: sc.min, anchor: 'start' }] : []),
-      ...sc.breaks.map((b, i) => ({ x: lx + (i + 1) * (sw + gap) - gap / 2, v: b, anchor: 'middle' })),
-      ...(sc.max >= sc.breaks[sc.breaks.length - 1] || !sc.breaks.length ? [{ x: lx + barW, v: sc.max, anchor: 'end' }] : []),
-    ];
-    let last = -Infinity;
-    for (const L of labels) {
-      const s = fmt(L.v), w = measure(s, size);
-      const left = L.anchor === 'start' ? L.x : L.anchor === 'end' ? L.x - w : L.x - w / 2;
-      if (left < last + 6) continue;
-      out.push(text(L.x, by + 24, s, { fill: theme.muted, fontSize: size, textAnchor: L.anchor }));
-      last = left + w;
-    }
+    for (const L of labels.sort((a, b) => a.x - b.x)) out.push(text(L.x, by + 24, L.s, { fill: theme.muted, fontSize: size, textAnchor: L.anchor }));
   } else {
     const id = gradId ?? gid + '-grad';
-    const stops = Array.from({ length: 9 }, (_, i) => el('stop', { offset: `${i * 12.5}%`, stopColor: sc.color(sc.min + ((sc.max - sc.min) * i) / 8) }));
+    const stops = rampOf(sc).map((c, i) => el('stop', { offset: `${i * 12.5}%`, stopColor: c }));
     out.push(el('defs', {}, el('linearGradient', { id }, stops)));
     out.push(el('rect', { x: lx, y: by, width: barW, height: 10, rx: 3, fill: `url(#${id})` }));
     out.push(text(lx, by + 24, fmt(sc.min), { fill: theme.muted, fontSize: size }));
@@ -229,17 +274,11 @@ function legendBar(sc, x, y, maxW, theme, fmt, { title, missing, locale, gid, gr
   let mx = wrapX ? x : lx + barW + 14;
   const ey = wrapX ? by + 32 : by;
   if (missing) {
-    out.push(g({ class: 'pa-key', 'data-color': `url(#${gid}-nd)` }, [
-      el('rect', { x: mx, y: ey, width: 10, height: 10, rx: 2, fill: `url(#${gid}-nd)`, stroke: theme.axis, strokeWidth: 0.5 }),
-      text(mx + 14, ey + 9, T(locale, 'Sin dato', 'No data'), { fill: theme.muted, fontSize: size }),
-    ]));
+    out.push(swatch(mx, ey, `url(#${gid}-nd)`, noDataKey(gid, theme), T(locale, 'Sin dato', 'No data'), theme.muted, size));
     mx += missW;
   }
   if (dashed) {
-    out.push(g({ class: 'pa-key', 'data-color': 'dashed' }, [
-      el('rect', { x: mx + 0.6, y: ey + 0.6, width: 9.8, height: 9.8, rx: 2, fill: dashed.fill, stroke: dashed.stroke, strokeWidth: 1.1, strokeDasharray: DASH.legend }),
-      text(mx + 15, ey + 9, dashed.label, { fill: theme.lede, fontSize: size }),
-    ]));
+    out.push(dashedSwatch(mx, ey + 0.6, dashed, theme, size));
   }
   return { svg: g({ class: 'pa-legend pa-map-legend' }, out), h: wrapX && (missing || dashed) ? 50 : 34 };
 }
@@ -250,7 +289,7 @@ const noDataPattern = (id, theme) =>
 
 /** Datos + geometría emparejados. */
 function prepare(spec, locale) {
-  const fc = getGeo(spec.geo ?? 'chile', spec.geoObject);
+  const fc = getGeo(spec.geo ?? 'chile', spec.geoObject, locale);
   const data = ensureData(spec);
   const fields = fieldsOf(data);
   const key = spec.key ?? spec.region ?? spec.x ?? spec.label ?? fields.find((f) => fieldKind(data, f) === 'category');
@@ -319,22 +358,33 @@ function prepare(spec, locale) {
     const v = categorical ? mode(vs) : aggregate(vs, spec.aggregate || 'mean');
     if (categorical ? v !== undefined : Number.isFinite(v)) values.set(f, v);
   }
-  if (Array.isArray(spec._unmatched)) spec._unmatched.push(...new Set(unmatched));
+  // Lo que no calzó, con su arreglo: un país sin contorno a esta escala, o el nombre más parecido.
+  if (Array.isArray(spec._unmatched) && unmatched.length) {
+    const dots = fc.features.length > 100 && !spec.microstates && features.some((f) => f.properties?.iso3) ? featureIndex(microstateFeatures(features, 1)) : new Map();
+    spec._unmatched.push(...[...new Set(unmatched)].map((u, i) => {
+      if (dots.has(normKey(u))) return `${u} (microstates: true)`;
+      const near = i < 5 && closestName(u, idx, locale);
+      return near ? `${u} (${isEn(locale) ? '' : '¿'}${near}?)` : u;
+    }));
+  }
   // Categorías ordenadas por cuántas áreas cubren (o el orden dado en `order`).
   const count = new Map();
   for (const v of values.values()) count.set(v, (count.get(v) || 0) + 1);
-  const categories = categorical ? (Array.isArray(spec.order) ? spec.order.map(String).filter((c) => count.has(c)).concat([...count.keys()].filter((c) => !spec.order.map(String).includes(c))) : [...count.keys()].sort((a, b) => count.get(b) - count.get(a))) : null;
+  const categories = categorical ? spec._mapCats ?? (Array.isArray(spec.order) ? spec.order.map(String).filter((c) => count.has(c)).concat([...count.keys()].filter((c) => !spec.order.map(String).includes(c))) : [...count.keys()].sort((a, b) => count.get(b) - count.get(a))) : null;
   const ranked = categorical ? [] : [...values.entries()].sort((a, b) => b[1] - a[1]);
   const rank = new Map(ranked.map(([f], i) => [f, i + 1]));
   // Proyección: la pedida; si no, una según la geometría (coordenadas fuera de
   // lon/lat → plano cartesiano, p. ej. UTM; mundo → Equal Earth; resto → Mercator).
   const projName = typeof spec.projection === 'string' ? spec.projection : fc.projection ?? (/^(world|mundo|countries|paises|países)$/i.test(String(spec.geo)) ? 'equalEarth' : null);
-  let lon0 = Infinity, lon1 = -Infinity, latMax = 0;
-  for (const f of features) for (const r of rings(f.geometry)) for (const p of r) { if (p[0] < lon0) lon0 = p[0]; if (p[0] > lon1) lon1 = p[0]; if (Math.abs(p[1]) > latMax) latMax = Math.abs(p[1]); }
+  const [lon0, lat0, lon1, lat1] = boxOfFeatures(features);
+  const latMax = Math.max(Math.abs(lat0), Math.abs(lat1));
   const projected = Math.max(Math.abs(lon0), Math.abs(lon1)) > 180.5 || latMax > 90.5;
   let raw = makeProjection(spec.projection) ?? (projName && projections[projName] ? projections[projName]() : projected ? planar() : lon1 - lon0 > 100 ? equalEarth() : mercator());
   // Geometría ya proyectada con y hacia arriba: `identity` + `flipY` es el plano cartesiano.
   if (spec.flipY && /^(identity|none|pixels)$/i.test(String(spec.projection))) raw = planar();
+  // El mundo entero se corta en el estrecho de Bering. No con `fitTo` (su caja va
+  // en longitudes corridas), un `sprite` (el archivo ya publicado) ni la Antártida.
+  if (fc.features.length > 100 && lon1 - lon0 > 350 && !spec.antarctica && !spec._sprite && !(spec.sprite || spec.fitTo) && (spec.projection === undefined || typeof spec.projection === 'string') && projections[projName] === equalEarth) raw = pacificCut(raw);
   // Un cuarto de vuelta después de proyectar (Chile acostado): encuadre, zonas de
   // clic, marcadores y etiquetas quedan en el espacio de la pantalla y el texto, derecho.
   const raw0 = raw; // sin el giro: el espacio de un `sprite`
@@ -363,14 +413,30 @@ export function mapTurn(spec, features, raw) {
   return 0;
 }
 
+const GIRO = { 90: ([x, y]) => [-y, x], '-90': ([x, y]) => [y, -x], 180: ([x, y]) => [-x, -y] };
+
 /** La proyección `raw` seguida de un giro de `deg` grados (90, -90 o 180). */
 export function rotated(raw, deg) {
-  const f = deg === 90 ? (p) => { const [x, y] = raw(p); return [-y, x]; }
-    : deg === -90 ? (p) => { const [x, y] = raw(p); return [y, -x]; }
-      : (p) => { const [x, y] = raw(p); return [-x, -y]; };
+  const turn = GIRO[deg] ?? GIRO[180];
+  const f = (p) => turn(raw(p));
   f.continuous = raw.continuous;
+  f.wrap = raw.wrap;
   f.turn = deg;
   return f;
+}
+
+/** Dónde se ancla lo que nombra a una región (línea, rótulo, círculo), en la pantalla: su `labelAt` o su centroide. */
+function anchorOf(f, proj) {
+  if (f.properties?.labelAt) return proj(f.properties.labelAt);
+  const c = centroid(f.geometry, proj);
+  return [c.x, c.y];
+}
+
+/** El formato de los valores de un modelo: números, o el texto tal cual en un mapa de categorías. */
+function valueFormat(m, spec, locale) {
+  const vals = m.categorical ? [] : [...m.values.values()];
+  const num0 = makeFormat(spec.format, locale, vals);
+  return { vals, fmt: m.categorical ? (v) => (typeof v === 'number' ? num0(v) : String(v ?? '')) : num0 };
 }
 
 /** La clave estable de una región: la de los datos; si no tiene datos, su código, ISO o nombre. */
@@ -463,13 +529,7 @@ function endsOf(v, locale) {
 function drawLinks(L, proj, theme, fmt0, locale, paint) {
   if (!L || !L.items.length) return '';
   const fmt = L.fmt || fmt0;
-  const at = (e) => {
-    if (e.lonlat) return proj(e.lonlat);
-    const p = e.f.properties || {};
-    if (p.labelAt) return proj(p.labelAt);
-    const c = centroid(e.f.geometry, proj);
-    return [c.x, c.y];
-  };
+  const at = (e) => (e.lonlat ? proj(e.lonlat) : anchorOf(e.f, proj));
   const maxV = Math.max(...L.items.map((i) => i.v), 1e-9);
   const out = [];
   const dots = new Map(); // extremo → [x, y, color]: un punto por lugar
@@ -530,7 +590,7 @@ function markerList(spec, theme, locale = spec.locale || 'es') {
   const sizeF = o.size ?? pick(fields, ['size', 'value', 'valor']);
   const colorF = typeof o.color === 'string' && fields.includes(o.color) ? o.color : pick(fields, ['color']);
   const keyF = o.key ?? pick(fields, ['key', 'id', 'code', 'codigo', 'código']);
-  if (!lonF || !latF) throw new PlotError('Los marcadores necesitan longitud y latitud.', 'markers: [{ lon: -73.05, lat: -36.82, label: "Concepción" }]');
+  if (!lonF || !latF) throw new PlotError(T(locale, 'Los marcadores necesitan longitud y latitud.', 'Markers need longitude and latitude.'), 'markers: [{ lon: -73.05, lat: -36.82, label: "Concepción" }]');
   const items = rows.map((r) => ({ lon: num(r[lonF]), lat: num(r[latF]), label: labelF ? r[labelF] : undefined, size: sizeF ? num(r[sizeF]) : NaN, color: (colorF && r[colorF]) || (typeof o.color === 'string' && !fields.includes(o.color) ? o.color : null), row: r, key: keyF && r[keyF] !== undefined && r[keyF] !== null ? String(r[keyF]) : labelF && r[labelF] !== undefined ? String(r[labelF]) : null }))
     .filter((m) => Number.isFinite(m.lon) && Number.isFinite(m.lat));
   const bad = (k, want, fix) => new PlotError(T(locale, `\`markers.${k}\` ${want[0]}: "${o[k]}".`, `\`markers.${k}\` ${want[1]}: "${o[k]}".`), fix);
@@ -560,11 +620,11 @@ function markerList(spec, theme, locale = spec.locale || 'es') {
 }
 
 /**
- * Color de los marcadores sobre un mapa pintado con una rampa (azul): la
- * laguna de la paleta, de otro tono que cualquier clase, con el borde del
+ * Color de los marcadores sobre un mapa pintado con una rampa: el
+ * segundo color de la paleta (terracota), de otro tono que cualquier clase, con el borde del
  * fondo. En tinta (navy) se perdían sobre las regiones más altas.
  */
-const markerOnRamp = (theme) => theme.categorical?.[2] || theme.ink;
+const markerOnRamp = (theme) => theme.categorical?.[1] || theme.ink;
 const numericValue = (spec) => {
   if (!spec.value || !Array.isArray(spec.data)) return false;
   const r = spec.data.find((d) => d && d[spec.value] !== undefined && d[spec.value] !== null && d[spec.value] !== '');
@@ -663,7 +723,7 @@ function drawMarkers(mk, proj, theme, fmt0, placed, paint, W = Infinity) {
 /** `layers`: [{ geo, stroke, fill, width, dash, opacity, label, below }]. */
 function layerList(spec, theme) {
   return [].concat(spec.layers || []).filter(Boolean).map((L, i) => {
-    const fc = getGeo(L.geo ?? L.data, L.object ?? L.geoObject);
+    const fc = getGeo(L.geo ?? L.data, L.object ?? L.geoObject, spec.locale);
     const fs = fc.features.filter((f) => f && f.geometry && rings(f.geometry).length);
     const lines = fs.every((f) => isLineGeom(f.geometry));
     return { ...L, features: fs, i, stroke: L.stroke ?? L.color ?? (lines ? theme.ink : theme.lede), width: L.width ?? L.strokeWidth ?? (lines ? 1.5 : 1), fill: L.fill ?? 'none', compact: compactOf(spec) };
@@ -684,6 +744,19 @@ function drawLayer(L, proj, theme, locale) {
   }));
 }
 
+/** Una clave de leyenda: el cuadro de color y su texto. */
+const swatch = (x, y, key, attrs, label, fill, size) => g({ class: 'pa-key', 'data-color': key }, [
+  el('rect', { x, y, width: 10, height: 10, rx: 2, ...attrs }),
+  text(x + 14, y + 9, label, { fill, fontSize: size }),
+]);
+/** El rayado de lo que no tiene dato, como relleno de una clave. */
+const noDataKey = (gid, theme) => ({ fill: `url(#${gid}-nd)`, stroke: theme.axis, strokeWidth: 0.5 });
+/** La clave de lo provisional (borde discontinuo y rayado). */
+const dashedSwatch = (x, y, dashed, theme, size) => g({ class: 'pa-key', 'data-color': 'dashed' }, [
+  el('rect', { x: x + 0.6, y, width: 9.8, height: 9.8, rx: 2, fill: dashed.fill, stroke: dashed.stroke, strokeWidth: 1.1, strokeDasharray: DASH.legend }),
+  text(x + 15, y + 8.4, dashed.label, { fill: theme.lede, fontSize: size }),
+]);
+
 /** Leyenda de categorías (mapas con valores de texto): cuadros enlazados con las regiones. */
 function catLegend(sc, x, y, maxW, theme, { title, missing, locale, gid, dashed }) {
   const out = [];
@@ -693,14 +766,11 @@ function catLegend(sc, x, y, maxW, theme, { title, missing, locale, gid, dashed 
   const item = (label, attrs, key) => {
     const w = 14 + measure(label, size) + 16;
     if (lx + w > x + maxW && lx > x) { lx = x; ly += 20; rows++; }
-    out.push(g({ class: 'pa-key', 'data-color': key }, [
-      el('rect', { x: lx, y: ly, width: 10, height: 10, rx: 2, ...attrs }),
-      text(lx + 14, ly + 9, label, { fill: theme.lede, fontSize: size }),
-    ]));
+    out.push(swatch(lx, ly, key, attrs, label, theme.lede, size));
     lx += w;
   };
   for (const c of sc.cats) item(c, { fill: sc.color(c) }, sc.color(c));
-  if (missing) item(T(locale, 'Sin dato', 'No data'), { fill: `url(#${gid}-nd)`, stroke: theme.axis, strokeWidth: 0.5 }, `url(#${gid}-nd)`);
+  if (missing) item(T(locale, 'Sin dato', 'No data'), noDataKey(gid, theme), `url(#${gid}-nd)`);
   if (dashed) item(dashed.label, { fill: dashed.fill, stroke: dashed.stroke, strokeWidth: 1.1, strokeDasharray: DASH.legend }, 'dashed');
   return { svg: g({ class: 'pa-legend pa-map-legend' }, out), h: rows * 20 + 2 };
 }
@@ -712,17 +782,23 @@ function catLegend(sc, x, y, maxW, theme, { title, missing, locale, gid, dashed 
 function labelColumn(items, x, y0, y1, w, theme, fmt, { bars = true, maxV }) {
   const out = [];
   const n = items.length;
-  const rowH = Math.max(12.5, Math.min(18, (y1 - y0) / Math.max(1, n)));
-  const fs = rowH < 14 ? 10.5 : 11.5;
+  // Si no caben todas las filas, quedan las que más importan: lo destacado y los valores más altos.
+  const most = Math.max(1, Math.floor((y1 - y0) / 11));
+  if (n > most) items = [...items].sort((a, b) => !!b.on - !!a.on || !!a.missing - !!b.missing || Math.abs(b.v) - Math.abs(a.v)).slice(0, most);
+  const rowH = Math.max(11, Math.min(18, (y1 - y0) / Math.max(1, items.length)));
+  const fs = rowH < 12.5 ? 9.5 : rowH < 14 ? 10.5 : 11.5;
   // Separación vertical (orden norte → sur se conserva).
   const rows = items.map((it) => ({ ...it, y: it.cy })).sort((a, b) => a.cy - b.cy);
   dodge1D(rows, rowH, y0 + rowH / 2, y1 - rowH / 2);
-  const nameW = Math.min(w * (bars ? 0.46 : 0.68), Math.max(...rows.map((r) => measure(r.name, fs))));
   const valW = Math.max(...rows.map((r) => measure(r.label, fs, 600)));
-  const barX = x + nameW + 8;
   const diverging = rows.some((r) => r.v < 0);
-  const barMax = Math.max(0, w - nameW - valW * (diverging ? 2 : 1) - (diverging ? 26 : 18));
-  const showBars = bars && barMax >= 36;
+  // El nombre toma lo que necesita mientras quede una barra de 36 px; sin barras, todo.
+  const full = Math.max(...rows.map((r) => measure(r.name, fs)));
+  const left = w - valW * (diverging ? 2 : 1) - (diverging ? 26 : 18);
+  const showBars = bars && left - Math.min(full, w * 0.46) >= 36;
+  const nameW = Math.min(full, showBars ? Math.max(w * 0.46, left - 36) : w - valW - 10);
+  const barMax = left - nameW;
+  const barX = x + nameW + 8;
   const negMax = diverging ? Math.max(0, ...rows.filter((r) => r.v < 0).map((r) => -r.v)) : 0;
   const posMax = Math.max(0, ...rows.filter((r) => r.v > 0).map((r) => r.v));
   // Con valores negativos, eje en cero y barras hacia ambos lados.
@@ -734,20 +810,19 @@ function labelColumn(items, x, y0, y1, w, theme, fmt, { bars = true, maxV }) {
     // Línea guía: horizontal desde el centroide y quiebre suave a la fila.
     parts.push(el('path', { d: `M${r.cx.toFixed(1)},${r.cy.toFixed(1)}L${(x - 14).toFixed(1)},${r.cy.toFixed(1)}L${(x - 4).toFixed(1)},${r.y.toFixed(1)}`, fill: 'none', stroke: theme.muted, strokeWidth: 0.6, opacity: 0.55 }));
     parts.push(el('circle', { cx: r.cx, cy: r.cy, r: 1.8, fill: theme.ink, opacity: 0.7 }));
-    parts.push(text(x, r.y + fs * 0.36, truncate(r.name, nameW, fs), { fill: r.missing ? theme.muted : theme.lede, fontSize: fs }));
+    parts.push(text(x, r.y + fs * 0.36, truncate(r.name, nameW, fs), { fill: r.on ? theme.ink : r.missing || r.dim ? theme.muted : theme.lede, fontSize: fs, fontWeight: r.on ? 600 : null }));
     if (r.missing) parts.push(text(showBars ? barX : x + nameW + 8, r.y + fs * 0.36, r.label, { fill: theme.muted, fontSize: fs }));
     else if (showBars) {
       const bw = Math.max(2, Math.abs(r.v) * scaleW);
       const bx = r.v < 0 ? zeroX - bw : zeroX;
-      parts.push(el('rect', { x: bx, y: r.y - 3.5, width: bw, height: 7, rx: 2, fill: r.barColor || r.color }));
-      parts.push(text(r.v < 0 ? bx - 6 : bx + bw + 6, r.y + fs * 0.36, r.label, { fill: theme.ink, fontSize: fs, fontWeight: 600, textAnchor: r.v < 0 ? 'end' : 'start' }));
-    } else parts.push(text(x + nameW + 8, r.y + fs * 0.36, r.label, { fill: theme.ink, fontSize: fs, fontWeight: 600 }));
+      parts.push(el('rect', { x: bx, y: r.y - 3.5, width: bw, height: 7, rx: 2, fill: r.barColor || r.color, fillOpacity: r.dim ? 0.35 : null }));
+      parts.push(text(r.v < 0 ? bx - 6 : bx + bw + 6, r.y + fs * 0.36, r.label, { fill: r.dim ? theme.muted : theme.ink, fontSize: fs, fontWeight: 600, textAnchor: r.v < 0 ? 'end' : 'start' }));
+    } else parts.push(text(x + nameW + 8, r.y + fs * 0.36, r.label, { fill: r.dim ? theme.muted : theme.ink, fontSize: fs, fontWeight: 600 }));
     out.push(g({ class: 'pa-m', 'data-tip': r.tip }, parts));
   }
   return out;
 }
 
-/** Etiquetas sobre el mapa (mapas anchos): solo las elegidas y sin choques. */
 // Nombres oficiales largos → el corto con que se rotulan sobre el mapa.
 const SHORT_NAMES = {
   'United States of America': 'United States', 'United Kingdom of Great Britain and Northern Ireland': 'United Kingdom',
@@ -756,29 +831,40 @@ const SHORT_NAMES = {
   'República Centroafricana': 'Rep. Centroafricana',
 };
 
-function mapLabels(items, theme, placedBoxes = [], bounds = null) {
+/** ¿Cabe dentro de la forma un texto centrado en `x`, de ancho `w`, a cada una de esas alturas? */
+const fitsShape = (it, proj, x, w, ys) => ys.every((y) => { const c = chordAt(it.f.geometry, proj, x, y); return !!c && x - w / 2 >= c[0] && x + w / 2 <= c[1]; });
+
+/** Etiquetas sobre el mapa (mapas anchos): solo las elegidas y sin choques. */
+function mapLabels(items, theme, proj, placedBoxes = [], bounds = null) {
   const out = [];
   for (const it0 of items) {
     const name = SHORT_NAMES[it0.name] || it0.name;
     const w = Math.max(measure(name, 11, 600), measure(it0.label, 11));
     // Un centroide que cae lejos del encuadre (`fitTo`) no se rotula.
     if (bounds && (it0.cy < bounds.y - 30 || it0.cy > bounds.y + bounds.h + 30)) continue;
+    // Un círculo se rotula encima; si ahí hay otra cosa, debajo o a un lado.
+    const at = it0.r > 0 ? [[0, -it0.r - 17], [0, it0.r + 16], [it0.r + w / 2 + 5, 0], [-it0.r - w / 2 - 5, 0]] : [[0, 0]];
+    let it, box;
+    const free = at.some(([dx, dy]) => {
+      const cx = it0.cx + dx, cy = it0.cy + dy;
     // Dentro del área: un rótulo junto al borde (Arica en un Chile acostado, la
     // Araucanía bajo un encuadre) se corre hacia adentro, en x y en y.
-    const it = bounds ? { ...it0, cx: Math.max(bounds.x + w / 2 + 2, Math.min(bounds.x + bounds.w - w / 2 - 2, it0.cx)), cy: Math.max(bounds.y + 12, Math.min(bounds.y + bounds.h - 18, it0.cy)) } : it0;
-    const box = [it.cx - w / 2 - 2, it.cy - 14, it.cx + w / 2 + 2, it.cy + 15];
-    if (hitsAny(box, placedBoxes)) continue;
+      it = { ...it0, cx, cy, ...(bounds ? { cx: Math.max(bounds.x + w / 2 + 2, Math.min(bounds.x + bounds.w - w / 2 - 2, cx)), cy: Math.max(bounds.y + 12, Math.min(bounds.y + bounds.h - 18, cy)) } : {}) };
+      box = [it.cx - w / 2 - 2, it.cy - 14, it.cx + w / 2 + 2, it.cy + 15];
+      return !hitsAny(box, placedBoxes);
+    });
+    if (!free) continue;
     placedBoxes.push(box);
-    // Rótulo dentro de una región oscura: texto claro con halo del propio
-    // relleno (tinta navy con halo pálido sobre navy se lee como una mancha).
-    const onFill = it.onFill && isColor(it.color) && it.area > w * 14 && contrast(theme.ink, it.color) < 4.5;
-    const ink = onFill ? textOn(it.color, theme) : theme.ink;
-    const hl = { ...halo(theme), ...(onFill ? { stroke: it.color } : {}), textAnchor: 'middle' };
+    // Una línea que cabe en su región lleva el halo del propio relleno, y texto
+    // claro si la región es oscura. Si se sale (una región angosta), tinta con el
+    // halo del fondo: un texto claro se perdería fuera de ella.
+    const line = (dy, s, attrs) => {
+      const inside = it.onFill && isColor(it.color) && fitsShape(it, proj, it.cx, measure(s, 11, attrs.fontWeight), [it.cy + dy - 9, it.cy + dy]);
+      const fill = inside && contrast(theme.ink, it.color) < 4.5 ? textOn(it.color, theme) : theme.ink;
+      return text(it.cx, it.cy + dy, s, { fill, fontSize: 11, ...halo(theme), ...(inside ? { stroke: it.color } : {}), textAnchor: 'middle', ...attrs });
+    };
     // Dos líneas con aire entre ellas: con el halo, 13 px las juntaba en una mancha.
-    out.push(g({ class: 'pa-map-label', 'pointer-events': 'none' }, [
-      text(it.cx, it.cy - 3, name, { fill: ink, fontSize: 11, fontWeight: 600, ...hl }),
-      text(it.cx, it.cy + 12, it.label, { fill: onFill ? ink : theme.lede, fontSize: 11, opacity: onFill ? 0.88 : null, ...hl }),
-    ]));
+    out.push(g({ class: 'pa-map-label', 'pointer-events': 'none' }, [line(-3, name, { fontWeight: 600 }), line(12, it.label, it.onFill ? {} : { fill: theme.lede })]));
   }
   return out;
 }
@@ -789,7 +875,7 @@ function chooseLabeled(m, spec, locale, defaultN) {
   if (Array.isArray(spec.labels)) { const want = spec.labels.map(normKey); return m.features.filter((f) => featureIndexHas(f, want)); }
   // `labels: false` es sin texto, también para lo destacado (antes se rotulaba igual).
   if (spec.labels === false) return [];
-  const n = typeof spec.labels === 'number' ? spec.labels : spec.labels === false ? 0 : defaultN;
+  const n = typeof spec.labels === 'number' ? spec.labels : defaultN;
   const top = m.ranked.slice(0, n).map(([f]) => f);
   return [...new Set([...m.features.filter(isHl), ...top])];
 }
@@ -819,6 +905,7 @@ function abbrLabels(items, proj, theme, { calloutX, showValues, top, bottom }) {
     const s = Math.sqrt(it.area);
     const aw = measure(p.abbr, fs, 600);
     if (aw + 3 > s * 0.95) {
+      if (p.callout) continue; // sin columna, sólo el tooltip
       // Islas chicas (Hawái, Puerto Rico): la sigla al lado, fuera de la forma.
       if (!proj.inset || !proj.inset(p.labelAt || it.f.geometry && rings(it.f.geometry)[0][0])) continue;
       let x1 = -Infinity;
@@ -827,7 +914,8 @@ function abbrLabels(items, proj, theme, { calloutX, showValues, top, bottom }) {
       continue;
     }
     const ink = it.dashedShape ? theme.ink : textOn(it.color, theme);
-    const val = showValues && !it.missing && s > fs * 3.4 && measure(it.label, fs - 1) + 4 < s * 0.92;
+    const valW = measure(it.label, fs - 1);
+    const val = showValues && !it.missing && s > fs * 3.4 && valW + 4 < s * 0.92 && fitsShape(it, proj, at[0], valW, [at[1] + 1, at[1] + fs]);
     const y0 = at[1] + (val ? -1 : fs * 0.36);
     const halo = it.dashedShape ? { stroke: theme.surface, strokeWidth: 2.5, paintOrder: 'stroke', strokeLinejoin: 'round' } : {};
     inside.push(text(at[0], y0, p.abbr, { fill: ink, fontSize: fs, fontWeight: 600, textAnchor: 'middle', ...halo }));
@@ -861,10 +949,7 @@ function insetFrames(features, proj, theme) {
   const boxes = new Map();
   for (const f of features) for (const r of rings(f.geometry)) {
     const k = proj.inset(r[0]);
-    if (!k) continue;
-    const b = boxes.get(k) || [Infinity, Infinity, -Infinity, -Infinity];
-    for (const pt of r) { const [x, y] = proj(pt); b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }
-    boxes.set(k, b);
+    if (k) boxes.set(k, boxOf([r], proj, boxes.get(k)));
   }
   const pad = 7;
   return g({ class: 'pa-insets', 'pointer-events': 'none' }, [...boxes.values()].map((b) => el('rect', { x: b[0] - pad, y: b[1] - pad, width: b[2] - b[0] + 2 * pad, height: b[3] - b[1] + 2 * pad, rx: 6, fill: 'none', stroke: theme.axis, strokeWidth: 0.8, strokeDasharray: '2 3' })));
@@ -876,9 +961,7 @@ function baseChart(spec, theme, kind, views = null) {
   // Vistas: cada una con sus valores, sobre las mismas formas (la primera es `m`).
   if (views) views.forEach((v, i) => Object.assign(v, viewModel(v, i ? null : m, m, locale)));
   if (m.categorical && kind === 'symbol') throw new PlotError(T(locale, `"${m.valueF}" tiene texto, no números: un mapa de símbolos necesita cantidades.`, `"${m.valueF}" holds text, not numbers: a symbol map needs quantities.`), T(locale, 'Usa type: "choropleth" para colorear por categoría.', 'Use type: "choropleth" to color by category.'));
-  const vals = m.categorical ? [] : [...m.values.values()];
-  const numFmt = makeFormat(spec.format, locale, vals);
-  const fmt = m.categorical ? (v) => (typeof v === 'number' ? numFmt(v) : String(v ?? '')) : numFmt;
+  const { vals, fmt } = valueFormat(m, spec, locale);
   const W = spec.width || 720;
   const layers = layerList(spec, theme);
   const markers = markerList(spec, theme);
@@ -887,23 +970,18 @@ function baseChart(spec, theme, kind, views = null) {
   const fitPad = fitPadding(spec, locale);
   if (spec.fitTo !== undefined && spec.fitTo !== null) {
     const ft = spec.fitTo;
-    if (Array.isArray(ft) && ft.length === 4 && ft.every((v) => typeof v === 'number')) {
-      const [a, b, c, d] = ft;
-      fitFeats = [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[a, b], [c, b], [c, d], [a, d], [a, b]]] } }];
-    } else if (ft === 'mainland' && mainlandBox(m.features)) {
-      const [a, b, c, d] = mainlandBox(m.features);
-      fitFeats = [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[a, b], [c, b], [c, d], [a, d], [a, b]]] } }];
-    } else if (ft === 'markers' && markers?.items.length) {
-      fitFeats = [{ type: 'Feature', properties: {}, geometry: { type: 'MultiPoint', coordinates: markers.items.map((x) => [x.lon, x.lat]) } }];
-    } else {
+    let frame0 = null; // [lon0, lat0, lon1, lat1]
+    if (Array.isArray(ft) && ft.length === 4 && ft.every((v) => typeof v === 'number')) frame0 = boxOf([[ft.slice(0, 2), ft.slice(2)]]);
+    else if (ft === 'mainland') frame0 = mainlandBox(m.features);
+    else if (ft === 'markers' && markers?.items.length) frame0 = boxOf([markers.items.map((x) => [x.lon, x.lat])]);
+    if (!frame0) {
       const want = [].concat(ft).map(normKey);
       const hit = m.features.filter((f) => featureIndexHas(f, want));
-      if (hit.length) fitFeats = hit;
+      if (hit.length) frame0 = boxOfFeatures(hit);
     }
     // Un margen (`fitPadding`, 6 % por omisión) para que lo encuadrado no toque el borde.
-    if (fitFeats !== m.features) {
-      let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
-      for (const f of fitFeats) for (const r of rings(f.geometry)) for (const p of r) { a = Math.min(a, p[0]); b = Math.min(b, p[1]); c = Math.max(c, p[0]); d = Math.max(d, p[1]); }
+    if (frame0) {
+      const [a, b, c, d] = frame0;
       const k = fitPad.frac;
       const px = (c - a) * k || (c - a ? 0 : 0.5), py = (d - b) * k || (d - b ? 0 : 0.5);
       fitFeats = [{ type: 'Feature', properties: {}, geometry: { type: 'MultiPoint', coordinates: [[a - px, b - py], [c + px, d + py], [a - px, d + py], [c + px, b - py]] } }];
@@ -913,26 +991,33 @@ function baseChart(spec, theme, kind, views = null) {
   const edge = edgeLabelList(spec, locale);
   const tall = aspect > 1.6 && m.features.length <= 40 && fitFeats === m.features && spec.tall !== false && !edge;
   // Alto por defecto según la forma del territorio.
-  const defH = tall ? (W < 560 ? 660 : 740) : Math.round(W * Math.min(1.1, aspect) + 150);
+  // (En una grilla, la columna de rótulos manda: 16 filas y el mapa al lado.)
+  const defH = tall ? (spec._panel ? 420 : W < 560 ? 660 : 740) : Math.round(W * Math.min(1.1, aspect) + 150);
   const frame = createFrame(spec, theme, { height: defH });
   let area = frame.layout([]);
+  const D = spec._domains; // lo que una grilla (facet) pregunta: valores, categorías y leyenda
+  if (D) Object.assign(D, { fits: true, vals }, m.categorical ? { share: { _mapCats: m.categories } } : vals.length ? { v: [Math.min(...vals), Math.max(...vals)] } : {});
   const gid = mapId(spec, kind, W, m, views);
   const missingOf = (sp, mv) => sp.missing !== 'plain' && sp.missing !== 'context' && m.features.some((f) => !mv.values.has(f));
-  const missingAny = missingOf(spec, m);
+  if (D) D.gap = missingOf(spec, m);
   const body = [];
   let sc = null;
   const H = hatcher(theme, gid);
   const dashedLabel = spec.dashedLabel ?? dashedDefaultLabel(locale);
   const dashedKey = m.dashed.size && spec.legend !== false ? { label: dashedLabel, fill: H.fill(theme.muted), stroke: H.stroke(theme.muted) } : null;
   /** La escala de color y su leyenda (null si no hay qué pintar). */
+  const tell = (s1, th, mv, sp, fm) => { if (D) D.legend = gridLegend(s1, th, fm, sp.legendTitle ?? humanize(mv.valueF), sp._gap || missingOf(sp, mv), locale); };
   const scaleLegend = (sp, th, mv, vv, fm, gradId, label = null) => {
     if (kind === 'choropleth' && mv.categorical && mv.values.size) {
       const cmap = colorMap(mv.categories, th, sp.colors);
       const s1 = { mode: 'categories', cats: mv.categories, color: (v) => cmap.get(String(v)) || th.other };
+      tell(s1, th, mv, sp, fm);
       return { sc: s1, lg: sp.legend === false ? { svg: '', h: 0 } : catLegend(s1, area.x, area.y, area.w, th, { title: sp.legendTitle ?? label ?? null, missing: missingOf(sp, mv), locale, gid, dashed: dashedKey }) };
     }
     if (kind === 'choropleth' && vv.length) {
-      const s1 = colorScale(vv, sp, th);
+      // En una grilla, los cortes salen de los valores de todos los paneles: un color, un valor.
+      const s1 = colorScale(sp._vAll ?? vv, sp, th);
+      tell(s1, th, mv, sp, fm);
       //: `legend: false` también quita la barra de una escala numérica (antes se ignoraba)
       return { sc: s1, lg: sp.legend === false ? { svg: '', h: 0 } : legendBar(s1, area.x, area.y, area.w, th, fm.tick ? (v) => fm(v) : fm, { title: sp.legendTitle ?? label ?? humanize(mv.valueF), missing: missingOf(sp, mv), locale, gid, gradId, dashed: dashedKey }) };
     }
@@ -943,18 +1028,16 @@ function baseChart(spec, theme, kind, views = null) {
   // lugar cuando el alto del mapa está decidido (`legDown`).
   const down = (one) => one && one.sc.mode !== 'categories' && one.lg.h > 0 && !(legendAsked(spec) && legendPosition(spec, W) === 'top');
   let legDown = null;
+  const place = (svg, h, below) => {
+    if (below) legDown = { at: body.length, y0: area.y, h: h + 2 };
+    body.push(svg);
+    area = below ? { ...area, h: area.h - legDown.h } : { ...area, y: area.y + h, h: area.h - h };
+  };
   if (!views) {
     const one = scaleLegend(spec, theme, m, vals, fmt);
     if (one) {
       sc = one.sc;
-      if (down(one)) {
-        legDown = { at: body.length, y0: area.y, h: one.lg.h + 10 };
-        body.push(one.lg.svg);
-        area = { ...area, h: area.h - legDown.h };
-      } else {
-        body.push(one.lg.svg);
-        area = { ...area, y: area.y + one.lg.h + 8, h: area.h - one.lg.h - 8 };
-      }
+      place(one.lg.svg, one.lg.h + 8, down(one));
     }
   } else {
     // Una leyenda por vista, en el mismo lugar; el alto reservado es el de la más alta.
@@ -963,14 +1046,7 @@ function baseChart(spec, theme, kind, views = null) {
     sc = views[0].sc;
     const h = Math.max(0, ...all.map((x) => (x ? x.lg.h + 8 : 0)));
     const svgs = all.map((x, i) => (x && x.lg.svg ? g({ class: `pv${i}` }, x.lg.svg) : '')).join('');
-    if (h && all.some(down)) {
-      legDown = { at: body.length, y0: area.y, h: h + 2 };
-      body.push(svgs);
-      area = { ...area, h: area.h - legDown.h };
-    } else {
-      body.push(svgs);
-      area = { ...area, y: area.y + h, h: area.h - h };
-    }
+    place(svgs, h, h && all.some(down));
   }
   // Mapa de símbolos ancho: la leyenda de tamaños va arriba, en fila (abajo chocaría con Alaska o la Antártida).
   let rMax = null;
@@ -981,15 +1057,24 @@ function baseChart(spec, theme, kind, views = null) {
   }
   let lx = area.x;
   const rowItems = [];
-  if (kind === 'symbol' && !tall && vals.length) {
-    const maxV = Math.max(...vals.map(Math.abs), 0) || 1;
+  const sizeKey = spec._sizeKey ?? spec.legend !== false;
+  if (kind === 'symbol' && !tall && vals.length && sizeKey) {
+    const maxV = maxOf(spec, vals);
     const size = theme.type?.axis ?? 11.5;
+    const ttl = truncate(spec.legendTitle ?? humanize(m.valueF), area.w * 0.35, 12, 500);
+    rowItems.push(text(lx, area.y + 2 * rMax + 1, ttl, { fill: theme.lede, fontSize: 12, fontWeight: 500 }));
+    lx += measure(ttl, 12, 500) + 12;
     const base = area.y + 2 * rMax + 2;
-    for (const v of [maxV / 16, maxV / 4, maxV]) {
+    for (const v of sizeSteps(maxV)) {
       const r = Math.sqrt(v / maxV) * rMax;
       rowItems.push(el('circle', { cx: lx + r, cy: base - r, r, fill: 'none', stroke: theme.muted, strokeWidth: 0.8 }));
       rowItems.push(text(lx + 2 * r + 5, base - 1, fmt(v), { fill: theme.muted, fontSize: size }));
       lx += 2 * r + 12 + measure(fmt(v), size);
+    }
+    if (vals.some((v) => v < 0)) {
+      const neg = T(locale, 'Negativo', 'Negative');
+      rowItems.push(el('circle', { cx: lx + 5, cy: base - 5, r: 5, ...hollow(theme.muted, theme) }), text(lx + 15, base - 1, neg, { fill: theme.muted, fontSize: size }));
+      lx += 22 + measure(neg, size);
     }
     lx += 10;
   }
@@ -1019,10 +1104,7 @@ function baseChart(spec, theme, kind, views = null) {
   if (dashedKey && !(kind === 'choropleth' && (vals.length || m.categorical))) {
     const size = theme.type?.axis ?? 11.5;
     const ky = rowItems.length ? area.y + 2 * rMax - 9 : area.y + 4.6;
-    rowItems.push(g({ class: 'pa-key', 'data-color': 'dashed' }, [
-      el('rect', { x: lx + 0.6, y: ky, width: 9.8, height: 9.8, rx: 2, fill: dashedKey.fill, stroke: dashedKey.stroke, strokeWidth: 1.1, strokeDasharray: DASH.legend }),
-      text(lx + 15, ky + 8.4, dashedLabel, { fill: theme.lede, fontSize: size }),
-    ]));
+    rowItems.push(dashedSwatch(lx, ky, dashedKey, theme, size));
   }
   if (rowItems.length) {
     const h = kind === 'symbol' && !tall ? 2 * rMax + 12 : 26;
@@ -1030,12 +1112,14 @@ function baseChart(spec, theme, kind, views = null) {
     area = { ...area, y: area.y + h, h: area.h - h };
   }
   // Columna de siglas para estados chicos (EE. UU.): se reserva a la derecha.
-  const callouts = kind === 'choropleth' && !tall && spec.labels !== false ? m.features.filter((f) => f.properties?.callout && f.properties?.abbr) : [];
+  let callouts = kind === 'choropleth' && !tall && spec.labels !== false ? m.features.filter((f) => f.properties?.callout && f.properties?.abbr) : [];
   const fsC = Math.max(8.5, Math.min(11, (area.w * 0.9) / 62));
+  // En un mapa chico (un panel, un teléfono angosto) la columna no cabe a lo alto: el mapa toma su ancho.
+  if (callouts.length * (fsC + 5.5) > (spec.height === undefined ? area.w * 0.8 * Math.min(1.1, aspect) : area.h)) callouts = [];
   // Lo que la columna ocupa a la derecha del mapa: 14 de aire, 18 del cuadro
   // (con su separación), la sigla, 4 y el valor (ver abbrLabels).
   const calloutW = callouts.length
-    ? 34 + Math.max(...callouts.map((f) => measure(f.properties.abbr, fsC, 600) + (kind === 'choropleth' && m.values.has(f) ? measure(fmt(m.values.get(f)), fsC) + 4 : 0)))
+    ? 34 + Math.max(...callouts.map((f) => measure(f.properties.abbr, fsC, 600) + 4 + measure(m.values.has(f) ? fmt(m.values.get(f)) : '—', fsC)))
     : 0;
   // Mapa ancho: el alto se ajusta al ancho si el agente no fijó `height`.
   if (!tall && spec.height === undefined) {
@@ -1051,7 +1135,9 @@ function baseChart(spec, theme, kind, views = null) {
   let box;
   if (tall) {
     const colMin = W < 480 ? 0.56 : 0.5;
-    let mapW = Math.min(area.w * (1 - colMin), area.h / aspect);
+    // Sin columna de rótulos, el mapa tiene todo el ancho y va al centro.
+    const mapW = Math.min(spec.labels === false ? area.w : area.w * (1 - colMin), area.h / aspect);
+    if (spec.labels === false) area = { ...area, x: area.x + (area.w - mapW) / 2, w: mapW + (area.w - mapW) / 2 };
     box = [area.x, area.y, area.x + mapW, area.y + area.h];
   } else box = [area.x, area.y, area.x + area.w - calloutW, area.y + area.h];
   // `edgeLabels`: una franja fuera de la tierra, del lado pedido.
@@ -1068,7 +1154,7 @@ function baseChart(spec, theme, kind, views = null) {
   if (fitPad.px && fitFeats !== m.features) { const q = Math.min(fitPad.px, (box[2] - box[0]) / 2 - 1, (box[3] - box[1]) / 2 - 1); if (q > 0) box = [box[0] + q, box[1] + q, box[2] - q, box[3] - q]; }
   const proj = fit(fitFeats, m.raw, box, { align: tall ? 'left' : 'center' });
   const calloutX = calloutW ? proj.bounds.x + proj.bounds.w + 14 : 0;
-  return { locale, m, vals, fmt, frame, area, gid, missingAny, body, sc, proj, tall, H, dashedLabel, calloutX, rMax, layers, markers, views, edge, box };
+  return { locale, m, vals, fmt, frame, area, gid, sizeKey, body, sc, proj, tall, H, dashedLabel, calloutX, rMax, layers, markers, views, edge, box };
 }
 
 // ── Rótulos en el borde (`edgeLabels`) ───────────────────────────────────
@@ -1109,11 +1195,7 @@ function drawEdgeLabels(E, m, proj, box, area, theme, locale) {
   const pos = (at) => {
     if (Array.isArray(at) && at.length === 2 && at.every((x) => Number.isFinite(num(x)))) return proj([num(at[0]), num(at[1])]);
     const f = m.idx.get(normKey(at));
-    if (!f) return null;
-    const p = f.properties || {};
-    if (p.labelAt) return proj(p.labelAt);
-    const c = centroid(f.geometry, proj);
-    return [c.x, c.y];
+    return f ? anchorOf(f, proj) : null;
   };
   const lo = E.across ? area.x : area.y, hi = E.across ? area.x + area.w : area.y + area.h;
   for (const it of E.items) {
@@ -1191,7 +1273,7 @@ export function mainlandBox(features) {
     let big = null, bigA = -1;
     const polys = polygonsOf(f.geometry);
     const parts = polys.length ? polys.map((p) => p[0]) : rings(f.geometry);
-    const boxes = parts.map((r) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const p of r) { if (p[0] < a) a = p[0]; if (p[0] > c) c = p[0]; if (p[1] < b) b = p[1]; if (p[1] > d) d = p[1]; } return [a, b, c, d]; });
+    const boxes = parts.map((r) => boxOf([r]));
     for (const bx of boxes) { const ar = (bx[2] - bx[0]) * (bx[3] - bx[1]); if (ar > bigA) { bigA = ar; big = bx; } }
     if (big) items.push({ cen: [(big[0] + big[2]) / 2, (big[1] + big[3]) / 2], big, boxes });
   }
@@ -1249,21 +1331,18 @@ export const spriteId = (f) => { const p = f.properties || {}; return 'g' + norm
 
 /** Las formas que van al sprite: todas las de `geo` (territorios opcionales incluidos), sin importar los datos. */
 function spriteModel(spec) {
-  return prepare({ ...spec, data: [{ __k: '', __v: 0 }], key: '__k', value: '__v', territories: true, microstates: false, fitTo: undefined, only: undefined }, spec.locale || 'es');
+  return prepare({ ...spec, _sprite: true, data: [{ __k: '', __v: 0 }], key: '__k', value: '__v', territories: true, microstates: false, fitTo: undefined, only: undefined }, spec.locale || 'es');
 }
 
 /** Las formas del sprite y la escala que lleva lo proyectado a [0, 1000]. */
 function spriteFrame(m) {
   const feats = m.features.filter((f) => !isPointGeom(f.geometry));
-  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
-  for (const f of feats) for (const r of rings(f.geometry)) for (const pt of r) { const [x, y] = m.raw0(pt); if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; }
+  const [a, b, c, d] = boxOfFeatures(feats, m.raw0);
   const s = SPRITE_SIDE / Math.max(c - a, d - b, 1e-12);
   const N = (pt) => { const [x, y] = m.raw0(pt); return [(x - a) * s, (y - b) * s]; };
   N.continuous = m.raw0.continuous;
   return { feats, a, b, s, N };
 }
-
-const GIRO = { 90: ([x, y]) => [-y, x], '-90': ([x, y]) => [y, -x], 180: ([x, y]) => [-x, -y] };
 
 /** La transformación (matrix) que lleva el sprite a la pantalla de este mapa. */
 function spriteMatrix(m, proj, F) {
@@ -1338,12 +1417,16 @@ export function choropleth(spec0, theme0) {
   const compact = compactOf(spec);
   const hl = spec.highlight === undefined ? null : [].concat(spec.highlight).map(normKey);
   const isHl = (f) => hl && featureIndexHas(f, hl);
+  // En la columna de rótulos, lo destacado va en tinta y lo demás se atenúa con su región.
+  const spot = (keys, sp, f) => (keys && featureIndexHas(f, keys) ? { on: true } : { dim: !!keys && (sp.highlightMode ?? 'dim') === 'dim' });
   // `highlightMode`: "dim" (lo de siempre: el resto a la mitad) u "outline" (sólo el borde).
   const hlMode = spec.highlightMode ?? 'dim';
   if (hlMode !== 'dim' && hlMode !== 'outline') throw new PlotError(T(locale, `\`highlightMode\` es "dim" u "outline": "${hlMode}".`, `\`highlightMode\` is "dim" or "outline": "${hlMode}".`), 'highlightMode: "outline"');
-  const ringOf = (sp, th) => ({ stroke: sp.highlightColor ?? th.ink, width: ringWidth(sp.highlightWidth, locale) });
+  const ringOf = (sp, th) => ({ stroke: sp.highlightColor ?? th.accent ?? th.ink, width: ringWidth(sp.highlightWidth, locale) });
   const ring0 = ringOf(spec, theme);
   const N = m.values.size;
+  // Hasta dónde llega el rótulo de un marcador: el borde, o la columna de nombres.
+  const labelEnd = tall && spec.labels !== false ? proj.bounds.x + proj.bounds.w + 20 : frame.width;
   const regions = [], dashedRegions = [], outlines = [];
   const items = [];
   // `href: "campo"`: la región enlaza a la URL de su fila (sólo rutas y http(s)).
@@ -1416,7 +1499,7 @@ export function choropleth(spec0, theme0) {
         if (!i) return;
         const txt = (hv ? `${name}\n${valueLine(V, V.fmt, vv)}${V.m.categorical ? '' : ' · ' + rankText(V.m.rank.get(f), V.m.values.size, locale)}` : `${name}\n${T(locale, 'Sin dato', 'No data')}`) + (isDashed ? `\n${dashedLabel}` : '');
         const c = centroidOf(f);
-        V.items.push({ f, name, v: vv, cx: c.x, cy: c.y, area: c.area, label: hv ? V.fmt(vv) : '—', color: hv ? bv : V.theme.tint, fill: hv ? bv : miss, stroke: null, dashedShape: isDashed, missing: !hv, tip: txt });
+        V.items.push({ f, name, v: vv, cx: c.x, cy: c.y, area: c.area, label: hv ? V.fmt(vv) : '—', color: hv ? bv : V.theme.tint, fill: hv ? bv : miss, stroke: null, dashedShape: isDashed, missing: !hv, tip: txt, ...spot(V.hl, V.spec, f) });
         const quietI = !hv && V.spec.missing === 'context';
         vtips[`data-vtip-${V.id}`] = quietI ? '' : V.TT(V.m.rowsOf.get(f) || [], ...txt.split('\n')) ?? '';
         if (V.flat) return;
@@ -1470,7 +1553,7 @@ export function choropleth(spec0, theme0) {
     if (isHl(f)) (viaSprite(f) ? spriteOutlines : outlines).push(ring());
     if (views) views.forEach((V) => { if (V.hl && featureIndexHas(f, V.hl)) (viaSprite(f) ? V.spriteOutlines ??= [] : V.outlines).push(ring()); });
     const c = centroidOf(f);
-    items.push({ f, name, v, cx: c.x, cy: c.y, area: c.area, label: has ? fmt(v) : '—', color: has ? base : theme.tint, fill, stroke, dashedShape: isDashed, missing: !has, tip: tipTxt });
+    items.push({ f, name, v, cx: c.x, cy: c.y, area: c.area, label: has ? fmt(v) : '—', color: has ? base : theme.tint, fill, stroke, dashedShape: isDashed, missing: !has, tip: tipTxt, ...spot(views ? views[0].hl : hl, spec, f) });
   }
   function centroidOf(f) {
     if (!centroidOf.memo) centroidOf.memo = new Map();
@@ -1505,9 +1588,9 @@ export function choropleth(spec0, theme0) {
     views.forEach((V, i) => {
       const Mi = i ? markerList(V.spec, V.theme, locale) : markers;
       V.placed = [...placed];
-      if (Mi && Mi.items.length) layer.push(g({ class: `pv${i}` }, drawMarkers(Mi, proj, V.theme, V.fmt, V.placed, paint, frame.width)));
+      if (Mi && Mi.items.length) layer.push(g({ class: `pv${i}` }, drawMarkers(Mi, proj, V.theme, V.fmt, V.placed, paint, labelEnd)));
     });
-  } else if (markers) layer.push(...drawMarkers(markers, proj, theme, fmt, placed, paint, frame.width));
+  } else if (markers) layer.push(...drawMarkers(markers, proj, theme, fmt, placed, paint, labelEnd));
   const after = [];
   /** Rótulos de una vista: columna (mapas altos), siglas o etiquetas sobre el mapa. */
   const labelParts = (its, mv, sp, fm, th, boxes) => {
@@ -1524,7 +1607,7 @@ export function choropleth(spec0, theme0) {
       const chosen = new Set(chooseLabeled(mv, sp, locale, m.features.length <= 30 ? m.features.length : 0));
       const ordered = its.filter((it) => chosen.has(it.f) && !it.missing).sort((a, b) => b.area - a.area)
         .map((it) => (isPointGeom(it.f.geometry) ? { ...it, cy: it.cy - ptR - 12 } : { ...it, onFill: true }));
-      inLayer.push(g({ class: 'pa-zoom-hide' }, mapLabels(ordered, th, boxes, area)));
+      inLayer.push(g({ class: 'pa-zoom-hide' }, mapLabels(ordered, th, proj, boxes, area)));
     }
     return { inLayer, outside };
   };
@@ -1542,7 +1625,7 @@ export function choropleth(spec0, theme0) {
   }
   if (B.edge) after.push(drawEdgeLabels(B.edge, m, proj, B.box, area, theme, locale));
   body.push(...(tall ? layer : zoomLayer(B, layer)), ...after);
-  let desc = describeMap(m, fmt, locale, T(locale, 'Mapa coroplético', 'Choropleth map')) + describeExtras(markers, layers, locale, links);
+  let desc = describeMap(m, fmt, locale, say(locale, ['Mapa coroplético', 'Choropleth map', 'Mapa coroplético', 'Carte choroplèthe', 'Choroplethenkarte'])) + describeExtras(markers, layers, locale, links);
   if (!views) return frame.finish(body, { desc, type: 'choropleth', defs: noDataPattern(`${gid}-nd`, theme) + H.defs(), css: paint.css() + (fillP ? fillP.css() : '') });
   const names = views.map((V) => V.label ?? V.id);
   desc += T(locale, ` ${views.length} vistas: ${names.join(', ')}.`, ` ${views.length} views: ${names.join(', ')}.`);
@@ -1595,10 +1678,7 @@ function viewModel(V, own, m, locale) {
     const remap = (mp) => new Map([...mp].map(([f, x]) => [at.get(f), x]));
     mv = { ...mi, features: m.features, values: remap(mi.values), rank: remap(mi.rank), ranked: mi.ranked.map(([f, x]) => [at.get(f), x]), rowsOf: remap(mi.rowsOf), keyOf: remap(mi.keyOf), idx: m.idx, dashed: m.dashed };
   }
-  const vals = mv.categorical ? [] : [...mv.values.values()];
-  const numFmt = makeFormat(V.spec.format, locale, vals);
-  const fmt = mv.categorical ? (x) => (typeof x === 'number' ? numFmt(x) : String(x ?? '')) : numFmt;
-  return { m: mv, vals, fmt };
+  return { m: mv, ...valueFormat(mv, V.spec, locale) };
 }
 
 /** La clase de color de un valor en una vista: su clase, su categoría o (continua) su lugar entre los distintos. */
@@ -1610,15 +1690,28 @@ function classIndex(V, v) {
   return V.distinct.indexOf(v);
 }
 
+/** El valor del círculo más grande: el mayor de todos los paneles si el mapa es uno de una grilla. */
+const maxOf = (spec, vals) => Math.max(0, ...(spec._vDomain ?? vals).map(Math.abs)) || 1;
+/** Valores redondos de la leyenda de tamaños, de menor a mayor. */
+const sizeSteps = (maxV) => [...new Set([maxV / 16, maxV / 4, maxV].map(niceDown))];
+/** Un valor negativo: el círculo vacío, con el color en el borde (el área dice cuánto, no el signo). */
+const hollow = (color, theme) => ({ fill: theme.surface, fillOpacity: 0.7, stroke: color, strokeWidth: 1.75 });
+
 /** Mapa de símbolos: círculos de área proporcional en el centroide. */
 export function symbolMap(spec, theme) {
   if (spec.views !== undefined && spec.views !== null) throw new PlotError(T(spec.locale, '`views` es para mapas coropléticos: un círculo cambia de tamaño, no sólo de color.', '`views` is for choropleth maps: a circle changes size, not just color.'), T(spec.locale, 'Usa type: "choropleth", o un mapa de símbolos por vista.', 'Use type: "choropleth", or one symbol map per view.'));
   const B = baseChart(spec, theme, 'symbol');
-  const { locale, m, fmt, frame, area, body, proj, tall, gid, H, dashedLabel, rMax, layers, markers } = B;
+  const { locale, m, fmt, frame, area, body, proj, tall, gid, H, dashedLabel, rMax, layers, markers, sizeKey } = B;
   const TT = tipper(spec, m.data, locale);
   const N = m.values.size;
-  const maxV = Math.max(...[...m.values.values()].map(Math.abs), 0) || 1;
-  const color = (spec.colors && Object.values(spec.colors)[0]) || theme.categorical[0];
+  const maxV = maxOf(spec, B.vals);
+  // `highlight`: lo destacado en el acento (que llega en `colors`), lo demás atenuado.
+  const want = spec.highlight === undefined || spec.highlight === null ? [] : [].concat(spec.highlight);
+  const isHl = (f) => featureIndexHas(f, want.map(normKey));
+  const hl = want.length > 0 && m.features.some((f) => m.values.has(f) && isHl(f));
+  const spot = new Set(want.map(String));
+  const color = (spec.colors && Object.entries(spec.colors).find(([k]) => !spot.has(k))?.[1]) || theme.categorical[0];
+  const colorOf = (f) => (!hl ? color : isHl(f) ? (want.length === 1 && spec.colors?.[String(want[0])]) || color : theme.muted);
   const layer = [...layers.filter((L) => L.below).map((L) => drawLayer(L, proj, theme, locale)), g({ class: 'pa-regions pa-base', fill: theme.tint, stroke: spec.borderColor ?? theme.surface, strokeWidth: spec.borderWidth ?? 0.75, strokeLinejoin: 'round' }, m.features.map((f) => el('path', { d: pathD(f.geometry, proj, { r: 2.5, compact: compactOf(spec) }), ...(isLineGeom(f.geometry) ? { fill: 'none', stroke: theme.axis, strokeWidth: 1.5 } : {}), 'data-key': regionKey(m, f, locale) }))), insetFrames(m.features, proj, theme),
     ...layers.filter((L) => !L.below).map((L) => drawLayer(L, proj, theme, locale))];
   const items = m.features.map((f) => {
@@ -1627,20 +1720,20 @@ export function symbolMap(spec, theme) {
     const name = nameOf(f, locale);
     const isDashed = m.dashed.has(f);
     const at = f.properties?.labelAt ? proj(f.properties.labelAt) : [c.x, c.y];
-    return { f, name, v, cx: at[0], cy: at[1], area: c.area, r: v === undefined ? 0 : Math.sqrt(Math.abs(v) / maxV) * rMax, label: v === undefined ? '—' : fmt(v), color, missing: v === undefined, dashedShape: isDashed,
+    return { f, name, v, cx: at[0], cy: at[1], area: c.area, r: v === undefined ? 0 : Math.sqrt(Math.abs(v) / maxV) * rMax, label: v === undefined ? '—' : fmt(v), color: colorOf(f), barColor: colorOf(f), missing: v === undefined, dashedShape: isDashed, ...(!hl ? {} : isHl(f) ? { on: true } : { dim: true }),
       tip: (v === undefined ? `${name}\n${T(locale, 'Sin dato', 'No data')}` : `${name}\n${fmt(v)} · ${rankText(m.rank.get(f), N, locale)}`) + (isDashed ? `\n${dashedLabel}` : '') };
   });
-  const circles = items.filter((it) => !it.missing).sort((a, b) => b.r - a.r)
-    .map((it) => el('circle', { class: 'pa-m', cx: it.cx, cy: it.cy, r: Math.max(1.5, it.r), 'data-tip': TT(m.rowsOf.get(it.f) || [], ...it.tip.split('\n')), 'data-color': color, 'data-key': regionKey(m, it.f, locale),
-      ...(it.dashedShape ? { ...dashedAttrs(H, color, { width: 1.3 }) } : { fill: color, fillOpacity: theme.mode === 'dark' ? 0.9 : 0.75, stroke: theme.surface, strokeWidth: 1.5 }) }));
+  const circles = items.filter((it) => !it.missing).sort((a, b) => !!a.on - !!b.on || b.r - a.r)
+    .map((it) => el('circle', { class: 'pa-m', cx: it.cx, cy: it.cy, r: Math.max(it.on ? 4 : 1.5, it.r), 'data-tip': TT(m.rowsOf.get(it.f) || [], ...it.tip.split('\n')), 'data-color': it.color, 'data-key': regionKey(m, it.f, locale),
+      ...(it.dashedShape ? { ...dashedAttrs(H, it.color, { width: 1.3 }) } : it.v < 0 ? { ...hollow(it.color, theme), ...(it.dim ? { strokeOpacity: 0.45 } : {}) } : { fill: it.color, fillOpacity: it.dim ? 0.45 : theme.mode === 'dark' ? 0.9 : 0.75, stroke: theme.surface, strokeWidth: 1.5 }) }));
   const links = linkList(spec, m, theme, locale);
   const paint = dotPainter(gid);
   if (links) layer.push(drawLinks(links, proj, theme, fmt, locale, paint));
   layer.push(g({ class: 'pa-symbols' }, circles));
-  if (markers) layer.push(...drawMarkers(markers, proj, theme, fmt, [], paint, frame.width));
+  if (markers) layer.push(...drawMarkers(markers, proj, theme, fmt, [], paint, tall && spec.labels !== false ? proj.bounds.x + proj.bounds.w + 20 : frame.width));
   // Leyenda de tamaños (tres círculos anidados) en la esquina libre.
-  const sizes = [maxV, maxV / 4, maxV / 16].map((v) => ({ v, r: Math.sqrt(v / maxV) * rMax }));
-  const lx = tall ? proj.bounds.x + proj.bounds.w + 26 : area.x + 4, ly = tall ? area.y + area.h - 4 : area.y + area.h - 4;
+  const sizes = sizeSteps(maxV).reverse().map((v) => ({ v, r: Math.sqrt(v / maxV) * rMax }));
+  const lx = tall ? proj.bounds.x + proj.bounds.w + 26 : area.x + 4, ly = area.y + area.h - 4;
   const leg = sizes.map((s) => [
     el('circle', { cx: lx + rMax, cy: ly - s.r, r: s.r, fill: 'none', stroke: theme.muted, strokeWidth: 0.75 }),
     el('line', { x1: lx + rMax, x2: lx + rMax * 2 + 8, y1: ly - 2 * s.r, y2: ly - 2 * s.r, stroke: theme.muted, strokeWidth: 0.5 }),
@@ -1648,44 +1741,40 @@ export function symbolMap(spec, theme) {
   ]);
   if (tall && spec.labels !== false) {
     const x = proj.bounds.x + proj.bounds.w + 26;
-    const legH = rMax * 2 + 12;
-    body.push(...layer, ...labelColumn(items.map((it) => ({ ...it, barColor: color })), x, area.y, area.y + area.h - legH, area.x + area.w - x, theme, fmt, { bars: spec.bars !== false, maxV }));
+    const legH = sizeKey ? rMax * 2 + 38 : 0;
+    body.push(...layer, ...labelColumn(items, x, area.y, area.y + area.h - legH, area.x + area.w - x, theme, fmt, { bars: spec.bars !== false, maxV }));
   } else {
     const chosen = new Set(chooseLabeled(m, spec, locale, Math.min(5, m.values.size)));
-    layer.push(g({ class: 'pa-zoom-hide' }, mapLabels(items.filter((it) => chosen.has(it.f) && !it.missing).sort((a, b) => b.v - a.v).map((it) => ({ ...it, cy: it.cy - it.r - 10 })), theme, [], area)));
+    // Un rótulo no tapa otro círculo que se vea (el cuadro inscrito: las esquinas quedan libres).
+    const taken = items.filter((it) => it.r > 3).map((it) => { const q = it.r * 0.75; return [it.cx - q, it.cy - q, it.cx + q, it.cy + q]; });
+    layer.push(g({ class: 'pa-zoom-hide' }, mapLabels(items.filter((it) => chosen.has(it.f) && !it.missing).sort((a, b) => !!b.on - !!a.on || Math.abs(b.v) - Math.abs(a.v)), theme, proj, taken, area)));
     body.push(...zoomLayer(B, layer));
   }
-  if (tall) body.push(g({ class: 'pa-legend pa-size-legend' }, leg));
+  if (tall && sizeKey && B.vals.length) body.push(g({ class: 'pa-legend pa-size-legend' }, [text(lx, ly - 2 * rMax - 9, truncate(spec.legendTitle ?? humanize(m.valueF), area.x + area.w - lx, 12, 500), { fill: theme.lede, fontSize: 12, fontWeight: 500 }), ...leg]));
   if (B.edge) body.push(drawEdgeLabels(B.edge, m, proj, B.box, area, theme, locale));
-  const desc = describeMap(m, fmt, locale, T(locale, 'Mapa de símbolos', 'Proportional symbol map')) + describeExtras(markers, layers, locale, links);
+  const desc = describeMap(m, fmt, locale, say(locale, ['Mapa de símbolos', 'Proportional symbol map', 'Mapa de símbolos', 'Carte à symboles', 'Symbolkarte'])) + describeExtras(markers, layers, locale, links);
   return frame.finish(body, { desc, type: 'symbolmap', defs: H.defs(), css: paint.css() });
 }
 
 function describeExtras(markers, layers, locale, links) {
   let s = '';
-  if (links?.items.length) s += T(locale, ` ${links.items.length} líneas${links.label ? ` (${links.label})` : ''}.`, ` ${links.items.length} lines${links.label ? ` (${links.label})` : ''}.`);
-  if (links?.unmatched.length) s += T(locale, ` Líneas con un extremo desconocido: ${links.unmatched.slice(0, 6).join(', ')}.`, ` Lines with an unknown end: ${links.unmatched.slice(0, 6).join(', ')}.`);
-  if (markers?.items.length) s += T(locale, ` ${markers.items.length} marcadores${markers.legend ? ` (${markers.legend})` : ''}.`, ` ${markers.items.length} markers${markers.legend ? ` (${markers.legend})` : ''}.`);
+  const by = (label) => (label ? ` (${label})` : '');
+  if (links?.items.length) s += say(locale, [' {0 línea|líneas}{1}.', ' {0 line|lines}{1}.', ' {0 linha|linhas}{1}.', ' {0 ligne|lignes}{1}.', ' {0 Linie|Linien}{1}.'], links.items.length, by(links.label));
+  if (links?.unmatched.length) s += say(locale, [' Líneas con un extremo desconocido: {0}.', ' Lines with an unknown end: {0}.', ' Linhas com um extremo desconhecido: {0}.', ' Lignes à extrémité inconnue : {0}.', ' Linien mit unbekanntem Ende: {0}.'], listText(links.unmatched, 6, locale));
+  if (markers?.items.length) s += say(locale, [' {0 marcador|marcadores}{1}.', ' {0 marker|markers}{1}.', ' {0 marcador|marcadores}{1}.', ' {0 repère|repères}{1}.', ' {0 Markierung|Markierungen}{1}.'], markers.items.length, by(markers.legend));
   const named = layers.filter((L) => L.label).map((L) => L.label);
-  if (named.length) s += T(locale, ` Capas: ${named.join(', ')}.`, ` Layers: ${named.join(', ')}.`);
+  if (named.length) s += say(locale, [' Capas: {0}.', ' Layers: {0}.', ' Camadas: {0}.', ' Couches : {0}.', ' Ebenen: {0}.'], named.join(', '));
   return s;
 }
 
 function describeMap(m, fmt, locale, what) {
-  const en = isEn(locale);
+  const lost = m.unmatched.length ? say(locale, [' Sin coincidencia: {0}.', ' Unmatched: {0}.', ' Sem correspondência: {0}.', ' Sans correspondance : {0}.', ' Ohne Zuordnung: {0}.'], listText(m.unmatched, 8, locale)) : '';
+  if (!m.categorical && !m.ranked.length) return `${what}.${lost}`;
+  const head = say(locale, ['{0} de {1} en {2 territorio|territorios}', '{0} of {1} across {2 area|areas}', '{0} de {1} em {2 território|territórios}', '{0} : {1}, {2 territoire|territoires}', '{0}: {1}, {2 Gebiet|Gebiete}'], what, fieldName(null, m.valueF, locale), m.values.size);
   if (m.categorical) {
     const cnt = new Map();
     for (const v of m.values.values()) cnt.set(v, (cnt.get(v) || 0) + 1);
-    const parts = m.categories.map((c) => `${c} (${cnt.get(c)})`).join(', ');
-    let s = T(locale, `${what} de ${humanize(m.valueF).toLowerCase()} en ${m.values.size} territorios: ${parts}.`, `${what} of ${humanize(m.valueF)} across ${m.values.size} areas: ${parts}.`);
-    if (m.unmatched.length) s += T(locale, ` Sin coincidencia: ${m.unmatched.slice(0, 8).join(', ')}.`, ` Unmatched: ${m.unmatched.slice(0, 8).join(', ')}.`);
-    return s;
+    return `${head}: ${listText(m.categories.map((c) => `${c} (${cnt.get(c)})`), 10, locale)}.` + lost;
   }
-  if (!m.ranked.length) return `${what}.`;
-  const [hiF, hiV] = m.ranked[0], [loF, loV] = m.ranked[m.ranked.length - 1];
-  let s = en
-    ? `${what} of ${humanize(m.valueF)} across ${m.values.size} areas. Highest: ${nameOf(hiF, locale)} (${fmt(hiV)}). Lowest: ${nameOf(loF, locale)} (${fmt(loV)}).`
-    : `${what} de ${humanize(m.valueF).toLowerCase()} en ${m.values.size} territorios. Mayor: ${nameOf(hiF, locale)} (${fmt(hiV)}). Menor: ${nameOf(loF, locale)} (${fmt(loV)}).`;
-  if (m.unmatched.length) s += T(locale, ` Sin coincidencia: ${m.unmatched.slice(0, 8).join(', ')}.`, ` Unmatched: ${m.unmatched.slice(0, 8).join(', ')}.`);
-  return s;
+  return `${head}.` + extremesText(m.ranked.map(([f, v]) => [nameOf(f, locale), v]), fmt, locale) + lost;
 }

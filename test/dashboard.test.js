@@ -4,10 +4,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { plot, themes, dashboard, planDashboard, lintDashboard, safeDashboard, dashboardSchema, balancedRows, toolDefinition } from '../src/index.js';
-import { DASH_CSS, dashboardMarkup, fieldLabel } from '../src/dashboard-node.js';
+import { DASH_CSS, dashboardMarkup, fieldLabel, fieldRoles, mediumSpans } from '../src/dashboard-node.js';
 import { tableOf, csvOf, tableMarkup, kpiMarkup } from '../src/dashboard.js';
 import { insightOf, STORY_CSS } from '../src/dashboard-story.js';
 import { ALPACA } from '../src/theme.js';
+import { count } from './helpers.js';
 import { salesDashboard, salesStory } from '../examples/dashboard.js';
 
 const rows = [
@@ -75,7 +76,7 @@ test('colores (regresión): un color fijado para un gráfico no deja en gris las
   const line = plan.panels.find((p) => p.spec.type === 'line');
   assert.deepEqual(Object.keys(line.spec.colors), []);
   const svg = plot(line.spec);
-  assert.ok(svg.includes('#2E5297') && svg.includes('#7BB7DA'));
+  assert.ok(svg.includes(themes.papel.categorical[0]) && svg.includes(themes.papel.categorical[1]));
 });
 
 test('HTML autónomo: KPIs calculados con variación, deltaFormat absoluto y nota; la plantilla única (banda, tarjetas)', () => {
@@ -230,7 +231,7 @@ test('tabla de un gráfico: agrega como el gráfico y el CSV no ejecuta fórmula
   assert.deepEqual(t.rows, [{ region: 'Norte', sales: 350 }, { region: 'Sur', sales: 290 }]);
   assert.deepEqual(tableOf({ type: 'line', x: 'year', y: ['sales', 'rate'], data: rows }).columns.map((c) => c.field), ['year', 'sales', 'rate']);
   assert.equal(tableOf({ type: 'table', data: rows }), null);
-  assert.equal(csvOf({ type: 'bar', x: 'a', y: 'v', data: [{ a: '=HYPERLINK("x")', v: 1 }, { a: 'b, c', v: -2 }] }), 'A,V\n"=HYPERLINK(""x"")",1\n"b, c",-2');
+  assert.equal(csvOf({ type: 'bar', x: 'a', y: 'v', data: [{ a: '=HYPERLINK("x")', v: 1 }, { a: 'b, c', v: -2 }] }), `A,V\n"'=HYPERLINK(""x"")",1\n"b, c",-2`);
 });
 
 test('tarjetas en el tablero clásico con tabs: true; tabs: false por gráfico; claves del tablero fuera de plot()', () => {
@@ -412,4 +413,64 @@ test('filas: lo que pide todo el ancho va solo; pares a la mitad; 8 + 4 solo con
   assert.deepEqual(balancedRows([6, 6, 6, 6, 6], false).map((r) => r.length), [2, 3]);
   const plan = planDashboard({ data: rows, charts: [{ type: 'line', x: 'year', y: 'sales', series: 'region' }, { type: 'bar', x: 'region', y: 'sales' }, { type: 'table' }] });
   assert.deepEqual(plan.panels.map((p) => p.span), [12, 12, 12]);
+});
+
+const ROWS = ['N', 'S'].flatMap((r, i) => ['Web', 'Fono'].flatMap((c, j) => [2023, 2024].map((y) => ({ r, c, y, v: 10 + i * 7 + j, w: 3 + j }))));
+test('una medida, un color: el mismo en sus gráficos y en su KPI, y se puede fijar', () => {
+  const spec = { data: ROWS, kpis: [{ label: 'V', field: 'v', trendBy: 'y' }, { label: 'W', field: 'w', trendBy: 'y' }], charts: [{ type: 'line', x: 'y', y: 'v', aggregate: 'sum' }, { type: 'line', x: 'y', y: 'w', aggregate: 'sum' }] };
+  const p = planDashboard(spec);
+  assert.notEqual(p.measureColors.v, p.measureColors.w);
+  for (const m of ['v', 'w']) { assert.equal(p.panels.find((x) => x.spec.y === m).spec.color, p.measureColors[m]); assert.ok(kpiMarkup(p, ROWS).includes(p.measureColors[m])); }
+  assert.equal(planDashboard({ ...spec, colors: { w: '#123456' } }).measureColors.w, '#123456');
+});
+
+test('subplots en un tablero: tablas de sus paneles; un panel que falla deja ok en false con el html', () => {
+  const sub = { type: 'subplots', x: 'y', data: ROWS, plots: [{ type: 'line', y: 'v' }, { type: 'bar', y: 'w' }, { type: 'donut', label: 'c', value: 'v' }] };
+  assert.equal(count(tableMarkup(sub, 'es'), /<table/g), 2);
+  const bad = safeDashboard({ data: ROWS, charts: [{ type: 'bar', x: 'c', y: 'v' }, { type: 'choropleth', geo: { type: 'FeatureCollection', features: [] }, key: 'r', value: 'v' }] });
+  assert.equal(bad.ok, false);
+  assert.equal(bad.errors[0].chart, 1);
+  assert.ok(bad.html.includes('<svg'));
+});
+
+test('colores comunes: ni en respuestas divergentes ni en un gráfico pintado a medias', () => {
+  const serv = ['A', 'B', 'C', 'D'];
+  const line = { type: 'line', x: 't', y: 'v', series: 's', data: ['A', 'B'].flatMap((s) => [2024, 2025].map((t) => ({ t, s, v: 1 }))) };
+  const panels = planDashboard({ charts: [line,
+    { type: 'box', x: 's', y: 'v', data: serv.flatMap((s) => [1, 2, 3].map((v) => ({ s, v }))) },
+    { type: 'bar', x: 's', y: 'v', data: ['A', 'B'].map((s) => ({ s, v: 2 })) },
+    { type: 'bar', x: 'q', y: 'v', series: 'r', stack: 'diverging', data: ['No', 'Tal vez', 'Sí'].map((r) => ({ q: 'P1', r, v: 3 })) }] }).panels;
+  const colors = (i) => Object.keys(panels.find((p) => p.id === `p${i}`).spec.colors);
+  assert.deepEqual(colors(1), []);
+  assert.deepEqual(colors(2).sort(), ['A', 'B']);
+  assert.deepEqual(colors(3), []);
+});
+
+test('entre 700 y 1000 px las filas también suman 12', () => {
+  assert.deepEqual(mediumSpans([{ i: 0 }, { i: 1 }], [4, 8]), [6, 6]);
+  assert.deepEqual(mediumSpans([{ i: 0 }, { i: 1 }], [8, 4], 0), [7, 5]);
+  assert.deepEqual(mediumSpans([{ i: 0 }, { i: 1 }, { i: 2 }], [4, 4, 6]), [6, 6, 12]);
+});
+
+test('hallazgos: embudo, notas sin "parte del total", día con su preposición, exclude', () => {
+  const f = { type: 'bar', mark: 'funnel', x: 'e', y: 'n', data: [{ e: 'Visita', n: 1000 }, { e: 'Alta', n: 200 }, { e: 'Pago', n: 50 }] };
+  assert.equal(insightOf(f, 'es'), 'De Visita a Pago llega el 5% (50 de 1.000).');
+  const nota = { type: 'bar', x: 'g', y: 'nota', data: [{ g: 'a', nota: 6 }, { g: 'b', nota: 5 }, { g: 'c', nota: 4 }] };
+  assert.doesNotMatch(insightOf(nota, 'es'), /total/);
+  assert.match(insightOf({ ...nota, exclude: ['a'] }, 'es'), /^b encabeza/);
+  assert.match(insightOf({ type: 'line', x: 'd', y: 'v', data: [{ d: '2025-09-01', v: 10 }, { d: '2025-09-02', v: 20 }] }, 'en'), /on Sep 1, 2025 to 20 on Sep 2, 2025/);
+});
+
+test('tablero automático: "registrations" se suma, "tasa" se promedia', () => {
+  const r = fieldRoles([{ registrations: 1, messages: 2, tasa_uso: 3 }]);
+  assert.deepEqual(['registrations', 'messages', 'tasa_uso'].map(r.aggOf), ['sum', 'sum', 'mean']);
+});
+
+test('un gráfico con un campo mal escrito no se lleva el tablero; un KPI con periodo resiste el filtro de ese campo', () => {
+  const r = safeDashboard({ data: ROWS, charts: [{ type: 'bar', x: 'c', y: 'v' }, { type: 'bar', x: 'c', y: 'nada' }] });
+  assert.equal(r.ok, false);
+  assert.equal(r.errors.length, 1);
+  assert.ok(r.html.includes('<svg') && r.html.includes('pa-err'));
+  const rows = [{ m: 1, v: 10 }, { m: 2, v: 15 }], k = [{ label: 'x', field: 'v', compare: { field: 'm', current: 2, previous: 1 } }];
+  assert.match(kpiMarkup({ locale: 'es', kpis: k }, [rows[0]], k, () => rows), />15<.*\+50%/);
 });

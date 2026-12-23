@@ -8,7 +8,7 @@ Every chart takes a spec with `data` (rows) plus field names for each role. The 
 |---|---|
 | `type` | Chart type or alias. Omit (or `"auto"`) to infer it from the data. |
 | `data` | Array of row objects. Also header + rows `[["region", "sales"], ["Biobío", 1240]]` (or `{ columns, rows }`), columns `{ region: [...], sales: [...] }`, CSV/TSV text, `{ A: 1, B: 2 }` and arrays of numbers. |
-| `title` | Optional. Drawn above the chart; wraps, never truncated. |
+| `title` | Optional. Drawn above the chart; wraps, never truncated. Title, subtitle, source and legend add height: the plot keeps its size, unless you fix `height` or `aspect`. |
 | `subtitle` | Optional. How to read the chart: measure, unit, period. |
 | `source` | Optional. Data source, shown small at the bottom right. |
 | `ariaLabel` | The accessible name (the `aria-label` a screen reader reads) without drawing a title. Default: `title`, or the chart type when there is none. |
@@ -18,18 +18,19 @@ Every chart takes a spec with `data` (rows) plus field names for each role. The 
 | `colors` | `{ "name": "#hex" }` to pin an entity's color. |
 | `format`, `xFormat`, `yFormat` | `"number" \| "compact" \| "percent" \| "currency" \| "integer"` or `{ prefix, suffix, decimals, currency }`. From JavaScript, also a function `(value) => string`: your own number rules for labels, tooltips and axis ticks. In `line`, `area` and `bar`, `yFormat` writes only the value-axis ticks and `format` the labels and tooltips (`yFormat` defaults to `format`). |
 | `locale` | `"es"` (default: `1.234,5`), `"en"` (`1,234.5`), `"pt"`, `"fr"` (`1 234,5`), `"de"`, or `"auto"`: recognized from the title, subtitle, column names and categories. Tables use `"auto"` when `locale` is omitted. |
-| `xLabel`, `yLabel` | Axis titles (horizontal, never rotated). |
-| `xScale`, `yScale` | `"log"` where it makes sense. |
-| `xDomain`, `yDomain` | Fixed `[min, max]`. |
-| `refLines` | `[{ y: 600, label: "Target" }]` (or `x`, or `value` for bars). |
-| `facet` (`col`), `columns`, `sharey`, `sharex` | Small multiples, one panel per value. `sharey: "span"` gives every panel the same span with its own floor, and the same plot size in pixels (axis margins and end-label room are matched across panels), so a slope means the same change in each; `panelNote: 'field'` writes a line under each panel name, and every panel reserves the room it needs, so panels never overlap and keep equal plot heights; `panelColor: true` writes each panel name in its series colour (or `{ panel: color }`, or a function `(panel, rows) => color`); panels leave room for their y tick labels as a lone chart does, the same in every panel; an annotation with `panel` goes only to that panel; `legend: false` hides the shared legend. |
+| `xLabel`, `yLabel` | Axis titles (horizontal, never rotated). `""` drops the title and frees its space. |
+| `xScale`, `yScale` | `"log"` where it makes sense. Bars stay linear, because their length starts at 0, and `lint` says so. |
+| `xDomain`, `yDomain` | Fixed `[min, max]`: two numbers, or two dates. Anything else is an error. `valueDomain` does the same for the value axis of box, violin, strip, swarm, point and radar. |
+| `refLines` | `[{ y: 600, label: "Target" }]` (or `x`, or `value` for bars). `"mean"` and `"median"` compute the value: `[{ y: "mean" }]`, in scatter, `regplot`, `jointplot`, `hist`, `kde`, `ecdf` and `dumbbell`. |
+| `facet` (`col`), `columns`, `sharey`, `sharex` | Small multiples, one panel per value; `row` + `col` make a grid of two fields. `sharey: "span"` gives every panel the same span with its own floor, and the same plot size in pixels (axis margins and end-label room are matched across panels), so a slope means the same change in each; `panelNote: 'field'` writes a line under each panel name, and every panel reserves the room it needs, so panels never overlap and keep equal plot heights; `panelColor: true` writes each panel name in its series colour (or `{ panel: color }`, or a function `(panel, rows) => color`); panels leave room for their y tick labels as a lone chart does, the same in every panel; an annotation with `panel` goes only to that panel; `legend: false` hides the shared legend. More in [Panels](#panels-one-chart-per-value). |
+| `plots` | Different charts in one SVG. See [Subplots](#subplots-different-charts-in-one-figure). |
 | `time`, `timeValue` | One period at a time: the latest by default, or `timeValue`. The period is appended to the subtitle. |
 | `slider`, `play` | Browser time controls, **off by default**. `slider: true` adds period buttons when there are few periods (≤ 8) and a minimal slider when there are many; line and area charts get a two-handle range. `"buttons"` or `"slider"` force one; `play: false` hides the play button. |
 | `compare` | With `time`: compare against `"previous"` (default), `"first"`, a given period, or `false`. |
 | `theme`, `palette`, `ramp` | See [themes](themes.md). |
 | `colorScale` (`cmap`) | Any matplotlib colormap (`"viridis"`, `"RdBu_r"`…) or your own list of colors. See [color scales](colorscales.md). |
 | `font`, `textScale` | Typeface (Google Fonts name, CSS stack or `{ family, import }`) and a text-size multiplier (aliases `fontScale`, `labelScale`). Set them for every chart with `configure()`. |
-| `width`, `height` | Pixels. Height is automatic for horizontal bars, heatmaps, KPI tiles, and narrow treemaps, sunbursts and radars. |
+| `width`, `height` | Pixels. Without `height` the plot area is about 440 px tall at 720 px wide, and title, legend and source are added to it. Height is automatic for horizontal bars, heatmaps, KPI tiles, and narrow treemaps, sunbursts and radars. When the content does not fit in `height`, the SVG grows before it cuts anything. |
 | `aspect` | A fixed proportion for the whole SVG, title, legend and source included: `"16:9"` (960×540), `"4:3"` (800×600), `"1:1"` (720×720), `"4:5"` feed post (640×800), `"9:16"` / `"reel"` / `"story"` (540×960), any `"W:H"`, or a number (width / height). The plot fills what the header, legend and source leave; `width` (or `height`) alone scales the format, and `width` + `height` together win. The vertical formats are read on a phone: text 1.2–1.3× larger (unless you set `textScale`), the legend on top, long category names written above horizontal bars, more than 6 categories as rows, fewer axis ticks, the alluvial turned vertical. A chart whose content cannot fit (a map much wider than tall in a reel) is centered at scale with background around it: the proportion stays exact and nothing is cut. `table`, `kpi`, `spark` and `rail` are sized by their content and ignore it. |
 | `padding` | Margin in px. Default 8 top and bottom, 0 at the sides. A number, `[vertical, horizontal]`, `[top, right, bottom, left]` or `{ top, right, bottom, left }`. |
 | `legend` | Position: `"top"` (default), `"bottom"`, `"left"`, `"right"`, or `false` to hide it. Side legends move to the bottom below 520 px. Setting a position also forces a legend where the chart would otherwise label lines directly. |
@@ -40,10 +41,51 @@ Every chart takes a spec with `data` (rows) plus field names for each role. The 
 | `spriteBase` | With `sprite`: regions with no data, tooltip or link are drawn by one `<use href="file#all">` instead of one each. |
 | `xBands` | Shaded ranges of the x axis behind columns, lines and areas: `[{ from, to, label, color }]`. |
 
+### Panels: one chart per value
+
+`facet: "region"` draws the same chart once per value, on shared scales. `row` and `col` together draw a grid: one row per value of the first, one column per value of the second. Each axis title is written once for the whole grid, and all panels use one number format.
+
+```js
+plot({ type: 'line', data, x: 'month', y: 'sales', row: 'channel', col: 'region', sharey: 'row' });
+```
+
+| Option | Meaning |
+|---|---|
+| `columns` | Panels per row, with `facet`. |
+| `facetOrder`, `rowOrder` | Order of the panels (or columns) and of the rows. |
+| `sharex`, `sharey` | `true` (default): one scale. `"row"` / `"col"`: one per row or column. `false`: each panel its own. `sharey: "span"`: the same span, each with its own floor. |
+| `panelHeight`, `panelGap` | Height of each panel, and px between panels (18). |
+
+### Subplots: different charts in one figure
+
+`plots` is a list of ordinary specs drawn in one SVG (it implies `type: "subplots"`). Each panel inherits `data`, the fields, `locale`, theme, palette and `highlight` from the outer spec, and overrides what it names. The same series has the same color in every panel, and panels that show the same series share one legend. The plot areas line up. On a phone the panels stack.
+
+```js
+plot({
+  data, layout: ['AA', 'BC'], letters: true,
+  plots: [
+    { type: 'line', x: 'month', y: 'sales', series: 'region', title: 'Sales by month' },
+    { type: 'bar', x: 'region', y: 'sales', title: 'Total' },
+    { type: 'box', x: 'region', y: 'sales', title: 'Spread between months' },
+  ],
+});
+```
+
+| Option | Meaning |
+|---|---|
+| `plots` | The panels, up to 24. |
+| `columns` | Panels per row. Inside a panel, `span` and `rowSpan` say how many columns and rows it takes. |
+| `layout` | A mosaic instead of `columns`: one letter per panel, in order (A is `plots[0]`), `"."` for an empty cell: `["AAB", "CCB"]`. |
+| `widths`, `heights` | Relative sizes of the columns and rows: `[2, 1]`. |
+| `sharex`, `sharey` | `false` by default. `true`, `"row"` or `"col"` give panels one scale, labeled only on the outer ones. |
+| `letters` | A letter before each panel title: `true` or `"a"` → a), `"A"` → A), `"(a)"` → (a). |
+| `panelGap`, `panelHeight` | Px between panels (20) and height of each one. |
+
 ### In the browser
 
 - **Tooltips** sit next to the hovered mark, never over the title or subtitle, and stay inside the chart. Their header takes the mark's color, with white or dark text depending on contrast.
 - **Legend**: hovering a key highlights its marks; a click pins the highlight. **Shift + click** excludes that entry (click it again to bring it back). In treemaps and sunbursts a plain click zooms the whole plot to that category; click it again, a breadcrumb, or press Esc to go back.
+- **Keyboard and touch**: with the chart focused, the arrow keys walk through its marks and Esc closes the tooltip or releases a pinned legend key. On a touch screen a tap reads a mark; on a map the first tap reads the region and the second zooms to it.
 
 ## Compare
 
@@ -53,14 +95,19 @@ Every chart takes a spec with `data` (rows) plus field names for each role. The 
 
 | Option | Meaning |
 |---|---|
-| `stack` | `true` stacks series; `"percent"` stacks to 100%. |
+| `stack` | `true` stacks series; `"percent"` stacks to 100%; `"diverging"` and `"marimekko"` are [variants](#bar-variants). |
 | `stackGap` | Stacked bars: px between segments (default `2`). `0` joins them: with many series the white gaps wash out the thin segments. |
 | `horizontal` | Force orientation. |
-| `sort` | `"desc"` (default for categories), `"asc"`, `"none"`, `"alpha"`. Years and dates keep their order. |
+| `sort` | `"desc"` (default for categories), `"asc"`, `"none"`, `"alpha"`. Years, dates, months, weekdays and age bands keep their natural order. |
+| `order` | Your own category order, or series order when it names series. |
+| `line` | Vertical bars: a field (or a list) drawn as a line with points over the bars, on the same axis. For another unit use [subplots](#subplots-different-charts-in-one-figure): there is no second axis. |
+| `target` | A field with each bar's target, drawn as a tick across it. |
+| `band` | `{ lower, upper, label }`: error bars from two fields. |
+| `annotations` | `[{ x: "Maule", label: "Strike" }]`: a note over a category; with `to`, a shaded span. |
 | `top` | Keep the N largest, fold the rest into "Other" (automatic past 40 categories). |
-| `ci`, `errorbar`, `estimator` | `barplot`: mean ± 95% CI (`"ci"`), `"sd"` or `"se"` error bars. |
+| `ci`, `errorbar`, `estimator` | `barplot`: mean ± 95% CI (`"ci"`), `"sd"` or `"se"` error bars. A sum has no interval. |
 | `aggregate` | `"sum"` (default), `"mean"`, `"max"`, `"min"`, `"count"`, `"first"`, `"last"`. `countplot` counts rows. |
-| `labels` | `true`, `false` or `"auto"`. |
+| `labels` | `true`, `false` or `"auto"`. `true` also writes the values of grouped bars. |
 | `barWidth` | Max bar thickness in px. |
 | `xGroup` / `yGroup` | Field that groups consecutive categories (either name works, in both orientations): a tinted band with the group name runs along the category axis, with a thin line between groups. Nothing is reordered, so set `sort: "none"` to keep your order. |
 | `xTicks` / `yTicks` | `{ every: N }`: label every Nth category (thinned further only if labels still collide). A shown label is cut to the room of N categories, not of one. Date categories thin to calendar steps (months 1, 2, 3, 4, 6, 12…; years 1, 2, 5, 10…), measured on the label widths. |
@@ -70,6 +117,40 @@ The value axis always ends on the first round value at or above the largest bar,
 **Missing values.** A missing value is never a zero: the bar is not drawn, the tooltip says `missingLabel` ("sin dato" / "no data") and `missingMark: "n/a"` writes it at the base. With `stack: "percent"`, a `format` function receives the share as a fraction (0–1).
 
 **Diverging from a value.** `baseline: 100` draws each bar from 100 instead of 0, up or down (an index where Chile = 100). The axis, value labels, tooltips and `refLines` stay in the original scale (112, not +12), and a line marks the base: `baselineLabel: "Chile"` writes "Chile · 100" on it (above the bars when they are horizontal), and `false` drops it. It is ignored for stacked bars. Pick a round base, because the ticks are counted from it. Phones get the same chart, with the base label kept off the first bar.
+
+### Bar variants
+
+Five charts made of bars, each with a name of its own as `type`. They take the options of `bar`.
+
+| `type` | Same as | What it draws |
+|---|---|---|
+| `pareto` | `pareto: true` | Bars from largest to smallest and the cumulative share, on one axis from 0 to 100% of the total. `pareto: 80` also draws that level and mutes the categories past it. |
+| `funnel` | `mark: "funnel"` | Centered bars in the given order, with each step's share of the first and of the previous one. |
+| `likert` | `stack: "diverging"` | Answers on a scale: one side left of zero, the other right, the neutral one split in two. Name the answers from one extreme to the other in `order`. Shares of each row, unless `normalize: false`. |
+| `marimekko` | `stack: "marimekko"` | Column width is the category's total and segment height its share, so areas compare. |
+| `lollipop` | `mark: "lollipop"` | A thin stem and a dot instead of a bar, in either orientation. |
+
+```js
+plot({ type: 'pareto', data, x: 'reason', y: 'complaints', pareto: 80 });
+plot({ type: 'likert', data, x: 'statement', y: 'people', series: 'answer',
+  order: ['Strongly disagree', 'Disagree', 'Neutral', 'Agree', 'Strongly agree'] });
+```
+
+### `waterfall` (`waterfallchart`, `cascada`)
+
+How a total builds up: `x` is the step and `y` its change. Each bar starts where the last one ended; rises, falls and totals have their own colors.
+
+```js
+plot({ type: 'waterfall', data, x: 'item', y: 'amount', start: 120, startLabel: 'Opening balance', totalLabel: 'Closing balance' });
+```
+
+| Option | Meaning |
+|---|---|
+| `start`, `startLabel` | An opening balance (a number) and its name. |
+| `total` | Which rows are totals, drawn from zero: a field that marks them, or a list of names. A final total is added unless the last row is one; `false` adds none. |
+| `totalLabel` | Name of the total it adds. |
+| `horizontal`, `barWidth` | Force the orientation; widest a bar can be, in px. |
+| `missingLabel` | What a step without a value says ("no data"). |
 
 ## Time
 
@@ -82,12 +163,12 @@ The value axis always ends on the first round value at or above the largest bar,
 | `labels` | End labels (default on for every series that fits; colliding labels get leader lines). |
 | `annotations` | `[{ x: "2024-01", label: "New branch" }]`; with `to`, a range: `{ x: 1879, to: 1884, label: "War of the Pacific" }` is shaded and its label is never truncated. |
 | `index` | Rebase each series to 100 at its first value. |
-| `ci`, `errorbar`, `estimator` | seaborn `lineplot`: mean and confidence band when there are several rows per x. |
+| `ci`, `errorbar`, `estimator` | seaborn `lineplot`: mean and confidence band when there are several rows per x. A sum has no band. |
 | `curve` | `"linear"` (default), `"smooth"` (monotone, never invents peaks), `"step"`. |
 | `zero` | Force the y axis to include zero (on by default for areas and when it costs little). |
 | `points` | Markers on every point (automatic for short series); a list of series names (or `{ series: true }`) puts them only on those. |
 | `lineWidths` | Stroke width per series, e.g. `{ "1991–2020 mean": 3.5 }`; the rest keep the default. |
-| `stack` | Areas: `true` (default with series), `"percent"`, or `false` to overlap. |
+| `stack` | Areas: `true` (default with series), `"percent"`, `"center"` around a central axis (`type: "streamgraph"`: thickness is the value, so there is no y axis), or `false` to overlap. |
 | `fill` | Single line: `false` removes the soft gradient. |
 | `xRange` | Visible range `[from, to]`; this is what the range slider sets (`slider: true`). |
 
@@ -137,7 +218,7 @@ plot({ type: 'rail', data: [row], value: 'chile', min: 'lo', max: 'hi', band: ['
 | `color`, `colors` | The dot's colour; `colors: { rail, band, median, ref, value, bandStroke }` per part (`bandStroke` outlines the band with 1 px, inside it). Any colour may be `var(--x, #fallback)`, and `skins` work as in any chart. |
 | `railWidth`, `halo` | Thickness of the min–max line in px (default 2 at 18 px tall; above 18 px every part grows with the height, up to 1.5× at 27 px, so a taller rail fills its box); `halo: false` drops the ring in the background colour around the dot (and the value chevron). |
 | `outsideLabel` | How the tooltip says a value or reference falls past a clipped end (default "beyond the scale" / «fuera de la escala»), e.g. «más allá de la comuna más alta». |
-| `format`, `dotRadius`, `tooltip`, `title` | A format (a function from JS), the dot size, extra tooltip fields (`tooltip: { omit: ["Scale"] }` drops one default line by name), and the tooltip heading (also the `aria-label`). Without a `title` the first line ("Value: 12.3") comes first in `data-tip`, so a host that reads `data-tip` as "heading\nlines" (like PuroChile's `Tip`) shows it as the heading. |
+| `format`, `dotRadius`, `tooltip`, `title` | A format (a function from JS), the dot size, extra tooltip fields (`tooltip: { omit: ["Scale"] }` drops one default line by name), and the tooltip heading (also the `aria-label`). Without a `title` the first line ("Value: 12.3") comes first in `data-tip`, so a host that reads `data-tip` as "heading\nlines" shows it as the heading. |
 | `bare` | The light SVG for a page that repeats the rail in every row: ~0.7 KB with its tooltip instead of ~2 KB. See [Light marks](themes.md#light-marks-bare). |
 
 ### `dumbbell` (`pesas`, `dot-range`, `connected-dot`)
@@ -163,12 +244,18 @@ plot({ type: 'dumbbell', data, x: 'year', y: 'years', series: 'sex',
 
 ### `bump` (`rank`, `ranking`) · `slope` (`slopegraph`)
 
-Who passed whom: `x` period, `y` value (ranked per period, largest first) or `rank` with ranks you already have, and `series`. The y axis is the rank, 1 on top. Names go on both ends (rank + name on the left; on phones, the rank alone), and a ▲/▼ at the right end says how many places each series moved. Ties break by name, so the drawing is deterministic.
+`x` period, `y` value and `series`, with names at both ends.
+
+`slope` compares the first and the last period: the value is on the y axis and written at each end.
+
+`bump` shows who passed whom: the value is ranked per period, largest first (or give `rank` with ranks you already have). The y axis is the rank, 1 on top. Names go on both ends (rank + name on the left; on phones, the rank alone), and a ▲/▼ at the right end says how many places each series moved. Ties break by name, so the drawing is deterministic.
 
 | Option | Meaning |
 |---|---|
-| `top` | Keep series that were in the top N at some period (default 12). A rank below N is drawn hollow on a "below N" row; the tooltip has the real rank. |
-| `ends` | `"first-last"`: only the first and last period (a slope chart; the `slope` alias sets it). |
+| `scale` | `"value"` (default for `slope`) or `"rank"` (default for `bump`). |
+| `top` | Keep series that were in the top N at some period (default 12; 40 in `slope`). A rank below N is drawn hollow on a "below N" row; the tooltip has the real rank. |
+| `ends` | `"first-last"`: only the first and last period (`slope` sets it). |
+| `refLines` | `slope`: `[{ y: 50, label: "Target" }]`. |
 | `rank` | Field with ranks already computed (1 = first) instead of ranking `y`. |
 | `highlight` | One or more series in color; the rest in `dim`. |
 
@@ -176,7 +263,7 @@ Who passed whom: `x` period, `y` value (ranked per period, largest first) or `ra
 
 ### `gantt` (`timeline`, `roadmap`, `schedule`, `cronograma`)
 
-One row per task: `task`, `start` and `end` (or `duration`). Dates like `"2026-03-02"` or `"2026-03"`, or plain numbers for weeks or sprints. Day dates are **inclusive**: a task from March 3 to March 5 lasts 3 days. A row without `end`, or with `end` equal to `start`, is a milestone, drawn as a diamond with its date.
+One row per task: `task`, `start` and `end` (or `duration`). Dates like `"2026-03-02"` or `"2026-03"`, with hours (`"2026-03-02T08:00"`), or plain numbers for weeks, sprints or years. Day dates are **inclusive**: a task from March 3 to March 5 lasts 3 days. A row without `end`, or with `end` equal to `start`, is a milestone, drawn as a diamond with its date.
 
 The time axis sits on top, like a calendar. With `group`, each phase opens with its name and a thin summary bar in its color, so no legend is needed. The filled part of each bar is the progress; the rest stays in a light tint of the same color. Dependencies are thin right-angle arrows behind the bars.
 
@@ -221,6 +308,29 @@ plot({
 
 `hollow: 'field'` (or `filled`) draws some dots hollow: a second encoding without a second color.
 
+| Option | Meaning |
+|---|---|
+| `hue` | A category gives one color per group; a number, a color ramp with its scale. |
+| `connect` | Joins the points: a field gives the order (a year) and labels both ends; `true` follows the data order. One path per series. |
+| `quadrants` | `{ x, y, labels }`: two cut lines (the medians by default) and the name of each zone: top left, top right, bottom left, bottom right. `true` draws only the cuts. |
+| `annotations` | `{ x, y, label }` rings that point; only `x` or only `y` draws a line across. |
+
+`x` can also be a date.
+
+### `hexbin` (`hist2d`)
+
+Thousands of points on two numeric axes, counted by cell: darker cells hold more points. For when a scatter turns into a blot.
+
+```js
+plot({ type: 'hexbin', data: trips, x: 'km', y: 'minutes' });
+```
+
+| Option | Meaning |
+|---|---|
+| `bins` | Cells across the x axis. |
+| `shape` | `"hex"` (default) or `"square"`. |
+| `xScale`, `yScale` | `"log"` for data over several orders of magnitude. |
+
 ### `regplot` (`lmplot`) · `residplot` · `jointplot`
 
 | Option | Meaning |
@@ -235,6 +345,7 @@ plot({
 | `label`, `labels` | Name selected points. |
 | `kind` | `jointplot`: `"scatter"` or `"reg"`. |
 | `marginal` | `jointplot`: `"hist"` or `"kde"`. |
+| `hue` | One color per group, in `residplot` too. |
 
 ### `corr` (`correlation`, `corrplot`) · `clustermap`
 
@@ -259,7 +370,7 @@ plot({ type: 'corr', data, vars: ['income', 'schooling', 'poverty', 'density'], 
 
 ### `dendrogram` (`dendrograma`, `hclust`)
 
-How things group, and at what height they join. The tree comes in already computed, either as rows `{ id, parent, height }` (field names in `id`, `parent`, `heightField`; a node with three or more children is drawn as elbows at the same height) or as a scipy `linkage` matrix with its `labels`. The library does not cluster anything itself (`corr` with `cluster: true` does, for correlations).
+How things group, and at what height they join. The tree comes in already computed, either as rows `{ id, parent, height }` (field names in `id`, `parent`, `heightField`; a node with three or more children is drawn as elbows at the same height) or as a scipy `linkage` matrix with its `labels`. Without heights the tree is drawn by levels. The library does not cluster anything itself (`corr` with `cluster: true` does, for correlations).
 
 | Option | Meaning |
 |---|---|
@@ -300,18 +411,19 @@ Long data (`axis`, `value`, `series`) or wide data (`axes: [fields]`, one row pe
 
 | Option | Meaning |
 |---|---|
-| `bins`, `binWidth` | Bin count or width (default: Freedman–Diaconis, rounded to nice edges). |
+| `bins`, `binWidth` | Bin count or width (default: Freedman–Diaconis, rounded to nice edges). Whole numbers with few values get one centered bar each. |
 | `stat` | `"count"`, `"percent"`, `"density"`, `"probability"`. |
 | `kde` | Overlay a density curve on the histogram. |
 | `multiple` | With `hue`: `"layer"`, `"stack"`, `"dodge"`, `"fill"`. |
 | `element` | `"bars"` or `"step"`. |
 | `cumulative` | Cumulative distribution. |
-| `fill`, `bwAdjust`, `cut`, `clip`, `rug` | Density options. |
+| `fill`, `bwAdjust`, `cut`, `rug` | Density options. |
+| `clip` | `[min, max]`: where the density stops. Without it, a measure with no negatives already stops at 0 and a percentage at 100%. |
 | `complementary` | `ecdf`: plot 1 − F(x). |
 
 ### `box` · `violin` · `strip` · `swarm` (`beeswarm`) · `point` (`pointplot`)
 
-`x` category and `y` measure (swap them, or set `horizontal`, for horizontal). Long labels or many categories switch to horizontal automatically.
+`x` category and `y` measure (swap them, or set `horizontal`, for horizontal). Long labels or many categories switch to horizontal automatically. Months, weekdays and age bands keep their natural order. On a log scale, values of 0 or less are left out, with a warning.
 
 | Option | Meaning |
 |---|---|
@@ -322,15 +434,49 @@ Long data (`axis`, `value`, `series`) or wide data (`axes: [fields]`, one row pe
 | `scale` | Violin width: `"width"`, `"area"`, `"count"`. |
 | `jitter`, `dodge`, `radius` | Strip and swarm layout. Strip and swarm dots carry their own row's `tooltip` (`{ title, text, replace: true }`). In a swarm `radius` is a starting value: it shrinks until the widest cluster fits its band. |
 | `fixedRadius` | Swarm: keep `radius` as given. Horizontal, without `rowHeight` or `height`, the rows grow until the widest cluster fits; otherwise the dots that do not fit are pressed against the edge of their band and overlap. |
-| `leanDots` | Strip and swarm: lean dot markup. The style (fill, its opacity, the ring) goes once on a `<g class="pa-dots">` per run of same-styled dots, and each dot keeps only `cx`/`cy` (one decimal), `r` and its tooltip; with `skins`, the color variable also goes once on the group. About half the bytes (160 dots under two skins: 30.6 KB → 15.7 KB). Dots have no stroke of their own, so the page styles the hover ring: `.pa-dots .pa-m:hover { stroke: var(--ink); stroke-width: 2px }` (the chart ships one in `currentColor`). A host tooltip that reads the color from the dot's `fill` attribute should read the computed fill (or the group's). Above 1,500 dots the dense layer applies as always. |
+| `leanDots` | Strip and swarm: lean dot markup. The style (fill, its opacity, the ring) goes once on a `<g class="pa-dots">` per run of same-styled dots, and each dot keeps only `cx`/`cy` (one decimal), `r` and its tooltip; with `skins`, the color variable also goes once on the group. Fewer bytes, mostly with skins. Dots have no stroke of their own, so the page styles the hover ring: `.pa-dots .pa-m:hover { stroke: var(--ink); stroke-width: 2px }` (the chart ships one in `currentColor`). A host tooltip that reads the color from the dot's `fill` attribute should read the computed fill (or the group's). Above 1,500 dots the dense layer applies as always. |
 | `rowHeight` | Horizontal charts: px per category row, the exact pitch between rows (default 46; with `hue` and `dodge`, 22 per group + 12). Sets the height when `height` is not given. |
 | `rowLine` | A guide line along each category, across the value axis and behind the marks: `true` solid, `"dashed"` dashed (2 3), in the theme's grid color. |
 | `clamp` | With a value domain (`xDomain` horizontal, `yDomain` vertical): values outside are drawn on its edge, and the edge tick says so ("≤ 0.0001%", "≥ 100%") when some value lies beyond. `"always"` marks both edge ticks even when nothing lies beyond. On a log axis a 0 sits on the low edge. |
 | `yLabelPosition` | Horizontal charts: `"above"` writes each row's name above it, left-aligned, so the value axis keeps the full width (a phone). In strip and swarm each row is a strip of `rowHeight` with the name on top and the dots under it, the name right above its highest dot. |
 | `xLabelPosition` | Horizontal charts: `"top"` puts the value axis (tick labels and its title) over the rows instead of under them; the chart keeps its height. With `yLabelPosition: "above"` a phone reads the scale first. |
-| `estimator`, `errorbar` | Point plot: `"mean"`/`"median"`/`"sum"` and `"ci"`/`"sd"`/`"se"`/`"pi"`. |
+| `estimator`, `errorbar` | Point plot: `"mean"`/`"median"`/`"sum"` and `"ci"`/`"sd"`/`"se"`/`"pi"`. A sum has no interval. |
+| `join` | Point plot: the line between categories (default `true`, except in horizontal rows of one series whose names have no order). |
+| `band` | Point plot: `{ lower, upper }`, an interval you already have. |
 | `order`, `hueOrder` | Category and group order. |
 | `xGroup` / `yGroup`, `xTicks` / `yTicks` | Grouped category axis and thinned category labels, as in `bar`. |
+
+### `forest` (`forestplot`)
+
+Estimates with their intervals, one row per study or group: a square, its interval, a line at the value of no effect and the figures on the right. It is `point` with `forest: true`.
+
+```js
+plot({ type: 'forest', data, x: 'study', y: 'effect', band: { lower: 'low', upper: 'high' }, size: 'patients' });
+```
+
+| Option | Meaning |
+|---|---|
+| `band` | `{ lower, upper }`: fields with the interval. Without it, it is computed from the rows. |
+| `size` | The weight of each row: a larger square. |
+| `xScale` | `"log"` for ratios: the line of no effect is then at 1 instead of 0. `refLines` replaces that line. |
+
+### `ridgeline` (`ridge`, `joyplot`)
+
+One density per group in stacked rows on one axis: `x` the measure, `y` the group. It compares many distributions (12 months, 20 cities) where overlaid curves would tangle. A short tick marks each median.
+
+```js
+plot({ type: 'ridgeline', data, x: 'temperature', y: 'month' });
+```
+
+| Option | Meaning |
+|---|---|
+| `sort` | Data order by default (months stay months); `"median"` puts the lowest median on top, `"desc"` the highest. `order` gives your own. |
+| `fill` | `"median"` (default) shades each row by its median; `true` uses one color; `false` draws only the outline. |
+| `hue` | Two or more groups in each row. |
+| `overlap` | Share of the tallest ridge that may cover the row above (0.6; 0.4 with `hue`; `0` for none). |
+| `median` | `false` drops the median tick. |
+| `rowHeight` | Px between rows. |
+| `bwAdjust`, `cut`, `clip`, `xScale` | Density options, as in `kde`. |
 
 ### `dotplot` (`dot-plot`, `wilkinson`)
 
@@ -349,9 +495,9 @@ One dot per row, stacked by bin (Wilkinson): a histogram where each thing is sti
 
 ## Part-to-whole
 
-### `treemap` · `sunburst`
+### `treemap` · `sunburst` · `icicle`
 
-`path: [level1, level2, …]` of any depth (or `group` + `label`), `value`. Rows with the same path are summed.
+`path: [level1, level2, …]` of any depth (or `group` + `label`), `value`. Rows with the same path are summed. A branch may end early: leave its last levels empty. `icicle` (a sunburst with `layout: "icicle"`) draws the levels as columns, left to right: long names fit and sizes compare more precisely.
 
 | Option | Meaning |
 |---|---|
@@ -359,12 +505,13 @@ One dot per row, stacked by bin (Wilkinson): a histogram where each thing is sti
 | `focus` | Path to drill into, e.g. `["Mining"]`. In the browser, clicking a group or its legend key does it (the category fills the whole plot) and breadcrumbs or Esc go back. |
 | `exclude` | Level-1 groups to leave out; the rest fill the plane and shares are recomputed. Shift + click on a legend key does it in the browser. |
 | `showValues` | Append values to the labels. |
-| `groupTitles` | A title over each group's block: its name and share of the total (and its value with `showValues`), semi-bold, on the background above the block. `true` titles the first visible level, a list of depths (`[1, 2]`) those levels, `false` none. Default `"auto"`: first-level titles only where color alone cannot tell the groups apart (`colorBy: "change"`, `highlight`, more groups than palette colors so some fall into gray, `legend: false`, or inside a focused group, whose subgroups share its color); otherwise the color and the legend name them. A title is drawn only where the block is at least 56 px wide and three titles tall; a smaller group whose tiles carry no labels gets its name inside the block instead, and the tiniest keep it in the tooltip. The title's area is added to the group's, not taken from its tiles, so every tile still measures its value at one scale. |
+| `groupTitles` | A title over each group's block: its name and share of the total (and its value with `showValues`), semi-bold, on the background above the block. `true` titles the first visible level, a list of depths (`[1, 2]`) those levels, `false` none. Default `"auto"`: second-level titles when there are three or more levels, and first-level titles only where color alone cannot tell the groups apart (`colorBy: "change"`, `highlight`, more groups than palette colors so some fall into gray, `legend: false`, or inside a focused group, whose subgroups share its color); otherwise the color and the legend name them. A title is drawn only where the block is at least 56 px wide and three titles tall; a smaller group whose tiles carry no labels gets its name inside the block instead, and the tiniest keep it in the tooltip. The title's area is added to the group's, not taken from its tiles, so every tile still measures its value at one scale. |
 | `tileLabels` | `"wrap"`: a long name goes on as many lines as the tile's height allows, with its share under it whenever that fits at some size; then the name alone; as a last resort it is cut with "…". Default `"auto"`: a name only when it fits whole. A share under 0.05% prints as "<0.1%", never "0%". |
 | `shareOf` | With `focus`: what share each tile prints, `"group"` (default), `"total"` or `"both"` ("53% · 11% of total"). When the figure does not fit, a shorter one instead of none: `"both"` falls back to the group share, `"total"` to the bare figure (the tooltip says what it is a share of). |
 | `colorBy` | `"change"` colors tiles by % change vs the comparison period (growth cool, decline warm); `"label"` colors a single-level treemap by item. |
 | `compareData` | Rows of an earlier period to compute changes without `time`. |
 | `hole`, `centerValue`, `centerLabel` | Sunburst center. |
+| `colors` | A first-level group by its name; a deeper one by its full path: `{ "Mining › Copper": "#B5562E" }`. |
 
 Areas are exact: a group title's band is added to the group's area rather than taken from its tiles. Each level-1 group reads as one block: its tiles share one solid color (no gradient, no transparency), a wide background-colored gutter (6 px, 4 px under 560 px wide) separates it from the other groups and thin 1.5 px gutters separate its tiles (2 px between deeper subgroups); the legend lists each group's share. Tooltips name the full path (Mining › Copper), the share of the total and of the group. With `time`, every tile also shows its change vs the previous period (▲ 12%). Colors belong to the level-1 group and are computed over the full tree and across all periods, so they never change when drilling or sliding.
 
@@ -404,6 +551,7 @@ plot({ type: 'pyramid', age: 'edad', sex: 'sexo', value: 'personas', percent: tr
 | `thickness` | Ring thickness (pie is `1`). |
 | `sort` | `"desc"` or `"none"`. |
 | `centerValue`, `centerLabel` | Donut center. |
+| `legend` | `"top"`, `"bottom"`, `"left"`, `"right"`: where the table of names, shares and values goes. By default beside the ring, or under it when narrower. `false` writes the names around the ring. |
 
 ### `waffle` (`squares`, `unit-chart`)
 
@@ -433,7 +581,7 @@ plot({ type: 'ribbon', data, row: 'census', label: 'province', value: 'people',
 | `scale` | `"shared"` (default) gives each row the length of its total on one scale, so wholes compare; `"share"` takes every row to 100 % and parts compare. |
 | `rows` | `[{ id, label, note, href }]`: row order, its name on the left (linking to `href`), a note after the total. |
 | `breaks` | `[{ before: rowId, label }]`: a dashed line with its text before a row (an event between two counts). |
-| `highlight` | Row ids that keep their colours; the rest are muted. |
+| `highlight` | Row ids or part names that keep their colours; the rest are muted. |
 | `href`, `detail` | Fields: a link for each part, and extra tooltip lines (split by `\n`). |
 | `partValue` | The figure under a part's name when the row is tall enough: `"value"` (default) or `"share"`. |
 | `rowHeight`, `rowGap`, `gap` | Row height, px between rows, px of slot between parts (1.5). |
@@ -445,7 +593,7 @@ plot({ type: 'ribbon', data, row: 'census', label: 'province', value: 'people',
 
 Chilean regions (`geo: "chile"`, default), US states (`geo: "usa"`) and world countries (`geo: "world"`) ship with the library, and **any geometry of your own** works too (see below). `key` is the data field to match and `value` the measure; a text `value` (a party, a language, a zone) colors by category with a legend of swatches. Matching is forgiving: names, codes and aliases, ignoring accents, case and "Región de" ("RM", "Biobio", "XIII", "Aisén", "ARG", "EE.UU.", "TX", "Nueva York", "48").
 
-**United States.** 50 states and DC in an Albers equal-area projection (`albersUsa`, the same composite as `d3.geoAlbersUsa`): Alaska (at 0.35×) and Hawaii sit in insets at the bottom left with a fine dashed frame; Puerto Rico gets its own inset only when the data includes it (`territories: true` forces it). Each state shows its postal code, plus the value when it fits; the small northeastern states (VT, NH, MA, RI, CT, NJ, DE, MD, DC) are labeled in a column on the right with leader lines. `values: false` keeps only the codes; `labels: false` removes them.
+**United States.** 50 states and DC in an Albers equal-area projection (`albersUsa`): Alaska (at 0.35×) and Hawaii sit in insets at the bottom left with a fine dashed frame; Puerto Rico gets its own inset only when the data includes it (`territories: true` forces it). Each state shows its postal code, plus the value when it fits; the small northeastern states (VT, NH, MA, RI, CT, NJ, DE, MD, DC) are labeled in a column on the right with leader lines. `values: false` keeps only the codes; `labels: false` removes them.
 
 | Option | Meaning |
 |---|---|
@@ -453,7 +601,7 @@ Chilean regions (`geo: "chile"`, default), US states (`geo: "usa"`) and world co
 | `featureKey`, `nameKey` | Feature property to match, and the one with the display name (both detected when omitted). |
 | `fitTo` | Zoom to regions, a `[lonMin, latMin, lonMax, latMax]` box, `"markers"`, or `"mainland"` (far islands and claims out of the frame). |
 | `fitPadding` | Margin around what `fitTo` frames: a fraction of the framed extent on each side (default `0.06`; `0` is flush) or pixels (`"12px"`). |
-| `highlight`, `highlightMode` | Outline some regions. `"dim"` (default) also draws the rest at half opacity; `"outline"` only outlines. With `labels: false` nothing is written. |
+| `highlight`, `highlightMode` | Outline some regions; in `symbolmap` and `pointmap` the highlighted circles go magenta. `"dim"` (default) also draws the rest at half opacity; `"outline"` only outlines. With `labels: false` nothing is written. |
 | `highlightColor`, `highlightWidth` | The outline's color (default the theme ink; a skin, a view or `var(--x, fallback)` can set it) and width in px (default 1.5). |
 | `views` | Several readings (indicators, years) of one geometry in one SVG; the page flips `data-view`, or a selector outside the SVG does (`viewSelector`). See below. |
 | `pathPrecision`, `simplify` | Compact paths (the default): relative, rounded to `pathPrecision` decimals (1), simplified on screen with a tolerance in pixels; `pathPrecision: null` for absolute paths. |
@@ -472,7 +620,7 @@ Chilean regions (`geo: "chile"`, default), US states (`geo: "usa"`) and world co
 | `projection` | `"mercator"`, `"equalEarth"`, `"albersUsa"`, `"equirectangular"`, `"conic"`, `"identity"`, `"planar"` or `{ type, parallels, rotate }` (picked automatically). |
 | `borderColor`, `borderWidth` | Region borders. |
 | `dashed`, `dashedLabel` | Hatch some regions (preliminary figures, disputed areas): names, codes or a data field. They keep their class color. |
-| `maxRadius` | `symbolmap`: largest circle radius. |
+| `maxRadius` | `symbolmap`: largest circle radius. A negative value is a hollow circle of its size. |
 
 #### Your own geometry: GeoJSON and TopoJSON
 
@@ -555,7 +703,7 @@ document.addEventListener('pointerover', (e) => { const t = activeTip(e.target);
 
 **The world.** Countries match by ISO-2 (`"CL"`), ISO-3 or name. `microstates: true` draws as a dot the states too small for an outline at this scale (Singapore, Malta, Bahrain, Hong Kong…; `"all"` draws every one); lines reach them like any country. **Links** stay what they were: a line is a relation, not a route.
 
-In the browser (`render()` or `toHTML()`), maps are interactive: hovering outlines the shape; clicking a region zooms to fit it (click again, double-click, Esc or the reset button to go back); Ctrl/⌘ + scroll zooms around the pointer (plain scroll keeps scrolling the page, as `chartjs-plugin-zoom` recommends with its `modifierKey`); pinch zooms on touch screens; drag pans when zoomed; +/− buttons work from the keyboard. Each color class in the legend is a key: hover it to light up its regions, click to pin. With `time`, every region's color transitions into the next period's instead of jumping, and the zoom is kept while the slider plays.
+In the browser (`render()` or `toHTML()`), maps are interactive: hovering outlines the shape; clicking a region zooms to fit it (click again, double-click, Esc or the reset button to go back); Ctrl/⌘ + scroll zooms around the pointer (plain scroll keeps scrolling the page); pinch zooms on touch screens; drag pans when zoomed; +/− buttons work from the keyboard. Each color class in the legend is a key: hover it to light up its regions, click to pin. With `time`, every region's color transitions into the next period's instead of jumping, and the zoom is kept while the slider plays.
 
 `lint` warns about rows that match no region or country. Sources: Natural Earth 1:110m (public domain) for the world; Biblioteca del Congreso Nacional for Chilean regions (attribution in `src/geo/data/chile-regiones.js`); U.S. Census Bureau cartographic boundaries 1:10m (public domain) via us-atlas 3.0.1 for US states. In the browser, `dist/alpaca-chart-geo.js` adds the geometries; `toHTML()` includes it only when a page has a map.
 
@@ -599,7 +747,7 @@ Patterns and dashed strokes mark what is not a firm number, so the distinction n
 
 ### `network` (`graph`)
 
-Edges in `data` (`from`, `to`, optional `value`), optional `nodes` with `id`, `group` and `size`. Node area ∝ weight (weighted degree by default), color by group; edges curve in the color of their source node (`curveness`, default 0.3; `0` = straight), 1 px wide without a value field. The largest nodes are named (ink with a halo, never overlapping each other or a node); every name is in the tooltip. Hovering a node lights up its neighbors and their edges.
+Edges in `data` or `edges` (`from`, `to`, optional `value`), optional `nodes` with `id`, `group` and `size`. Node area ∝ weight (weighted degree by default), color by group; edges curve in the color of their source node (`curveness`, default 0.3; `0` = straight), 1 px wide without a value field. The largest nodes are named (ink with a halo, never overlapping each other or a node); every name is in the tooltip. Hovering a node lights up its neighbors and their edges.
 
 `layout` picks the placement (all deterministic, all fitted to the area):
 
@@ -631,24 +779,24 @@ A map you already computed (the product space, a knowledge network) usually want
 
 ### `chord`
 
-`from`, `to`, `value` rows, or `matrix` + `names`. `directed` (default false), `sort`, `ribbonColor: "smaller" | "larger" | "source"`, `labelOrientation: "radial"`.
+`from`, `to`, `value` rows, or `matrix` + `names`. `directed` (default false), `sort`, `ribbonColor: "smaller" | "larger" | "source"`, `labelOrientation: "radial"`. When the chart is narrow, long names move to a legend.
 
 ### `flowchart` (`flow`, `diagram`)
 
-`nodes` with `id`, `label`, `type` (`start`, `end`, `process`, `decision`, `data`, `note`), optional `lane` (swimlanes) and `group`; `edges` (or `data`) with `from`, `to` and an optional `label` ("Yes"/"No"). Layered layout with automatic direction (`direction: "TB" | "LR"`), orthogonal connectors with arrows, loops routed around the side. `nodeWidth`, `swimlanes: false`.
+`nodes` with `id`, `label`, `type` (`start`, `end`, `process`, `decision`, `data`, `note`), optional `lane` (swimlanes) and `group`; `edges` (or `data`) with `from`, `to` and an optional `label` ("Yes"/"No"). Layered layout with automatic direction (`direction: "TB" | "LR"`), orthogonal connectors with arrows, loops routed around the side. `nodeWidth` sets the box width. When the lanes are too narrow for the words (a phone), each step carries the name of its lane instead: `swimlanes: true` always draws the lanes, `false` never. `lint` warns (`edge-node`) when an edge names a step that is not in `nodes`.
 
 ## Grids, flows and numbers
 
 ### `heatmap`
 
-`x`, `y` categories and `value`. Sequential ramp by default; `midpoint` (or `diverging: true`) for a diverging ramp. Values are written in cells when they fit.
+`x`, `y` categories and `value`. Sequential ramp by default, diverging when the values cross 0 (`diverging: false` turns that off, `midpoint` sets another center). Values are written in cells when they fit.
 
 | Option | Meaning |
 |---|---|
 | `colorScale: { colors, breaks }` | Discrete classes instead of a gradient ([color scales](colorscales.md#classes)); the legend becomes a stepped key with the breaks written under it, formatted with `format`. |
 | `midClass: "neutral"` | With breaks around 0, the class that contains 0 is drawn in the neutral tint: cells that barely move are not painted. `midClass: { color }` paints it in that color instead, so a skin patch can set it without replacing the theme. With `midClass`, `colorScale.colors` may also list one color per break (one fewer than the classes): the diverging colors without the middle one, e.g. a 6-color diverging palette with 6 breaks. The mid color is inserted at position k = the number of negative breaks (counted from the top with `reverse`). It needs 0 strictly inside the breaks and not a break itself; otherwise the count must match as usual. |
 | `missingLabel` | What the tooltip of a cell without a value says (default `"—"`): `"no data"`. |
-| `missing` | Cells without a value: `"tint"` (default), `"plain"` (outline only), `"hatch"` (striped "no data") or `"gap"` (nothing). |
+| `missing` | Cells without a value: `"hatch"` (default: striped, with a "no data" key), `"tint"`, `"plain"` (outline only) or `"gap"` (nothing). |
 | `floor` / `ceiling` | Values below / above are drawn as plain empty cells: the value exists (the tooltip shows it) but it is not colored and does not stretch the scale. |
 | `emptyRow` | Text written across a row that has no values at all (`"no data"`), instead of a row of empty cells. |
 | `xGroup` / `yGroup` | Group consecutive columns / rows: a tinted band with the group name along the axis. A name that does not fit is cut, with the whole name in its tooltip. |
@@ -673,15 +821,29 @@ plot({ type: 'heatmap', data, x: 'livesIn', y: 'bornIn', value: 'people',
   xLabelAngle: -90, xLabelPosition: 'top', rowHref: 'url', cellGap: 0 });
 ```
 
+### `calendar` (`calendarheatmap`)
+
+One value per day: `x` the date and `value` (or `y`) the measure. Repeated days are added up. A day without a row stays empty: it is not a zero. Values that cross 0 get a diverging ramp.
+
+```js
+plot({ type: 'calendar', data, x: 'day', value: 'visits' });
+```
+
+| Option | Meaning |
+|---|---|
+| `layout` | `"year"`: one strip per year, a column per week. `"months"`: one block per month (default when narrow or up to 3 months). |
+| `aggregate` | How repeated days combine: `"sum"` (default), `"mean"`, `"max"`… |
+| `missingLabel` | What a day without a value says ("no data"). |
+
 ### `sankey`
 
-`from`, `to`, `value` (also detects `source`/`target`). Color starts at the first stage with more than one node and flows downstream.
+`from`, `to`, `value` (also detects `source`/`target`). Color starts at the first stage with more than one node and flows downstream. `highlight` keeps the color of one node and its flows and mutes the rest.
 
 `nodes: [{ id, label, sub, color, column, tip }]` keeps an id apart from its label, so the same place can sit in two stages without merging or making a cycle; `sub` is the second line under the name, `column` fixes the stage. `order: "given"` keeps the order of `nodes`, `stages: ["Region", "Office", "Country"]` heads the columns, `linkColor: "source" | "target"` (or one per stage) colors the flows, and `colors["from→to"]` pins one. Link paths are written with two decimals; `pathPrecision: 1` (or 0) writes fewer.
 
 Many small nodes stack within a few pixels of each other and their names overprint. `relax: true` separates the labels of each column: every node gets its name and second line, each label moves as little as possible to keep 31 px from its neighbors (a number sets another distance; below 28 px labels are one line), and a label that ended up away from its node gets a thin leader line back to it. Without `height`, the chart grows until the labels fit; with `height`, labels that do not fit drop to one line, then squeeze.
 
-On a phone a middle stage has some 40 px beside it and its names are cut to a few letters. `midLabels: "center"` centres the labels of the middle stages on their node, with a halo over the flows: each one has the room between the two neighbouring stages, and with `relax` a long name wraps to two lines above its second line (the column takes 13 px more between labels; with a fixed `height` too small for that, names stay on one line). Centred labels have no leader line: they never leave their column.
+The labels of the middle stages go to the right of their node while they fit whole there; otherwise (a phone) they are centred. `midLabels: "side"` or `"center"` forces one. `"center"` centres the labels of the middle stages on their node, with a halo over the flows: each one has the room between the two neighbouring stages, and with `relax` a long name wraps to two lines above its second line (the column takes 13 px more between labels; with a fixed `height` too small for that, names stay on one line). Centred labels have no leader line: they never leave their column.
 
 The first and last columns of labels take at most 22% of the width each. `labelWidth` sets that cap: px (`240`) or a fraction of the width (`0.3`), one number for both sides, `[left, right]` or `{ left, right }`.
 

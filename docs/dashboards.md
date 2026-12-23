@@ -33,7 +33,7 @@ One layout for every dashboard and every report:
 | **Sections** | In a report, numbered sections: a headline that states a finding, its text, an optional callout, its KPIs and its cards. |
 | **Footer** | Sources and notes, once. |
 
-Rows are worked out for you on a 12-column grid: the main chart (the first time series, or `primary: true`) goes full width; tables, flows and two-level treemaps get a row of their own; the rest go in pairs, or three narrow ones together. The same entity keeps the same color in every chart. On phones it is one column with KPIs in two; on paper, no filters, no switches and cards kept whole. In the dark the ground is Alpaca navy and the cards a lighter blue.
+Rows are worked out for you on a 12-column grid: the main chart (the first time series, or `primary: true`) goes full width; tables, flows, Gantt charts, calendars and two-level treemaps get a row of their own; the rest go in pairs, or three narrow ones together. The same entity keeps the same color in every chart. On phones it is one column with KPIs in two; on paper, no filters, no switches and cards kept whole. In the dark the ground is Alpaca navy and the cards a lighter blue.
 
 ## The automatic dashboard
 
@@ -57,7 +57,7 @@ From those roles: one KPI per measure (the last period against the one before, w
 | `kpis` | Fixed: `[{ label, value, delta, previous, period, note, trend, good, format, deltaFormat }]`. Computed: `[{ label, field, agg, over, scale, compare, trendBy, format }]`. `agg`: `sum`, `mean`, `median`, `min`, `max`, `count`, `distinct`, `ratio` (with `over`). `compare: { field, current, previous }`; `trendBy: "month"` draws the sparkline. A rate compared with `deltaFormat: "points"` changes in points ("+0.4 pts"); a change that rounds to zero reads "no change". |
 | `charts` | Chart specs, as in `plot()`. `primary: true` marks the main one; `about` adds a note to its Sources view; `tabs: false` leaves it without the switch. |
 | `filters` | `["region"]` or `[{ field, label, control: "buttons" \| "select", value }]`. |
-| `colors` | `{ "Biobío": "#2E5297" }` for every chart. |
+| `colors` | `{ "Biobío": "#2E5297" }` for every chart. A measure by its field name too: `{ "sales": "#2E5297" }`. |
 | `intro`, `sections` | A report: opening paragraphs, and `[{ title, text, insight, kpis, charts, note, id }]`. |
 | `insights` | `["sentence", …]`, `true` (computed) or `false`. |
 
@@ -98,4 +98,4 @@ const tool = toolDefinition({ kind: 'dashboard' });   // JSON Schema of the dash
 const { ok, html, plan, errors, warnings, suggestions } = safeDashboard(input);
 ```
 
-`safeDashboard` never throws. It reviews the dashboard as a whole (too many charts or KPIs, several pies, mixed themes, filters on fields no chart has) and every chart in it, tagging each issue with the chart's number and title. `planDashboard(spec)` returns the decisions (panels, widths, rows, colors, filters and, for an automatic dashboard, `auto: { time, measures, dimensions }`) without drawing anything.
+`safeDashboard` never throws. When a chart cannot be drawn, `ok` is `false` and its error says which one (`{ code, message, fix, chart }`, counting from 0); `html` still has the rest of the page. It reviews the dashboard as a whole (too many charts or KPIs, several pies, mixed themes, filters on fields no chart has) and every chart in it, tagging each issue with the chart's number and title. `planDashboard(spec)` returns the decisions (panels, widths, rows, colors, filters and, for an automatic dashboard, `auto: { time, measures, dimensions }`) without drawing anything.

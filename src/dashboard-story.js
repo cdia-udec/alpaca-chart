@@ -6,17 +6,18 @@
 // calculados de los datos, nunca inventados) y el marcado de tarjetas y
 // hallazgos. dashboard-node.js lo usa para el plan y el marcado; la tabla de
 // cada gráfico y su CSV van en dashboard.js, que es lo que lleva la página.
-import { num, uniq, aggregate, humanize, fieldKind } from './data.js';
+import { num, uniq, aggregate, humanize, fieldKind, isRateName } from './data.js';
 import { makeFormat, formatNumber, parseDate, formatDate } from './format.js';
 import { esc } from './svg.js';
 import { langOf } from './i18n.js';
-import { storyWords, tableOf, tableMarkup, AGGS } from './dashboard.js';
+import { storyWords, tablesOf, tableMarkup, AGGS } from './dashboard.js';
 
 // Frases de los hallazgos automáticos: una por gráfico, con cifras de los datos.
 const S = {
   es: {
-    rise: (w, a, t0, b, t1, c) => `${w} subió de ${a} en ${t0} a ${b} en ${t1} (${c}).`,
-    fall: (w, a, t0, b, t1, c) => `${w} bajó de ${a} en ${t0} a ${b} en ${t1} (${c}).`,
+    funnel: (a, b, p, vb, va) => `De ${a} a ${b} llega el ${p} (${vb} de ${va}).`,
+    rise: (w, a, t0, b, t1, c) => `${w} subió de ${a} ${t0} a ${b} ${t1} (${c}).`,
+    fall: (w, a, t0, b, t1, c) => `${w} bajó de ${a} ${t0} a ${b} ${t1} (${c}).`,
     flat: (w, a, t0, t1) => `${w} se mantuvo en torno a ${a} entre ${t0} y ${t1}.`,
     most: (n) => `, el mayor cambio entre ${n} series`,
     lead: (a, va, share, b, vb) => `${a} encabeza con ${va}${share ? ` (${share} del total)` : ''}${b ? `, por delante de ${b} (${vb})` : ''}.`,
@@ -25,9 +26,10 @@ const S = {
     when: (p, t) => `En ${p}, ${t}`,
   },
   en: {
-    rise: (w, a, t0, b, t1, c) => `${w} rose from ${a} in ${t0} to ${b} in ${t1} (${c}).`,
-    fall: (w, a, t0, b, t1, c) => `${w} fell from ${a} in ${t0} to ${b} in ${t1} (${c}).`,
-    flat: (w, a, t0, t1) => `${w} held around ${a} between ${t0} and ${t1}.`,
+    funnel: (a, b, p, vb, va) => `${p} make it from ${a} to ${b} (${vb} of ${va}).`,
+    rise: (w, a, t0, b, t1, c) => `${w} rose from ${a} ${t0} to ${b} ${t1} (${c}).`,
+    fall: (w, a, t0, b, t1, c) => `${w} fell from ${a} ${t0} to ${b} ${t1} (${c}).`,
+    flat: (w, a, t0, t1) => `${w} held around ${a} betwe${t0} and ${t1}.`,
     most: (n) => `, the largest change of ${n} series`,
     lead: (a, va, share, b, vb) => `${a} leads with ${va}${share ? ` (${share} of the total)` : ''}${b ? `, ahead of ${b} (${vb})` : ''}.`,
     range: (a, va, b, vb) => `${a} has the highest value (${va}) and ${b} the lowest (${vb}).`,
@@ -35,8 +37,9 @@ const S = {
     when: (p, t) => `In ${p}, ${t}`,
   },
   pt: {
-    rise: (w, a, t0, b, t1, c) => `${w} subiu de ${a} em ${t0} para ${b} em ${t1} (${c}).`,
-    fall: (w, a, t0, b, t1, c) => `${w} caiu de ${a} em ${t0} para ${b} em ${t1} (${c}).`,
+    funnel: (a, b, p, vb, va) => `De ${a} a ${b} chegam ${p} (${vb} de ${va}).`,
+    rise: (w, a, t0, b, t1, c) => `${w} subiu de ${a} ${t0} para ${b} ${t1} (${c}).`,
+    fall: (w, a, t0, b, t1, c) => `${w} caiu de ${a} ${t0} para ${b} ${t1} (${c}).`,
     flat: (w, a, t0, t1) => `${w} ficou em torno de ${a} entre ${t0} e ${t1}.`,
     most: (n) => `, a maior variação entre ${n} séries`,
     lead: (a, va, share, b, vb) => `${a} lidera com ${va}${share ? ` (${share} do total)` : ''}${b ? `, à frente de ${b} (${vb})` : ''}.`,
@@ -45,8 +48,9 @@ const S = {
     when: (p, t) => `Em ${p}, ${t}`,
   },
   fr: {
-    rise: (w, a, t0, b, t1, c) => `${w} est passé de ${a} en ${t0} à ${b} en ${t1} (${c}).`,
-    fall: (w, a, t0, b, t1, c) => `${w} est passé de ${a} en ${t0} à ${b} en ${t1} (${c}).`,
+    funnel: (a, b, p, vb, va) => `De ${a} à ${b}, il en reste ${p} (${vb} sur ${va}).`,
+    rise: (w, a, t0, b, t1, c) => `${w} est passé de ${a} ${t0} à ${b} ${t1} (${c}).`,
+    fall: (w, a, t0, b, t1, c) => `${w} est passé de ${a} ${t0} à ${b} ${t1} (${c}).`,
     flat: (w, a, t0, t1) => `${w} est resté autour de ${a} entre ${t0} et ${t1}.`,
     most: (n) => `, la plus forte variation des ${n} séries`,
     lead: (a, va, share, b, vb) => `${a} arrive en tête avec ${va}${share ? ` (${share} du total)` : ''}${b ? `, devant ${b} (${vb})` : ''}.`,
@@ -55,9 +59,10 @@ const S = {
     when: (p, t) => `En ${p}, ${t}`,
   },
   de: {
+    funnel: (a, b, p, vb, va) => `Von ${a} bis ${b} bleiben ${p} (${vb} von ${va}).`,
     rise: (w, a, t0, b, t1, c) => `${w} stieg von ${a} (${t0}) auf ${b} (${t1}) (${c}).`,
     fall: (w, a, t0, b, t1, c) => `${w} sank von ${a} (${t0}) auf ${b} (${t1}) (${c}).`,
-    flat: (w, a, t0, t1) => `${w} blieb zwischen ${t0} und ${t1} bei etwa ${a}.`,
+    flat: (w, a, t0, t1) => `${w} blieb zwisch${t0} und ${t1} bei etwa ${a}.`,
     most: (n) => `, die größte Veränderung von ${n} Reihen`,
     lead: (a, va, share, b, vb) => `${a} liegt mit ${va}${share ? ` (${share} des Gesamtwerts)` : ''} vorn${b ? `, vor ${b} (${vb})` : ''}.`,
     range: (a, va, b, vb) => `${a} hat den höchsten Wert (${va}), ${b} den niedrigsten (${vb}).`,
@@ -78,6 +83,9 @@ export function periodLabel(v, locale) {
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.trim())) { const t = parseDate(v); if (Number.isFinite(t)) return formatDate(t, 'day', locale); }
   return String(v);
 }
+/** El periodo con su preposición: "en ene 2024", pero "el 1 sep 2025"; "on Sep 1, 2025". */
+const AT = { es: ['en', 'el'], en: ['in', 'on'], pt: ['em', 'em'], fr: ['en', 'le'], de: ['', ''] };
+const atPeriod = (v, locale) => `${AT[langOf(locale)][/^\d{4}-\d{2}-\d{2}/.test(String(v).trim()) ? 1 : 0]} ${periodLabel(v, locale)}`.trim();
 const name = (spec, f) => (spec.labels && spec.labels[f] ? String(spec.labels[f]) : humanize(f));
 const sumBy = (rows, key, val, how) => {
   const m = new Map();
@@ -100,16 +108,18 @@ export function insightFor(spec, locale = 'es') {
   try { const r = insight(spec, locale); return r && typeof r === 'object' ? r : r ? { text: r, key: null } : null; } catch { return null; }
 }
 function insight(spec, locale) {
-  const data = Array.isArray(spec.data) ? spec.data.filter((r) => r && typeof r === 'object') : null;
+  // Lo que el gráfico deja fuera (`exclude`) tampoco cuenta aquí.
+  const out = new Set([].concat(spec.exclude ?? []).map(String));
+  const data = Array.isArray(spec.data) ? spec.data.filter((r) => r && typeof r === 'object' && !(out.size && [spec.series, spec.hue, spec.x, spec.label, spec.key].some((k) => typeof k === 'string' && out.has(String(r[k]))))) : null;
   if (!data || data.length < 2 || spec.facet) return null;
   const s = S[langOf(locale)], w = storyWords(locale);
   const how = AGGS.has(spec.aggregate) ? (spec.aggregate === 'avg' ? 'mean' : spec.aggregate) : 'sum';
-  const additive = how === 'sum' && !isRate(spec.format);
+  const additive = how === 'sum' && !isRate(spec.format) && ![].concat(spec.y ?? [], spec.value ?? []).some(isRateName); // una nota o un precio no tiene "parte del total"
   const fmtOf = (vals) => { const f = makeFormat(spec.format, locale, vals); return (v) => f(v); };
   const ser = spec.series ?? spec.hue;
   // Series de tiempo: el cambio más grande entre el primer y el último periodo.
   if (TIME.has(spec.type) && typeof spec.x === 'string') {
-    const ys = [].concat(spec.y ?? []).filter((f) => typeof f === 'string');
+    const ys = [].concat(spec.y ?? []).filter((f) => typeof f === 'string' && !out.has(f));
     if (!ys.length) return null;
     const kind = fieldKind(data, spec.x);
     if (!['date', 'year', 'number'].includes(kind)) return null;
@@ -144,8 +154,8 @@ function insight(spec, locale) {
     } else if (top.rel !== null) chg = `${top.rel >= 0 ? '+' : '−'}${formatNumber(Math.abs(top.rel) * 100, Math.abs(top.rel) < 0.1 ? 1 : 0, locale, true)}%`;
     else chg = `${top.b - top.a >= 0 ? '+' : '−'}${f(Math.abs(top.b - top.a))}`;
     const who = lines.length > 1 || ser ? top.g : name(spec, ys[0]);
-    const t0 = periodLabel(top.x0, locale), t1 = periodLabel(top.x1, locale);
-    if (size(top) < 0.005) return { text: s.flat(who, f(top.a), t0, t1), key: who };
+    if (size(top) < 0.005) return { text: s.flat(who, f(top.a), periodLabel(top.x0, locale), periodLabel(top.x1, locale)), key: who };
+    const t0 = atPeriod(top.x0, locale), t1 = atPeriod(top.x1, locale);
     const base = (top.b >= top.a ? s.rise : s.fall)(who, f(top.a), t0, f(top.b), t1, chg);
     return { text: lines.length > 2 ? base.replace(/\.$/, `${s.most(lines.length)}.`) : base, key: who };
   }
@@ -180,6 +190,8 @@ function insight(spec, locale) {
     const val = PARTS.has(spec.type) || spec.type === 'symbolmap' ? spec.value ?? spec.y : spec.orientation === 'horizontal' && cat === spec.y ? spec.x : spec.y ?? spec.value;
     if (typeof cat !== 'string') return null;
     // Series que son periodos (años, meses): se habla del último, no de la suma de todos.
+    // Apiladas al 100% o divergentes, todas las filas suman lo mismo: nadie encabeza.
+    if (['percent', 'normalize', 'diverging'].includes(spec.stack)) return null;
     let rows = data, when = null;
     const sk = typeof ser === 'string' && ser !== cat ? fieldKind(data, ser) : null;
     if (sk === 'year' || sk === 'date') {
@@ -195,8 +207,13 @@ function insight(spec, locale) {
     if (pairs.length < 2) return null;
     // Una categoría de tiempo (años) no "encabeza": eso es una serie.
     if (fieldKind(data, cat) === 'year' || fieldKind(data, cat) === 'date') return null;
-    pairs.sort((a, b) => b[1] - a[1]);
     const f = fmtOf(pairs.map((p) => p[1]));
+    // Un embudo: la parte de la primera etapa que llega a la última (no "encabeza" la primera).
+    if (spec.mark === 'funnel') {
+      const [a, va] = pairs[0], [b, vb] = pairs[pairs.length - 1];
+      return va > 0 ? { text: s.funnel(a, b, `${formatNumber((vb / va) * 100, vb / va < 0.1 ? 1 : 0, locale, true)}%`, f(vb), f(va)), key: a } : null;
+    }
+    pairs.sort((a, b) => b[1] - a[1]);
     const total = pairs.reduce((a, p) => a + p[1], 0);
     const canShare = (additive || val === undefined) && pairs.every(([, v]) => v >= 0) && total > 0;
     const share = canShare ? `${formatNumber((pairs[0][1] / total) * 100, pairs[0][1] / total < 0.1 ? 1 : 0, locale, true)}%` : null;
@@ -239,7 +256,8 @@ export function cardMarkup(p, plan, svg) {
   const srcLine = own || h.note ? `<p class="pa-csrc">${own ? `${esc(w.source)}: ${esc(own)}` : ''}${own && h.note ? ' · ' : ''}${h.note ? esc(h.note) : ''}</p>` : '';
   const head = (nav = '') => (title || sub || nav ? `<header><div class="pa-chead">${title}${sub}</div>${nav}</header>` : '');
   if (!p.tabs) return `<article class="pa-card" id="${id}"${label}>${head()}<div class="pa-cviews">${fig}</div>${srcLine ? `<footer class="pa-cfoot">${srcLine}</footer>` : ''}</article>`;
-  const hasTable = !p.error && tableOf(p.spec) !== null;
+  const tables = p.error ? [] : tablesOf(p.spec);
+  const hasTable = tables.length > 0;
   const tabs = [['c', w.chart], ...(hasTable ? [['t', w.table]] : []), ['s', w.sources]];
   const radios = tabs.map(([k], i) => `<input type="radio" class="pa-vr pa-vr-${k}" name="${id}-v" id="${id}-${k}"${i === 0 ? ' checked' : ''}>`).join('');
   const labels = tabs.map(([k, l]) => `<label for="${id}-${k}" data-t="${k}">${esc(l)}</label>`).join('');
@@ -247,8 +265,7 @@ export function cardMarkup(p, plan, svg) {
   if (src) meta.push([w.source, esc(src)]);
   if (h.note) meta.push([w.note, esc(h.note)]);
   if (h.about) meta.push([w.about, paragraphs(h.about).map((x) => esc(x)).join('<br>')]);
-  const t = hasTable ? tableOf(p.spec) : null;
-  if (t) meta.push([w.data, `${formatNumber(t.rows.length, 0, locale)} ${esc(w.rows)} · ${esc(t.columns.map((c) => c.label).join(', '))}`]);
+  for (const t of tables) meta.push([w.data, `${formatNumber(t.rows.length, 0, locale)} ${esc(w.rows)} · ${esc(t.columns.map((c) => c.label).join(', '))}`]);
   if (plan.updated) meta.push([w.updated, esc(plan.updated)]);
   const sources = `<dl>${meta.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;
   const dl = p.error ? '' : `<span class="pa-dl" hidden><span>${esc(w.download)}</span><button type="button" data-dl="svg">SVG</button>${hasTable ? '<button type="button" data-dl="csv">CSV</button>' : ''}</span>`;
@@ -283,6 +300,7 @@ export const STORY_CSS = `
 .pa-v-table th,.pa-v-table td{padding:7px 12px 7px 0;text-align:left;border-bottom:1px solid var(--d-grid);white-space:nowrap}
 .pa-v-table thead th{position:sticky;top:0;background:var(--d-card);font-weight:600;color:var(--d-lede);font-size:12px}
 .pa-v-table tbody th{font-weight:500}
+.pa-v-table caption{padding:12px 0 4px;text-align:left;font-weight:600;font-size:13px}
 .pa-v-table .n{text-align:right;padding:7px 0 7px 16px}
 .pa-tnote{font-size:12.5px;color:var(--d-muted);margin:8px 0}
 .pa-v-src{border-top:1px solid var(--d-line);padding-top:4px}
@@ -321,7 +339,7 @@ export const STORY_CSS = `
 .pa-callout b{display:block;font:500 11px/16px 'Geist Mono',ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--d-lede);margin-bottom:4px}
 .pa-callout p{margin:0;font-size:16px;line-height:1.5}
 .pa-kslot[data-k^=s]{margin-top:16px}
-.pa-story .pa-panel.pa-solo .pa-card figure.pa{max-width:860px;margin-inline:auto}
+.pa-panel.pa-solo .pa-card figure.pa{max-width:860px;margin-inline:auto}
 @media (max-width:700px){.pa-card{padding:14px 14px 10px}.pa-prose p{font-size:16px}.pa-ins{padding:16px}.pa-ins li{font-size:14.5px}}
 @media print{.pa-vr,.pa-tabs,.pa-dl,.pa-v-table,.pa-v-src{display:none!important}.pa-cviews>.pa-v-chart{visibility:visible!important;position:static!important;height:auto!important}.pa-card,.pa-ins,.pa-callout{break-inside:avoid}.pa-sec>h2{break-after:avoid}}
 `;

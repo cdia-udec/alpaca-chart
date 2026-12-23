@@ -240,7 +240,7 @@ test('network edgeTip: false (y tooltip: false) quitan los tooltips de aristas; 
 });
 
 test('network labelWidth: cuánto puede correr el nombre de un nodo antes de recortarse', () => {
-  const name = (svg) => texts(svg).find((t) => t.startsWith('Universid'));
+  const name = (svg) => texts(svg).find((t) => t.startsWith('Univ'));
   assert.match(name(plot(net)), /…$/);
   assert.equal(name(plot({ ...net, labelWidth: 600 })), longName);
   assert.ok(name(plot({ ...net, labelWidth: 60 })).length < name(plot(net)).length);
@@ -255,4 +255,17 @@ test('red: focus lleva el nodo al centro y lo destaca', async () => {
   assert.ok(m, 'nodo en foco no encontrado');
   assert.ok(Math.abs(+m[1] - 360) < 2, `cx=${m[1]}`);
   assert.match(svg, new RegExp(`>${id}</text>`));
+});
+
+test('valores no finitos o una columna de valor vacía no rompen la red', () => {
+  const data = [{ from: 'a', to: 'b', value: 1 }, { from: 'b', to: 'c', value: Infinity }, { from: 'c', to: 'a', value: 2 }];
+  assert.doesNotMatch(plot({ type: 'network', data }), /NaN|Infinity/);
+  assert.match(plot({ type: 'network', data: data.map((r) => ({ ...r, value: null })) }), /<svg/);
+});
+
+test('una red de 3000 nodos queda dentro del lienzo y es determinista', () => {
+  const data = Array.from({ length: 3000 }, (_, i) => ({ from: `n${i}`, to: `n${(i * 7 + 1) % 3000}` }));
+  const a = plot({ type: 'network', data });
+  assert.equal(a.replace(/pa[a-z0-9-]+/g, ''), plot({ type: 'network', data }).replace(/pa[a-z0-9-]+/g, ''));
+  for (const m of a.matchAll(/cx="([^"]+)"/g)) assert.ok(+m[1] >= 0 && +m[1] <= 720, m[1]);
 });

@@ -16,19 +16,18 @@
 // Un valor ausente o 0 deja la serie en cero en esa columna: la cinta llega o
 // sale en punta, sin inventar nada entre medio.
 import { tipper } from '../tooltip.js';
-import { el, g, text, r2 } from '../svg.js';
-import { measure, truncate } from '../text.js';
+import { el, g, text, r2, esc } from '../svg.js';
+import { measure, truncate, wrap } from '../text.js';
 import { makeFormat, parseDate } from '../format.js';
 import { seriesColors } from '../theme.js';
 import { ensureData, requireField, uniq, num, fieldKind, inferXY, PlotError, highlightSet, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { xLabels } from '../axes.js';
-import { esEn as T, isEn } from '../i18n.js';
+import { esEn as T, say } from '../i18n.js';
 import { spreadLabels } from '../labels.js';
 
 export function alluvial(spec, theme) {
   const locale = spec.locale || 'es';
-  const en = isEn(locale);
   const data = ensureData(spec);
   const TT = tipper(spec, data, locale);
   const inf = inferXY(spec, data);
@@ -86,7 +85,7 @@ export function alluvial(spec, theme) {
 
   const vertical = spec.orientation === 'vertical';
   const fs = 12;
-  const frame = createFrame(spec, theme, { height: vertical ? 420 : 380 });
+  const frame = createFrame(spec, theme, { plot: 440 });
   const area = frame.layout([]);
   const narrow = frame.width < 520;
   const NW = spec.nodeWidth ?? (narrow ? 6 : 8);
@@ -97,7 +96,7 @@ export function alluvial(spec, theme) {
 
   // Medidas por orientación: `along` es el eje en que se apilan las series,
   // `step` el del tiempo.
-  let A0, AL, S0, SL, labW = 0, leftW = 0;
+  let A0, AL, S0, SL, labW = 0, leftW = 0, twoLines = true;
   if (vertical) {
     leftW = Math.max(...periods.map((p) => measure(p, 11.5, 600))) + 10;
     const rowStep = spec.rowStep ?? 34;
@@ -109,8 +108,10 @@ export function alluvial(spec, theme) {
   } else {
     const lw = spec.labelWidth ?? area.w * 0.3;
     const live = order.filter((s) => V(s, lastP) > 0);
-    labW = Math.min(lw, Math.max(0, ...live.map((s) => Math.max(measure(s, 12.5, 500), measure(second(s, lastP), fs))))) + 18;
     const top = area.y + (hasBreakLabel ? 20 : 4);
+    // Con poco alto, nombre y cifra van en una línea: la columna mide los dos juntos.
+    twoLines = (live.length - 1) * 34 <= area.h - 26 - 22;
+    labW = Math.min(lw, Math.max(0, ...live.map((s) => (twoLines ? Math.max(measure(s, 12.5, 500), measure(second(s, lastP), fs)) : measure(s, 12, 500) + measure(` ${second(s, lastP)}`, 12))))) + 18;
     // La primera columna se aparta del borde lo justo para que su año (centrado) no se corte.
     const lead = Math.max(4, measure(String(periods[0]), 11.5, 500) / 2 - NW / 2 + 2);
     S0 = area.x + lead; SL = area.w - labW - NW - lead;
@@ -231,11 +232,10 @@ export function alluvial(spec, theme) {
   } else {
     const xL = stepPos(lastI) + NW + 8;
     const want = live.map((s) => { const n = node.get(K(s, lastP)); return n.a + n.h / 2; });
-    const top = area.y + 8, bottom = A0 + AL - 4;
-    let gap = 34;
-    if ((live.length - 1) * gap > bottom - top) gap = 16;
+    const top = area.y + 8, bottom = A0 + AL - (twoLines ? 14 : 4);
+    const gap = twoLines ? 34 : 16;
     const at = spreadLabels(want, gap, top, bottom);
-    const two = gap >= 28;
+    const two = twoLines;
     live.forEach((s, i) => {
       const n = node.get(K(s, lastP));
       const ny = two ? at[i] - 6 : at[i];
@@ -245,10 +245,18 @@ export function alluvial(spec, theme) {
       const parts = [];
       if (moved) parts.push(el('path', { class: 'pa-leader', d: `M${r2(xL - 6)},${r2(from)}L${r2(xL - 1)},${r2(ny)}`, fill: 'none', stroke: theme.muted, strokeWidth: 0.75 }));
       if (two) {
-        parts.push(text(r2(xL + 2), r2(at[i] - 2), truncate(s, labW - 14, 12.5, 500), { fill: ink, fontSize: 12.5, fontWeight: 500 }));
-        parts.push(text(r2(xL + 2), r2(at[i] + 13), truncate(second(s, lastP), labW - 14, 12), { fill: theme.lede, fontSize: 12 }));
+        // Un nombre largo va en dos líneas si los vecinos le dejan alto.
+        const hi = at[i] - (i ? at[i - 1] : top - 24), lo = (i < live.length - 1 ? at[i + 1] : bottom + 24) - at[i];
+        const lines = Math.min(hi, lo) >= 48 || hi >= 55 ? wrap(s, labW - 14, 12.5, 500, 2) : [s];
+        // Sin lugar abajo (el último), la línea de más sube entera.
+        const more = (lines.length - 1) * 14, dn = lo >= 48 ? more / 2 : 0, up = more - dn;
+        lines.forEach((l, j) => parts.push(text(r2(xL + 2), r2(at[i] - 2 - up + j * 14), truncate(l, labW - 14, 12.5, 500), { fill: ink, fontSize: 12.5, fontWeight: 500 })));
+        parts.push(text(r2(xL + 2), r2(at[i] + 13 + dn), truncate(second(s, lastP), labW - 14, 12), { fill: theme.lede, fontSize: 12 }));
       } else {
-        parts.push(text(r2(xL + 2), r2(at[i] + 4), truncate(`${s} ${second(s, lastP)}`, labW - 14, 12, 500), { fill: ink, fontSize: 12, fontWeight: 500 }));
+        // Si no caben los dos, queda el nombre (la cifra está en la tarjeta).
+        const v = ` ${second(s, lastP)}`, room = labW - 14;
+        const fit = measure(s, 12, 500) + measure(v, 12) <= room;
+        parts.push(el('text', { x: r2(xL + 2), y: r2(at[i] + 4), fill: ink, fontSize: 12, fontWeight: 500 }, [esc(truncate(s, room, 12, 500)), fit ? el('tspan', { fill: theme.lede, fontWeight: 400 }, esc(v)) : '']));
       }
       body.push(g({}, parts));
     });
@@ -258,8 +266,12 @@ export function alluvial(spec, theme) {
   const firstP = periods[0];
   const big = (p) => [...order].sort((a, b) => V(b, p) - V(a, p))[0];
   const b0 = big(firstP), b1 = big(lastP);
-  const desc = en
-    ? `Alluvial chart of ${order.length} series across ${periods.length} periods, from ${firstP} to ${lastP}. Largest in ${firstP}: ${b0} (${pct(sh(b0, firstP))}); in ${lastP}: ${b1} (${pct(sh(b1, lastP))}).`
-    : `Aluvial de ${order.length} series en ${periods.length} periodos, de ${firstP} a ${lastP}. Mayor en ${firstP}: ${b0} (${pct(sh(b0, firstP))}); en ${lastP}: ${b1} (${pct(sh(b1, lastP))}).`;
+  const desc = say(locale, [
+    'Aluvial de {0 serie|series} en {1 periodo|periodos}, de {2} a {3}. Mayor en {2}: {4} ({5}); en {3}: {6} ({7}).',
+    'Alluvial chart of {0 series|series} across {1 period|periods}, from {2} to {3}. Largest in {2}: {4} ({5}); in {3}: {6} ({7}).',
+    'Aluvial de {0 série|séries} em {1 período|períodos}, de {2} a {3}. Maior em {2}: {4} ({5}); em {3}: {6} ({7}).',
+    'Alluvial, {0 série|séries} sur {1 période|périodes}, de {2} à {3}. Maximum en {2} : {4} ({5}) ; en {3} : {6} ({7}).',
+    'Alluvialdiagramm, {0 Reihe|Reihen} in {1 Zeitraum|Zeiträumen}, {2} bis {3}. Größte {2}: {4} ({5}); {3}: {6} ({7}).',
+  ], order.length, periods.length, firstP, lastP, b0, pct(sh(b0, firstP)), b1, pct(sh(b1, lastP)));
   return frame.finish(body, { desc, type: 'alluvial' });
 }

@@ -250,3 +250,20 @@ test('table range: riel, banda, mediana, referencia y tooltip completo; escala p
   assert.equal(safePlot(spec(358, { scale: 'row' })).ok, true);
   assert.equal(safePlot({ ...spec(300), cards: true }).ok, true);
 });
+
+test('tabla: periodos como columnas (la fila primero, sin barra suelta) y tasas que no se suman', () => {
+  const wide = plot({ type: 'table', width: 720, data: [['cuenta', '2024', '2025'], ['Ingresos', 120, 131], ['Costos', 80, 91], ['Otros', 5, 7]] });
+  assert.ok(wide.indexOf('>Cuenta<') < wide.indexOf('>2024<'));
+  assert.match(plot({ type: 'table', data: [{ c: 'a', '2025-01': 1, '2025-02': 2 }] }), />ene 2025</);
+  const t = plot({ type: 'table', total: true, data: [['region', 'poblacion', 'tasa', 'mensajes'], ['A', 100, 8, 10], ['B', 300, 10, 30]] });
+  const total = t.slice(t.indexOf('pa-ttotal'));
+  assert.match(total, />400</);
+  assert.match(total, />9</);
+  assert.match(total, />40</);
+});
+
+test('kpi: tres cifras en la compacta y puntos en una tasa', () => {
+  const s = plot({ type: 'kpi', items: [{ label: 'Población', value: 18480000 }, { label: 'Tasa', value: 0.234, format: 'percent', delta: 0.004, deltaFormat: 'points' }] });
+  assert.match(s, />18,5\sM</);
+  assert.match(s, /\+0,4 pts/);
+});

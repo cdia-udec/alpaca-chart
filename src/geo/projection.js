@@ -82,6 +82,18 @@ export function conicEqualArea({ parallels = [29.5, 45.5], rotate, center = [0, 
   return ([lon, lat]) => f(lon, lat);
 }
 
+/**
+ * Un mapamundi cortado en 168,4° O (el estrecho de Bering) y no en 180°: Rusia
+ * y Fiyi quedan enteras y sobra menos mar a la izquierda: la tierra
+ * se dibuja más grande. `wrap` dice la longitud ya corrida, para cortar los trazos.
+ */
+export function pacificCut(raw) {
+  const wrap = (lon) => (lon < -168.4 ? lon + 360 : lon);
+  const f = ([lon, lat]) => raw([wrap(lon) - 11.6, lat]);
+  f.wrap = wrap;
+  return f;
+}
+
 export const projections = {
   mercator, equalEarth, 'equal-earth': equalEarth, albersUsa, 'albers-usa': albersUsa, albers: albersUsa,
   equirectangular, 'plate-carree': equirectangular, latlon: equirectangular,
@@ -135,11 +147,7 @@ export function polygonsOf(geom) {
  * Devuelve una función lon/lat → [x, y] con .bounds (ancho/alto usados).
  */
 export function fit(features, raw, [x0, y0, x1, y1], { align = 'center' } = {}) {
-  let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
-  for (const f of features) for (const r of rings(f.geometry)) for (const p of r) {
-    const [x, y] = raw(p);
-    if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
-  }
+  const [bx0, by0, bx1, by1] = boxOfFeatures(features, raw);
   const w = x1 - x0, h = y1 - y0;
   const k = Math.min(w / (bx1 - bx0 || 1), h / (by1 - by0 || 1));
   const mw = (bx1 - bx0) * k, mh = (by1 - by0) * k;
@@ -150,18 +158,27 @@ export function fit(features, raw, [x0, y0, x1, y1], { align = 'center' } = {}) 
   proj.post = ([x, y]) => [ox + (x - bx0) * k, oy + (y - by0) * k];
   proj.bounds = { x: ox, y: oy, w: mw, h: mh };
   proj.continuous = !!raw.continuous;
+  proj.wrap = raw.wrap;
   proj.inset = raw.inset;
   proj.aspect = (by1 - by0) / (bx1 - bx0 || 1);
   return proj;
 }
 
+/** La caja [x0, y0, x1, y1] de unos anillos, proyectados con `proj` si viene; `box` la agranda. */
+export function boxOf(list, proj = null, box = [Infinity, Infinity, -Infinity, -Infinity]) {
+  for (const r of list) for (const p of r) {
+    const [x, y] = proj ? proj(p) : p;
+    if (x < box[0]) box[0] = x; if (y < box[1]) box[1] = y; if (x > box[2]) box[2] = x; if (y > box[3]) box[3] = y;
+  }
+  return box;
+}
+
+/** La caja de unas features (ver boxOf). */
+export const boxOfFeatures = (features, proj) => features.reduce((b, f) => boxOf(rings(f.geometry), proj, b), undefined) ?? boxOf([]);
+
 /** Proporción alto/ancho de la colección proyectada (para elegir el alto). */
 export function aspectOf(features, raw) {
-  let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
-  for (const f of features) for (const r of rings(f.geometry)) for (const p of r) {
-    const [x, y] = raw(p);
-    if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
-  }
+  const [bx0, by0, bx1, by1] = boxOfFeatures(features, raw);
   return (by1 - by0) / (bx1 - bx0 || 1);
 }
 
@@ -186,8 +203,9 @@ export function pathD(geom, proj, { r = 4.5, compact = null } = {}) {
   for (const ring of rings(geom)) {
     let started = false, lastLon = null, lx = null, ly = null, n = 0;
     for (const p of ring) {
-      if (cut && lastLon !== null && Math.abs(p[0] - lastLon) > 180) started = false;
-      lastLon = p[0];
+      const lon = proj.wrap ? proj.wrap(p[0]) : p[0];
+      if (cut && lastLon !== null && Math.abs(lon - lastLon) > 180) started = false;
+      lastLon = lon;
       const [x, y] = proj(p);
       const X = r1(x), Y = r1(y);
       if (started && X === lx && Y === ly) continue;
@@ -220,6 +238,22 @@ export function centroid(geom, proj) {
     if (!best || Math.abs(a) > Math.abs(best.area)) best = { area: a, x: a ? cx / (6 * a) : pts[0][0], y: a ? cy / (6 * a) : pts[0][1] };
   }
   return best ? { x: best.x, y: best.y, area: Math.abs(best.area) } : { x: 0, y: 0, area: 0 };
+}
+
+/** El tramo [x0, x1] de la forma que contiene a `x` a la altura `y` (en la pantalla), o null si cae afuera. */
+export function chordAt(geom, proj, x, y) {
+  const xs = [];
+  for (const poly of polygonsOf(geom)) for (const ring of poly) {
+    let [ax, ay] = proj(ring[ring.length - 1]);
+    for (const p of ring) {
+      const [bx, by] = proj(p);
+      if (ay > y !== by > y) xs.push(ax + ((y - ay) * (bx - ax)) / (by - ay));
+      ax = bx; ay = by;
+    }
+  }
+  xs.sort((a, b) => a - b);
+  for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i] <= x && x <= xs[i + 1]) return [xs[i], xs[i + 1]];
+  return null;
 }
 
 // ── Trazos compactos (`precision`, `simplify`) ──────────────────────────────
@@ -302,8 +336,9 @@ function compactD(geom, proj, r, { precision = 1, simplify = 0 } = {}) {
     // Como en pathD: un anillo que cruza el antimeridiano se corta en tramos y sólo el último cierra.
     let run = [], lastLon = null;
     for (const pt of ring) {
-      if (cut && lastLon !== null && Math.abs(pt[0] - lastLon) > 180 && run.length) { runs.push({ pts: run, closed: false }); run = []; }
-      lastLon = pt[0];
+      const lon = proj.wrap ? proj.wrap(pt[0]) : pt[0];
+      if (cut && lastLon !== null && Math.abs(lon - lastLon) > 180 && run.length) { runs.push({ pts: run, closed: false }); run = []; }
+      lastLon = lon;
       run.push(proj(pt));
     }
     if (run.length) runs.push({ pts: run, closed: !open });

@@ -1,13 +1,13 @@
 // Diagrama de cuerdas: flujos entre grupos alrededor de un círculo. El largo
 // de cada arco es el total del grupo; cada cinta une dos grupos y su ancho es
 // el flujo. Útil para migraciones, comercio entre bloques o transferencias.
-import { el, g, text, esc, r2 } from '../svg.js';
+import { el, g, text, esc, r2, hitsAny } from '../svg.js';
 import { measure, truncate, wrap } from '../text.js';
 import { makeFormat, shareFmt } from '../format.js';
 import { colorMap, readable, halo } from '../theme.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, pick } from '../data.js';
 import { createFrame } from '../frame.js';
-import { esEn as T, isEn } from '../i18n.js';
+import { esEn as T, say } from '../i18n.js';
 import { tipper } from '../tooltip.js';
 
 const TAU = Math.PI * 2;
@@ -16,7 +16,7 @@ const TAU = Math.PI * 2;
 export function prepareChord(spec) {
   if (Array.isArray(spec.matrix)) {
     const names = (spec.names || spec.matrix.map((_, i) => String(i + 1))).map(String);
-    if (spec.matrix.length !== names.length) throw new PlotError('`matrix` y `names` deben tener el mismo largo.', 'matrix: [[0, 5], [3, 0]], names: ["A", "B"]');
+    if (spec.matrix.length !== names.length) throw new PlotError(T(spec.locale, '`matrix` y `names` deben tener el mismo largo.', '`matrix` and `names` must have the same length.'), 'matrix: [[0, 5], [3, 0]], names: ["A", "B"]');
     return { names, m: spec.matrix.map((row) => names.map((_, j) => { const v = num(row[j]); return Number.isFinite(v) && v > 0 ? v : 0; })) };
   }
   const data = ensureData(spec);
@@ -44,11 +44,10 @@ export function prepareChord(spec) {
 
 export function chord(spec, theme) {
   const locale = spec.locale || 'es';
-  const en = isEn(locale);
   const { names, m, data, from, to } = prepareChord(spec);
   const TT = tipper(spec, data, locale);
   const n = names.length;
-  if (n < 2) throw new PlotError('El diagrama de cuerdas necesita al menos dos grupos.', 'Entrega filas { from, to, value } entre grupos distintos.');
+  if (n < 2) throw new PlotError(T(locale, 'El diagrama de cuerdas necesita al menos dos grupos.', 'A chord diagram needs at least two groups.'), T(locale, 'Entrega filas { from, to, value } entre grupos distintos.', 'Pass rows { from, to, value } between different groups.'));
   const directed = spec.directed === true;
 
   // Segmentos de cada grupo: lo que sale y (si es dirigido) lo que entra.
@@ -71,7 +70,7 @@ export function chord(spec, theme) {
   let order = names.map((_, i) => i).filter((i) => totals[i] > 0);
   if (spec.sort !== 'none') order.sort((a, b) => totals[b] - totals[a]);
   const grand = order.reduce((a, i) => a + totals[i], 0);
-  if (!(grand > 0)) throw new PlotError('No hay flujos positivos entre grupos distintos.', 'Revisa el campo de valor.');
+  if (!(grand > 0)) throw new PlotError(T(locale, 'No hay flujos positivos entre grupos distintos.', 'There are no positive flows between different groups.'), T(locale, 'Revisa el campo de valor.', 'Check the value field.'));
 
   // Colores en orden de tamaño (estables por entidad); el resto, "otros".
   const sizeOrder = [...order].sort((a, b) => totals[b] - totals[a]);
@@ -81,9 +80,19 @@ export function chord(spec, theme) {
   const share = shareFmt(locale);
   const pct = (a, b) => (b > 0 ? share(a, b) : '');
 
-  const legend = spec.legend === true || (spec.legend && typeof spec.legend !== 'boolean') ? sizeOrder.map((i) => ({ label: names[i], color: colorOf(i) })) : [];
   const W = spec.width || 720;
-  const frame = createFrame(spec, theme, { height: W < 560 ? Math.round(W * 1.02 + 150) : 600 });
+  const narrow = W < 480;
+  const labelSize = (theme.type?.label ?? 12) + (narrow ? -1 : 0.5);
+  const radial = spec.labelOrientation ? spec.labelOrientation === 'radial' : order.length > 10;
+  const small = W < 560;
+  const nLines = small ? 3 : 2;
+  // Angosto y con nombres que ni en tres líneas caben junto al círculo: van a la
+  // leyenda (enteros) y alrededor quedan solo las cifras.
+  const side = W * (narrow ? 0.21 : 0.2) - 27;
+  const cutName = (i) => wrap(names[i], side, labelSize, 600, nLines).some((l) => measure(l, labelSize, 600) > side + 1 || (l.endsWith('…') && !names[i].endsWith('…')));
+  const listed = small && !radial && spec.legend !== false && order.some(cutName);
+  const legend = listed || spec.legend === true || (spec.legend && typeof spec.legend !== 'boolean') ? sizeOrder.map((i) => ({ label: names[i], color: colorOf(i) })) : [];
+  const frame = createFrame(spec, theme, { height: W < 560 ? Math.round(Math.min(600, W * 1.15)) : 600 });
   const area = frame.layout(legend);
 
   // Ángulos: arcos proporcionales al total, con separación.
@@ -111,28 +120,27 @@ export function chord(spec, theme) {
   }
 
   // Etiquetas: horizontales si son pocas; radiales si son muchas.
-  const narrow = area.w < 480;
-  const labelSize = (theme.type?.label ?? 12) + (narrow ? -1 : 0.5);
-  const radial = spec.labelOrientation ? spec.labelOrientation === 'radial' : order.length > 10;
   const valueOf = (i) => fmt(totals[i]);
   const thick = Math.max(8, Math.min(14, Math.min(area.w, area.h) * 0.03));
   const gapL = 10;
-  const radiusFor = (lw) => radial
+  const LH = labelSize * 1.15;
+  // `nl`: líneas de nombre (más la de la cifra) que piden lugar arriba y abajo.
+  const radiusFor = (lw, nl = listed ? 0 : 1) => radial
     ? Math.min(area.w, area.h) / 2 - thick - gapL - lw - 4
-    : Math.min(area.w / 2 - (lw + thick + gapL + 6), area.h / 2 - thick - gapL - labelSize * 2.6);
+    : Math.min(area.w / 2 - (lw + thick + gapL + 6), area.h / 2 - thick - gapL - LH * (nl + 1) - 2);
   // Nombres completos si el círculo conserva un buen tamaño; si no, se acortan.
-  const full = Math.max(...order.map((i) => Math.max(measure(names[i], labelSize, 600), radial ? 0 : measure(valueOf(i), labelSize - 1.5))));
+  const full = Math.max(...order.map((i) => Math.max(listed ? 0 : measure(names[i], labelSize, 600), radial ? 0 : measure(valueOf(i), labelSize - 1.5))));
   // Angosto: los nombres se parten en dos líneas antes de achicar el círculo.
-  const minR = Math.min(area.w, area.h) * (narrow ? 0.29 : 0.3);
+  const minR = Math.min(area.w, area.h) * (radial && small ? 0.27 : narrow ? 0.29 : 0.3);
   let maxLabel = full;
   if (radiusFor(full) < minR) {
     maxLabel = Math.max(48, radial ? Math.min(area.w, area.h) / 2 - thick - gapL - 4 - minR : area.w / 2 - thick - gapL - 6 - minR);
   }
-  // Horizontales: si no caben en una línea, se parten en dos (no se cortan).
-  const linesOf = (i) => (radial ? [truncate(names[i], maxLabel, labelSize, 600)] : wrap(names[i], maxLabel, labelSize, 600, 2));
-  const labelOf = (i) => linesOf(i).join(' ');
-  const lw = Math.max(...order.map((i) => Math.max(...linesOf(i).map((l) => measure(l, labelSize, 600)), radial ? 0 : measure(valueOf(i), labelSize - 1.5))));
-  let R = Math.max(60, radiusFor(lw));
+  // Si no caben en una línea, se parten en dos o tres; los radiales, en dos si su arco lo permite.
+  const arcOf = (i) => (arc.get(i).a1 - arc.get(i).a0) * (minR + thick + gapL);
+  const linesOf = (i) => (listed ? [] : wrap(names[i], maxLabel, labelSize, 600, radial ? (arcOf(i) >= 2 * LH ? 2 : 1) : nLines).map((s) => truncate(s, maxLabel, labelSize, 600)));
+  const lw = Math.max(...order.map((i) => Math.max(0, ...linesOf(i).map((l) => measure(l, labelSize, 600)), radial ? 0 : measure(valueOf(i), labelSize - 1.5))));
+  const R = Math.max(60, radiusFor(lw, Math.max(...order.map((i) => linesOf(i).length))));
   const cx = area.x + area.w / 2, cy = area.y + area.h / 2;
   const r0 = R, r1 = R + thick;
   const P = (ang, r) => [cx + Math.cos(ang) * r, cy + Math.sin(ang) * r];
@@ -193,7 +201,8 @@ export function chord(spec, theme) {
   // Etiquetas.
   const labG = [];
   const hs = halo(theme);
-  for (const i of order) {
+  const spots = []; // rótulos con lugar: los de grupos grandes primero
+  for (const i of sizeOrder) {
     const { mid, a0, a1 } = arc.get(i);
     if ((a1 - a0) * r1 < 6 && order.length > 6) continue; // arco demasiado chico
     const dim = hl && !hl.has(names[i]);
@@ -204,25 +213,38 @@ export function chord(spec, theme) {
       let deg = (mid * 180) / Math.PI;
       const flip = ca < 0;
       if (flip) deg += 180;
-      labG.push(el('text', { x: r2(lx), y: r2(ly), transform: `rotate(${deg.toFixed(1)} ${r2(lx)} ${r2(ly)})`, textAnchor: flip ? 'end' : 'start', dominantBaseline: 'middle', fill, fontSize: labelSize, fontWeight: 600, ...hs }, esc(labelOf(i))));
+      const ls = linesOf(i);
+      ls.forEach((s, j) => labG.push(el('text', { x: r2(lx), y: r2(ly + (j - (ls.length - 1) / 2) * LH), transform: `rotate(${deg.toFixed(1)} ${r2(lx)} ${r2(ly)})`, textAnchor: flip ? 'end' : 'start', dominantBaseline: 'middle', fill, fontSize: labelSize, fontWeight: 600, ...hs }, esc(s))));
     } else {
       const [lx, ly] = P(mid, r1 + gapL);
       const anchor = Math.abs(ca) < 0.25 ? 'middle' : ca > 0 ? 'start' : 'end';
-      const dy = Math.abs(ca) < 0.25 ? (sa < 0 ? -labelSize * 1.2 : labelSize * 0.9) : 0;
-      const ls = linesOf(i);
-      const lh = labelSize * 1.15;
-      // Arriba del círculo el bloque crece hacia arriba; en el resto, hacia abajo.
-      const y0 = Math.abs(ca) < 0.25 && sa < 0 ? ly + dy - (ls.length - 1) * lh : ly + dy - (Math.abs(ca) >= 0.25 ? ((ls.length - 1) * lh) / 2 : 0);
-      ls.forEach((l, k) => labG.push(text(lx, y0 + k * lh, l, { textAnchor: anchor, fill, fontSize: labelSize, fontWeight: 600, ...hs })));
-      labG.push(text(lx, y0 + ls.length * lh, valueOf(i), { textAnchor: anchor, fill: theme.lede, fontSize: labelSize - 1.5, ...hs }));
+      const name = linesOf(i).map((s) => ({ s, size: labelSize, bold: true }));
+      const put = (block) => {
+        const bw = Math.max(...block.map((b) => measure(b.s, b.size, b.bold ? 600 : 400))), bh = block.length * LH;
+        // El bloque se corre hacia afuera del círculo según su ángulo: nunca vuelve sobre el arco.
+        const yc = ly + (sa * bh) / 2, x0 = anchor === 'start' ? lx : anchor === 'end' ? lx - bw : lx - bw / 2;
+        return { block, lx, anchor, fill, top: yc - bh / 2, box: [x0 - 2, yc - bh / 2, x0 + bw + 2, yc + bh / 2] };
+      };
+      const full = put([...name, { s: valueOf(i), size: labelSize - 1.5 }]), short = name.length ? put(name) : full;
+      if (!spots.some((o) => hitsAny(short.box, [o.at.box]))) spots.push({ at: short, full });
     }
+  }
+  // Primero los nombres; la cifra se suma donde no choca con otro rótulo (si no, la dice la tarjeta).
+  for (const o of spots) {
+    if (!spots.some((q) => q !== o && hitsAny(o.full.box, [q.at.box]))) o.at = o.full;
+    const { block, lx, anchor, fill, top } = o.at;
+    block.forEach((b, k) => labG.push(text(lx, top + k * LH + labelSize * 0.88, b.s, { textAnchor: anchor, fill: b.bold ? fill : theme.lede, fontSize: b.size, fontWeight: b.bold ? 600 : null, ...hs })));
   }
 
   const body = [g({ class: 'pa-ribbons' }, ribbonG), g({ class: 'pa-arcs' }, arcG), g({ class: 'pa-labels' }, labG)];
   const big = [...ribbons].sort((x, y) => y.v - x.v).slice(0, 3);
-  const desc = en
-    ? `Chord diagram of ${order.length} groups and ${ribbons.length} flows. Largest: ${big.map((r) => `${names[r.i]} ${directed ? '→' : '↔'} ${names[r.j]} (${fmt(r.v)})`).join('; ')}.`
-    : `Diagrama de cuerdas con ${order.length} grupos y ${ribbons.length} flujos. Mayores: ${big.map((r) => `${names[r.i]} ${directed ? '→' : '↔'} ${names[r.j]} (${fmt(r.v)})`).join('; ')}.`;
+  const desc = say(locale, [
+    'Diagrama de cuerdas con {0 grupo|grupos} y {1 flujo|flujos}. {1|Flujo|Mayores}: {2}.',
+    'Chord diagram of {0 group|groups} and {1 flow|flows}. {1|Flow|Largest}: {2}.',
+    'Diagrama de cordas com {0 grupo|grupos} e {1 fluxo|fluxos}. {1|Fluxo|Maiores}: {2}.',
+    'Diagramme en cordes, {0 groupe|groupes} et {1 flux|flux}. {1|Flux|Les plus grands} : {2}.',
+    'Chord-Diagramm mit {0 Gruppe|Gruppen} und {1 Fluss|Flüssen}. {1|Fluss|Größte}: {2}.',
+  ], order.length, ribbons.length, big.map((r) => `${names[r.i]} ${directed ? '→' : '↔'} ${names[r.j]} (${fmt(r.v)})`).join('; '));
   return frame.finish(body, { desc, type: 'chord' });
 }
 

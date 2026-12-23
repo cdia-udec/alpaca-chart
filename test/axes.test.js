@@ -1,11 +1,12 @@
 // Escalas, marcas de eje y formato de números y fechas.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plot } from '../src/index.js';
+import { plot, safePlot } from '../src/index.js';
 import { niceDomain, linear, log, logDomain, timeTicks, dateUnit } from '../src/scale.js';
 import { makeFormat, smartDecimals, parseDate, formatDate, formatCompact, formatNumber, isDateLike } from '../src/format.js';
 import { num } from '../src/data.js';
 import { measure } from '../src/text.js';
+import { axisDomain } from '../src/axes.js';
 import { texts } from './helpers.js';
 
 const cross = (svg) => JSON.parse(svg.match(/data-cross='([^']*)'/)[1]);
@@ -203,4 +204,42 @@ test('escala log: dominio 1-2-5 sin décadas vacías', () => {
   const d = logDomain(16, 141);
   assert.deepEqual([d.min, d.max], [10, 200]);
   assert.deepEqual(log(d.min, d.max, 0, 1).ticks(), [10, 20, 50, 100, 200]);
+});
+
+test('ejes y texto: marcas suficientes, sin encimarse, y el SVG crece antes que cortar', () => {
+  const D = Date.UTC, labels = (a, b, n) => timeTicks(a, b, n).ticks.map((t) => t.label);
+  // Seis semanas no se quedan con una sola marca («ene 2024»); diez segundos, tampoco.
+  assert.equal(labels(D(2023, 11, 10), D(2024, 0, 25), 6).length, 7);
+  assert.deepEqual(labels(D(2024, 2, 5, 10), D(2024, 2, 5, 10, 0, 10), 4), ['5 mar 10:00:00', '10:00:05', '10:00:10']);
+  assert.ok(axisDomain([3, 47], { nice: false, count: 3 }).ticks.length >= 3);
+  // Formatos: unidad legible, cero sin unidad, centavos y valores cercanos.
+  const marks = (f, v, t) => t.map(makeFormat(f, 'es', v).tick(t[1] - t[0], t));
+  assert.deepEqual(marks('compact', [1240], [0, 250, 500, 1000]), ['0', '250', '500', '1.000']);
+  assert.equal(marks({ decimals: 1 }, [67000], [0, 20000])[0], '0');
+  assert.deepEqual(marks({ decimals: 0 }, [2], [0, 0.5, 1]), ['0', '0,5', '1']);
+  assert.equal(makeFormat('currency', 'en', [0.00025, 0.003])(0.00025), '$0.00025');
+  assert.equal(makeFormat(undefined, 'es', [1521000, 1551000])(1551000), '1,551 M');
+  // Geist: el 0, la J y las cifras en negrita miden al menos lo que se dibuja.
+  assert.ok(measure('0', 100) >= 66 && measure('60', 100, 700) >= 132 && measure('J', 100) >= 59);
+  // Un alto pedido muy bajo: las marcas del eje y no se enciman y las filas no se cortan.
+  const pts = Array.from({ length: 9 }, (_, i) => ({ a: i, v: i * i }));
+  const ys = [...plot({ type: 'ecdf', data: pts, x: 'v', height: 180, title: 'T', source: 'S' }).match(/<g class="pa-axis pa-axis-y">.*?<\/g>/)[0].matchAll(/ y="([\d.]+)"/g)].map((m) => +m[1]);
+  assert.ok(ys.length > 1 && ys.every((y, i) => !i || Math.abs(y - ys[i - 1]) >= 12), String(ys));
+  const h = (s) => +/height="([\d.]+)"/.exec(plot(s))[1];
+  const tab = { type: 'table', data: pts };
+  assert.equal(h({ ...tab, height: 160 }), Math.ceil(h(tab)));
+  const many = pts.flatMap((p) => Array.from({ length: 30 }, (_, k) => ({ ...p, s: 'Serie ' + k })));
+  assert.ok(h({ type: 'line', data: many, x: 'a', y: 'v', series: 's', legend: 'right' }) > 30 * 22);
+});
+
+test('un dominio a medias se rechaza con su arreglo; una medida que no es número no deja NaN', () => {
+  const base = { data: [{ x: 1, y: 2, r: 1 }, { x: 3, y: 5, r: 2 }, { x: 4, y: 4, r: 3 }], x: 'x', y: 'y', locale: 'en' };
+  for (const type of ['scatter', 'line', 'bar', 'hist']) for (const yDomain of [[0, null], [1], [], 'x', { min: 0 }]) {
+    const r = safePlot({ ...base, type, yDomain });
+    assert.equal(r.ok, false);
+    assert.match(r.errors[0].message, /`yDomain` needs both ends/);
+    assert.match(r.errors[0].fix, /yDomain: \[0, 100\]/);
+  }
+  assert.ok(safePlot({ ...base, type: 'scatter', yDomain: [0, 10], xDomain: null }).ok);
+  for (const v of ['x', null, NaN, {}, '42']) assert.doesNotMatch(safePlot({ ...base, type: 'bubble', size: 'r', maxRadius: v, height: '300' }).svg, /NaN/);
 });

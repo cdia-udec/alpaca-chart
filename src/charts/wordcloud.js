@@ -11,18 +11,21 @@
 //   primero; sin choques, con aire entre palabras. Mismo spec, misma nube.
 // · Color con significado: por grupo (`series`) con leyenda, o un solo tono
 //   que se oscurece con la frecuencia. Nunca colores al azar.
-// · Si una palabra no cabe, se achica toda la nube; las que igual no caben
-//   se informan en la descripción, nunca se cortan.
+// · Si una palabra no cabe, se achica toda la nube; una más ancha que el panel
+//   va en dos líneas (si es una frase) o a su tamaño máximo. Las que igual no
+//   caben se informan en la descripción, nunca se cortan.
 // · Con texto crudo, cuenta palabras quitando las vacías (es/en).
 import { g, text } from '../svg.js';
 import { tipper } from '../tooltip.js';
 import { measure } from '../text.js';
 import { makeFormat, pct } from '../format.js';
-import { colorMap, ramp } from '../theme.js';
+import { colorMap, ramp, readable } from '../theme.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, PlotError, colorField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { ctx } from '../context.js';
-import { esEn as T } from '../i18n.js';
+import { skippedText } from '../hierarchy.js';
+import { esEn as T, say } from '../i18n.js';
+import { fieldName, listText } from '../meta.js';
 
 
 const STOP = new Set((
@@ -64,7 +67,7 @@ export function countWords(input, { locale, minLength = 3, stopwords = [] } = {}
 export function wordcloud(spec, theme) {
   const locale = spec.locale || 'es';
   // ── Palabras ────────────────────────────────────────────────────────────
-  let words, groupF = null, valueF = 'value';
+  let words, groupF = null, valueF = 'value', skipped = 0;
   // `text` es un campo de los datos, o el texto mismo a contar (string o lista de strings).
   const isField = typeof spec.text === 'string' && Array.isArray(spec.data) && spec.data.length > 0 && fieldsOf(spec.data).includes(spec.text);
   const rawText = !isField && (typeof spec.text === 'string' || (Array.isArray(spec.text) && spec.text.length > 0 && spec.text.every((t) => typeof t === 'string')));
@@ -86,7 +89,7 @@ export function wordcloud(spec, theme) {
       const t = String(r[textF] ?? '').trim();
       if (!t) continue;
       const v = valueF ? num(r[valueF]) : 1;
-      if (!Number.isFinite(v) || v <= 0) continue;
+      if (!Number.isFinite(v) || v <= 0) { if (v < 0) skipped++; continue; }
       // Con `series`, la misma palabra en dos grupos son dos entradas (no se funde con el primero).
       const gk = groupF ? String(r[groupF]) : null;
       const key = gk === null ? t : gk + '\u0000' + t;
@@ -108,7 +111,7 @@ export function wordcloud(spec, theme) {
   const groups = groupF ? [...new Set(words.map((w) => w.group))] : [];
   const cmap = groups.length ? colorMap(groups, theme, spec.colors) : null;
   const legend = groups.map((gname) => ({ label: gname, color: cmap.get(gname), shape: 'square' }));
-  const frame = createFrame(spec, theme, { height: 460 });
+  const frame = createFrame(spec, theme, { plot: 440 });
   const area = frame.layout(legend);
   const vmax = words[0].value, vmin = words[words.length - 1].value;
   const hl = spec.highlight === undefined ? null : new Set([].concat(spec.highlight).map((s) => String(s).toLowerCase()));
@@ -131,15 +134,28 @@ export function wordcloud(spec, theme) {
   const ax0 = area.x, ax1 = area.x + area.w, ay0 = area.y, ay1 = area.y + area.h;
   const prep = words.map((w) => {
     const t = vmax === vmin ? 0.6 : Math.sqrt((w.value - vmin) / (vmax - vmin));
-    return { t, weight: t > 0.55 ? 600 : t > 0.2 ? 500 : 400 };
+    const weight = t > 0.55 ? 600 : t > 0.2 ? 500 : 400;
+    // Anchos a 1 px de letra (el ancho es proporcional al tamaño) y, para una
+    // frase, el corte en dos líneas más parejo.
+    const one = { lines: [w.text], u: measure(w.text, 100, weight) / 100 };
+    const parts = w.text.split(/\s+/);
+    let two = null;
+    for (let i = 1; i < parts.length; i++) {
+      const lines = [parts.slice(0, i).join(' '), parts.slice(i).join(' ')];
+      const u = Math.max(...lines.map((l) => measure(l, 100, weight))) / 100;
+      if (!two || u < two.u) two = { lines, u };
+    }
+    return { t, weight, one, two };
   });
   // Grilla densa de celdas de 40 px sobre el panel (las cajas siempre caen dentro).
   const cell = 40;
   const ci0 = Math.floor(ax0 / cell), cj0 = Math.floor(ay0 / cell);
   const ni = Math.floor(ax1 / cell) - ci0 + 1, nj = Math.floor(ay1 / cell) - cj0 + 1;
-  const tryLayout = (k) => {
+  const vital = Math.max(5, words.length / 4); // las que no pueden faltar
+  const tryLayout = (k, last) => {
     const maxF = Math.max(minF + 4, maxF0 * k);
     const placed = [], miss = [];
+    let mw = Infinity, mh = Infinity; // la menor caja que ya no encontró lugar: una igual o mayor tampoco
     let firstMiss = Infinity; // rango de la palabra más importante que no cupo
     const grid = new Array(ni * nj);
     // ¿Choca la caja [x0, y0, x1, y1] con alguna ya puesta? Sin crear arreglos.
@@ -157,10 +173,15 @@ export function wordcloud(spec, theme) {
         for (let j = Math.floor(b[1] / cell) - cj0; j <= Math.floor(b[3] / cell) - cj0; j++) (grid[i * nj + j] ||= []).push(b);
     };
     for (let idx = 0; idx < words.length; idx++) {
-      const w = words[idx], { t, weight } = prep[idx];
-      const size = Math.max(minF, minF + (maxF - minF) * t);
-      const bw = measure(w.text, size, weight), bh = size * XS * 1.02;
-      if (bw > area.w || bh > area.h) { miss.push(w); if (idx < firstMiss) firstMiss = idx; continue; }
+      const w = words[idx], { t, weight, one, two } = prep[idx];
+      let size = Math.max(minF, minF + (maxF - minF) * t);
+      const room = area.w - 2 * pad - 1;
+      const { lines, u } = two && one.u * size > room ? two : one;
+      // Más ancha que el panel: el mayor tamaño que cabe (nunca bajo 8 px).
+      if (u * size > room) size = Math.max(Math.min(8, size), room / u);
+      const bw = u * size, bh = size * XS * (1.02 + (lines.length - 1) * 1.08);
+      if (firstMiss < vital && !last) break; // este tamaño ya se descartó
+      if (bw > area.w || bh > area.h || (bw >= mw && bh >= mh)) { miss.push(w); if (idx < firstMiss) firstMiss = idx; continue; }
       const hw = bw / 2, hh = bh / 2;
       let ok = null;
       // Espiral de Arquímedes, achatada según la forma del panel.
@@ -171,31 +192,50 @@ export function wordcloud(spec, theme) {
         if (x0 < ax0 || x1 > ax1 || y0 < ay0 || y1 > ay1) continue;
         if (!hit(x0, y0, x1, y1)) { ok = { x, y, b: [x0, y0, x1, y1] }; break; }
       }
-      if (!ok) { miss.push(w); if (idx < firstMiss) firstMiss = idx; continue; }
+      if (!ok) { if (bw * bh < mw * mh) { mw = bw; mh = bh; } miss.push(w); if (idx < firstMiss) firstMiss = idx; continue; }
       add(ok.b);
-      placed.push({ ...w, x: ok.x, y: ok.y, size, weight, t, bh });
+      placed.push({ ...w, x: ok.x, y: ok.y, size, weight, t, bh, lines });
     }
     return { placed, miss, firstMiss };
   };
   let L = tryLayout(1);
   // Si no caben las importantes (el primer cuarto), se achica la nube entera.
-  for (let k = 0.88, n = 0; n < 7 && L.firstMiss < Math.max(5, words.length / 4); k *= 0.88, n++) L = tryLayout(k);
+  for (let k = 0.88, n = 0; n < 7 && L.firstMiss < vital; k *= 0.88, n++) L = tryLayout(k, n === 6);
+  // Pocas palabras: el alto, el de la nube, sin un marco vacío alrededor.
+  if (spec.height === undefined && !spec._aspect && L.placed.length) {
+    const y0 = Math.min(...L.placed.map((w) => w.y - w.bh / 2)) - pad, y1 = Math.max(...L.placed.map((w) => w.y + w.bh / 2)) + pad;
+    if (y1 - y0 < area.h * 0.75) {
+      for (const w of L.placed) w.y -= y0 - area.y;
+      frame.fit(area.y + y1 - y0);
+    }
+  }
   const fmt = makeFormat(spec.format, locale, words.map((w) => w.value));
   const TT = tipper(spec, null, locale);
+  // Las palabras apagadas se siguen leyendo: el gris de una marca es muy claro para un texto.
+  const faint = hl ? readable(theme.dim, theme, 2.8) : null;
   const body = L.placed.map((w) => {
     const color = colorOf(w, w.t);
     const dim = hl && !hl.has(w.text.toLowerCase());
     const share = total ? ` · ${pct((100 * w.value) / total, locale, { decimals: (100 * w.value) / total < 10 ? 1 : 0 })}` : '';
-    return text(w.x, w.y + w.bh * 0.3, w.text, {
-      class: 'pa-m', fill: dim ? theme.dim : hl ? theme.categorical[1] : color, fontSize: w.size, fontWeight: w.weight, textAnchor: 'middle',
+    const attrs = {
+      class: 'pa-m', fill: dim ? faint : color, fontSize: w.size, fontWeight: w.weight, textAnchor: 'middle',
       letterSpacing: w.size > 30 ? '-0.02em' : null, 'data-color': color, 'data-tip': TT(w.rows || [], w.text, `${fmt(w.value)} ${valueF ? humanize(valueF).toLowerCase() : ''}${share}`.trim(), w.group),
-    });
+    };
+    if (w.lines.length === 1) return text(w.x, w.y + w.bh * 0.3, w.text, attrs);
+    const lh = w.size * XS * 1.08, y0 = w.y - lh / 2 + w.size * XS * 0.31;
+    const { class: cls, 'data-color': dc, 'data-tip': dt, ...look } = attrs;
+    return g({ class: cls, 'data-color': dc, 'data-tip': dt }, w.lines.map((l, i) => text(w.x, y0 + i * lh, l, look)));
   });
   // ── Descripción ─────────────────────────────────────────────────────────
   const head = words.slice(0, 5).map((w) => `${w.text} (${fmt(w.value)})`).join(', ');
-  let desc = T(locale, `Nube de ${L.placed.length} palabras, con tamaño según ${valueF ? humanize(valueF).toLowerCase() : 'frecuencia'}. Más frecuentes: ${head}.`, `Word cloud of ${L.placed.length} words, sized by ${valueF ? humanize(valueF).toLowerCase() : 'frequency'}. Most frequent: ${head}.`);
-  const lost = L.miss.length + dropped;
-  if (lost) desc += T(locale, ` No se muestran ${lost} palabras menos frecuentes.`, ` ${lost} less frequent words are not shown.`);
+  let desc = say(locale, ['Nube de {0 palabra|palabras}, con tamaño según {1}. {2|Más frecuente|Más frecuentes}: {3}.', 'Word cloud of {0 word|words}, sized by {1}. Most frequent: {3}.', 'Nuvem de {0 palavra|palavras}, com tamanho por {1}. {2|Mais frequente|Mais frequentes}: {3}.', 'Nuage de {0 mot|mots}, taille selon {1}. {2|Le plus fréquent|Les plus fréquents} : {3}.', 'Wortwolke mit {0 Wort|Wörtern}, Größe nach {1}. Am häufigsten: {3}.'],
+    L.placed.length, valueF ? fieldName(null, valueF, locale) : say(locale, ['frecuencia', 'frequency', 'frequência', 'fréquence', 'Häufigkeit']), Math.min(5, words.length), head);
+  // Las que faltan: «menos frecuentes» sólo si de verdad lo son; una importante se nombra.
+  const least = L.placed.reduce((a, w) => Math.min(a, w.value), Infinity);
+  const big = L.miss.filter((w) => w.value > least), lost = L.miss.length + dropped - big.length;
+  if (big.length) desc += say(locale, [' No {1|cabe|caben}: {0}.', ' No room for: {0}.', ' Não {1|cabe|cabem}: {0}.', ' Pas de place pour : {0}.', ' Kein Platz für: {0}.'], listText(big.map((w) => w.text), 5, locale), big.length);
+  if (lost) desc += say(locale, [' No se {0|muestra|muestran} {0 palabra menos frecuente|palabras menos frecuentes}.', ' {0 less frequent word is|less frequent words are} not shown.', ' {0 palavra menos frequente não aparece|palavras menos frequentes não aparecem}.', ' {0 mot moins fréquent n’est pas affiché|mots moins fréquents ne sont pas affichés}.', ' {0 selteneres Wort fehlt|seltenere Wörter fehlen}.'], lost);
+  if (skipped) desc += ' ' + skippedText(skipped, locale);
   return frame.finish([g({ class: 'pa-words' }, body)], { desc, type: 'wordcloud' });
 }
 

@@ -43,7 +43,7 @@ const svg = plot({
 | `type` | El tipo de gráfico, como `bar`, `line` o `treemap`. Omítelo para que se infiera de los datos. |
 | `data` | La tabla: filas `[{ region: "Biobío", sales: 1240 }]` o, con muchas filas, encabezado + filas `[["region", "sales"], ["Biobío", 1240]]`, columnas `{ region: [...], sales: [...] }` o texto CSV. |
 | `x`, `y`, `series` | Qué campo va en cada lugar. Cada tipo de gráfico documenta sus propios roles en la [referencia de gráficos](charts.md). |
-| `title` | Opcional. Un título sobre el gráfico; título, bajada y fuente agregan cada uno una línea de encabezado. |
+| `title` | Opcional. Un título sobre el gráfico; el título, la bajada y la fuente suman alto y el trazado conserva su tamaño. |
 | `subtitle` | Opcional. Cómo leer el gráfico: medida, unidad y período. |
 | `source` | Opcional. De dónde vienen los datos. |
 | `locale` | `"es"` (el valor por defecto, `1.234,5`) o `"en"` (`1,234.5`). |

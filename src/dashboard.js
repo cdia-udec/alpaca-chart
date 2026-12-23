@@ -4,10 +4,12 @@
 // El plan (orden, anchos, colores comunes), el marcado y la revisión viven en
 // src/dashboard-node.js; los hallazgos y las tarjetas, en src/dashboard-story.js.
 import { num, uniq, aggregate, humanize, toRows, push } from './data.js';
-import { makeFormat, formatNumber } from './format.js';
+import { makeFormat, formatNumber, statFormat } from './format.js';
 import { esc } from './svg.js';
-import { render } from './runtime.js';
+import { timeValues } from './base.js';
+import { render, mergeView, withView } from './runtime.js';
 import { esEn as T, langOf } from './i18n.js';
+import { csvQuote, chartsOf } from './meta.js';
 
 export const hasField = (r, f) => r !== null && typeof r === 'object' && Object.hasOwn(r, f); // hasOwn: "constructor" o "toString" no son campos
 
@@ -31,6 +33,27 @@ const AGG_TYPES = new Set(['bar', 'line', 'area', 'donut', 'pie', 'treemap', 'su
 export const NO_TABLE = new Set(['table', 'kpi', 'flowchart', 'spark', 'rail', 'wordcloud']);
 export const AGGS = new Set(['sum', 'mean', 'avg', 'median', 'min', 'max', 'count', 'first', 'last']);
 const MAX_ROWS = 400;
+
+/**
+ * Las tablas de un gráfico: una o, en `subplots`, una por panel; los paneles que
+ * miden cosas distintas sobre las mismas filas (mismas dimensiones) van juntos.
+ */
+export function tablesOf(spec) {
+  const out = [];
+  for (const c of chartsOf(spec)) {
+    const t = tableOf(c);
+    if (!t) continue;
+    const dims = t.columns.filter((k) => !k.numeric).map((k) => k.field).join('\u0001');
+    const twin = out.find((o) => o.data === c.data && o.dims === dims && o.rows.length === t.rows.length && dims && t.rows.every((r, i) => t.columns.every((k) => k.numeric || r[k.field] === o.rows[i][k.field])));
+    if (!twin) { out.push({ ...t, data: c.data, dims, spec: c, title: c.title ?? null, specs: new Map(t.columns.map((k) => [k.field, c])) }); continue; }
+    const add = t.columns.filter((k) => !twin.specs.has(k.field));
+    twin.columns = [...twin.columns, ...add];
+    for (const k of add) twin.specs.set(k.field, c);
+    twin.rows = twin.rows.map((r, i) => ({ ...t.rows[i], ...r }));
+    twin.title = null;
+  }
+  return out;
+}
 
 /** Columnas y filas de los datos que muestra un gráfico (agregadas como él si hay repetidas). */
 export function tableOf(spec) {
@@ -84,29 +107,30 @@ function cellFormat(spec, col, rows, locale) {
 
 /** HTML de la pestaña Tabla. */
 export function tableMarkup(spec, locale) {
-  const t = tableOf(spec);
   const w = storyWords(locale);
-  if (!t || !t.rows.length) return `<p class="pa-tnote">${esc(w.noData)}</p>`;
-  const fmts = t.columns.map((c) => (c.numeric ? cellFormat(spec, c, t.rows, locale) : null));
-  const shown = t.rows.slice(0, MAX_ROWS);
-  const head = t.columns.map((c) => `<th scope="col"${c.numeric ? ' class="n"' : ''}>${esc(c.label)}</th>`).join('');
-  const body = shown.map((r) => `<tr>${t.columns.map((c, i) => {
-    const v = r[c.field];
-    if (c.numeric) { const n = num(v); return `<td class="n">${Number.isFinite(n) ? esc(fmts[i](n)) : ''}</td>`; }
-    return i === 0 ? `<th scope="row">${esc(v ?? '')}</th>` : `<td>${esc(v ?? '')}</td>`;
-  }).join('')}</tr>`).join('');
-  const more = t.rows.length > shown.length ? `<p class="pa-tnote">${esc(w.firstRows(shown.length, t.rows.length))}</p>` : '';
-  return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${more}`;
+  const list = tablesOf(spec).filter((t) => t.rows.length);
+  if (!list.length) return `<p class="pa-tnote">${esc(w.noData)}</p>`;
+  return list.map((t) => {
+    const fmts = t.columns.map((c) => (c.numeric ? cellFormat(t.specs.get(c.field), c, t.rows, locale) : null));
+    const shown = t.rows.slice(0, MAX_ROWS);
+    const head = t.columns.map((c) => `<th scope="col"${c.numeric ? ' class="n"' : ''}>${esc(c.label)}</th>`).join('');
+    const body = shown.map((r) => `<tr>${t.columns.map((c, i) => {
+      const v = r[c.field];
+      if (c.numeric) { const n = num(v); return `<td class="n">${Number.isFinite(n) ? esc(fmts[i](n)) : ''}</td>`; }
+      return i === 0 ? `<th scope="row">${esc(v ?? '')}</th>` : `<td>${esc(v ?? '')}</td>`;
+    }).join('')}</tr>`).join('');
+    const more = t.rows.length > shown.length ? `<p class="pa-tnote">${esc(w.firstRows(shown.length, t.rows.length))}</p>` : '';
+    return `<table>${list.length > 1 && t.title ? `<caption>${esc(t.title)}</caption>` : ''}<thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${more}`;
+  }).join('');
 }
 
-/** CSV de la tabla del gráfico (todas las filas). */
+/** CSV del gráfico, con todas las filas (varias tablas, una bajo otra, con su nombre). */
 export function csvOf(spec) {
-  const t = tableOf(spec);
-  if (!t) return '';
-  const q = (v) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) && !Number.isFinite(+s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  return [t.columns.map((c) => q(c.label)).join(','), ...t.rows.map((r) => t.columns.map((c) => q(r[c.field])).join(','))].join('\n');
+  const list = tablesOf(spec);
+  // Un texto que Excel leería como fórmula va con un apóstrofo; un número negativo, no.
+  const q = (v) => { const s = v === null || v === undefined ? '' : String(v); return csvQuote(/^[=+\-@\t\r]/.test(s) && !Number.isFinite(+s) ? `'${s}` : s); };
+  return list.map((t) => [...(list.length > 1 && t.title ? [q(t.title)] : []), t.columns.map((c) => q(c.label)).join(','), ...t.rows.map((r) => t.columns.map((c) => q(r[c.field])).join(','))].join('\n')).join('\n\n');
 }
-
 
 /** Valores de un KPI calculado: { field, agg } sobre las filas. */
 export function computeKpi(def, rows) {
@@ -123,14 +147,18 @@ function rawKpi(def, rows) {
   return vals.length ? aggregate(vals, agg) : NaN;
 }
 
+/** La medida de un KPI (o de un gráfico de una sola medida): su campo, o el conteo de filas. */
+export const measureKey = (k) => (typeof k.field === 'string' ? k.field : k.value === undefined ? '#' : undefined);
+
 /** KPIs en HTML: etiqueta, cifra, variación con flecha y texto, tendencia. */
-export function kpiMarkup(plan, rows, list = plan.kpis) {
+export function kpiMarkup(plan, rows, list = plan.kpis, rowsFor = null) {
   if (!list || !list.length) return '';
   const { locale } = plan;
   const cells = list.map((k) => {
     // `compare: { field, current, previous }`: el valor del periodo actual y su variación frente al anterior.
     const cmp = k.compare && k.value === undefined ? k.compare : null;
-    const inPeriod = (p) => (rows || []).filter((r) => String(r[cmp.field]) === String(p));
+    // El filtro del mismo campo que compara no lo vacía: "Envíos de junio" sigue siendo junio.
+    const inPeriod = (p) => ((cmp && rowsFor ? rowsFor(cmp.field) : rows) || []).filter((r) => String(r[cmp.field]) === String(p));
     const v = cmp ? computeKpi(k, inPeriod(cmp.current)) : computeKpi(k, rows || []);
     // `deltaFormat: "points"`: una tasa cambia en puntos (0,23 → 0,234 = +0,4 pts), no en %.
     const points = k.deltaFormat === 'points';
@@ -148,7 +176,9 @@ export function kpiMarkup(plan, rows, list = plan.kpis) {
       if (k.cumulative) { let acc = 0; tr = tr.map((x) => (acc += Number.isFinite(x) ? x : 0)); }
       k = { ...k, trend: tr };
     }
-    const fmt = makeFormat(k.format, locale, [v]);
+    // La tendencia lleva el color de su medida, el mismo de sus gráficos.
+    const hue = plan.measureColors?.[measureKey(k)] ?? 'var(--d-accent)';
+    const fmt = statFormat(k.format, locale, [v]);
     const shown = k.display ?? (Number.isFinite(v) ? fmt(v) : '—');
     let d = '';
     let delta = k.delta !== undefined ? num(k.delta) : k.previous !== undefined && num(k.previous) ? (v - num(k.previous)) / Math.abs(num(k.previous)) : NaN;
@@ -175,7 +205,7 @@ export function kpiMarkup(plan, rows, list = plan.kpis) {
       const mid = (mn + mx) / 2, flatish = mx - mn <= Math.abs(mid) * 0.02;
       if (flatish) { const h = Math.max(Math.abs(mid) * 0.04, 1e-9); mn = mid - h; mx = mid + h; }
       const pts = ts.map((y, i) => `${((i / Math.max(1, ts.length - 1)) * 100).toFixed(2)},${(26 - ((y - mn) / (mx - mn || 1)) * 24).toFixed(2)}`).join(' ');
-      spark = ts.length < 2 ? '' : `<svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"${flatish ? ' class="flat"' : ''}><polygon points="0,28 ${pts} 100,28" fill="var(--d-accent)" opacity="${flatish ? '.05' : '.1'}"/><polyline points="${pts}" fill="none" stroke="var(--d-accent)" stroke-width="1.75" vector-effect="non-scaling-stroke" stroke-linejoin="round"${flatish ? ' stroke-dasharray="3 3"' : ''}/></svg>`;
+      spark = ts.length < 2 ? '' : `<svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"${flatish ? ' class="flat"' : ''}><polygon points="0,28 ${pts} 100,28" fill="${esc(hue)}" opacity="${flatish ? '.05' : '.1'}"/><polyline points="${pts}" fill="none" stroke="${esc(hue)}" stroke-width="1.75" vector-effect="non-scaling-stroke" stroke-linejoin="round"${flatish ? ' stroke-dasharray="3 3"' : ''}/></svg>`;
     }
     return `<div class="pa-kpi"><p class="l">${esc(k.label ?? '')}</p><p class="v">${esc(shown)}</p>${d}${spark}</div>`;
   });
@@ -190,7 +220,13 @@ export function filterSpec(spec, plan, active, locale) {
     const v = active[i];
     if (v === null || v === undefined || v === '') return;
     if (s.time === f.field) { s = { ...s, timeValue: v }; return; }
-    if (Array.isArray(s.data) && s.data.some((r) => hasField(r, f.field))) { s = { ...s, data: s.data.filter((r) => hasField(r, f.field) && String(r[f.field]) === String(v)) }; tags.push(`${f.label}: ${v}`); }
+    const has = (d) => Array.isArray(d) && d.some((r) => hasField(r, f.field));
+    const keep = (d) => d.filter((r) => hasField(r, f.field) && String(r[f.field]) === String(v));
+    // En subplots, también los paneles con datos propios.
+    const inner = Array.isArray(s.plots) && s.plots.some((p) => p && has(p.data));
+    if (!has(s.data) && !inner) return;
+    s = { ...s, ...(has(s.data) ? { data: keep(s.data) } : {}), ...(inner ? { plots: s.plots.map((p) => (p && has(p.data) ? { ...p, data: keep(p.data) } : p)) } : {}) };
+    tags.push(`${f.label}: ${v}`);
   });
   if (tags.length) s = { ...s, subtitle: [s.subtitle, tags.join(' · ')].filter(Boolean).join(' · ') };
   return s;
@@ -207,23 +243,53 @@ export function mountDashboard(root, plan) {
   const kslots = [...root.querySelectorAll('.pa-kslot')];
   const lists = { top: plan.kpis, ...Object.fromEntries((plan.sections || []).map((s, k) => [`s${k}`, s.kpis])) };
   const liveKpis = plan.data && Object.values(lists).some((l) => l && l.some((k) => k.value === undefined));
+  // Hasta 700 px las tarjetas van una bajo otra: cada gráfico toma su alto
+  // natural en vez del común de su fila (la leyenda de una dona cabe entera).
+  const stacked = typeof matchMedia !== 'undefined' ? matchMedia('(max-width:700px)') : null;
+  // Lo que el lector cambió en cada gráfico (periodo, orden, foco…) sobrevive a un filtro.
+  const views = {}, drawn = {};
+  const paint = (p, fig, s) => {
+    const h = handles[p.id];
+    handles[p.id] = h ? h.update(s) : render(fig, s);
+  };
   const draw = () => {
     const on = active.some((v) => v != null && v !== '');
     for (const [p, fig, tab] of slots) {
-      const s = filterSpec(p.spec, plan, active, plan.locale);
+      const f = filterSpec(p.spec, plan, active, plan.locale);
+      // En una tarjeta, los filtros que le tocan van en su encabezado, no en el alto del trazado.
+      const head = plan.cards && fig.closest('.pa-card')?.querySelector('.pa-chead');
+      if (head && f !== p.spec) {
+        let tag = head.querySelector('.pa-ftag');
+        if (!tag) { tag = document.createElement('p'); tag.className = 'pa-csub pa-ftag'; head.appendChild(tag); }
+        tag.textContent = f.subtitle ?? '';
+        delete f.subtitle;
+      } else head?.querySelector('.pa-ftag')?.remove();
+      const s = p.rowHeight && stacked?.matches ? { ...f, height: undefined } : f;
+      const last = drawn[p.id];
+      if (last && last.f === p.spec && f === p.spec && last.s.height === s.height) continue; // ningún filtro le toca
+      drawn[p.id] = { f, s };
       // La pestaña Tabla muestra lo mismo que el gráfico filtrado.
-      if (tab && (on || tab.dataset.filtered)) { tab.innerHTML = tableMarkup(s, plan.locale); tab.dataset.filtered = on ? '1' : ''; }
-      try {
-        if (handles[p.id]) handles[p.id] = handles[p.id].update(s);
-        else handles[p.id] = render(fig, s);
-      } catch (e) { fig.innerHTML = `<p class="pa-err">${esc(e.message)}</p>`; }
+      if (tab && (on || tab.dataset.filtered)) { tab.innerHTML = tableMarkup(f, plan.locale); tab.dataset.filtered = on ? '1' : ''; }
+      const v = (views[p.id] = mergeView(views[p.id] || {}, handles[p.id]?.view || {}));
+      if (last) {
+        // El filtro del periodo manda sobre el botón del gráfico; con otras filas se vuelve a la primera página.
+        if (f.timeValue !== last.f.timeValue) delete v.timeValue;
+        if (f.data !== last.f.data) { delete v.page; v.plots?.forEach((q) => { delete q.page; }); }
+      }
+      const w = withView(s, v);
+      if (v.timeValue !== undefined && !timeValues(w).some((x) => String(x) === String(v.timeValue))) delete w.timeValue;
+      try { paint(p, fig, w); } catch {
+        // Puede que la vista del lector no exista en las filas filtradas: se dibuja sin ella.
+        try { views[p.id] = {}; paint(p, fig, s); } catch (e) { handles[p.id]?.destroy(); delete handles[p.id]; fig.innerHTML = `<p class="pa-err">${esc(e.message)}</p>`; }
+      }
     }
     // KPIs calculados: se recalculan con los filtros (los de arriba y los de cada sección).
     if (liveKpis) {
-      const rows = plan.data.filter((r) => plan.filters.every((f, i) => active[i] === null || active[i] === '' || !hasField(r, f.field) || String(r[f.field]) === String(active[i])));
+      const rowsFor = (skip) => plan.data.filter((r) => plan.filters.every((f, i) => f.field === skip || active[i] == null || active[i] === '' || !hasField(r, f.field) || String(r[f.field]) === String(active[i])));
+      const rows = rowsFor();
       kslots.forEach((slot) => {
         const list = lists[slot.dataset.k || 'top'];
-        if (list && list.some((k) => k.value === undefined)) slot.innerHTML = kpiMarkup(plan, rows, list);
+        if (list && list.some((k) => k.value === undefined)) slot.innerHTML = kpiMarkup(plan, rows, list, rowsFor);
       });
     }
   };
@@ -253,8 +319,9 @@ export function mountDashboard(root, plan) {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }));
   });
+  stacked?.addEventListener?.('change', draw);
   draw();
-  return { plan, update: draw, destroy() { Object.values(handles).forEach((h) => h && h.destroy && h.destroy()); } };
+  return { plan, update: draw, destroy() { stacked?.removeEventListener?.('change', draw); Object.values(handles).forEach((h) => h && h.destroy && h.destroy()); } };
 }
 
 /** Inverso de packPlan (un plan sin empacar pasa igual). */

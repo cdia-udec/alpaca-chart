@@ -1,21 +1,34 @@
 // Ejes recesivos: líneas finas (1px), sólidas, un tono fuera del fondo.
 import { el, g, text, linkWrap } from './svg.js';
-import { measure, truncate } from './text.js';
+import { measure, truncate, wrapBalanced } from './text.js';
 import { SIZES } from './frame.js';
-import { isColor, halo } from './theme.js';
+import { isColor, halo, ramp } from './theme.js';
+import { binnedScale } from './colorscales.js';
 import { ctx } from './context.js';
 import { niceDomain, niceStep, linear, log, logDomain, intStep } from './scale.js';
 import { finite, extent } from './stats.js';
-import { uniq, num, seriesField } from './data.js';
+import { uniq, num, seriesField, fieldKind, blank } from './data.js';
+
+/**
+ * Marcas del eje y que llevan rótulo: todas, salvo que en un trazado bajo se
+ * encimen; entonces, desde el 0 (o la primera), las que dejan una línea entre sí.
+ */
+function labeledTicks(ticks, y, size) {
+  const lh = size * ctx.textScale * 1.1, pos = ticks.map(y);
+  if (ticks.length < 2 || pos.every((p, i) => !i || Math.abs(p - pos[i - 1]) >= lh)) return new Set(ticks);
+  const from = Math.max(0, ticks.indexOf(0)), keep = new Set([ticks[from]]);
+  for (const dir of [1, -1]) for (let i = from + dir, last = pos[from]; i >= 0 && i < ticks.length; i += dir) if (Math.abs(pos[i] - last) >= lh) { keep.add(ticks[i]); last = pos[i]; }
+  return keep;
+}
 
 /** Líneas de grilla horizontales con etiquetas a la izquierda. */
 export function gridY(ticks, y, area, theme, fmt, { labels = true, baseline = 0 } = {}) {
-  const out = [];
+  const out = [], shown = labeledTicks(ticks, y, SIZES.axis);
   for (const t of ticks) {
     const py = Math.round(y(t)) + 0.5;
     const isBase = t === baseline;
     out.push(el('line', { x1: area.x, x2: area.x + area.w, y1: py, y2: py, stroke: isBase ? theme.axis : theme.grid, ...gridAttrs(theme, isBase) }));
-    if (labels) out.push(text(area.x - 8, py + 4, fmt(t), { fill: theme.muted, fontSize: SIZES.axis, textAnchor: 'end' }));
+    if (labels && !ctx.noY && shown.has(t)) out.push(text(area.x - 8, py + 4, fmt(t), { fill: theme.muted, fontSize: SIZES.axis, textAnchor: 'end' }));
   }
   return g({ class: 'pa-axis pa-axis-y' }, out);
 }
@@ -41,6 +54,7 @@ export function gridX(ticks, x, area, theme, fmt, { labels = true, baseline = 0,
  * hueco de k pasos y no al de uno.
  */
 export function xLabels(items, area, theme, { y, size = SIZES.axis, color, keepLast = false, every: everyMin = 1, step, steps } = {}) {
+  if (ctx.noX) return '';
   const ly = (y ?? area.y + area.h + 18) + (ctx.textScale - 1) * 10;
   const widths = items.map((it) => measure(it.label, size));
   // `every`: raleo pedido (xTicks: { every }); se ralea más sólo si chocan.
@@ -115,6 +129,54 @@ export function xLabels(items, area, theme, { y, size = SIZES.axis, color, keepL
   return g({}, out);
 }
 
+/**
+ * Rótulos de categorías nominales: se leen todos, porque entre dos categorías
+ * no hay nada que deducir. Si no caben en una línea, van en dos a cuatro; si
+ * ni una palabra cabe, girados 45° (90° con muchas). Sólo se ralean cuando ni
+ * verticales caben. Lo cortado va entero en el tooltip.
+ *
+ * `step`: px entre categorías; `every`: raleo pedido (xTicks.every); `top`: el
+ * eje va arriba. null si caben en una línea (usa xLabels). Si no, { extra: alto
+ * sobre el de una línea, reach(first): px que sobresalen del lado del giro con
+ * la primera categoría a `first` px del borde, draw(pos, y, theme, opts) }.
+ */
+export function catLabels(names, step, { size = SIZES.axis, every = 1, top = false } = {}) {
+  if (ctx.noX || !names.length || !(step > 0)) return null;
+  const X = ctx.textScale, lh = Math.round(size * X * 1.2), slot = step * every;
+  const on = names.map(String).map((n, i) => (i % every ? null : n));
+  const wide = on.map((n) => (n === null ? 0 : measure(n, size)));
+  if (Math.max(...wide) <= slot - 10) return null;
+  const room = Math.min(slot - 8, slot * 0.9 - 2); // la última de una banda tiene 0,45 pasos hasta el borde
+  const wordsFit = on.every((n) => n === null || n.split(/\s+/).every((w) => measure(w, size) <= room));
+  if (wordsFit) {
+    const lines = on.map((n) => (n === null ? [] : wrapBalanced(n, room, size, 400, 4)));
+    const cut = lines.map((l) => l.length === 4 && l[3].endsWith('…'));
+    if (slot >= 56 || !cut.includes(true)) {
+      const n = Math.max(...lines.map((l) => l.length));
+      return { extra: (n - 1) * lh, reach: () => 0, draw: (pos, y, theme, { color, href } = {}) => g({ class: 'pa-xlabels' }, lines.map((ls, i) => {
+        const y0 = y + (X - 1) * 10 - (top ? (ls.length - 1) * lh : 0);
+        const node = ls.map((l, k) => text(pos(i), y0 + k * lh, l, { fill: color || theme.muted, fontSize: size, textAnchor: 'middle' })).join('');
+        return linkWrap(href?.(i), cut[i] ? g({ 'data-tip': on[i] }, node) : node);
+      })) };
+    }
+  }
+  const angle = slot >= size * X * 1.45 ? 45 : 90;
+  const thin = angle === 45 ? 1 : Math.max(1, Math.ceil((size * X * 1.1) / slot));
+  const rad = (angle * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+  const labs = on.map((n, i) => (n === null || (i / every) % thin ? null : truncate(n, 140 * X, size)));
+  const ws = labs.map((l) => (l === null ? 0 : measure(l, size)));
+  return {
+    extra: Math.ceil(Math.max(...ws) * sin + size * X * (cos - 0.4)),
+    reach: (first) => Math.max(0, ...ws.map((w, i) => w * cos - first - (top ? names.length - 1 - i : i) * step)),
+    draw: (pos, y, theme, { color, href } = {}) => g({ class: 'pa-xlabels' }, labs.map((l, i) => {
+      if (l === null) return '';
+      const px = +(pos(i) + 0.35 * size * X * sin).toFixed(2), py = +(y - (top ? 0 : 0.55 * size * X) + (angle === 90 && !top ? 2 : 0)).toFixed(2);
+      const node = text(px, py, l, { fill: color || theme.muted, fontSize: size, textAnchor: top ? 'start' : 'end', transform: `rotate(${-angle} ${px} ${py})` });
+      return linkWrap(href?.(i), l === on[i] ? node : g({ 'data-tip': on[i] }, node));
+    })),
+  };
+}
+
 // Raleos de un eje de fechas: múltiplos que caen en el calendario.
 const MONTH_STEPS = [1, 2, 3, 4, 6, 12, 24, 36, 60, 120, 240, 300, 600, 1200];
 const YEAR_STEPS = [1, 2, 5, 10, 20, 25, 50, 100];
@@ -141,7 +203,7 @@ export const isInside = (theme, inside) => inside ?? theme.axes?.inside ?? true;
 
 /** Margen izquierdo que necesita el eje y (0 si las etiquetas van dentro). */
 export function yAxisMargin(ticks, fmt, theme, inside) {
-  return isInside(theme, inside) ? 0 : ticksWidth(ticks, fmt, theme.type?.axis ?? SIZES.axis) + 10;
+  return isInside(theme, inside) || ctx.noY ? 0 : ticksWidth(ticks, fmt, theme.type?.axis ?? SIZES.axis) + 10;
 }
 /** Espacio superior para la etiqueta de la marca más alta. */
 export const yAxisTop = (theme, inside) => (isInside(theme, inside) ? 14 * ctx.textScale : 6);
@@ -154,11 +216,12 @@ export function yGrid(ticks, y, area, theme, { baseline = 0 } = {}) {
 }
 
 export function yTickLabels(ticks, y, area, theme, fmt, { inside, unit } = {}) {
+  if (ctx.noY) return '';
   const size = theme.type?.axis ?? SIZES.axis;
-  const ins = isInside(theme, inside);
-  return g({ class: 'pa-axis pa-axis-y' }, ticks.map((t, i) => {
+  const ins = isInside(theme, inside), shown = labeledTicks(ticks, y, size);
+  return g({ class: 'pa-axis pa-axis-y' }, ticks.filter((t) => shown.has(t)).map((t, i) => {
     const py = Math.round(y(t)) + 0.5;
-    const label = fmt(t) + (unit && i === ticks.length - 1 ? ' ' + unit : '');
+    const label = fmt(t) + (unit && i === shown.size - 1 ? ' ' + unit : '');
     return ins
       ? text(area.x, py - 5 * Math.max(1, ctx.textScale * 0.8), label, { fill: theme.muted, fontSize: size, ...halo(theme) })
       : text(area.x - 8, py + 4, label, { fill: theme.muted, fontSize: size, textAnchor: 'end' });
@@ -168,19 +231,37 @@ export function yTickLabels(ticks, y, area, theme, fmt, { inside, unit } = {}) {
 /** Lista de objetos: refLines/annotations pueden llegar como texto, número, null o un solo objeto. */
 export const objList = (v) => [].concat(v ?? []).filter((r) => r && typeof r === 'object');
 
-/** Líneas de referencia: metas, promedios, umbrales. Sólidas, nunca punteadas. */
-export function refLinesY(refs = [], y, area, theme, fmt, { avoid } = {}) {
-  const out = [];
+/** Cuánto tapa una caja [x0, y0, x1, y1]: `avoid` son puntos [x, y] o cajas [x0, y0, x1, y1, peso = 1]. */
+const covers = (avoid, x0, y0, x1, y1) => {
+  let n = 0;
+  for (const q of avoid) {
+    if (q.length < 4) { if (q[0] >= x0 && q[0] <= x1 && q[1] >= y0 && q[1] <= y1) n++; } else if (q[0] < x1 && q[2] > x0 && q[1] < y1 && q[3] > y0) n += q[4] ?? 1;
+  }
+  return n;
+};
+const refLabel = (r, v, fmt) => (r.showValue === false && r.label ? String(r.label) : r.label ? `${r.label} · ${fmt(v)}` : fmt(v));
+const refLine = (r, theme, at) => el('line', { ...at, stroke: r.color || theme.ink, strokeWidth: 1.25, opacity: 0.7 });
+
+/**
+ * Líneas de referencia: metas, promedios, umbrales. Sólidas, nunca punteadas.
+ * `avoid`: lo que el rótulo no debe tapar (puntos o cajas, ver `covers`);
+ * `placed`: cajas de rótulos ya puestos (se le agregan los de esta llamada).
+ */
+export function refLinesY(refs = [], y, area, theme, fmt, { avoid, placed = [] } = {}) {
+  const out = [], todo = [];
   for (const r of objList(refs)) {
     if (r.y == null) continue;
     const py = Math.round(y(r.y)) + 0.5;
     if (!Number.isFinite(py)) continue; // y no numérico ("abc"): no se dibuja
     if (py < area.y - 1 || py > area.y + area.h + 1) continue;
-    out.push(el('line', { x1: area.x, x2: area.x + area.w, y1: py, y2: py, stroke: r.color || theme.ink, strokeWidth: 1.25, opacity: 0.7 }));
-    const lab = r.label ? `${r.label} · ${fmt(r.y)}` : fmt(r.y);
+    out.push(refLine(r, theme, { x1: area.x, x2: area.x + area.w, y1: py, y2: py }));
+    todo.push({ r, py });
+  }
+  for (const { r, py } of todo) {
+    const lab = refLabel(r, r.y, fmt);
     const w = measure(lab, 11.5, 500);
-    // Rótulo sobre la línea, a la derecha; si ahí tapa marcas (`avoid`: puntos
-    // [x, y] de los datos), debajo o a la izquierda (pasado el eje y interior).
+    // Rótulo sobre la línea, a la derecha; si ahí tapa marcas u otro rótulo,
+    // debajo o a la izquierda (pasado el eje y interior).
     const R = area.x + area.w, Lx = area.x + 40;
     // Arriba y abajo de la línea, de derecha a izquierda en pasos de ~1/10 del ancho.
     const cands = [];
@@ -189,12 +270,15 @@ export function refLinesY(refs = [], y, area, theme, fmt, { avoid } = {}) {
     if (!cands.length) cands.push([R - w - 8, py - 17], [R - w - 8, py + 2]);
     for (let i = cands.length - 1; i >= 0; i--) { const [bx, by] = cands[i]; if (by < area.y - 4 || by + 15 > area.y + area.h + 4 || bx < area.x) cands.splice(i, 1); }
     let best = cands[0] || [R - w - 8, py - 17], bestN = Infinity;
-    if (avoid?.length) for (const c of cands) {
-      let n = 0;
-      for (const [qx, qy] of avoid) if (qx >= c[0] - 9 && qx <= c[0] + w + 17 && qy >= c[1] - 5 && qy <= c[1] + 20) n++; // con aire: un punto pegado al rótulo también estorba
+    if (avoid?.length || todo.length > 1 || placed.length) for (const c of cands) {
+      // Con aire: un punto pegado al rótulo también estorba.
+      let n = avoid?.length ? covers(avoid, c[0] - 9, c[1] - 5, c[0] + w + 17, c[1] + 20) : 0;
+      n += 1000 * covers(placed, c[0] - 2, c[1], c[0] + w + 10, c[1] + 15);
+      for (const o of todo) if (o.py !== py && o.py > c[1] && o.py < c[1] + 15) n += 2;
       if (n < bestN) { bestN = n; best = c; }
       if (!n) break;
     }
+    placed.push([best[0], best[1], best[0] + w + 8, best[1] + 15]);
     out.push(el('rect', { x: best[0], y: best[1], width: w + 8, height: 15, rx: 3, fill: theme.surface, opacity: 0.9 }));
     const atRight = best[0] === R - w - 8;
     out.push(text(atRight ? R - 4 : best[0] + 4, best[1] + 11, lab, { fill: theme.ink, fontSize: 11.5, fontWeight: 500, textAnchor: atRight ? 'end' : undefined }));
@@ -202,17 +286,51 @@ export function refLinesY(refs = [], y, area, theme, fmt, { avoid } = {}) {
   return g({ class: 'pa-refs' }, out);
 }
 
-export function refLinesX(refs = [], x, area, theme, fmt) {
-  const out = [];
+/** Como refLinesY, en vertical: rótulo arriba, a la derecha de la línea; si choca o se sale, a la izquierda o más abajo. */
+export function refLinesX(refs = [], x, area, theme, fmt, { avoid, placed = [] } = {}) {
+  const out = [], todo = [];
   for (const r of objList(refs)) {
     if (r.x === undefined || r.y !== undefined) continue;
     const px = Math.round(x(r.x)) + 0.5;
-    if (!Number.isFinite(px)) continue;
-    out.push(el('line', { x1: px, x2: px, y1: area.y, y2: area.y + area.h, stroke: r.color || theme.ink, strokeWidth: 1.25, opacity: 0.7 }));
-    const lab = r.label ? `${r.label} · ${fmt(r.x)}` : fmt(r.x);
-    out.push(text(px + 5, area.y + 11, lab, { fill: theme.ink, fontSize: 11.5, fontWeight: 500 }));
+    if (!Number.isFinite(px) || px < area.x - 1 || px > area.x + area.w + 1) continue;
+    out.push(refLine(r, theme, { x1: px, x2: px, y1: area.y, y2: area.y + area.h }));
+    todo.push({ r, px });
+  }
+  for (const { r, px } of todo) {
+    const lab = refLabel(r, r.x, fmt);
+    const w = measure(lab, 11.5, 500);
+    const sides = [px + 1, px - w - 9].filter((bx) => bx >= area.x - 1 && bx + w + 8 <= area.x + area.w + 1);
+    if (!sides.length) sides.push(Math.max(area.x, Math.min(px + 1, area.x + area.w - w - 8)));
+    let best = [sides[0], area.y], bestN = Infinity;
+    for (let by = area.y; bestN && by + 15 <= area.y + Math.max(15, area.h - 15); by += 17) for (const bx of sides) {
+      let n = avoid?.length ? covers(avoid, bx - 2, by - 2, bx + w + 10, by + 17) : 0;
+      n += 1000 * covers(placed, bx, by, bx + w + 8, by + 15);
+      for (const o of todo) if (o.px !== px && o.px > bx && o.px < bx + w + 8) n += 2;
+      if (n < bestN) { bestN = n; best = [bx, by]; }
+      if (!n) break;
+    }
+    placed.push([best[0], best[1], best[0] + w + 8, best[1] + 15]);
+    out.push(el('rect', { x: best[0], y: best[1], width: w + 8, height: 15, rx: 3, fill: theme.surface, opacity: 0.9 }));
+    out.push(text(best[0] + 4, best[1] + 11, lab, { fill: theme.ink, fontSize: 11.5, fontWeight: 500 }));
   }
   return g({ class: 'pa-refs' }, out);
+}
+
+/**
+ * Rótulos sobre el trazado, cada uno sobre su `x`, en tantas filas como hagan
+ * falta para que no choquen. Pone `tx` (centro, sin salirse de [x0, x1]) y
+ * `row` en cada ítem ({ x, w }) y devuelve cuántas filas son.
+ */
+export function stripRows(items, x0, x1, gap = 10) {
+  const ends = [];
+  for (const it of [...items].sort((a, b) => a.x - b.x)) {
+    it.tx = Math.max(x0 + it.w / 2, Math.min(it.x, x1 - it.w / 2));
+    let row = ends.findIndex((e) => it.tx - it.w / 2 >= e + gap);
+    if (row < 0) row = ends.length;
+    ends[row] = it.tx + it.w / 2;
+    it.row = row;
+  }
+  return ends.length;
 }
 
 /**
@@ -347,11 +465,15 @@ export function groupValues(data, field, hue) {
  * Dominio de un eje numérico (lineal o log), con override `[min, max]`.
  * Devuelve { min, max, step, isLog, ticks, scale(r0, r1) }.
  */
-export function axisDomain(values, { domain, type, count = 5, zero = false, nice = true, integer = false } = {}) {
+export function axisDomain(values, { domain, type, count = 5, zero = false, nice = true, integer = false, minTicks = 3 } = {}) {
   const fin = finite(values);
   if (type === 'log') {
     const pos = fin.filter((v) => v > 0);
-    const d = domain ? { min: domain[0], max: domain[1] } : logDomain(...extent(pos));
+    const [a, b] = extent(pos);
+    let d = domain ? { min: domain[0], max: domain[1] } : logDomain(a, b);
+    // En proporciones: el 1-2-5 de cada lado puede dejar un tercio del eje sin datos.
+    const used = b > a ? Math.log(b / a) / Math.log(d.max / d.min) : 1;
+    if (!domain && b > a && (nice === 'tight' || (nice === 'snug' && used < 0.75))) { const p = (b / a) ** 0.04; d = { min: a / p, max: b * p }; }
     const ticks = log(d.min, d.max, 0, 1).ticks();
     return { min: d.min, max: d.max, step: null, isLog: true, ticks, scale: (r0, r1) => log(d.min, d.max, r0, r1) };
   }
@@ -368,25 +490,84 @@ export function axisDomain(values, { domain, type, count = 5, zero = false, nice
     d = { min: a, max: hi + span * 0.04, step: niceStep(span * 1.08, count) };
   } else if (!nice) {
     d = { min: lo, max: hi === lo ? lo + 1 : hi, step: niceStep((hi === lo ? 1 : hi - lo), count) };
+  } else if (nice === 'snug' && hi > lo) {
+    // Si redondear deja más de un cuarto del eje vacío, un paso más fino (hasta el
+    // doble de marcas): el dominio sigue partiendo y terminando en una marca.
+    const used = (q) => (hi - lo) / (q.max - q.min);
+    d = niceDomain(lo, hi, count, { integer });
+    for (let c = count + 1; used(d) < 0.75 && c <= 2 * count; c++) {
+      const q = niceDomain(lo, hi, c, { integer }), m = q.step / 10 ** Math.floor(Math.log10(q.step));
+      if (Math.abs(m - 2.5) > 1e-9 && (q.max - q.min) / q.step <= 2 * count + 1 && used(q) > used(d)) d = q;
+    }
   } else d = niceDomain(lo, hi, count, { integer });
-  // Sin pasos de 2,5: con decimales redondeados se leen mal (2,5 → "3").
-  const mag = 10 ** Math.floor(Math.log10(d.step));
-  if (Math.abs(d.step / mag - 2.5) < 1e-9) d.step = 2 * mag;
-  // Conteos: paso entero (nunca marcas en 0,5).
-  if (integer) d.step = intStep(d.step);
-  const ticks = linear(d.min, d.max, 0, 1).ticks(d.step);
+  const tidy = (step) => {
+    // Sin pasos de 2,5: con decimales redondeados se leen mal (2,5 → "3").
+    const mag = 10 ** Math.floor(Math.log10(step));
+    if (Math.abs(step / mag - 2.5) < 1e-9) step = 2 * mag;
+    return integer ? intStep(step) : step; // conteos: paso entero (nunca marcas en 0,5)
+  };
+  const at = linear(d.min, d.max, 0, 1).ticks;
+  d.step = tidy(d.step);
+  let ticks = at(d.step);
+  // Con una o dos marcas no se lee una escala: paso más fino hasta tener `minTicks`.
+  for (let c = count + 1; count >= minTicks && ticks.length < minTicks && c <= count + 6; c++) {
+    const step = tidy(niceStep(d.max - d.min, c));
+    if (step < d.step) { d.step = step; ticks = at(step); }
+  }
   return { min: d.min, max: d.max, step: d.step, isLog: false, ticks, scale: (r0, r1) => linear(d.min, d.max, r0, r1) };
 }
 
 /** Formateador de marcas para un eje (lineal o log). */
 export const tickFmt = (fmt, ax) => (ax.isLog ? fmt : fmt.tick(ax.step, ax.ticks));
 
+/**
+ * Eje de color de una magnitud en celdas (hexbin, calendario): { color(v), legend }.
+ * Clases si `colorScale` trae cortes; divergente con `midpoint`/`diverging`, o sola
+ * si los valores cruzan el 0 (`auto`) y nadie pidió otra rampa; si no, secuencial.
+ * `gamma` < 1 reparte los tonos cuando casi todo es bajo: la leyenda sigue siendo
+ * lineal en los valores, lo que se curva es el degradado.
+ */
+export function colorAxis(spec, theme, [vmin, vmax], { fmt, title, gamma = 1, auto = false }) {
+  const bins = binnedScale(spec);
+  if (bins) return { color: bins.color, legend: [{ type: 'steps', colors: bins.colors, labels: bins.breaks.map((b) => fmt(b)), title }] };
+  const crosses = auto && vmin < 0 && vmax > 0 && spec.diverging !== false && spec.ramp === undefined && spec.colorScale === undefined;
+  const mid = spec.midpoint ?? (spec.diverging || crosses ? 0 : undefined);
+  const dev = mid !== undefined ? Math.max(vmax - mid, mid - vmin) : 0;
+  const [lo, hi] = mid !== undefined ? [mid - dev, mid + dev] : [vmin, vmax];
+  const stops = mid !== undefined ? theme.diverging : theme.sequential.slice(1);
+  const k = mid !== undefined ? 1 : gamma;
+  const at = (t) => ramp(stops, k === 1 ? t : t ** k);
+  // Un solo valor no hace una escala: tono medio y sin leyenda.
+  if (!(hi > lo)) return { color: () => ramp(stops, mid !== undefined ? 0.5 : 0.6), legend: [] };
+  return {
+    color: (v) => at(Math.max(0, Math.min(1, (v - lo) / (hi - lo)))),
+    legend: [{ type: 'ramp', stops: k === 1 ? stops : Array.from({ length: 17 }, (_, i) => at(i / 16)), min: fmt(lo), max: fmt(hi), domain: [lo, hi], format: fmt, title }],
+  };
+}
+
+/**
+ * ¿El `hue` de una dispersión es una medida? Con más valores que colores, un
+ * número (o un año) no nombra series: va en una rampa. `kind`, si ya se sabe.
+ */
+export function rampHue(spec, data, kind) {
+  const f = seriesField(spec);
+  if (!f || !/^(scatter|bubble)$/.test(spec.type) || typeof spec.connect === 'string' || spec.connect === true || Object.keys(spec.colors ?? {}).length) return false;
+  if (!/^(number|year)$/.test(kind ?? fieldKind(data.slice(0, 400), f))) return false;
+  const seen = new Set();
+  for (const r of data) { if (!blank(r[f])) seen.add(String(r[f])); if (seen.size > 8) return true; }
+  return false;
+}
+
 /** ¿Cae el punto (cx, cy) dentro del área de trazado (con 1 px de holgura)? Con xDomain/yDomain, lo de fuera no se dibuja. */
 export const inPlot = (cx, cy, inner) => cx >= inner.x - 1 && cx <= inner.x + inner.w + 1 && cy >= inner.y - 1 && cy <= inner.y + inner.h + 1;
+
+/** Alto que piden los títulos de los ejes sobre y bajo el trazado (18 px cada uno; un título '' o false no lo pide) con sus marcas. */
+const titled = (v) => v !== '' && v !== false;
+export const titlePads = (spec, theme, inside) => [(titled(spec.yLabel) ? 18 * Math.max(1, ctx.textScale) : 0) + yAxisTop(theme, inside), titled(spec.xLabel) ? 44 : 26];
 
 /** Títulos de eje horizontales: y arriba a la izquierda, x abajo a la derecha. */
 export function axisTitles(body, theme, area, inner, { x, y }) {
   const size = theme.type?.axis ?? 11.5;
-  if (y) body.push(text(area.x, area.y + 10, y, { fill: theme.lede, fontSize: size + 0.5, fontWeight: 500 }));
-  if (x) body.push(text(inner.x + inner.w, inner.y + inner.h + 22 + 16 * ctx.textScale, x, { fill: theme.lede, fontSize: size + 0.5, fontWeight: 500, textAnchor: 'end' }));
+  if (y && !ctx.noY) body.push(text(area.x, area.y + 10, y, { fill: theme.lede, fontSize: size + 0.5, fontWeight: 500 }));
+  if (x && !ctx.noX) body.push(text(inner.x + inner.w, inner.y + inner.h + 22 + 16 * ctx.textScale, x, { fill: theme.lede, fontSize: size + 0.5, fontWeight: 500, textAnchor: 'end' }));
 }

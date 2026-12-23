@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { plot as plot0, toHTML, dashboard, describe, configure } from '../src/index.js';
 import { readMeta } from '../src/meta.js';
+import { say, noun } from '../src/i18n.js';
 
 const rows = [{ region: 'Biobío', sales: 1240.5, url: '/b/' }, { region: 'Ñuble', sales: 980 }];
 const bar = { type: 'bar', data: rows, x: 'region', y: 'sales' };
@@ -226,4 +227,64 @@ test('describe(): las entidades se decodifican una sola vez (&amp;lt; no vuelve 
   const d = describe({ type: 'bar', data: [{ c: 'A &lt; B', v: 3 }, { c: 'C', v: 1 }], x: 'c', y: 'v' });
   assert.match(d, /A &lt; B/);
   assert.doesNotMatch(d, /A < B/);
+});
+
+// ── Texto alternativo: el hallazgo, con cifras ciertas, en cinco idiomas ────
+const d5 = (spec) => ['es', 'en', 'pt', 'fr', 'de'].map((locale) => describe({ ...spec, locale }));
+
+test('say(): plurales por idioma, números con sus separadores y llaves del usuario intactas', () => {
+  const F = ['{0 fila|filas}: {1}', '{0 row|rows}: {1}', '{0 linha|linhas}: {1}', '{0 ligne|lignes} : {1}', '{0 Zeile|Zeilen}: {1}'];
+  assert.equal(say('es', F, 1, '{0}'), '1 fila: {0}');
+  assert.equal(say('en-US', F, 1240, '$&'), '1,240 rows: $&');
+  assert.equal(say('fr', F, 0, 'a'), '0 ligne : a');
+  assert.equal(say('de', F, 0, 'a'), '0 Zeilen: a');
+  assert.equal(say('de', ['', '', '', '', '{0}.'], '8,4 Mio.'), '8,4 Mio.');
+  assert.equal(noun('Ventas netas', 'es'), 'ventas netas');
+  assert.equal(noun('PIB per cápita', 'es'), 'PIB per cápita');
+  assert.equal(noun('Umsatz', 'de'), 'Umsatz');
+});
+
+test('describe(): las barras dicen su tipo; «Otros» y lo que falta no compiten; lo destacado y lo punteado se dicen', () => {
+  const top = describe({ type: 'bar', data: Array.from({ length: 9 }, (_, i) => ({ k: 'K' + i, v: 90 - i * 7 })), x: 'k', y: 'v', top: 3, locale: 'en' });
+  assert.match(top, /Highest: K0 with 90 \(16%\)\. Other combines 6 smaller categories\.$/); // 90 / 558
+  assert.doesNotMatch(top, /Lowest/);
+  const g = [['Q1', 'Web', 10], ['Q1', 'Shop', 20], ['Q2', 'Web', 30], ['Q2', 'Shop', 12]].map(([q, s, v]) => ({ q, s, v }));
+  assert.match(describe({ type: 'bar', data: g, x: 'q', y: 'v', series: 's', locale: 'en' }), /^Grouped bar chart of v \(Web, Shop\) across 2 categories\. Highest: Q2 · Web with 30\. Lowest: Q1 · Web with 10\.$/);
+  assert.match(describe({ type: 'bar', data: g, x: 'q', y: 'v', series: 's', stack: true, locale: 'en' }), /^Stacked .*Highest: Q2 with 42 \(58%\)\. Lowest: Q1 with 30\.$/);
+  const miss = describe({ type: 'bar', data: [{ k: 'a', v: 3 }, { k: 'b', v: null }, { k: 'c', v: 3 }], x: 'k', y: 'v', highlight: 'c' });
+  assert.match(miss, /Todos iguales: 3\. Destacado: c \(3\)\. Sin dato: b\.$/);
+  const t = describe({ type: 'bar', data: [2023, 2024, 2025].map((y) => ({ d: `${y}-01-01`, v: y - 2000 })), x: 'd', y: 'v', dashedFrom: '2025-01-01', dashedLabel: 'Proyección' });
+  assert.match(t, /3 periodos de 2023 a 2025\. Mayor: 2025 con 25\. Menor: 2023 con 23\. Punteado \(Proyección\): 2025\.$/);
+});
+
+test('describe(): una línea dice el periodo una vez, su variación con signo tipográfico y las series que no nombra', () => {
+  const data = Array.from({ length: 9 }, (_, j) => [2020, 2021, 2022].map((y, i) => ({ s: 'S' + j, y, v: 100 + j * 10 - i * j }))).flat();
+  const d = describe({ type: 'line', data, x: 'y', y: 'v', series: 's', locale: 'en', refLines: [{ y: 90, label: 'Goal' }] });
+  assert.match(d, /^Line chart of v, 2020 to 2022\. S8: from 180 to 164 \(−8\.9%\)\./);
+  assert.match(d, /The other 4 series end between 100 and 124\. Reference: Goal \(90\)\.$/);
+  assert.match(describe({ type: 'area', data, x: 'y', y: 'v', series: 's', stack: 'center', locale: 'en' }), /^Streamgraph/);
+  assert.equal(describe({ type: 'line', data: [{ y: 2020, v: 3 }], x: 'y', y: 'v', locale: 'en' }), 'Line chart of v, 2020. V: 3.');
+});
+
+test('describe(): una grilla cuenta el hallazgo de cada panel y no crece sin fin', () => {
+  const data = Array.from({ length: 60 }, (_, j) => [2020, 2021, 2022].map((y, i) => ({ s: 'Región ' + j, y, v: 10 + j + i }))).flat();
+  const d = describe({ type: 'line', data, x: 'y', y: 'v', facet: 's', columns: 6 });
+  assert.match(d, /^Paneles por s \(\d+\)\. Gráfico de líneas de v, de 2020 a 2022\. Región 0: De 10 a 12 \(\+20%\)\./);
+  assert.ok(d.length < 1500, String(d.length));
+});
+
+test('describe(): singular con uno, en los cinco idiomas, y sin inglés en pt, fr y de', () => {
+  const one = d5({ type: 'sankey', data: [{ from: 'a', to: 'b', v: 1 }], from: 'from', to: 'to', value: 'v' });
+  assert.deepEqual(one.map((s) => /1 (flujo|flow|fluxo|flux|Fluss)\b/.test(s)), [true, true, true, true, true]);
+  for (const spec of [bar, { ...bar, type: 'donut', label: 'region', value: 'sales' }, { type: 'hist', data: rows, x: 'sales' }, { type: 'box', data: rows, y: 'sales' }]) {
+    const [, , ...rest] = d5(spec);
+    for (const s of rest) assert.doesNotMatch(s, /\b(of|with|across|the|Highest|Lowest|chart)\b/, s);
+  }
+});
+
+test('meta: el idioma se declara aunque el spec no lo diga, y un nombre con $& queda entero', () => {
+  assert.match(plot0(bar), /^<svg lang="es"/);
+  assert.match(plot0({ ...bar, locale: 'fr-CA' }), /^<svg lang="fr"/);
+  const svg = plot0({ type: 'bar', data: [{ k: 'a', "US$'000": 1 }, { k: 'b', "US$'000": 2 }], x: 'k', y: "US$'000" });
+  assert.match(svg, /aria-label="Gráfico de barras de US\$&#39;000 en 2 categorías"/);
 });

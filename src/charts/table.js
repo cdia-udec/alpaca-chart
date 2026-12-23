@@ -8,15 +8,15 @@
 import { el, g, text, linkWrap, polyline, pd } from '../svg.js';
 import { tipper } from '../tooltip.js';
 import { measure, truncate, wrap } from '../text.js';
-import { makeFormat, formatDate, parseDate, currencyPrefix, signed } from '../format.js';
-import { ensureData, fieldsOf, fieldKind, num, uniq, humanize, PlotError, aggregate } from '../data.js';
+import { makeFormat, formatDate, parseDate, currencyPrefix, signed, formatNumber } from '../format.js';
+import { ensureData, fieldsOf, fieldKind, num, uniq, humanize, PlotError, aggregate, isRateName } from '../data.js';
 import { createFrame } from '../frame.js';
 import { ctx } from '../context.js';
 import { ramp, textOn, readable, contrast, mix } from '../theme.js';
 import { extent } from '../stats.js';
 import { dateUnit } from '../scale.js';
 import { resolveColorScale, sample } from '../colorscales.js';
-import { words, langOf, isEn } from '../i18n.js';
+import { words, langOf, isEn, esEn as T } from '../i18n.js';
 import { railAccessors, railValues, railExtent, railMarks, railTip } from '../rail.js';
 
 // Tipos de columna (y sus alias): lo que el agente escriba se entiende.
@@ -63,6 +63,11 @@ const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 const isNil = (v) => v === null || v === undefined || v === '' || (typeof v === 'number' && Number.isNaN(v));
 const decimalsOf = (v) => { if (!Number.isFinite(v) || Number.isInteger(v)) return 0; const s = String(+v.toPrecision(12)); const m = /\.(\d+)$/.exec(s) || /e-(\d+)/.exec(s); return m ? Math.min(6, m[1].length) : 0; };
 
+/** Los decimales que piden los valores, hasta `cap` (al llegar, no sigue leyendo). */
+const maxDecimals = (vs, cap) => { let d = 0; for (const v of vs) if ((d = Math.max(d, decimalsOf(v))) >= cap) return cap; return d; };
+/** ¿Cumple `test` al menos la parte `min` de la lista? Se detiene cuando ya no puede. */
+const mostly = (vs, min, test) => { let bad = 0; for (const v of vs) if (!test(v) && vs.length - ++bad < vs.length * min) return false; return true; };
+
 /** Acerca `fg` a `toward` hasta lograr contraste ≥ min sobre `bg`. */
 function legible(fg, bg, toward, min = 4.5) {
   let c = fg;
@@ -89,16 +94,24 @@ function columnList(spec, data) {
   }
   // Las filas de un spec con `dashed: "campo"` marcan provisorios; ese campo no es una columna.
   if (typeof spec.dashed === 'string') list = list.filter((f) => f !== spec.dashed);
+  // Un objeto de JS pone primero sus claves enteras ("2024", "2025"): la columna
+  // que nombra la fila vuelve al inicio.
+  if (spec.y === undefined && spec.value === undefined && !labelF && /^\d+$/.test(String(list[0]))) {
+    const first = list.find((f) => fieldKind(data, f) === 'category');
+    if (first !== undefined) list = [first, ...list.filter((f) => f !== first)];
+  }
   return uniq(list).map((f) => ({ field: f }));
 }
+/** ¿El nombre de la columna es un periodo ("2024", "2025-03", "2025-Q1")? */
+const isPeriod = (f) => /^(19|20)\d{2}([-_/]?(0[1-9]|1[0-2]|[QT][1-4]))?$/i.test(String(f));
 
 /** Pista de formato a partir del texto crudo: "12%" → porcentaje, "$ 3.000" → moneda. */
 function rawHint(values) {
   const strs = values.filter((v) => typeof v === 'string' && v.trim());
   if (!strs.length || strs.length < values.length * 0.6) return null;
-  if (strs.filter((s) => /%\s*$/.test(s)).length >= strs.length * 0.6) return { type: 'percent', scale: 1 };
-  const cur = strs.map((s) => (/^\s*[-−]?\s*(US\$|\$|€|£|R\$|S\/|UF)/.exec(s) || [])[1]).filter(Boolean);
-  if (cur.length >= strs.length * 0.6) return { type: 'number', prefix: cur[0] === 'UF' ? 'UF ' : cur[0] };
+  if (mostly(strs, 0.6, (s) => /%\s*$/.test(s))) return { type: 'percent', scale: 1 };
+  const curOf = (s) => (/^\s*[-−]?\s*(US\$|\$|€|£|R\$|S\/|UF)/.exec(s) || [])[1];
+  if (mostly(strs, 0.6, curOf)) { const cur = curOf(strs.find(curOf)); return { type: 'number', prefix: cur === 'UF' ? 'UF ' : cur }; }
   return null;
 }
 
@@ -115,14 +128,14 @@ function columnFormat(fmt, values, locale, hint) {
   if (o.type === 'currency') { o = { ...o, type: 'number', prefix: o.prefix ?? currencyPrefix(o.currency, langOf(locale)) }; if (o.decimals === undefined) o.decimals = maxAbs >= 100 || nums.every(Number.isInteger) ? 0 : 2; }
   if (o.type === 'number' && o.decimals === undefined) {
     const cap = maxAbs >= 1000 ? 0 : maxAbs >= 100 ? 1 : maxAbs >= 1 ? 2 : 3;
-    o.decimals = Math.min(cap, Math.max(0, ...nums.map(decimalsOf)));
+    o.decimals = maxDecimals(nums, cap);
   }
   if (o.type === 'percent' && o.decimals === undefined) {
     const scale = o.scale ?? (maxAbs > 1.5 ? 1 : 100);
     o.scale = scale;
     const sc = nums.map((v) => v * scale);
     const m = sc.reduce((a, v) => Math.max(a, Math.abs(v)), 0);
-    o.decimals = Math.min(m >= 10 ? 1 : 2, Math.max(0, ...sc.map((v) => decimalsOf(+v.toPrecision(10)))));
+    o.decimals = maxDecimals(sc.map((v) => +v.toPrecision(10)), m >= 10 ? 1 : 2);
   }
   return makeFormat(o, locale, nums);
 }
@@ -134,7 +147,7 @@ function prepareColumns(spec, data, theme, locale) {
   const fields = fieldsOf(data);
   for (const c of list) {
     if (c.field !== undefined && columnType(c.type) !== 'rank' && !fields.includes(c.field)) {
-      throw new PlotError(`La columna "${c.field}" no existe en los datos.`, `Campos disponibles: ${fields.map((f) => `"${f}"`).join(', ') || '(ninguno)'}`);
+      throw new PlotError(T(locale, `La columna "${c.field}" no existe en los datos.`, `Column "${c.field}" is not in the data.`), `${T(locale, 'Campos disponibles', 'Available fields')}: ${fields.map((f) => `"${f}"`).join(', ') || T(locale, '(ninguno)', '(none)')}`);
     }
   }
   const labelF = spec.label ?? spec.x ?? (list.find((c) => c.field !== undefined && fieldKind(data, c.field) === 'category') || list[0] || {}).field;
@@ -144,12 +157,12 @@ function prepareColumns(spec, data, theme, locale) {
     const c = { ...c0, index: i };
     const t = columnType(c.type);
     if (c.type !== undefined && !t) c.type = undefined;
-    c.label = c.label ?? c.title ?? c.header ?? (t === 'rank' && c.field === undefined ? '#' : humanize(c.field));
+    c.label = c.label ?? c.title ?? c.header ?? (t === 'rank' && c.field === undefined ? '#' : /^\d{4}-\d{2}$/.test(String(c.field)) && isPeriod(c.field) ? formatDate(parseDate(c.field), 'month', locale) : humanize(c.field));
     if (t === 'rank') { c.type = 'rank'; c.align = c.align ?? 'right'; return c; }
     const raw = data.map((r) => r[c.field]);
     const present = raw.filter((v) => !isNil(v));
     const kind = present.length ? fieldKind(data, c.field) : 'empty';
-    const isArr = present.length && present.filter((v) => Array.isArray(v)).length >= present.length * 0.5;
+    const isArr = present.length && mostly(present, 0.5, Array.isArray);
     const isBool = present.length && (present.every((v) => typeof v === 'boolean') || (present.every((v) => typeof v === 'string' && (YES.test(v.trim()) || NO.test(v.trim()))) && present.some((v) => YES.test(String(v).trim())) && present.some((v) => NO.test(String(v).trim())) && uniq(present.map((v) => String(v).trim().toLowerCase())).length <= 3));
     const nums = kind === 'number' || kind === 'year' ? raw.map(num) : [];
     const finite = nums.filter(Number.isFinite);
@@ -167,8 +180,8 @@ function prepareColumns(spec, data, theme, locale) {
         else if ((PROGRESS_RE.test(String(c.field)) || PROGRESS_RE.test(String(c.label))) && lo >= 0 && hi <= 150) type = 'progress';
         else if ((GOAL_RE.test(String(c.field)) || GOAL_RE.test(String(c.label))) && lo >= 0 && hi <= 1.5 && !finite.every(Number.isInteger)) type = 'progress';
         else type = 'number';
-      } else if (present.length && present.filter((v) => typeof v === 'string' && SAFE_URL.test(v.trim())).length >= present.length * 0.8) type = 'link';
-      else if (present.length >= 2 && present.filter((v) => statusOf(v)).length >= present.length * 0.8) type = 'badge';
+      } else if (present.length && mostly(present, 0.8, (v) => typeof v === 'string' && SAFE_URL.test(v.trim()))) type = 'link';
+      else if (present.length >= 2 && mostly(present, 0.8, statusOf)) type = 'badge';
       else type = 'text';
     }
     if (type === 'bar' || type === 'heat' || type === 'progress') barGiven = barGiven || type === 'bar';
@@ -187,7 +200,7 @@ function prepareColumns(spec, data, theme, locale) {
       const target = c.target ?? c.max;
       c.targetOf = (r) => { const t = typeof target === 'string' ? num(r[target]) : Number.isFinite(+target) && target !== null && target !== undefined ? +target : NaN; return t; };
       c.hasTarget = target !== undefined && target !== null;
-      const hi = Math.max(0, ...finite);
+      const hi = Math.max(0, extent(finite)[1]);
       c.scale100 = !c.hasTarget && hi > 1.5;
       c.fmt = c.hasTarget ? columnFormat(c.format ?? spec.format ?? hint, finite, locale, null) : makeFormat({ type: 'percent', scale: c.scale100 ? 1 : 100, decimals: 0 }, locale, finite);
       c.pctFmt = makeFormat({ type: 'percent', scale: 100, decimals: 0 }, locale, []);
@@ -201,7 +214,7 @@ function prepareColumns(spec, data, theme, locale) {
       [c.rlo, c.rhi] = extent(ends);
       // Con `clip`, la escala de la columna va del menor mínimo al mayor máximo.
       const mins = data.map((r) => c.rg.min(r)).filter(Number.isFinite), maxs = data.map((r) => c.rg.max(r)).filter(Number.isFinite);
-      c.clo = mins.length ? Math.min(...mins) : c.rlo; c.chi = maxs.length ? Math.max(...maxs) : c.rhi;
+      c.clo = mins.length ? extent(mins)[0] : c.rlo; c.chi = maxs.length ? extent(maxs)[1] : c.rhi;
       // Una columna con mínimo y máximo: la fila que no los trae va sin riel.
       c.ranged = c.min !== undefined && c.min !== null && c.max !== undefined && c.max !== null;
       c.fmt = columnFormat(c.format ?? spec.format ?? hint, ends, locale, null);
@@ -268,9 +281,11 @@ function prepareColumns(spec, data, theme, locale) {
   });
   // Indicador por defecto: barra en la medida principal (la de `value`/`y`, o
   // la primera numérica), si nadie pidió otra cosa y hay algo que comparar.
-  if (!barGiven && spec.bars !== false && data.length >= 3 && !(Array.isArray(spec.columns) && spec.columns.some((c) => c && typeof c === 'object' && c.type))) {
+  // En una tabla con una columna por periodo, una barra sólo en el primero no compara nada.
+  const periods = mainF == null && cols.filter((c) => isPeriod(c.field)).length > 1;
+  if (!barGiven && !periods && spec.bars !== false && data.length >= 3 && !(Array.isArray(spec.columns) && spec.columns.some((c) => c && typeof c === 'object' && c.type))) {
     const main = cols.find((c) => c.field === mainF && c.type === 'number' && c.kind === 'number') || (mainF === undefined || mainF === null ? cols.find((c) => c.type === 'number' && c.kind === 'number' && !c.isLabel) : null);
-    if (main && main.finite.length >= 2) { main.type = 'bar'; main.lo = Math.min(0, ...main.finite); main.hi = Math.max(0, ...main.finite); main.auto = true; }
+    if (main && main.finite.length >= 2) { main.type = 'bar'; const [lo, hi] = extent(main.finite); main.lo = Math.min(0, lo); main.hi = Math.max(0, hi); main.auto = true; }
   }
   // Rango: una columna "#" al inicio con `rank: true`.
   if (spec.rank && !cols.some((c) => c.type === 'rank')) cols.unshift({ type: 'rank', label: '#', align: 'right', index: -1 });
@@ -349,7 +364,7 @@ export function table(spec, theme) {
   const all = ensureData(spec).map((r, i) => ({ ...r, __i: i }));
   const TT = tipper(spec, all, locale);
   const { cols, labelF, W } = prepareColumns(spec, all, theme, locale);
-  if (!cols.length) throw new PlotError('La tabla no tiene columnas.', 'Pasa filas con campos, o `columns: ["region", "ventas"]`.');
+  if (!cols.length) throw new PlotError(T(locale, 'La tabla no tiene columnas.', 'The table has no columns.'), T(locale, 'Pasa filas con campos, o `columns: ["region", "ventas"]`.', 'Pass rows with fields, or `columns: ["region", "sales"]`.'));
   const X = ctx.textScale;
   const frame = createFrame(spec, theme, { height: 400 });
   const area = frame.layout([]);
@@ -405,7 +420,8 @@ export function table(spec, theme) {
     const pick = c.total ?? (spec.total === true || typeof spec.total === 'string' ? (typeof spec.total === 'string' && spec.total !== 'true' ? spec.total : 'auto') : spec.total && typeof spec.total === 'object' ? spec.total[c.field] ?? 'auto' : undefined);
     if (pick === undefined || pick === false || c.isLabel || c.type === 'rank' || c.rowFmt) return null;
     if (!['number', 'bar', 'heat', 'progress', 'delta'].includes(c.type) || c.kind === 'year') return null;
-    const how = pick === true || pick === 'auto' ? (c.type === 'delta' ? null : (c.type === 'progress' && !c.hasTarget) || c.fmt?.type === 'percent' ? 'mean' : 'sum') : pick; // con meta (gasto vs presupuesto) se suma
+    // Una tasa, un precio o una edad se promedian; un margen en plata (sobre 100) se suma.
+    const how = pick === true || pick === 'auto' ? (c.type === 'delta' ? null : (c.type === 'progress' && !c.hasTarget) || c.fmt?.type === 'percent' || (isRateName(c.field) && !(/marg/i.test(c.field) && c.finite.some((v) => Math.abs(v) > 100))) ? 'mean' : 'sum') : pick; // con meta (gasto vs presupuesto) se suma
     if (!how) return null;
     const v = aggregate(rows.map((r) => num(r[c.field])), how);
     return Number.isFinite(v) ? v : null;
@@ -420,7 +436,7 @@ export function table(spec, theme) {
   const edge = Math.min(BASE.pad, Math.max(0, Math.min(frame.padding.left, frame.padding.right) - 6));
   const tableX = area.x - edge, tableW = area.w + edge * 2;
   const sample = all.length > 1500 ? all.filter((_, i) => i % Math.ceil(all.length / 1500) === 0) : all;
-  const P = BASE.pad;
+  let P = BASE.pad;
   const pillH = Math.round(Math.min(22, LH + 3));
   for (const c of cols) {
     const texts = c.type === 'rank' ? [String(Math.max(1, nRows))] : sample.map((r) => cellText(c, r, locale, W));
@@ -436,6 +452,7 @@ export function table(spec, theme) {
     const avgLen = texts.reduce((a, t) => a + String(t).length, 0) / Math.max(1, texts.length);
     c.lines = c.lines ?? (c.type === 'text' || c.type === 'link' ? (avgLen > 36 ? 3 : 2) : 1);
     c.valueW = tw;
+    c.longest = longest + 2;
     let nat, min;
     switch (c.type) {
       case 'bar': nat = tw + 8 + 120; min = tw + 8 + 36; break;
@@ -457,7 +474,16 @@ export function table(spec, theme) {
     if (Number.isFinite(+c.width) && +c.width > 0) { c.nat = c.min = +c.width; c.fixed = true; }
     c.minW = Math.min(c.min, c.nat);
   }
-  const sumMin = cols.reduce((a, c) => a + c.minW, 0);
+  let sumMin = cols.reduce((a, c) => a + c.minW, 0);
+  // Una tabla ancha que casi cabe junta un poco sus columnas antes de volverse tarjetas
+  // (de 10 a 5 px por lado, y los textos hasta su palabra más larga).
+  const tight = cols.map((c) => (c.fixed ? c.minW : (c.type === 'text' ? Math.min(c.minW, Math.max(c.longest, 56) + 2 * P) : c.minW) - 10));
+  const sumTight = tight.reduce((a, w) => a + w, 0);
+  if (sumMin > tableW && sumTight <= tableW) {
+    P -= 5;
+    cols.forEach((c, i) => { if (!c.fixed) { c.nat -= 10; c.min = c.minW = tight[i]; } });
+    sumMin = sumTight;
+  }
   const sumNat = cols.reduce((a, c) => a + c.nat, 0);
   const cardsOpt = spec.cards ?? spec.stacked ?? 'auto';
   const cards = cardsOpt === true || cardsOpt === 'always' || (cardsOpt !== false && cardsOpt !== 'never' && (sumMin > tableW + 0.5 || (tableW < 360 && cols.length > 3)));
@@ -703,8 +729,8 @@ export function table(spec, theme) {
     const lab = truncate(name || '—', area.w - 60, 12.5, 600);
     return g({ class: 'pa-tgroup', role: 'row' }, [
       el('rect', { x: tableX, y: top + 4, width: tableW, height: groupH - 6, rx: 6, fill: theme.tint }),
-      text(area.x, top + 4 + (groupH - 6) / 2 + 4.3 * X, lab, { fill: ink, fontSize: 12.5, fontWeight: 600, role: 'rowheader' }),
-      text(area.x + measure(lab, 12.5, 600) + 8, top + 4 + (groupH - 6) / 2 + 4.3 * X, String(n), { fill: theme.muted, fontSize: 12 }),
+      text(tableX + P, top + 4 + (groupH - 6) / 2 + 4.3 * X, lab, { fill: ink, fontSize: 12.5, fontWeight: 600, role: 'rowheader' }),
+      text(tableX + P + measure(lab, 12.5, 600) + 8, top + 4 + (groupH - 6) / 2 + 4.3 * X, String(n), { fill: theme.muted, fontSize: 12 }),
     ]);
   };
 
@@ -812,13 +838,16 @@ export function table(spec, theme) {
       // Título: nombre de la fila (y el número de rango); a la derecha, la medida principal.
       const rankW = rankCol && !total ? measure(String(r.__rank), 12) + 8 : 0;
       const mainS = mainCol ? (total ? (totalOf(mainCol) !== null ? mainCol.fmt(totalOf(mainCol)) : '') : cellText(mainCol, r, locale, W)) : '';
-      const mainW = mainS ? measure(mainS, 14, 600) + 12 : 0;
+      // La medida principal dice su nombre, en chico, a la izquierda de la cifra.
+      const mainK = mainS ? truncate(mainCol.label, area.w * 0.35, 11) : '';
+      const numW = mainS ? measure(mainS, 14, 600) : 0;
+      const mainW = mainS ? numW + 6 + measure(mainK, 11) + 12 : 0;
       const titleS = total ? totalLabel : labelCol ? cellText(labelCol, r, locale, W) || '—' : `#${r.__rank}`;
       const tl = wrap(titleS, area.w - rankW - mainW, 14, 600, 2);
       const TLH = Math.round(14 * X * 1.3);
       if (rankW) parts.push(text(area.x, cy + 14 * X * 0.92, String(r.__rank), { fill: theme.muted, fontSize: 12 }));
       tl.forEach((l, k) => parts.push(text(area.x + rankW, cy + 14 * X * 0.92 + k * TLH, l, { fill: ink, fontSize: 14, fontWeight: 600, role: k ? null : 'rowheader' })));
-      if (mainS) parts.push(text(area.x + area.w, cy + 14 * X * 0.92, mainS, { fill: ink, fontSize: 14, fontWeight: 600, textAnchor: 'end' }));
+      if (mainS) parts.push(text(area.x + area.w, cy + 14 * X * 0.92, mainS, { fill: ink, fontSize: 14, fontWeight: 600, textAnchor: 'end' }), text(area.x + area.w - numW - 6, cy + 14 * X * 0.92, mainK, { fill: theme.muted, fontSize: 11, textAnchor: 'end' }));
       cy += tl.length * TLH;
       if (mainCol && !total) {
         const n = num(r[mainCol.field]);
@@ -921,6 +950,7 @@ export function table(spec, theme) {
     y += B;
   }
   frame.fit(y + 12);
+  frame.contain(y + 12);
 
   // ── Texto alternativo ────────────────────────────────────────────────────
   const desc = describeTable({ lang, cols, rows, nRows, page, pages, st, label, query });
@@ -941,14 +971,14 @@ export function pagerItems(page, pages) {
 
 function describeTable({ lang, cols, rows, nRows, page, pages, st, label, query }) {
   const T = {
-    es: { t: 'Tabla de', and: 'y', r: 'filas', c: 'columnas', p: 'Página', of: 'de', s: 'Ordenada por', desc: 'de mayor a menor', asc: 'de menor a mayor', hi: 'Mayor', lo: 'menor', q: 'Filtrada por' },
-    en: { t: 'Table with', and: 'and', r: 'rows', c: 'columns', p: 'Page', of: 'of', s: 'Sorted by', desc: 'high to low', asc: 'low to high', hi: 'Highest', lo: 'lowest', q: 'Filtered by' },
-    pt: { t: 'Tabela com', and: 'e', r: 'linhas', c: 'colunas', p: 'Página', of: 'de', s: 'Ordenada por', desc: 'do maior para o menor', asc: 'do menor para o maior', hi: 'Maior', lo: 'menor', q: 'Filtrada por' },
-    fr: { t: 'Tableau de', and: 'et', r: 'lignes', c: 'colonnes', p: 'Page', of: 'sur', s: 'Trié par', desc: 'décroissant', asc: 'croissant', hi: 'Maximum', lo: 'minimum', q: 'Filtré par' },
-    de: { t: 'Tabelle mit', and: 'und', r: 'Zeilen', c: 'Spalten', p: 'Seite', of: 'von', s: 'Sortiert nach', desc: 'absteigend', asc: 'aufsteigend', hi: 'Höchster Wert', lo: 'niedrigster', q: 'Gefiltert nach' },
+    es: { t: 'Tabla de', and: 'y', r: ['fila', 'filas'], c: ['columna', 'columnas'], p: 'Página', of: 'de', s: 'Ordenada por', desc: 'de mayor a menor', asc: 'de menor a mayor', hi: 'Mayor', lo: 'menor', q: 'Filtrada por' },
+    en: { t: 'Table with', and: 'and', r: ['row', 'rows'], c: ['column', 'columns'], p: 'Page', of: 'of', s: 'Sorted by', desc: 'high to low', asc: 'low to high', hi: 'Highest', lo: 'lowest', q: 'Filtered by' },
+    pt: { t: 'Tabela com', and: 'e', r: ['linha', 'linhas'], c: ['coluna', 'colunas'], p: 'Página', of: 'de', s: 'Ordenada por', desc: 'do maior para o menor', asc: 'do menor para o maior', hi: 'Maior', lo: 'menor', q: 'Filtrada por' },
+    fr: { t: 'Tableau de', and: 'et', r: ['ligne', 'lignes'], c: ['colonne', 'colonnes'], p: 'Page', of: 'sur', s: 'Trié par', desc: 'décroissant', asc: 'croissant', hi: 'Maximum', lo: 'minimum', q: 'Filtré par' },
+    de: { t: 'Tabelle mit', and: 'und', r: ['Zeile', 'Zeilen'], c: ['Spalte', 'Spalten'], p: 'Seite', of: 'von', s: 'Sortiert nach', desc: 'absteigend', asc: 'aufsteigend', hi: 'Höchster Wert', lo: 'niedrigster', q: 'Gefiltert nach' },
   }[lang];
   const names = cols.filter((c) => c.type !== 'rank').map((c) => c.label);
-  let s = `${T.t} ${nRows} ${T.r} ${T.and} ${names.length} ${T.c}: ${names.join(', ')}.`;
+  let s = `${T.t} ${formatNumber(nRows, 0, lang)} ${T.r[+(nRows !== 1)]} ${T.and} ${names.length} ${T.c[+(names.length !== 1)]}: ${names.join(', ')}.`;
   if (query) s += ` ${T.q} "${query}".`;
   if (pages > 1) s += ` ${T.p} ${page} ${T.of} ${pages}.`;
   if (st) s += ` ${T.s} ${st.col.label}, ${st.dir === 'desc' ? T.desc : T.asc}.`;

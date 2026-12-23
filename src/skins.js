@@ -20,6 +20,7 @@
 // (posiciones, textos, orden) tiene que salir igual en todas las pieles; si
 // no, se lanza un error en vez de mezclar dos dibujos distintos.
 
+import { esEn } from './i18n.js';
 import { PlotError } from './data.js';
 import { COLOR_TOKEN as COLOR, COLOR_OR_VAR, fnv as hash, isMixable, parseRgb } from './rgb.js';
 
@@ -307,6 +308,15 @@ function skinSpec(spec, patch) {
 // SVG donde está el degradado).
 const RAMP_ID = /pa-ramp-[a-z0-9]+/g;
 const RAMP_DEF = /<linearGradient\b[^>]*\bid="pa-ramp-[\s\S]*?<\/linearGradient>/g;
+/**
+ * El SVG terminado, con los colores de sus degradados en el id: dos gráficos
+ * que sólo difieren en la rampa no comparten leyenda en una misma página.
+ */
+export function stampRamps(svg) {
+  if (typeof svg !== 'string' || svg.indexOf('id="pa-ramp-') < 0) return svg;
+  const tag = hash((svg.match(RAMP_DEF) || []).join(''));
+  return svg.replace(RAMP_ID, (id) => id + tag);
+}
 function sameRampIds(svgs) {
   const ids = svgs.map((svg) => [...new Set(svg.match(RAMP_ID) || [])]);
   if (!ids[0].length) return svgs;
@@ -494,15 +504,15 @@ function mergeBare(svgs, parts, whens, style) {
 
 /** Valida `skins` y devuelve [specs, whens]. */
 export function expandSkins(spec) {
-  const list = spec.skins;
-  if (!Array.isArray(list) || !list.length) throw new PlotError('`skins` debe ser una lista de parches del spec.', 'skins: [{ palette: [...] }, { when: "html.dark", palette: [...] }]');
+  const list = spec.skins, L = (es, en) => esEn(spec.locale, es, en);
+  if (!Array.isArray(list) || !list.length) throw new PlotError(L('`skins` debe ser una lista de parches del spec.', '`skins` must be a list of spec patches.'), 'skins: [{ palette: [...] }, { when: "html.dark", palette: [...] }]');
   list.forEach((p, i) => {
-    if (!p || typeof p !== 'object') throw new PlotError(`skins[${i}] debe ser un objeto.`, 'skins: [{ palette: [...] }, { when: "html.dark", palette: [...] }]');
-    if (i > 0 && (typeof p.when !== 'string' || !p.when.trim())) throw new PlotError(`skins[${i}] necesita \`when\`: el selector CSS bajo el que rige.`, 'when: "html.dark"');
+    if (!p || typeof p !== 'object') throw new PlotError(L(`skins[${i}] debe ser un objeto.`, `skins[${i}] must be an object.`), 'skins: [{ palette: [...] }, { when: "html.dark", palette: [...] }]');
+    if (i > 0 && (typeof p.when !== 'string' || !p.when.trim())) throw new PlotError(L(`skins[${i}] necesita \`when\`: el selector CSS bajo el que rige.`, `skins[${i}] needs \`when\`: the CSS selector it applies under.`), 'when: "html.dark"');
     // `when` va tal cual a un <style>: solo un selector (sin llaves, <, ;, @, \, /, ni saltos).
-    if (i > 0 && !SELECTOR.test(p.when.trim())) throw new PlotError(`skins[${i}].when no es un selector CSS válido.`, 'Usa un selector simple, p. ej. "html.dark", "[data-theme=dark]" o ".modo-oscuro".');
+    if (i > 0 && !SELECTOR.test(p.when.trim())) throw new PlotError(L(`skins[${i}].when no es un selector CSS válido.`, `skins[${i}].when is not a valid CSS selector.`), L('Usa un selector simple, p. ej. "html.dark", "[data-theme=dark]" o ".modo-oscuro".', 'Use a simple selector, e.g. "html.dark", "[data-theme=dark]" or ".dark-mode".'));
     for (const k of ['data', 'type', 'x', 'y', 'series', 'path', 'value', 'width', 'height']) {
-      if (k in p) throw new PlotError(`skins[${i}] no puede cambiar \`${k}\`: una piel sólo cambia colores.`, 'Mueve ese campo al spec.');
+      if (k in p) throw new PlotError(L(`skins[${i}] no puede cambiar \`${k}\`: una piel sólo cambia colores.`, `skins[${i}] cannot change \`${k}\`: a skin only changes colors.`), L('Mueve ese campo al spec.', 'Move that field to the spec.'));
     }
   });
   return [list.map((p) => skinSpec(spec, p)), list.map((p) => (p.when ? p.when.trim() : null))];

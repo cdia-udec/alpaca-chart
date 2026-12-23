@@ -7,8 +7,8 @@ import { writeFileSync, readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { plot, safePlot, safeDashboard, lint, describe, toHTML, schema, dashboardSchema, toolDefinition, PlotError } from '../src/index.js';
-import { didYouMean, editDistance } from '../src/lint.js';
+import { plot, safePlot, safeDashboard, lint, describe, toHTML, schema, dashboardSchema, toolDefinition, PlotError, resolve } from '../src/index.js';
+import { didYouMean, editDistance, usedBy } from '../src/lint.js';
 import { inferType } from '../src/infer.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -163,7 +163,7 @@ test('schema: data no es obligatoria, las opciones están declaradas y schema.js
     assert.ok(schema.properties[k], k);
   }
   assert.ok(schema.properties.type.enum.includes('pointmap'));
-  assert.ok(schema.properties.layout.enum.includes('clusters'));
+  assert.ok(schema.properties.layout.anyOf[0].enum.includes('clusters'));
   const json = JSON.parse(readFileSync(join(ROOT, 'schema.json'), 'utf8'));
   assert.ok(json.properties.colorScale && !json.required, 'schema.json regenerado');
   // El del tablero no exige charts: bastan los KPI.
@@ -177,7 +177,7 @@ test('schema: data no es obligatoria, las opciones están declaradas y schema.js
 test('lint sugiere y advierte; título y fuente son opcionales', () => {
   const many = Array.from({ length: 6 }, (_, i) => [{ t: 2020, s: 'S' + i, v: i }, { t: 2021, s: 'S' + i, v: i + 1 }]).flat();
   const r = lint({ type: 'line', data: many, x: 't', y: 'v', series: 's' });
-  assert.ok(r.warnings.some((w) => w.code === 'line-many'));
+  assert.ok(r.suggestions.some((w) => w.code === 'line-many'));
   assert.ok(!r.suggestions.some((w) => ['title', 'source', 'subtitle'].includes(w.code)));
   assert.ok(codes(lint({ type: 'donut', data: Array.from({ length: 9 }, (_, i) => ({ k: 'k' + i, v: i + 1 })) })).includes('donut-slices'));
   // pie recibe las revisiones de la dona.
@@ -289,4 +289,62 @@ test('CLI: un tablero se dibuja en HTML; --tool, --lint; un pipe cerrado (EPIPE)
   const r = spawnSync('/bin/sh', ['-c', `"${process.execPath}" "${CLI}" --schema | head -c 10 > /dev/null`], { encoding: 'utf8' });
   assert.equal(r.status, 0);
   assert.ok(!/EPIPE|Error/.test(r.stderr), r.stderr);
+});
+
+test('toolDefinition({ compact: true }): corta, abierta y con el mismo nombre que la completa', () => {
+  const full = toolDefinition(), c = toolDefinition({ compact: true });
+  assert.equal(c.name, full.name);
+  assert.ok(JSON.stringify(c).length < 10000 && JSON.stringify(full).length > 50000);
+  assert.notEqual((c.input_schema || c.parameters).additionalProperties, false);
+});
+
+// ── Uso por un agente que no leyó la documentación ──────────────────────────
+
+const N = 60, crowd = Array.from({ length: N }, (_, i) => ({ height: 150 + (i * 7) % 41 + i / 100, weight: 50 + (i * 11) % 37, age: 20 + i % 50, sex: i % 2 ? 'F' : 'M', group: 'ABC'[i % 3] }));
+const wide = [{ year: 2020, revenue: 5, costs: 3 }, { year: 2021, revenue: 6, costs: 4 }, { year: 2022, revenue: 8, costs: 5 }];
+
+test('sin tipo: el que elegiría un experto', () => {
+  const type = (s) => resolve(s).type;
+  assert.equal(type({ data: crowd, x: 'height' }), 'hist');
+  assert.equal(type({ data: crowd, vars: ['height', 'weight', 'age'] }), 'corr');
+  assert.equal(type({ data: crowd.map(({ sex, group }) => ({ sex, group })), x: 'sex' }), 'count');
+  assert.equal(type({ data: crowd, x: 'sex' }), 'count');
+  assert.equal(type({ data: [{ d: 1, h: 'a', n: 2 }, { d: 2, h: 'b', n: 3 }], x: 'd', y: 'h', value: 'n' }), 'heatmap');
+  assert.equal(type({ nodes: [{ id: 'a' }, { id: 'b' }], edges: [{ from: 'a', to: 'b' }] }), 'flowchart');
+  assert.equal(type({ type: 'catplot', kind: 'violin', data: crowd, x: 'group', y: 'height' }), 'violin');
+  assert.ok(safePlot({ type: 'network', nodes: [{ id: 'a' }, { id: 'b' }], edges: [{ from: 'a', to: 'b' }] }).ok);
+  // Una tabla ancha por año muestra todas sus medidas, no sólo la primera.
+  assert.deepEqual(resolve({ data: wide }).y, ['revenue', 'costs']);
+  assert.deepEqual(resolve({ type: 'line', data: wide, x: 'year' }).y, ['revenue', 'costs']);
+  assert.equal(resolve({ type: 'line', data: wide.map((r) => ({ ...r, costs: r.costs * 1e4 })), x: 'year' }).y, undefined);
+});
+
+test('cada arreglo se puede aplicar tal cual', () => {
+  const base = { type: 'bar', locale: 'en', data: bars, x: 'region', y: 'ventas' };
+  const fix = (extra) => { const r = lint({ ...base, ...extra }); return [...r.errors, ...r.warnings].map((i) => i.fix).join(' | '); };
+  for (const [extra, code] of [[{ limit: 2 }, 'top: 2'], [{ ylim: [0, 9] }, 'yDomain: [0,9]'], [{ log_y: true }, 'yScale: "log"'], [{ stacked: true }, 'stack: true'], [{ showLegend: false }, 'legend: false'],
+    [{ x: 'Región' }, 'x: "region"'], [{ format: '$' }, 'format: "currency"'], [{ stack: 'normalize' }, 'stack: "percent"'], [{ sort: 'descending' }, 'sort: "desc"'], [{ group: 'region' }, 'series: "region"'],
+    [{ lo: 'a', hi: 'b' }, 'band: { lower: "a", upper: "b" }'], [{ highlight: 'maul' }, '"Maule"'], [{ type: 'scater' }, 'type: "scatter"'], [{ type: 'gauge' }, 'type: "kpi"'], [{ title: { text: 'Hi' } }, 'title: "Hi"']]) assert.ok(fix(extra).includes(code), `${JSON.stringify(extra)} → ${fix(extra)}`);
+  assert.match(fix({ y2: 'costos' }), /no dual axis/);
+  assert.ok(!/Did you mean/.test(fix({ style: 'x' })));
+  assert.match(lint({ type: 'sankey', locale: 'en', data: [{ a: 'x', b: 'y', v: 1 }], source: 'a', target: 'b' }).warnings.map((w) => w.fix).join(), /from: "a".*to: "b"/);
+});
+
+test('las opciones que un tipo lee no se avisan como ignoradas', () => {
+  const quiet = (type, keys) => { for (const k of keys) assert.ok(usedBy(k) === null || usedBy(k).has(type), `${k} en ${type}`); };
+  quiet('ridgeline', ['bandwidth', 'bwAdjust', 'cut', 'clip', 'order', 'rowHeight', 'xScale']);
+  quiet('waterfall', ['orientation', 'barWidth', 'missingLabel']);
+  quiet('hexbin', ['xScale', 'yScale', 'bins', 'shape']);
+  quiet('calendar', ['missingLabel', 'layout']);
+  quiet('network', ['edges', 'group']);
+  quiet('point', ['ci']);
+  quiet('gantt', ['unit']);
+});
+
+test('sugerencias: sin ruido, y con la que falta', () => {
+  assert.ok(!codes(lint({ type: 'gantt', data: [{ task: 'A', start: '2001-01-01', end: '2001-02-01' }] })).includes('gantt-today'));
+  assert.ok(!codes(lint({ type: 'wordcloud', text: 'uno dos dos tres' })).includes('wordcloud-measure'));
+  assert.ok(codes(lint({ type: 'bar', data: crowd, x: 'group' })).includes('y-guessed'));
+  assert.ok(codes(lint({ type: 'bar', data: crowd, x: 'group', y: 'height' })).includes('rows-summed'));
+  assert.ok(!codes(lint({ type: 'bar', data: crowd, x: 'group', y: 'height', aggregate: 'mean' })).includes('rows-summed'));
 });

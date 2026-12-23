@@ -16,9 +16,9 @@ import { makeFormat } from '../format.js';
 import { colorMap } from '../theme.js';
 import { ctx } from '../context.js';
 import { NETWORK_LAYOUTS, NETWORK_ALIASES as ALIAS } from '../enums.js';
-import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, pick, push } from '../data.js';
+import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, pick, push, blank } from '../data.js';
 import { createFrame } from '../frame.js';
-import { esEn as T, isEn } from '../i18n.js';
+import { esEn as T, say } from '../i18n.js';
 
 const GOLDEN = 2.399963229728653;
 
@@ -44,8 +44,10 @@ export function prepareNetwork(spec) {
     requireField(data, from, 'from');
     requireField(data, to, 'to');
   }
-  const vf = spec.value ?? pick(fields, ['value', 'weight', 'peso', 'valor']) ?? fields.find((f) => f !== from && f !== to && fieldKind(data, f) === 'number');
+  let vf = spec.value ?? pick(fields, ['value', 'weight', 'peso', 'valor']) ?? fields.find((f) => f !== from && f !== to && fieldKind(data, f) === 'number');
   if (spec.value && !noEdges) requireField(data, vf, 'value');
+  // Una columna de valor vacía entera no dice nada: cada conexión pesa 1.
+  if (vf && data.every((r) => blank(r[vf]))) vf = undefined;
 
   // Aristas: pares no dirigidos agregados (A–B y B–A se suman). `src`/`dst`
   // guardan el sentido de la primera fila (el color sale del origen).
@@ -56,7 +58,7 @@ export function prepareNetwork(spec) {
     const s = String(a), t = String(b);
     if (s === t) continue;
     const w = vf ? num(r[vf]) : 1;
-    if (!(w > 0)) continue;
+    if (!(w > 0) || !Number.isFinite(w)) continue;
     const key = s < t ? s + '\u0000' + t : t + '\u0000' + s;
     if (!emap.has(key)) emap.set(key, { s: s < t ? s : t, t: s < t ? t : s, src: s, dst: t, v: 0 });
     emap.get(key).v += w;
@@ -74,7 +76,7 @@ export function prepareNetwork(spec) {
     const szF = spec.size ?? pick(nf, ['size', 'value', 'valor', 'tamaño', 'weight']);
     const xF = spec.nodeX ?? pick(nf, ['x']);
     const yF = spec.nodeY ?? pick(nf, ['y']);
-    if (!nf.includes(idF)) throw new PlotError(`El campo "${idF}" (nodeId) no existe en nodes.`, `Campos disponibles: ${nf.join(', ')}`);
+    if (!nf.includes(idF)) throw new PlotError(T(spec.locale, `El campo "${idF}" (nodeId) no existe en nodes.`, `The field "${idF}" (nodeId) is not in nodes.`), `${T(spec.locale, 'Campos disponibles', 'Available fields')}: ${nf.join(', ')}`);
     for (const r of spec.nodes) {
       if (r[idF] === null || r[idF] === undefined) continue;
       const n = add(String(r[idF]));
@@ -96,8 +98,8 @@ export function prepareNetwork(spec) {
     const missing = list.filter((n) => n.fx === undefined).map((n) => n.id);
     if (missing.length) {
       throw new PlotError(
-        `layout: "preset" necesita x e y para cada nodo; faltan en ${missing.length}: ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? '…' : ''}.`,
-        'nodes: [{ id: "A", x: 0.2, y: 1.4 }, …] (o nodeX / nodeY con los nombres de tus campos)',
+        T(spec.locale, `layout: "preset" necesita x e y para cada nodo; faltan en ${missing.length}: `, `layout: "preset" needs x and y for every node; missing in ${missing.length}: `) + `${missing.slice(0, 4).join(', ')}${missing.length > 4 ? '…' : ''}.`,
+        `nodes: [{ id: "A", x: 0.2, y: 1.4 }, …] (${T(spec.locale, 'o nodeX / nodeY con los nombres de tus campos', 'or nodeX / nodeY with your field names')})`,
       );
     }
   }
@@ -192,58 +194,87 @@ function collidePass(n, xs, ys, rs, extra, cell) {
   }
 }
 
+// Árbol de cuadrantes en arreglos planos, reutilizados entre pasos: los 4 hijos
+// de una celda son contiguos (kid[q] … kid[q] + 3; 0 = hoja) y los puntos de
+// una hoja van en lista enlazada (solo hay más de uno si coinciden).
+const treeBuf = { cap: 0 };
+function treeCells(need) {
+  const B = treeBuf;
+  if (B.cap >= need) return B;
+  const cap = Math.max(need, B.cap * 2, 1024);
+  for (const k of ['x', 'y', 's', 'm', 'cx', 'cy']) { const a = new Float64Array(cap); if (B[k]) a.set(B[k]); B[k] = a; }
+  for (const k of ['kid', 'pt']) { const a = new Int32Array(cap); if (B[k]) a.set(B[k]); B[k] = a; }
+  B.cap = cap;
+  return B;
+}
+
 /** Repulsión Barnes–Hut: cada celda lejana actúa como una sola masa en su centroide. */
 function repelBH(nodes, strength, minD2, theta = 0.9) {
+  const n = nodes.length;
+  const { xs, ys, next: nxt } = gridBuffers(n, 0);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const p of nodes) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
-  const size = Math.max(x1 - x0, y1 - y0, 1e-3) * 1.0001;
-  const mk = (x, y, s) => ({ x, y, s, m: 0, cx: 0, cy: 0, kids: null, pts: null });
-  const root = mk(x0, y0, size);
-  const insert = (q, p, depth) => {
-    for (;;) {
-      q.cx = (q.cx * q.m + p.x) / (q.m + 1); q.cy = (q.cy * q.m + p.y) / (q.m + 1); q.m++;
-      if (!q.kids) {
-        if (!q.pts) { q.pts = [p]; return; }
-        if (depth > 24) { q.pts.push(p); return; } // puntos coincidentes
-        const h = q.s / 2;
-        q.kids = [mk(q.x, q.y, h), mk(q.x + h, q.y, h), mk(q.x, q.y + h, h), mk(q.x + h, q.y + h, h)];
-        for (const o of q.pts) {
-          const k = q.kids[(o.x >= q.x + h ? 1 : 0) + (o.y >= q.y + h ? 2 : 0)];
-          k.cx = (k.cx * k.m + o.x) / (k.m + 1); k.cy = (k.cy * k.m + o.y) / (k.m + 1); k.m++;
-          (k.pts ||= []).push(o);
-        }
-        q.pts = null;
+  for (let i = 0; i < n; i++) {
+    const p = nodes[i], x = xs[i] = p.x, y = ys[i] = p.y;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    nxt[i] = -1;
+  }
+  let B = treeCells(n * 4), used = 1;
+  const cell = (q, x, y, s) => { B.x[q] = x; B.y[q] = y; B.s[q] = s; B.m[q] = 0; B.cx[q] = 0; B.cy[q] = 0; B.kid[q] = 0; B.pt[q] = -1; };
+  const join = (q, px, py) => { const m = B.m[q]; B.cx[q] = (B.cx[q] * m + px) / (m + 1); B.cy[q] = (B.cy[q] * m + py) / (m + 1); B.m[q] = m + 1; };
+  cell(0, x0, y0, Math.max(x1 - x0, y1 - y0, 1e-3) * 1.0001);
+  for (let i = 0; i < n; i++) {
+    const px = xs[i], py = ys[i];
+    for (let q = 0, depth = 0; ; depth++) {
+      join(q, px, py);
+      const h = B.s[q] / 2, mx = B.x[q] + h, my = B.y[q] + h;
+      if (!B.kid[q]) {
+        const o = B.pt[q];
+        if (o < 0) { B.pt[q] = i; break; }
+        if (depth > 24) { let t = o; while (nxt[t] >= 0) t = nxt[t]; nxt[t] = i; break; } // puntos coincidentes
+        B = treeCells(used + 4);
+        cell(used, B.x[q], B.y[q], h); cell(used + 1, mx, B.y[q], h); cell(used + 2, B.x[q], my, h); cell(used + 3, mx, my, h);
+        B.kid[q] = used; B.pt[q] = -1; used += 4;
+        const k = B.kid[q] + (xs[o] >= mx ? 1 : 0) + (ys[o] >= my ? 2 : 0);
+        join(k, xs[o], ys[o]); B.pt[k] = o;
       }
-      const h = q.s / 2;
-      q = q.kids[(p.x >= q.x + h ? 1 : 0) + (p.y >= q.y + h ? 2 : 0)];
-      depth++;
+      q = B.kid[q] + (px >= mx ? 1 : 0) + (py >= my ? 2 : 0);
     }
-  };
-  for (const p of nodes) insert(root, p, 0);
-  const th2 = theta * theta;
-  const stack = [];
-  for (const p of nodes) {
-    stack.length = 0;
-    stack.push(root);
-    while (stack.length) {
-      const q = stack.pop();
-      if (!q.m) continue;
-      if (q.pts) {
-        for (const o of q.pts) {
-          if (o === p) continue;
-          let dx = p.x - o.x, dy = p.y - o.y, d2 = dx * dx + dy * dy;
-          if (d2 < 1e-6) { dx = ((p._i * 7 + o._i * 13) % 11) / 11 - 0.5; dy = ((p._i * 5 + o._i * 3) % 7) / 7 - 0.5; if (p._i < o._i) { dx = -dx; dy = -dy; } d2 = dx * dx + dy * dy; }
+  }
+  const { s, m, cx, cy, kid, pt } = B, th2 = theta * theta;
+  const stack = new Int32Array(128); // 3 pendientes por nivel, 26 niveles
+  // Los puntos se recorren en el orden del árbol: vecinos seguidos leen las mismas celdas.
+  const seq = gridBuf.gx;
+  let len = 0, st = 1;
+  stack[0] = 0;
+  while (st) {
+    const q = stack[--st], k = kid[q];
+    if (k) for (let c = k; c < k + 4; c++) stack[st++] = c;
+    else for (let o = pt[q]; o >= 0; o = nxt[o]) seq[len++] = o;
+  }
+  for (let z = 0; z < n; z++) {
+    const i = seq[z];
+    const px = xs[i], py = ys[i], node = nodes[i];
+    let vx = node.vx, vy = node.vy, top = 0;
+    stack[top++] = 0;
+    while (top) {
+      const q = stack[--top], k = kid[q];
+      if (!k) {
+        for (let o = pt[q]; o >= 0; o = nxt[o]) {
+          if (o === i) continue;
+          let dx = px - xs[o], dy = py - ys[o], d2 = dx * dx + dy * dy;
+          if (d2 < 1e-6) { dx = ((i * 7 + o * 13) % 11) / 11 - 0.5; dy = ((i * 5 + o * 3) % 7) / 7 - 0.5; if (i < o) { dx = -dx; dy = -dy; } d2 = dx * dx + dy * dy; }
           const d = Math.sqrt(d2), f = -strength / Math.max(d2, minD2);
-          p.vx += (dx / d) * f; p.vy += (dy / d) * f;
+          vx += (dx / d) * f; vy += (dy / d) * f;
         }
         continue;
       }
-      const dx = p.x - q.cx, dy = p.y - q.cy, d2 = dx * dx + dy * dy;
-      if (q.s * q.s < th2 * d2) {
-        const d = Math.sqrt(d2) || 1e-6, f = (-strength * q.m) / Math.max(d2, minD2);
-        p.vx += (dx / d) * f; p.vy += (dy / d) * f;
-      } else stack.push(q.kids[0], q.kids[1], q.kids[2], q.kids[3]);
+      const dx = px - cx[q], dy = py - cy[q], d2 = dx * dx + dy * dy;
+      if (s[q] * s[q] < th2 * d2) {
+        const d = Math.sqrt(d2) || 1e-6, f = (-strength * m[q]) / Math.max(d2, minD2);
+        vx += (dx / d) * f; vy += (dy / d) * f;
+      } else for (let c = k; c < k + 4; c++) if (m[c]) stack[top++] = c;
     }
+    node.vx = vx; node.vy = vy;
   }
 }
 
@@ -259,27 +290,36 @@ function forceLayout(nodes, edges, byId, { iterations = 320, spacing = 40, pin =
   if (pin) { const c = { x: pin.x, y: pin.y }; for (const nd of nodes) { nd.x -= c.x; nd.y -= c.y; } }
   const links = edges.map((e) => ({ a: byId.get(e.s), b: byId.get(e.t), v: e.v }));
   const maxV = Math.max(1, ...links.map((l) => l.v));
-  let alpha = 1;
+  let alpha = 1, alphaR = 1;
   const decay = 1 - Math.pow(0.001, 1 / iterations);
   const charge = -spacing * spacing * 0.9;
   const cell = 2 * Math.max(...nodes.map((q) => q.r)) + 3;
-  nodes.forEach((q, i) => { q._i = i; });
   for (let it = 0; it < iterations; it++) {
     // Repulsión: exacta hasta ~150 nodos; Barnes–Hut (θ = 0,9) por encima.
-    if (n > 150) repelBH(nodes, charge * alpha, spacing * 0.25);
+    // Sobre mil, θ = 1,2 y un paso por medio se repite la fuerza anterior, enfriada:
+    // entre dos pasos casi no cambia y es lo que más cuesta.
+    if (n > 1000 && it % 2) { const k = alpha / alphaR; for (const p of nodes) { p.vx += p.fxR * k; p.vy += p.fyR * k; } }
+    else if (n > 1000) {
+      for (const p of nodes) { p.fxR = p.vx; p.fyR = p.vy; }
+      repelBH(nodes, charge * alpha, spacing * 0.25, 1.2);
+      for (const p of nodes) { p.fxR = p.vx - p.fxR; p.fyR = p.vy - p.fyR; }
+      alphaR = alpha;
+    } else if (n > 150) repelBH(nodes, charge * alpha, spacing * 0.25);
     else
       for (let i = 0; i < n; i++) {
-        const p = nodes[i];
+        const p = nodes[i], px = p.x, py = p.y;
+        let vx = p.vx, vy = p.vy;
         for (let j = i + 1; j < n; j++) {
           const q = nodes[j];
-          let dx = q.x - p.x, dy = q.y - p.y;
+          let dx = q.x - px, dy = q.y - py;
           let d2 = dx * dx + dy * dy;
           if (d2 < 1e-6) { dx = ((i * 7 + j * 13) % 11) / 11 - 0.5; dy = ((i * 5 + j * 3) % 7) / 7 - 0.5; d2 = dx * dx + dy * dy; }
           const f = (charge * alpha) / Math.max(d2, spacing * 0.25);
           const d = Math.sqrt(d2);
           const fx = (dx / d) * f, fy = (dy / d) * f;
-          p.vx += fx; p.vy += fy; q.vx -= fx; q.vy -= fy;
+          vx += fx; vy += fy; q.vx -= fx; q.vy -= fy;
         }
+        p.vx = vx; p.vy = vy;
       }
     // Resortes en las conexiones (más fuertes si el peso es mayor).
     for (const l of links) {
@@ -560,13 +600,24 @@ const hitsCircle = (b, c) => {
   const dx = c.px - x, dy = c.py - y;
   return dx * dx + dy * dy < (c.r + 0.5) * (c.r + 0.5);
 };
+/** Suma a `out` puntos cada ~6 px a lo largo de un trazo M…L, M…Q o M…C (Bézier por de Casteljau). */
+function alongPath(d, out) {
+  const v = d.match(/-?[\d.]+/g).map(Number), P = [];
+  for (let i = 0; i < v.length; i += 2) P.push([v[i], v[i + 1]]);
+  const end = P[P.length - 1], n = Math.max(1, Math.ceil(Math.hypot(end[0] - P[0][0], end[1] - P[0][1]) / 6));
+  for (let i = 1; i < n; i++) {
+    let q = P;
+    const t = i / n;
+    while (q.length > 1) q = q.slice(1).map((b, j) => [q[j][0] + (b[0] - q[j][0]) * t, q[j][1] + (b[1] - q[j][1]) * t]);
+    out.push(q[0]);
+  }
+}
 const hitsBox = (a, b) => !(a[2] < b[0] || a[0] > b[2] || a[3] < b[1] || a[1] > b[3]);
 
 export function network(spec, theme) {
   const locale = spec.locale || 'es';
-  const en = isEn(locale);
   const { edges, nodes, byId, valueField } = prepareNetwork(spec);
-  if (!nodes.length) throw new PlotError('La red no tiene conexiones válidas.', 'Entrega filas con { from, to, value }.');
+  if (!nodes.length) throw new PlotError(T(locale, 'La red no tiene conexiones válidas.', 'The network has no valid connections.'), T(locale, 'Entrega filas con { from, to, value } y `value` mayor que 0.', 'Pass rows with { from, to, value }, with `value` above 0.'));
   const layout = layoutName(spec.layout);
 
   // Grupos en orden de peso total (color estable por entidad).
@@ -585,7 +636,7 @@ export function network(spec, theme) {
   const W = spec.width || 720;
   // El círculo rotula hacia afuera en todas direcciones: con muchos nodos pide más alto.
   const tall = layout === 'circular' && nodes.length > 30;
-  const frame = createFrame(spec, theme, { height: W < 560 ? Math.round(W * 1.05 + 150) : tall ? 600 : 520 });
+  const frame = createFrame(spec, theme, { height: W < 560 ? Math.round(Math.min(560, W * 1.25)) : tall ? 600 : 520 });
   const area = frame.layout(legend);
   const wide = area.w >= area.h;
 
@@ -710,6 +761,7 @@ export function network(spec, theme) {
   const curv = spec.curveness !== undefined && spec.curveness !== null && spec.curveness !== '' && Number.isFinite(+spec.curveness) ? +spec.curveness : layout === 'grid' ? 0.18 : layout === 'preset' ? 0.15 : 0.3;
   const P = (x, y) => `${f1(x)},${f1(y)}`;
   const linkG = [];
+  const marks = []; // puntos a lo largo de las conexiones: los nombres los esquivan
   // Las aristas fijadas con `colors["a→b"]` van encima.
   // `edgeTip: false` (o `tooltip: false`): aristas sin tooltip; en una red de
   // cientos de aristas el texto repetido pesa más que el dibujo.
@@ -741,6 +793,7 @@ export function network(spec, theme) {
       d = `M${P(a.px, a.py)}Q${P((a.px + b.px) / 2 - (dy / len) * bend, (a.py + b.py) / 2 + (dx / len) * bend)} ${P(b.px, b.py)}`;
     }
     const active = hl ? hl.has(e.s) || hl.has(e.t) : true;
+    if (active && edges.length <= 400) alongPath(d, marks);
     const own = Number.isFinite(eOp) ? eOp : pair(eOp) ? eOp[0] + (eOp[1] - eOp[0]) * (e.v / maxE) : null;
     const op = hl ? (active ? 0.8 : 0.06) : !isTree ? 0.15 : own ?? baseOp;
     const sw = hl && active ? Math.max(1.2, w) : w;
@@ -794,12 +847,22 @@ export function network(spec, theme) {
   // `labelWidth`: el ancho máximo de un rótulo en px (150 por omisión).
   const labelMax = Number.isFinite(+spec.labelWidth) && spec.labelWidth !== null && +spec.labelWidth > 0 ? +spec.labelWidth : 150;
   const inArea = (b) => b[0] >= area.x - 2 && b[2] <= area.x + area.w + 2 && b[1] >= area.y - 6 && b[3] <= area.y + area.h + 6;
+  // Nodos por celda de 24 px: cada rótulo mira solo los que tiene cerca, no todos.
+  const CELL = 24, cells = new Map();
+  const overCells = ([x0, y0, x1, y1], fn) => {
+    for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(y0 / CELL); j <= Math.floor(y1 / CELL); j++) if (fn(i * 1e5 + j)) return true;
+    return false;
+  };
+  for (const q of lbls.length ? nodes : []) overCells([q.px - q.r - 1, q.py - q.r - 1, q.px + q.r + 1, q.py + q.r + 1], (k) => { if (cells.has(k)) cells.get(k).push(q); else cells.set(k, [q]); });
+  const dots = new Map(); // los puntos de las conexiones, en las mismas celdas
+  for (const m of lbls.length ? marks : []) push(dots, Math.floor(m[0] / CELL) * 1e5 + Math.floor(m[1] / CELL), m);
+  const nearBox = (box, hit) => overCells(box, (k) => cells.get(k)?.some(hit));
   for (const n of lbls) {
     const isF = focusNode && n === focusNode;
     // Con huecos, los rellenos se nombran primero y los huecos en tinta tenue.
     const quiet = hasHollow && isHollow(n) && !isF;
     const weight = isF ? 600 : quiet ? 400 : 500;
-    const attrs = { fill: quiet ? theme.muted : theme.ink, fontSize: labelSize, fontWeight: weight, stroke: theme.surface, strokeWidth: 2, paintOrder: 'stroke', strokeLinejoin: 'round', 'data-node': n.id };
+    const attrs = { fill: quiet ? theme.muted : theme.ink, fontSize: labelSize, fontWeight: weight, stroke: theme.surface, strokeWidth: 3.5, paintOrder: 'stroke', strokeLinejoin: 'round', 'data-node': n.id };
     if (circ && n.ring) {
       // En el círculo: radial hacia afuera, girada; a la izquierda, volteada para leerse.
       const a = Math.atan2(n.py - cy, n.px - cx), rr = Math.hypot(n.px - cx, n.py - cy) + n.r + 5;
@@ -841,19 +904,27 @@ export function network(spec, theme) {
     for (const minR of tries) {
       for (const label of texts) {
         const w = measure(label, labelSize, weight);
-        for (const [lx, ly, anchor] of cands) {
+        // De los lugares libres, el que menos conexiones pisa (a igualdad, el primero).
+        let best = null;
+        for (const [k, [lx, ly, anchor]] of cands.entries()) {
           const bx0 = anchor === 'start' ? lx : anchor === 'end' ? lx - w : lx - w / 2;
           const box = [bx0 - 1, ly - labelPx * 0.85, bx0 + w + 1, ly + labelPx * 0.25];
           if (!inArea(box)) continue;
           if (!fallback && label === short) fallback = [lx, ly, anchor, box];
           if (placed.some((b) => hitsBox(box, b))) continue;
-          if (nodes.some((q) => q !== n && q.r >= minR && hitsCircle(box, q))) continue;
-          placed.push(box);
-          labG.push(el('text', { x: lx, y: ly, textAnchor: anchor, ...attrs }, esc(label)));
+          if (nearBox(box, (q) => q !== n && q.r >= minR && hitsCircle(box, q))) continue;
+          let over = 0;
+          overCells(box, (q) => { for (const [x, y] of dots.get(q) ?? []) if (x > box[0] && x < box[2] && y > box[1] && y < box[3]) over++; });
+          const cost = over + k * 0.4;
+          if (!best || cost < best.cost) best = { cost, box, at: [lx, ly, anchor] };
+          if (!marks.length) break;
+        }
+        if (best) {
+          placed.push(best.box);
+          labG.push(el('text', { x: best.at[0], y: best.at[1], textAnchor: best.at[2], ...attrs }, esc(label)));
           done = true;
           break;
         }
-        if (done) break;
       }
       if (done) break;
     }
@@ -867,8 +938,12 @@ export function network(spec, theme) {
   body.push(g({ class: 'pa-net', 'data-layout': layout }, [guides, links, nodesSvg, labels]));
 
   const top = [...nodes].sort((a, b) => b.deg - a.deg || b.w - a.w).slice(0, 3);
-  const desc = en
-    ? `Network of ${nodes.length} nodes and ${edges.length} connections. Most connected: ${top.map((n) => `${n.label} (${n.deg})`).join(', ')}.`
-    : `Red de ${nodes.length} nodos y ${edges.length} conexiones. Más conectados: ${top.map((n) => `${n.label} (${n.deg})`).join(', ')}.`;
+  const desc = say(locale, [
+    'Red de {0 nodo|nodos} y {1 conexión|conexiones}. Más conectados: {2}.',
+    'Network of {0 node|nodes} and {1 connection|connections}. Most connected: {2}.',
+    'Rede de {0 nó|nós} e {1 conexão|conexões}. Mais conectados: {2}.',
+    'Réseau de {0 nœud|nœuds} et {1 lien|liens}. Les plus reliés : {2}.',
+    'Netzwerk mit {0 Knoten|Knoten} und {1 Verbindung|Verbindungen}. Am stärksten verbunden: {2}.',
+  ], nodes.length, edges.length, top.map((n) => `${n.label} (${n.deg})`).join(', '));
   return frame.finish(body, { desc, type: 'network' });
 }

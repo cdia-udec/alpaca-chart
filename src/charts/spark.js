@@ -8,16 +8,18 @@
 // la caja: sólo se descuenta medio trazo y el punto final donde cae.
 import { tipper } from '../tooltip.js';
 import { el, g, rd } from '../svg.js';
-import { makeFormat } from '../format.js';
+import { makeFormat, formatDate } from '../format.js';
+import { dateUnit } from '../scale.js';
 import { colorMap } from '../theme.js';
 import { extent } from '../stats.js';
 import { ensureData, requireField, uniq, num, fieldKind, xValue, inferXY, PlotError } from '../data.js';
 import { createFrame } from '../frame.js';
-import { esEn as T, isEn } from '../i18n.js';
+import { lttb } from './line.js';
+import { esEn as T, say } from '../i18n.js';
+import { fieldName } from '../meta.js';
 
 export function spark(spec, theme) {
   const locale = spec.locale || 'es';
-  const en = isEn(locale);
   const data = ensureData(spec);
   const TT = tipper(spec, data, locale);
   const inf = inferXY(spec, data);
@@ -106,13 +108,16 @@ export function spark(spec, theme) {
   for (const l of lines) {
     const c = colorOf(l.key);
     // Tramos sin huecos.
-    const segs = [];
+    let segs = [];
     let cur = [];
     for (const p of l.pts) {
       if (Number.isFinite(p.y)) cur.push([px(p.x), py(p.y)]);
       else if (cur.length) { segs.push(cur); cur = []; }
     }
     if (cur.length) segs.push(cur);
+    // Más de 2 puntos por píxel no se ven: misma forma, menos bytes.
+    const most = Math.max(64, Math.round(2 * area.w));
+    segs = segs.map((s) => (s.length > most ? lttb(s, most) : s));
     const d = segs.map((s) => 'M' + s.map(([a, b]) => `${r2(a)},${r2(b)}`).join('L')).join('');
     if (spec.fill && !series) {
       const base = fillBase;
@@ -125,9 +130,12 @@ export function spark(spec, theme) {
   }
 
   // Capa de tooltip: una franja invisible por x, con el valor de cada serie.
-  const step = xKeys.length > 1 ? area.w / (xKeys.length - 1) : area.w;
-  for (const xn of xKeys) {
-    const vals = lines.map((l) => [l.key, l.pts.find((p) => p.x === xn)?.y]);
+  // Con más x que píxeles, una por columna de píxel (la última).
+  const tipXs = xKeys.length > area.w ? [...new Map(xKeys.map((v) => [Math.round(px(v)), v])).values()] : xKeys;
+  const step = tipXs.length > 1 ? area.w / (tipXs.length - 1) : area.w;
+  const yAt = lines.map((l) => { const at = new Map(); for (const p of l.pts) if (!at.has(p.x)) at.set(p.x, p.y); return at; });
+  for (const xn of tipXs) {
+    const vals = lines.map((l, i) => [l.key, yAt[i].get(xn)]);
     const lineTxt = vals.map(([k, v]) => (series ? `${k}: ` : '') + (Number.isFinite(v) ? fmt(v) : '—'));
     const cx = px(xn);
     const x0r = Math.max(0, cx - step / 2), x1r = Math.min(frame.width, cx + step / 2);
@@ -144,9 +152,8 @@ export function spark(spec, theme) {
   const l0 = lines[0];
   const firstP = l0.pts.find((p) => Number.isFinite(p.y));
   const lastP = lastOf(l0);
-  const desc = firstP && lastP
-    ? (en ? `Sparkline of ${y}: from ${fmt(firstP.y)} (${xs.get(firstP.x)}) to ${fmt(lastP.y)} (${xs.get(lastP.x)}); range ${fmt(extent(ys)[0])}–${fmt(extent(ys)[1])}.`
-      : `Sparkline de ${y}: de ${fmt(firstP.y)} (${xs.get(firstP.x)}) a ${fmt(lastP.y)} (${xs.get(lastP.x)}); rango ${fmt(extent(ys)[0])}–${fmt(extent(ys)[1])}.`)
-    : '';
+  const unit = kind === 'date' ? dateUnit([...xs.keys()]) : null, at = (p) => (unit ? formatDate(p.x, unit, locale) : xs.get(p.x));
+  const desc = !(firstP && lastP) ? '' : say(locale, ['Sparkline de {0}: de {1} ({2}) a {3} ({4}); rango {5}–{6}.', 'Sparkline of {0}: from {1} ({2}) to {3} ({4}); range {5}–{6}.', 'Sparkline de {0}: de {1} ({2}) a {3} ({4}); intervalo {5}–{6}.', 'Sparkline : {0}, de {1} ({2}) à {3} ({4}) ; étendue {5}–{6}.', 'Sparkline: {0}, von {1} ({2}) auf {3} ({4}); Spanne {5}–{6}.'],
+    fieldName(null, y, locale), fmt(firstP.y), at(firstP), fmt(lastP.y), at(lastP), ...extent(ys).map(fmt));
   return frame.finish(body, { desc, type: 'spark' });
 }
