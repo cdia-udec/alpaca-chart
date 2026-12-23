@@ -16,8 +16,8 @@
 // `rows: [{ id, label, note, href }]` da el orden de las filas, su rótulo, una
 // nota que va tras el total y un enlace para el rótulo. `breaks: [{ before,
 // label }]` deja una línea punteada con su texto antes de una fila (un
-// acontecimiento entre dos conteos). `highlight: [ids]` deja las demás filas
-// en tenue. `href` (un campo) hace de cada parte un enlace; `detail` (un
+// acontecimiento entre dos conteos). `highlight` nombra filas (las demás van
+// en tenue) o partes (en cada fila, las demás en gris). `href` (un campo) hace de cada parte un enlace; `detail` (un
 // campo) suma líneas a su tooltip.
 import { tipper } from '../tooltip.js';
 import { el, g, text, linkWrap, esc } from '../svg.js';
@@ -27,14 +27,14 @@ import { niceDomain } from '../scale.js';
 import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, PlotError, highlightSet, push } from '../data.js';
 import { createFrame } from '../frame.js';
 import { gridX } from '../axes.js';
-import { esEn as T, isEn } from '../i18n.js';
+import { esEn as T, say } from '../i18n.js';
 import { textOn, mix } from '../theme.js';
+import { skippedText } from '../hierarchy.js';
 
 const F = Number.isFinite;
 
 export function ribbon(spec, theme) {
   const locale = spec.locale || 'es';
-  const en = isEn(locale);
   const data = ensureData(spec);
   const fields = fieldsOf(data);
   const rowF = spec.row ?? spec.y ?? 'row';
@@ -52,18 +52,27 @@ export function ribbon(spec, theme) {
   const byRow = new Map();
   for (const r of data) push(byRow, String(r[rowF]), r);
   const ids = uniq([...meta.keys(), ...byRow.keys()]).filter((id) => byRow.has(id));
-  if (!ids.length) throw new PlotError(T(locale, 'La cinta no tiene filas.', 'The ribbon has no rows.'), T(locale, 'Pasa filas con `row`, `label` y un `value` positivo.', 'Pass rows with a `row`, a `label` and a positive `value`.'));
+  const noRows = () => new PlotError(T(locale, 'La cinta no tiene filas.', 'The ribbon has no rows.'), T(locale, 'Pasa filas con `row`, `label` y un `value` positivo.', 'Pass rows with a `row`, a `label` and a positive `value`.'));
+  let skipped = 0;
   const rows = ids.map((id) => {
-    const parts = byRow.get(id).filter((r) => F(num(r[valueF])) && num(r[valueF]) > 0);
-    const total = parts.reduce((s, r) => s + num(r[valueF]), 0);
+    // Las filas repetidas de una misma parte se suman, en el orden en que aparece.
+    const byPart = new Map();
+    for (const r of byRow.get(id)) {
+      const v = num(r[valueF]), name = String(r[labelF]);
+      if (!F(v) || v <= 0) { if (v < 0 || v === Infinity) skipped++; continue; }
+      const p = byPart.get(name);
+      if (p) { p.v += v; p.rows.push(r); } else byPart.set(name, { name, v, rows: [r] });
+    }
+    const parts = [...byPart.values()];
+    const total = parts.reduce((s, p) => s + p.v, 0);
     const m = meta.get(id) || {};
     return { id, parts, total, label: m.label ?? id, note: m.note ?? '', href: m.href };
-  });
+  }).filter((r) => r.total > 0); // un todo de 0 no se puede partir
+  if (!rows.length) throw noRows();
   const fmt = makeFormat(spec.format ?? 'integer', locale, rows.map((r) => r.total));
-  const pctOf = (v, t) => pct((100 * v) / t, locale, { decimals: 1, trim: true, space: !en });
+  const pctOf = (v, t) => pct((100 * v) / t, locale, { decimals: 1, trim: true });
 
   const frame = createFrame(spec, theme, { height: 200 });
-  const area = frame.layout([]);
   const W = frame.width;
   const small = W < 480;
   const RH = Math.max(8, +spec.rowHeight || (small ? 22 : 28));
@@ -72,7 +81,14 @@ export function ribbon(spec, theme) {
   const labelSize = small ? 11.5 : 12.5;
   const noteSize = small ? 10.5 : 11.5;
   const partSize = small ? 10 : 11;
+  const fill = typeof spec.color === 'string' && spec.color ? spec.color : theme.categorical[0];
+  // `highlight` puede nombrar filas o partes: con partes, los rótulos y totales quedan en tinta plena.
   const hl = highlightSet(spec);
+  const hlRows = hl && rows.some((r) => hl.has(r.id)) ? hl : null;
+  const hlParts = hl && !hlRows && rows.some((r) => r.parts.some((p) => hl.has(p.name))) ? hl : null;
+
+  // La parte destacada se nombra arriba: en una caja angosta su nombre no cabe.
+  const area = frame.layout(hlParts ? uniq(rows.flatMap((r) => r.parts.map((p) => p.name))).filter((k) => hlParts.has(k)).map((k) => ({ label: k, color: spec.colors?.[k] ?? fill, shape: 'square' })) : []);
 
   // Medianil izquierdo: el rótulo más largo (con tope); derecho: el total y su
   // nota, que van pegados al final de cada fila.
@@ -121,7 +137,6 @@ export function ribbon(spec, theme) {
   }
 
   const TT = tipper(spec, data, locale);
-  const fill = typeof spec.color === 'string' && spec.color ? spec.color : theme.categorical[0];
   // El texto de cada parte se elige contra su relleno real (las impares van al
   // 74% sobre el fondo): el color del fondo como tinta se pierde en tema oscuro.
   // Las partes alternan tono; en oscuro, a 0,74 casi no se distinguían del navy: 0,58.
@@ -130,34 +145,35 @@ export function ribbon(spec, theme) {
   rows.forEach((r, ri) => {
     const top = tops[ri];
     const len = lenOf(r);
-    const dim = hl && !hl.has(r.id);
+    const dim = hlRows ? !hlRows.has(r.id) : hl && !hlParts;
     const out = [];
     if (leftW) out.push(linkWrap(r.href, text(x0 - 10, top + RH / 2 + labelSize * 0.36, truncate(r.label, leftW - 10, labelSize, 600), {
       fill: theme.ink, fontSize: labelSize, fontWeight: 600, textAnchor: 'end' })));
     let cx = x0;
     r.parts.forEach((p, i) => {
-      const v = num(p[valueF]);
+      const { v, name } = p;
       const w = (len * v) / r.total;
       const sw = Math.max(0.5, w - (i < r.parts.length - 1 ? SG : 0));
-      const name = String(p[labelF]);
-      const pc = spec.colors?.[name] ?? fill;
-      const ink = inkOn(pc, i);
-      const kids = [el('rect', { x: +cx.toFixed(2), y: top, width: +sw.toFixed(2), height: RH, fill: pc, 'fill-opacity': i % 2 ? alt : 1 })];
+      const on = hlParts && hlParts.has(name);
+      const pc = hlParts && !on ? theme.dim : spec.colors?.[name] ?? fill;
+      const k = on ? 0 : i; // la destacada, siempre a pleno color
+      const ink = inkOn(pc, k);
+      const kids = [el('rect', { x: +cx.toFixed(2), y: top, width: +sw.toFixed(2), height: RH, fill: pc, 'fill-opacity': k % 2 ? alt : 1 })];
       // El nombre adentro si cabe entero (o recortado, si quedan al menos
-      // cuatro letras); con alto, la cifra debajo.
-      const pad = 5;
-      const shown = measure(name, partSize, 600) + pad * 2 <= sw ? name : truncate(name, sw - pad * 2, partSize, 600);
-      if (spec.labels !== false && RH >= 14 && shown && shown.replace('…', '').length >= 3) {
+      // cinco letras: «Bio…» no dice nada); con alto, la cifra debajo.
+      const nameW = measure(name, partSize, 600), pad = nameW + 10 <= sw ? 5 : 3;
+      const shown = nameW + pad * 2 <= sw ? name : truncate(name, sw - pad * 2, partSize, 600);
+      if (spec.labels !== false && RH >= 14 && shown && (shown === name || shown.length > 5)) {
         const two = RH >= 32;
         const sub = share || spec.partValue === 'share' ? pctOf(v, r.total) : fmt(v);
         const subFits = two && measure(sub, partSize - 1) + pad * 2 <= sw;
         const by = subFits ? top + RH / 2 - 1.5 : top + RH / 2 + partSize * 0.36;
         kids.push(text(+(cx + pad).toFixed(2), +by.toFixed(2), shown, { fill: ink, fontSize: partSize, fontWeight: 600 }));
-        if (subFits) kids.push(text(+(cx + pad).toFixed(2), +(by + partSize + 1).toFixed(2), sub, { fill: ink, fontSize: partSize - 1, opacity: 0.86 }));
+        if (subFits) kids.push(text(+(cx + pad).toFixed(2), +(by + partSize + 1).toFixed(2), sub, { fill: ink, fontSize: partSize - 1 }));
       }
-      const extra = noteF && p[noteF] !== undefined && p[noteF] !== null && p[noteF] !== '' ? String(p[noteF]).split('\n') : [];
-      const dt = TT([p], name, `${fmt(v)} · ${pctOf(v, r.total)} ${T(locale, 'de', 'of')} ${r.label}`, ...extra);
-      out.push(linkWrap(hrefF ? p[hrefF] : undefined, g({ class: 'pa-m', 'data-tip': dt }, kids)));
+      const extra = noteF ? uniq(p.rows.map((r) => r[noteF]).filter((x) => x !== undefined && x !== null && x !== '').flatMap((x) => String(x).split('\n'))).slice(0, 8) : [];
+      const dt = TT(p.rows, name, `${fmt(v)} · ${pctOf(v, r.total)} ${T(locale, 'de', 'of')} ${r.label}`, ...extra);
+      out.push(linkWrap(hrefF ? p.rows[0][hrefF] : undefined, g({ class: 'pa-m', 'data-tip': dt }, kids)));
       cx += w;
     });
     if (showTotal) {
@@ -169,10 +185,16 @@ export function ribbon(spec, theme) {
     body.push(g({ class: 'pa-ribbon-row', opacity: dim ? 0.32 : undefined }, out));
   });
 
-  frame.fit(bottom + (axisOn && !share ? 26 : 6));
+  const foot = bottom + (axisOn && !share ? 26 : 6);
+  if (skipped) body.push(text(x0, foot + 14, skippedText(skipped, locale), { fill: theme.muted, fontSize: noteSize }));
+  frame.fit(foot + (skipped ? 20 : 0));
   const big = rows.reduce((a, b) => (b.total > a.total ? b : a));
-  const desc = en
-    ? `Ribbons: ${rows.length} rows, each split into its parts in order. Largest: ${big.label}, ${fmt(big.total)} in ${big.parts.length} parts.`
-    : `Cintas: ${rows.length} filas, cada una partida en sus partes, en orden. La mayor: ${big.label}, ${fmt(big.total)} en ${big.parts.length} partes.`;
-  return frame.finish(body, { desc, type: 'ribbon' });
+  const desc = say(locale, [
+    'Cintas: {0 fila partida|filas, cada una partida} en sus partes, en orden. La mayor: {1}, {2} en {3 parte|partes}.',
+    'Ribbons: {0 row|rows, each} split into its parts in order. Largest: {1}, {2} in {3 part|parts}.',
+    'Fitas: {0 linha dividida|linhas, cada uma dividida} em suas partes, em ordem. A maior: {1}, {2} em {3 parte|partes}.',
+    'Rubans : {0 ligne divisée|lignes, chacune divisée} en ses parts, dans l’ordre. La plus grande : {1}, {2} en {3 part|parts}.',
+    'Bänder: {0 Zeile|Zeilen}, der Reihe nach in Teile zerlegt. Größte: {1}, {2} in {3 Teil|Teilen}.',
+  ], rows.length, big.label, fmt(big.total), big.parts.length);
+  return frame.finish(body, { desc: `${desc} ${skippedText(skipped, locale)}`.trim(), type: 'ribbon' });
 }

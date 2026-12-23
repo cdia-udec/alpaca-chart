@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { plot, safePlot, lint } from '../src/index.js';
 import { spreadLabels } from '../src/labels.js';
+import { getTheme } from '../src/theme.js';
 import { prepareChord } from '../src/charts/chord.js';
 import { fromParents, fromLinkage, leaves, cutTree } from '../src/tree.js';
 import { flowGallery } from '../examples/specs-flow.js';
@@ -90,13 +91,13 @@ for (const [j, m] of mids.entries()) for (const [k, z] of ['Asia', 'América'].e
 const midSpec = { type: 'sankey', data: midData, relax: true, width: 300, labelWidth: [98, 98] };
 const tags = (svg) => [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[0]);
 
-test('sankey midLabels: side by default (cut on a phone); "center" writes the name whole, on two lines', () => {
-  const side = plot(midSpec);
+test('sankey midLabels: "side" cuts on a phone; "center" writes the name whole, on two lines', () => {
+  const side = plot({ ...midSpec, midLabels: 'side' });
   assert.ok(!side.includes('>Productos minerales<'));
   assert.match(side, />Prod[^<]*…</);
   const svg = plot({ ...midSpec, midLabels: 'center' });
   assert.match(tags(svg).find((t) => t.includes('>Metales comunes<')), /text-anchor="middle"/);
-  assert.ok(svg.includes('>Alimentos, bebidas<') && svg.includes('>y tabaco<'));
+  assert.match(texts(svg).join('|'), /Alimentos,( bebidas\|y|\|bebidas y) tabaco/); // entero, en dos líneas
   assert.ok(!texts(svg).some((t) => t.includes('…')));
   // Los extremos no cambian.
   assert.match(tags(svg).find((t) => t.includes('>Antofagasta<')), /text-anchor="end"/);
@@ -409,4 +410,75 @@ test('sankey: the widest end label is not cut by rounding; labelWidth sets each 
   const px = plot({ type: 'sankey', width: 640, data, labelWidth: 300 });
   assert.match(px, />Encuesta de caracterización socioeconómica</);
   assert.ok(lint({ type: 'sankey', data, labelWidth: [0.3] }).errors.some((e) => e.code === 'sankey-label-width'));
+});
+
+/* Lectura a 360 px, destacados y datos incompletos. */
+test('sankey: highlight pone el nodo en el acento y atenúa los flujos ajenos', () => {
+  const t = getTheme();
+  const svg = plot({ type: 'sankey', data: E([['A', 'X', 5], ['B', 'X', 3], ['B', 'Y', 3], ['C', 'Y', 3]]), highlight: 'B' });
+  assert.ok(svg.includes(t.accent));
+  assert.ok(svg.includes(t.dim));
+  assert.ok(!plot({ type: 'sankey', data: E([['A', 'X', 5]]) }).includes(t.accent));
+});
+
+test('dendrogram: sin alturas dibuja por niveles; alturas infinitas, filas nulas y ciclos', () => {
+  const rows = [{ id: 'R', parent: null }, { id: 'a', parent: 'R' }, { id: 'b', parent: 'R' }, { id: 'c', parent: 'a' }, { id: 'd', parent: 'a' }];
+  assert.equal(fromParents(rows, 'id', 'parent').levels, true);
+  const xs = new Set(plot({ type: 'dendrogram', data: rows }).match(/M[\d.]+/g));
+  assert.ok(xs.size > 1);
+  for (const data of [[null, ...rows], rows.map((r) => ({ ...r, height: r.id === 'R' ? Infinity : 1 }))]) {
+    assert.doesNotMatch(plot({ type: 'dendrogram', data }), /NaN|Infinity/);
+  }
+  const r = safePlot({ type: 'dendrogram', locale: 'en', data: [...rows, { id: 'x', parent: 'y' }, { id: 'y', parent: 'x' }] });
+  assert.equal(r.ok, false);
+  assert.match(r.errors[0].message, /cycle/);
+});
+
+test('chord: a 360 px los nombres largos van enteros a la leyenda', () => {
+  const names = ['Gobierno Regional del Biobío', 'Subsecretaría de Educación Superior', 'Universidad de Concepción'];
+  const data = E([[names[0], names[1], 5], [names[1], names[2], 4], [names[2], names[0], 3]]);
+  const small = texts(plot({ type: 'chord', data, width: 360 }));
+  for (const n of names) assert.ok(small.some((s) => s.includes(n)), n);
+  assert.ok(!small.some((s) => s.includes('…')));
+});
+
+test('flowchart: un id fuera de nodes avisa con sugerencia; las palabras no se salen a 360 px', () => {
+  const nodes = [{ id: 'comprar' }, { id: 'pagar' }];
+  const w = safePlot({ type: 'flowchart', nodes, edges: [{ from: 'comprar', to: 'pagr' }] }).warnings.filter((x) => x.code === 'edge-node');
+  assert.equal(w.length, 1);
+  assert.match(w[0].fix, /pagar/);
+  assert.ok(!safePlot({ type: 'flowchart', nodes, edges: [{ from: 'comprar', to: 'pagar' }] }).warnings.some((x) => x.code === 'edge-node'));
+  const svg = plot({ type: 'flowchart', width: 360, nodes: [{ id: 'z', label: '¿Responsabilidad extracontractual?', type: 'decision' }, ...[0, 1, 2, 3].map((i) => ({ id: i, label: 'Internacionalización' }))], edges: [0, 1, 2, 3].map((i) => ({ from: 'z', to: i })) });
+  assert.match(svg, />Internacio-</); // se parte entre sílabas
+});
+
+test('very deep trees and long chains draw without exhausting the stack', () => {
+  const n = 4000, rows = [];
+  for (let i = 0; i < n; i++) rows.push({ id: 'n' + i, parent: i ? 'n' + (i - 1) : null, height: n - i }, { id: 'l' + i, parent: 'n' + i, height: 0 });
+  rows.push({ id: 'end', parent: 'n' + (n - 1), height: 0 });
+  assert.ok(safePlot({ type: 'dendrogram', data: rows, cut: n / 2 }).ok);
+  assert.ok(safePlot({ type: 'dendrogram', linkage: Array.from({ length: n }, (_, i) => [i ? n + i : 0, i + 1, i + 1, i + 2]) }).ok);
+  assert.ok(safePlot({ type: 'flowchart', data: Array.from({ length: 12000 }, (_, i) => ({ from: 'n' + i, to: 'n' + (i + 1) })) }).ok);
+});
+
+test('sankey: on a phone the middle stages are centred by themselves and nothing is cut', () => {
+  const { relax, labelWidth, ...spec } = midSpec;
+  const svg = plot({ ...spec, width: 360 });
+  assert.ok(!texts(svg).some((t) => t.includes('…')));
+  assert.match(tags(svg).find((t) => t.includes('Productos')), /text-anchor="middle"/);
+  assert.doesNotMatch(tags(plot({ ...spec, width: 900 })).find((t) => t.includes('Productos')), /text-anchor="middle"/);
+  assert.ok(safePlot({ ...spec, nodes: [{ id: 'Antofagasta', column: -1 }] }).ok);
+});
+
+test('flowchart: narrow lanes go inside each step; a return leaves by the side of its node', () => {
+  const nodes = ['Secretaría de Postgrado', 'Comité Académico', 'Finanzas', 'Estudiante'].map((lane, i) => ({ id: 'n' + i, label: 'Documentación académica', lane }));
+  const spec = { type: 'flowchart', nodes, edges: [0, 1, 2].map((i) => ({ from: 'n' + i, to: 'n' + (i + 1) })) };
+  const svg = plot({ ...spec, width: 360 });
+  assert.ok(!svg.includes('pa-lanes') && texts(svg).includes('Comité Académico') && !/-<\/text>/.test(svg));
+  assert.match(svg, /en 4 carriles/);
+  assert.match(plot({ ...spec, width: 360, swimlanes: true }), /pa-lanes/);
+  assert.match(plot({ ...spec, width: 900 }), /pa-lanes/);
+  const back = plot({ type: 'flowchart', width: 720, data: [{ from: 'A', to: 'B' }, { from: 'B', to: 'C' }, { from: 'C', to: 'D' }, { from: 'C', to: 'B', label: 'falla' }] });
+  const starts = [...back.matchAll(/<path d="M([\d.]+),([\d.]+)[^>]*marker-end/g)].map((m) => m[1] + ',' + m[2]);
+  assert.equal(new Set(starts).size, starts.length);
 });

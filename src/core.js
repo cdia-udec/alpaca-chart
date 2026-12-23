@@ -35,6 +35,11 @@ import './types/rail.js';
 import './types/ribbon.js';
 import './types/dumbbell.js';
 import './types/alluvial.js';
+import './types/waterfall.js';
+import './types/ridgeline.js';
+import './types/hexbin.js';
+import './types/calendar.js';
+import './types/subplots.js';
 
 export * from './base.js';
 export { default } from './base.js';

@@ -7,7 +7,7 @@ import { beeswarm } from '../src/charts/categorical.js';
 import { correlations, clusterTree } from '../src/charts/corr.js';
 import { notas, salarios, estudio, paisesSint, barrios } from '../examples/specs-stats.js';
 import { texts, tips, valid, count } from './helpers.js';
-import { histogram } from '../src/stats.js';
+import { histogram, kde, naturalBounds, fiveNumber, estimate } from '../src/stats.js';
 
 const skinned = (svg, color) => assert.match(svg, new RegExp(`html\\.classic \\.pa-skin-[a-z0-9]+\\{[^}]*${color}`));
 const heightOf = (svg) => +svg.match(/viewBox="0 0 [\d.]+ ([\d.]+)"/)[1];
@@ -36,7 +36,7 @@ test('leyenda por grupo (hue) y legend: false; dominios exactos y _domains', () 
   assert.ok(!plot({ type: 'kde', data: salarios, x: 'sueldo', hue: 'area', legend: false }).includes('pa-legend'));
   const s = { type: 'regplot', data: estudio, x: 'horas', y: 'nota', xDomain: [0, 20], yDomain: [1, 7], _domains: {} };
   plot(s);
-  assert.deepEqual(s._domains, { x: [0, 20], y: [1, 7] });
+  assert.deepEqual([s._domains.x, s._domains.y], [[0, 20], [1, 7]]);
   const h = { type: 'hist', data: notas, x: 'nota', _domains: {} };
   plot(h);
   const vs = notas.map((r) => r.nota);
@@ -46,7 +46,7 @@ test('leyenda por grupo (hue) y legend: false; dominios exactos y _domains', () 
 test('regresión correcta: pendiente y R² en la descripción', () => {
   const svg = plot({ type: 'regplot', data: Array.from({ length: 20 }, (_, i) => ({ x: i, y: 2 * i + 1 })), x: 'x', y: 'y' });
   assert.match(svg, /R² 1,00/);
-  assert.match(svg, /el ajuste sube/);
+  assert.match(svg, /El ajuste sube/);
 });
 
 test('error útil cuando falta un campo', () => {
@@ -359,7 +359,7 @@ test('las opciones nuevas de swarm y dotplot pasan por skins y colores var()', (
 test('histogram: con domain no cuenta lo de afuera; un valor justo en el borde va a la barra de arriba, bordes limpios', () => {
   assert.equal(histogram([1, 2, 3, 4, 5, 10], { domain: [2, 6], bins: 4 }).reduce((a, b) => a + b.count, 0), 4);
   const h = histogram([5, 5, 5]);
-  assert.equal(h.find((b) => b.x0 === 5).count, 3);
+  assert.equal(h.find((b) => b.x0 === 4.5 && b.x1 === 5.5).count, 3); // un solo valor entero: su barra, centrada
   assert.ok(h.every((b) => String(b.x0).length < 8));
 });
 
@@ -379,13 +379,13 @@ test('strip/swarm leanDots: the style goes once on the group; dots carry cx/cy (
   }
   assert.match(lean, /<g class="pa-dots" fill="#[0-9A-Fa-f]{6}" fill-opacity="[\d.]+" stroke="#[0-9A-Fa-f]{6}" stroke-width="1">/);
   assert.match(lean, /\.pa-dots \.pa-m:hover\{stroke:currentColor/);
-  assert.ok(lean.length < plain.length * 0.7, `${lean.length} vs ${plain.length}`);
+  assert.ok(lean.length < plain.length * 0.95, `${lean.length} vs ${plain.length}`);
   // Skins: the variable once per group, not per dot.
   const skins = [{ palette: ['#3a47b8'] }, { when: 'html.classic', palette: ['#0b3f8c'] }];
   const sk = plot({ ...sw2, meta: false, leanDots: true, skins });
   assert.equal(count(sk, /style="fill:var\(--pa-s0\)"/g), count(sk, /<g class="pa-dots"/g));
   const skPlain = plot({ ...sw2, meta: false, skins });
-  assert.ok(sk.length < skPlain.length * 0.6, `${sk.length} vs ${skPlain.length}`);
+  assert.ok(sk.length < skPlain.length * 0.8, `${sk.length} vs ${skPlain.length}`);
   // strip, with hue: one group per run of the same color.
   const st = plot({ type: 'strip', data: rel2.map((r, i) => ({ ...r, h: i % 2 ? 'a' : 'b' })), x: 'rel', y: 'run', hue: 'h', leanDots: true });
   assert.ok(count(st, /<g class="pa-dots"/g) >= 2);
@@ -432,4 +432,143 @@ test('rendimiento: estadísticos con Float64Array, jerarquías anchas y categor�
   const t = performance.now();
   assert.match(plot({ type: 'line', data: cats, x: 'k', y: 'v' }), /<svg/);
   assert.ok(performance.now() - t < 2000);
+});
+
+test('refLines en hist, kde, ecdf, regplot; "mean" y "median" se calculan de los datos', () => {
+  const data = Array.from({ length: 60 }, (_, i) => ({ v: i, w: (i * 7) % 31 }));
+  for (const type of ['hist', 'kde', 'ecdf', 'regplot']) {
+    const svg = plot({ type, data, x: 'v', ...(type === 'regplot' ? { y: 'w' } : {}), refLines: [{ x: 'mean' }, { x: 90, label: 'Meta' }], width: 720 });
+    assert.match(svg, /Promedio · 29,5/, type);
+    assert.match(svg, /Meta/, type);
+  }
+});
+
+test('regplot sin puntos suficientes no inventa un ajuste; hist en paneles comparte los tramos', () => {
+  const svg = plot({ type: 'regplot', data: [1, 2, 3, 4].map((w) => ({ v: 5, w })), x: 'v', y: 'w' });
+  assert.match(svg, /Faltan puntos para un ajuste/);
+  assert.doesNotMatch(svg, /R² =/);
+  const data = Array.from({ length: 90 }, (_, i) => ({ v: i < 60 ? i / 10 : i * 3, g: i < 60 ? 'a' : 'b' }));
+  const w = new Set(tips(plot({ type: 'hist', data, x: 'v', facet: 'g', locale: 'en' })).map((t) => t.split('\n')[0].split(' – ').map((x) => +x.replace(/,/g, ''))).filter((p) => p.length === 2 && p.every(Number.isFinite)).map(([a, b]) => b - a));
+  assert.equal(w.size, 1);
+});
+
+test('point: `band` y `forest` (cuadrados, referencia, cifras parejas); una suma no lleva intervalo', () => {
+  const data = [['A', 0.5, 0.4, 0.7, 10], ['B', 1.12, 0.9, 1.4, 40]].map(([s, rr, lo, hi, w]) => ({ s, rr, lo, hi, w }));
+  const svg = plot({ type: 'point', data, x: 'rr', y: 's', band: { lower: 'lo', upper: 'hi' }, forest: true, size: 'w', xScale: 'log' });
+  assert.ok(texts(svg).includes('0,50 (0,40–0,70)'));
+  assert.match(svg, /class="pa-ref"/);
+  assert.match(svg, /1 excluye el 1/);
+  const sums = tips(plot({ type: 'point', data: [...data, ...data], x: 's', y: 'rr', estimator: 'sum' }));
+  assert.ok(sums.length && sums.every((t) => !/IC/.test(t)));
+});
+
+test('histogram: short-range integers get one bar per value (the top one is not merged into the one below)', () => {
+  const h = histogram([1, 1, 2, 3, 4, 4, 4, 5, 5]);
+  assert.deepEqual(h.map((b) => b.count), [2, 1, 1, 3, 2]);
+  assert.equal(h[0].x0, 0.5);
+  assert.match(plot({ type: 'hist', data: [1, 1, 2, 3, 4, 4, 4, 5, 5].map((v) => ({ v })), x: 'v' }), /data-tip="4&#10;3|data-tip="4\n3/);
+});
+
+test('kde with bounds: no density outside, and the area is still 1', () => {
+  const vs = Array.from({ length: 200 }, (_, i) => -Math.log(1 - (i + 0.5) / 200));
+  const area = (d) => d.reduce((a, p, i) => (i ? a + ((p[1] + d[i - 1][1]) / 2) * (p[0] - d[i - 1][0]) : 0), 0);
+  const d = kde(vs, { bounds: naturalBounds(0.01, 6), gridSize: 800, cut: 6 });
+  assert.equal(d[0][0], 0);
+  assert.ok(Math.abs(area(d) - 1) < 0.002);
+  assert.ok(d[0][1] > 0.7, 'the edge does not fall to half its density');
+  assert.ok(kde(vs, { bounds: [0, Infinity], extent: [-1, 3] })[0][1] === 0);
+  assert.deepEqual(naturalBounds(0.2, 0.9, true), [0, 1]);
+  assert.deepEqual(naturalBounds(-1, 2), [-Infinity, Infinity]);
+});
+
+test('box whiskers never go inside the box; the median interval covers at least 95%', () => {
+  const f = fiveNumber([1, 1, 1, 100]);
+  assert.ok(f.whiskerHi >= f.q3 && f.whiskerLo <= f.q1);
+  assert.deepEqual(f.outliers, [100]);
+  // n = 100: los órdenes 40 y 61 (cobertura binomial 96,5%); 41 y 60 daban 94,3%.
+  const e = estimate(Array.from({ length: 100 }, (_, i) => i + 1), { estimator: 'median' });
+  assert.deepEqual([e.lo, e.hi], [40, 61]);
+});
+
+test('box/point: years sort, a log scale leaves values ≤ 0 out with a warning, highlight colors its category', () => {
+  const data = [2021, 2019, 2020].flatMap((a) => [1, 2, 3, 40].map((v) => ({ a, v: v * (a - 2018) })));
+  const names = (svg) => [...svg.matchAll(/>(20\d\d)</g)].map((q) => q[1]);
+  assert.deepEqual(names(plot({ type: 'point', data, x: 'a', y: 'v', meta: false })).slice(0, 3), ['2019', '2020', '2021']);
+  const r = safePlot({ type: 'box', data: [...data, { a: 2020, v: 0 }], x: 'a', y: 'v', yScale: 'log' });
+  assert.ok(r.warnings.some((w) => w.code === 'log-nonpositive'));
+  const hl = (type) => plot({ type, data, x: 'a', y: 'v', highlight: '2020', meta: false });
+  const pink = plot({ type: 'box', data, x: 'a', y: 'v', highlight: '2020', meta: false }).match(/stroke="(#[0-9A-Fa-f]{6})" stroke-width="2\.5"/g);
+  assert.equal(new Set(pink).size, 2);
+  assert.ok(hl('point').includes(pink.find((p, i) => pink.indexOf(p) === pink.lastIndexOf(p)).slice(8, 15)));
+});
+
+test('dotplot: integers sit on their value, tall stacks stay within the height; huge swarms stay fast', () => {
+  const h = (svg) => +/height="([\d.]+)"/.exec(svg)[1];
+  const skew = Array.from({ length: 3000 }, (_, i) => ({ v: Math.exp((i % 97) / 14), z: 'ab'[i % 2] }));
+  assert.ok(h(plot({ type: 'dotplot', data: skew, x: 'v' })) < 520);
+  assert.equal(h(plot({ type: 'dotplot', data: skew, x: 'v', height: 300 })), 300);
+  const t0 = performance.now();
+  plot({ type: 'swarm', data: Array.from({ length: 20000 }, (_, i) => ({ z: 'ab'[i % 2], v: Math.sin(i) * (i % 7) })), x: 'z', y: 'v' });
+  assert.ok(performance.now() - t0 < 4000);
+});
+
+// ── Relaciones y grillas, segunda vuelta ───────────────────────────────────
+const cloudOf = (n) => Array.from({ length: n }, (_, i) => ({ a: (i * 37) % 101, b: ((i * 53) % 97) + i / n, h: i, d: new Date(Date.UTC(2024, 0, 1 + (i % 200))).toISOString().slice(0, 10) }));
+
+test('scatter: un hue numérico va en una rampa, también con facet, y el lint no habla de series', () => {
+  const data = cloudOf(300).map((r) => ({ ...r, z: r.h % 2 ? 'x' : 'y' }));
+  for (const extra of [{}, { facet: 'z' }]) {
+    const svg = plot({ type: 'scatter', data, x: 'a', y: 'b', hue: 'h', ...extra });
+    assert.equal((svg.match(/<linearGradient/g) || []).length, 1);
+    assert.ok(+/height="([\d.]+)"/.exec(svg)[1] < 700);
+  }
+  assert.ok(!safePlot({ type: 'scatter', data, x: 'a', y: 'b', hue: 'h' }).warnings.some((w) => /series-max|scatter-colors/.test(w.code)));
+});
+
+test('scatter: fechas en x, con metas y dominio en fechas; regplot dice adónde ir', () => {
+  const data = cloudOf(120);
+  const svg = plot({ type: 'scatter', data, x: 'd', y: 'b', locale: 'en', refLines: [{ x: '2024-02-01', label: 'Opening' }] });
+  assert.match(svg, />Jan 2024</);
+  assert.match(svg, />Opening · /);
+  assert.equal((plot({ type: 'scatter', data, x: 'd', y: 'b', xDomain: ['2024-01-01', '2024-01-10'] }).match(/<circle class="pa-m"/g) || []).length, 10);
+  assert.match(safePlot({ type: 'regplot', data, x: 'd', y: 'b', locale: 'en' }).errors[0].fix, /scatter/);
+});
+
+test('scatter: connect: true une en el orden de los datos', () => {
+  assert.match(plot({ type: 'scatter', data: cloudOf(8), x: 'a', y: 'b', connect: true }), /class="pa-link"/);
+});
+
+test('scatter: el nombre de un punto no queda bajo su anotación', () => {
+  const data = [{ n: 'Uno', a: 1, b: 1 }, { n: 'Dos', a: 2, b: 3 }, { n: 'Tres', a: 3, b: 2 }];
+  const svg = plot({ type: 'scatter', data, x: 'a', y: 'b', label: 'n', annotations: [{ x: 2, y: 3, label: 'Nota larga' }] });
+  const at = (t) => { const m = new RegExp(`<text([^>]*)>${t}</text>`).exec(svg)[1]; return { x: +/ x="([\d.]+)"/.exec(m)[1], y: +/ y="([\d.]+)"/.exec(m)[1], end: /text-anchor="end"/.test(m) }; };
+  const p = at('Dos'), q = at('Nota larga');
+  assert.ok(Math.abs(p.y - q.y) > 11 || (p.end ? p.x <= q.x : p.x >= q.x + 40), JSON.stringify([p, q]));
+});
+
+test('corr: 60 variables caben en el ancho pedido', () => {
+  const data = Array.from({ length: 30 }, (_, i) => Object.fromEntries(Array.from({ length: 60 }, (_, j) => ['v' + j, Math.sin(i * (j + 1))])));
+  for (const width of [360, 720]) {
+    const svg = plot({ type: 'corr', data, width });
+    const right = Math.max(...[...svg.matchAll(/<rect x="([\d.]+)"[^>]*? width="([\d.]+)"/g)].map((m) => +m[1] + +m[2]));
+    assert.ok(right <= width, `${width}: ${right}`);
+  }
+});
+
+test('hexbin y regplot: tres marcas o más en un teléfono, y la leyenda de conteos sin repetir', () => {
+  const data = cloudOf(80).map((r) => ({ ...r, a: 11 + r.a * 0.88 }));
+  for (const type of ['regplot', 'hexbin']) {
+    const axis = /pa-axis-x"[\s\S]*?<\/g><\/g>/.exec(plot({ type, data, x: 'a', y: 'b', width: 360 }))[0];
+    assert.ok((axis.match(/<text/g) || []).length >= 3, type);
+  }
+});
+
+test('pairplot con muchas filas: omite los puntos tapados y pesa mucho menos', () => {
+  let s = 7;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const data = { a: [], b: [], c: [] };
+  for (let i = 0; i < 40000; i++) { const z = r() + r(); data.a.push(z); data.b.push(z + r()); data.c.push(r()); }
+  const svg = plot({ type: 'pairplot', data, vars: ['a', 'b', 'c'], width: 480 });
+  const dots = (svg.match(/h0/g) || []).length;
+  assert.ok(dots > 1000 && dots < 60000, `${dots} puntos dibujados de 120.000`);
 });

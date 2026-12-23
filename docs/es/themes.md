@@ -53,7 +53,7 @@ configure({ theme: 'acme' });
 | `papel` (alias `light`, `alpaca`) | claro | `#F4F8F7` suelo Alpaca, tinta navy | por defecto |
 | `noche` (alias `dark`, `alpaca-noche`) | oscuro | `#082959` navy Alpaca, texto hielo | páginas oscuras, presentaciones |
 
-Ambos comparten los mismos ocho tonos, escalonados por separado para cada superficie y validados sobre ella. Es el estilo **Alpaca**: tinta navy `#082959` sobre el suelo pálido `#F4F8F7`, facetas azul hielo para las rampas, Geist y Geist Mono, y magenta `#DC008D` sólo para lo que destacas con `highlight` (`highlightColor` lo cambia).
+Ambos comparten los mismos ocho tonos, escalonados por separado para cada superficie y validados sobre ella. Es el estilo **Alpaca**: tinta navy `#082959` sobre el suelo pálido `#F4F8F7`, ocho colores distintos para las series, rampas de arena a azul marino, Geist y Geist Mono, y magenta `#DC008D` sólo para lo que destacas con `highlight` (`highlightColor` lo cambia).
 
 ## Claves
 
@@ -80,9 +80,9 @@ Ambos comparten los mismos ocho tonos, escalonados por separado para cada superf
 | `axes` | `{ inside, grid }` | `inside: true` pone las etiquetas de y sobre sus líneas de cuadrícula, dentro del gráfico (más ancho para los datos). |
 | `layout` | `{ padding }` | Margen exterior de todos los gráficos con este tema (mismas formas que la opción `padding`). Por defecto 8 arriba y abajo, 0 a los lados. |
 
-## Familias de paletas minimalistas
+## Familias de paletas
 
-Además de la paleta de fábrica (`alpaca`, cinco azules de navy a hielo) y la `cdia` de 8 colores de antes, hay tres familias minimalistas: cinco colores apagados cada una, una versión para fondo claro y otra para fondo oscuro, y una rampa secuencial y una divergente a juego. Desde la 6ª serie, las marcas van en gris ("Otros") y `lint` sugiere `highlight` o `facet`.
+Catorce familias de ocho colores cada una. Todas tienen una versión para fondo claro y otra para fondo oscuro, y sus propias rampas secuencial y divergente. Desde la 9ª serie, las marcas van en gris («Otros») y `lint` sugiere `highlight` o dividir el gráfico.
 
 ```js
 plot({ ...spec, palette: 'nordico' });                    // categórica + rampas a juego
@@ -92,13 +92,22 @@ configure({ palette: 'arcilla' });                        // todos los gráficos
 
 | Nombre | Familia | Claro (orden fijo) |
 |---|---|---|
-| `alpaca` | Alpaca | `#2E5297` `#7BB7DA` `#1D777B` `#9D99C2` `#435A73` |
-| `cdia` | CDIA | `#3A47B8` `#D42A5E` `#E8A33D` `#1E9C89` `#7B5CD6` `#B5562E` `#5BA3E0` `#8E9A2F` |
-| `arcilla` | Arcilla | `#A45A40` `#979873` `#6E4C4C` `#699DB6` `#CEAD87` |
-| `nordico` | Nórdico | `#345785` `#B98A8D` `#386E57` `#97B7D9` `#D1AB69` |
-| `tinta` | Tinta | `#3B538A` `#919EBB` `#834A41` `#E1A675` `#6179AD` |
+| `alpaca` | Alpaca: la de fábrica | `#2E5297` `#C15625` `#008671` `#E0A137` `#9486D6` `#9A9E48` `#8C452E` `#5EB4DD` |
+| `cdia` | CDIA: viva | `#3A47B8` `#D42A5E` `#E8A33D` `#1E9C89` `#7B5CD6` `#B5562E` `#5BA3E0` `#8E9A2F` |
+| `arcilla` | Arcilla: cálida y apagada | `#A6603C` `#859C7B` `#6C4953` `#649CC2` `#D6A57E` `#526344` `#816E99` `#AB9117` |
+| `nordico` | Nórdico: verdes y azules apagados | `#345481` `#B78C8C` `#3A725E` `#96B1D3` `#D2A863` `#72679B` `#A75B3E` `#7B9D66` |
+| `tinta` | Tinta: suave y apagada | `#39508A` `#929EBA` `#844B40` `#DDA271` `#5E75A7` `#6AA388` `#73547E` `#907227` |
+| `fiesta` | Fiesta: viva | `#6C3EBD` `#E99B08` `#00A57F` `#D94100` `#2877D0` `#9EB85B` `#A8321E` `#43B5CD` |
+| `tierra` | Tierra: cálida | `#9B2704` `#DAA623` `#677A35` `#AF8B7C` `#007B79` `#67483D` `#7EAABD` `#71527E` |
+| `bosque` | Bosque: verde | `#416A4D` `#D9A517` `#A34102` `#69A038` `#6B4A85` `#3FA1A0` `#CD8364` `#346F94` |
+| `joya` | Joya: viva | `#5A3B9C` `#CC9110` `#00866F` `#9F2A28` `#4665B8` `#747C00` `#3EB2C2` `#D77857` |
+| `pastel` | Pastel: clara | `#E46F51` `#6795E0` `#60C09D` `#DCA102` `#BDA1EB` `#73999A` `#A2B858` `#9B685F` |
+| `costa` | Costa: mar | `#1A7B84` `#CD4C0D` `#67BAAD` `#E2A14B` `#32517D` `#979468` `#848DCF` `#8A4734` |
+| `ocaso` | Ocaso: cálida | `#5D418A` `#F09C21` `#A21E09` `#A98BCB` `#89603C` `#D87D6D` `#3D6698` `#8D9840` |
+| `cobre` | Cobre: cálida | `#B55D46` `#D4A84F` `#753F35` `#DA7F61` `#835F12` `#3D9FA3` `#4A6987` `#7F9F6B` |
+| `hielo` | Hielo: de azul marino a hielo | `#2E5297` `#7BB7DA` `#1D777B` `#9D99C2` `#435A73` `#50AC90` `#A5664C` `#715CA6` |
 
-Son apagadas a propósito, así que se validan con un piso de croma de 0,04 en vez de 0,10 (`validatePalette(colores, { minChroma: 0.04 })`); lo demás es la misma prueba que la paleta de fábrica, en su orden fijo: banda de luminosidad, separación para daltonismo entre vecinos (ΔE ≥ 11,7, meta 8) y entre todos los pares (≥ 7,2), y visión normal (ΔE ≥ 15). Con poco croma, los colores se distinguen sobre todo por luminosidad.
+Todas pasan las mismas pruebas en su orden fijo, en claro y en oscuro: banda de luminosidad, separación para daltonismo entre vecinos (ΔE ≥ 8) y visión normal (ΔE ≥ 15). Las apagadas usan un piso de croma de 0,04 en vez de 0,10 (`validatePalette(colores, { minChroma: 0.04 })`). Dos colores que no son vecinos pueden parecerse para una persona con daltonismo: deja los nombres en el gráfico. Un color claro dibujado como línea o punto se oscurece hasta llegar a 3:1 contra el fondo.
 
 Las rampas de la familia sólo reemplazan a las de fábrica: `ramp`, `colorScale` o un tema con su propia `sequential` / `diverging` siguen mandando. Cada nombre sirve también suelto: `theme: { categorical: 'nordico' }`, `'nordico-noche'` para la lista oscura, `ramp: 'nordico'` y `'nordico-diverging'`. `paletteFamilies` las exporta todas y `familyColors(nombre, modo)` devuelve `{ categorical, sequential, diverging }` para un modo.
 
@@ -120,7 +129,7 @@ El primer nombre (o `palette`, si viene) es la de por defecto y va en los atribu
 
 | Paletas (`categorical`) | Rampas (`sequential` / `diverging`) |
 |---|---|
-| `alpaca` (por defecto), `alpaca-noche`, `cdia`, `cdia-noche`, las familias de arriba (`arcilla`, `nordico`, `tinta`, y cada `-noche`), `okabe-ito`, `tableau10`, `udec`, más las de matplotlib `tab10`, `tab20`, `tab20b`, `tab20c`, `Set1`, `Set2`, `Set3`, `Pastel1`, `Pastel2`, `Paired`, `Accent`, `Dark2` | `indigo`, `magenta`, `teal`, `amber`, `indigo-magenta`, `teal-rust`, cada familia y `<familia>-diverging`, más todos los mapas de colores de matplotlib (consulta [Escalas de color](colorscales.md)) |
+| las 14 familias de arriba (`alpaca` por defecto) y cada `-noche`, `okabe-ito`, `tableau10`, `udec`, más las de matplotlib `tab10`, `tab20`, `tab20b`, `tab20c`, `Set1`, `Set2`, `Set3`, `Pastel1`, `Pastel2`, `Paired`, `Accent`, `Dark2` | `alpaca`, `laguna`, `verde`, `teal`, `ciruela`, `terracota`, `miel`, `amber`, `oliva`, `indigo`, `magenta`, `gris`, `indigo-magenta`, `teal-rust`, `laguna-terracota`, `verde-ciruela`, `ciruela-miel`, `oliva-violeta`, `gris-terracota`, cada familia y `<familia>-diverging`, más todos los mapas de colores de matplotlib (consulta [Escalas de color](colorscales.md)) |
 
 ## Validar una paleta
 

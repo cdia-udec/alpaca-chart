@@ -43,7 +43,7 @@ export function loaderSVG({ kind = 'alpaca', size } = {}) {
  * pantalla. `color` tiñe el spinner y la línea de estado.
  */
 export function loader({ kind = 'alpaca', size, label, locale = 'es', color } = {}) {
-  const text = label ?? (/^en/i.test(String(locale)) ? 'Loading…' : 'Cargando…');
+  const text = label ?? { en: 'Loading…', pt: 'Carregando…', fr: 'Chargement…', de: 'Wird geladen…' }[String(locale).slice(0, 2).toLowerCase()] ?? 'Cargando…';
   const spin = kind === 'spinner';
   const tint = typeof color === 'string' && /^(#[0-9a-f]{3,8}|[a-z]+|rgba?\([\d\s.,%]+\))$/i.test(color) ? color : null;
   // Sin `color`, la línea hereda el color del texto de la página (legible en

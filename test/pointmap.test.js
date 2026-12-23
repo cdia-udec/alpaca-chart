@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { plot } from '../src/index.js';
 import { pointmap, embedTiles, tileProvider, tileUrl, mercX, mercY, TILE_PROVIDERS } from '../src/charts/pointmap.js';
 import { getTheme, themeFor } from '../src/theme.js';
 import { clean } from './helpers.js';
@@ -123,7 +124,7 @@ test('color: hue con leyenda, value con rampa, hue numérico → rampa, highligh
   const hl = render({ type: 'pointmap', data: ciudadesChile, size: 'habitantes', highlight: 'Concepción' });
   const dim = circles(hl).filter((c) => !c.tip.startsWith('Concepción'));
   assert.ok(dim.length === 29);
-  assert.match(hl, new RegExp(`fill="${t.dim}"`));
+  assert.match(hl, new RegExp(`fill="${t.muted}"[^>]*fill-opacity="0.45"`));
   assert.match(hl, />Concepción<tspan/);
 });
 
@@ -176,7 +177,7 @@ test('texto del usuario escapado; descripción en español e inglés', () => {
   const es = render({ type: 'pointmap', data: ciudadesChile, size: 'habitantes', label: 'ciudad' });
   assert.match(es, /<desc[^>]*>Mapa de 30 puntos entre las latitudes 53,2° S y 18,5° S[^<]*Mayor habitantes: Santiago/);
   const en = render({ type: 'pointmap', locale: 'en', data: ciudadesChile, hue: 'macrozona' });
-  assert.match(en, /<desc[^>]*>Map of 30 points between latitudes 53\.2° S[^<]*OpenStreetMap tiles\. Macrozona: Norte \(10\)/);
+  assert.match(en, /<desc[^>]*>Map of 30 points between latitudes 53\.2° S[^<]*OpenStreetMap\. Macrozona: Norte \(10\)/);
 });
 
 test('embedTiles: incrusta teselas como data: URI y respeta la política de OSM', async () => {
@@ -238,4 +239,12 @@ test('pointmap: markAttrs pone data-* por punto y tooltip:false no escribe índi
   assert.ok(/data-near=/.test(withTips));
   assert.ok(!/data-near=/.test(noTips));
   assert.ok(noTips.length < withTips.length);
+});
+
+test('facet: todos los paneles miran el mismo lugar con la misma escala', () => {
+  const data = [['a', -70, -33, 10], ['b', -71, -34, 1], ['c', -70, -33, 100], ['d', -73, -53, 5]].map(([n, lon, lat, v], i) => ({ n, lon, lat, v, g: i < 2 ? 'A' : 'B' }));
+  const svg = plot({ type: 'pointmap', tiles: false, data, size: 'v', facet: 'g', width: 700 });
+  const c = (n) => { const t = [...svg.matchAll(/<circle[^>]*data-tip="[^"]*"[^>]*>/g)].map((m) => m[0]).find((s) => s.includes(`data-tip="${n}`)); return ['cx', 'cy', 'r'].map((k) => +new RegExp(` ${k}="([-\\d.]+)"`).exec(t)[1]); };
+  assert.deepEqual(c('a').slice(0, 2), c('c').slice(0, 2));
+  assert.ok(c('a')[2] < c('c')[2]);
 });

@@ -6,7 +6,8 @@ export type ChartType =
   | 'box' | 'violin' | 'strip' | 'swarm' | 'point' | 'radar'
   | 'treemap' | 'sunburst' | 'donut' | 'pie' | 'heatmap' | 'sankey' | 'kpi'
   | 'network' | 'chord' | 'pyramid' | 'flowchart' | 'gantt' | 'wordcloud' | 'choropleth' | 'symbolmap' | 'pointmap' | 'table' | 'corr' | 'pairplot'
-  | 'spark' | 'bump' | 'waffle' | 'dendrogram' | 'dotplot' | 'rail' | 'ribbon' | 'dumbbell' | 'alluvial'
+  | 'spark' | 'bump' | 'waffle' | 'dendrogram' | 'dotplot' | 'rail' | 'ribbon' | 'dumbbell' | 'alluvial' | 'waterfall' | 'ridgeline' | 'hexbin' | 'calendar' | 'subplots'
+  | 'lollipop' | 'pareto' | 'funnel' | 'likert' | 'marimekko' | 'forest' | 'streamgraph' | 'icicle'
   // Aliases (seaborn and others)
   | 'barplot' | 'countplot' | 'lineplot' | 'scatterplot' | 'histplot' | 'kdeplot' | 'ecdfplot'
   | 'lmplot' | 'boxplot' | 'violinplot' | 'stripplot' | 'swarmplot' | 'beeswarm' | 'pointplot' | 'spider'
@@ -112,8 +113,9 @@ export interface KpiItem {
 }
 
 export interface RefLine {
-  y?: number;
-  /** dotplot: also a field whose rows all hold the same value. */
+  /** A number, or "mean" / "median" of that axis. */
+  y?: number | string;
+  /** Same as `y`. dotplot: also a field whose rows all hold the same value. */
   x?: number | string;
   value?: number;
   label?: string;
@@ -123,8 +125,8 @@ export interface RefLine {
   /** dotplot: dash the line: true (3 3) or an SVG dash pattern ("4 2"). */
   dash?: boolean | string;
 }
-/** An event at `x`, or with `to` a range from `x` to `to` (shaded, its label at the start, never truncated). */
-export interface Annotation { x: string | number | Date; to?: string | number | Date; label?: string; color?: string }
+/** scatter: { x, y } rings a point, only one of them draws a line. Elsewhere an event at `x`, or with `to` a range from `x` to `to` (shaded, its label at the start, never truncated). */
+export interface Annotation { x?: string | number | Date; y?: string | number; to?: string | number | Date; label?: string; color?: string }
 /** line `spans`: a label for the span between two marks (a span average, not a value at any year). "\n" breaks lines. */
 export interface Span { from: string | number; to: string | number; label: string }
 
@@ -372,7 +374,15 @@ export interface Spec {
   tickFormat?: Format;
   /** Axis ticks of the value axis (line, area, bar), apart from `format` (labels, tooltips). Default: `format`. */
   yFormat?: Format;
-  stack?: boolean | 'percent';
+  /** "center": area only, stacked around a central axis (streamgraph). */
+  /** bar only: "diverging" (Likert answers around zero, named in `order`) and "marimekko" (width by total, height by share). */
+  stack?: boolean | 'percent' | 'center' | 'diverging' | 'marimekko';
+  /** bar (vertical): field(s) drawn as a line with points over the bars, on the same axis. */
+  line?: string | string[];
+  /** bar: sorted bars plus the cumulative share on one 0–100% axis; a number (80) also draws that reference. */
+  pareto?: boolean | number;
+  /** bar: field with the target of each bar, drawn as a tick across it. */
+  target?: string;
   /** Stacked bar/column: px between stacked segments (default 2; 0 joins them). */
   stackGap?: number;
   /** bar: bars diverge from this value instead of 0 (`baseline: 100` for an index with Chile = 100). Axis, labels, tooltips and refLines stay in the original scale; a line marks the base. Ignored when stacked. */
@@ -380,7 +390,7 @@ export interface Spec {
   /** bar with `baseline`: the name on the base line ("Chile" → "Chile · 100"); false drops the line. */
   baselineLabel?: string | false;
   horizontal?: boolean;
-  sort?: 'desc' | 'asc' | 'none' | 'alpha' | 'start' | 'gap';
+  sort?: 'desc' | 'asc' | 'none' | 'alpha' | 'start' | 'gap' | 'median';
   top?: number;
   highlight?: string | string[];
   /** Dashed shapes (hatched fill + dashed outline): names, a data field, { field, equals } or true. */
@@ -396,9 +406,14 @@ export interface Spec {
   index?: boolean;
   curve?: 'linear' | 'smooth' | 'step';
   /** line: false draws each value as a loose mark at its true x, with no line between them (a line reads as interpolation: irregular censuses). No end labels by default; a `dashed` series is hollow. */
-  connect?: boolean;
-  /** line with `connect: false`: a dot (default) or a column of fixed width from zero ("column" implies `connect: false`; no log scale). Series that share an x stand side by side around it. */
-  mark?: 'dot' | 'column';
+  /** scatter: a field; the points are joined in its order (true: in data order). line: false draws loose marks. */
+  connect?: boolean | string;
+  /** scatter: two cuts (default: the medians) and names [top left, top right, bottom left, bottom right]. */
+  quadrants?: boolean | { x?: number; y?: number; labels?: string[] };
+  /** point: forest plot (squares sized by `size`, intervals, a no-effect line, figures at the right). */
+  forest?: boolean;
+  /** bar: "lollipop" (stem and dot) or "funnel" (centered bars with conversion rates). line with `connect: false`: a dot (default) or a column of fixed width from zero ("column" implies `connect: false`; no log scale). Series that share an x stand side by side around it. */
+  mark?: 'dot' | 'column' | 'lollipop' | 'funnel';
   /** line with `mark: "column"`: column width in px (default 18, 14 under 420 px); narrowed only when neighbours would touch. */
   barWidth?: number;
   /** line: a label per span between consecutive marks, under the x axis with a bracket from mark to mark. true / "rate": average change per x unit ("a year" on years and dates); "change": the whole difference; "growth": compound average annual growth, (b / a)^(1 / years) − 1, "+1,8 % al año" (exact dates as x); or your own spans. At most 2 rows of labels on a phone, 3 otherwise; one that fits nowhere keeps its bracket and tooltip. Computed on the first non-dashed series in focus. */
@@ -422,7 +437,7 @@ export interface Spec {
   tooltip?: boolean | string | Array<string | { field: string; label?: string; format?: Format }> | TooltipSpec | ((d: TooltipContext) => string | string[] | { title?: string; lines?: string[] } | null | false);
   /** line/area: false writes a tooltip column per x instead of the browser crosshair. */
   crosshair?: boolean;
-  /** line/area: an interval already computed, drawn as is. rail: [lo, hi] fields (or numbers) of the shaded band. */
+  /** line/area/bar: an interval already computed, drawn as is. rail: [lo, hi] fields (or numbers) of the shaded band. */
   band?: { lower: string; upper: string; label?: string } | [string | number, string | number];
   /** bar: tooltip text for a missing value (never drawn as 0). heatmap: tooltip text of a cell without a value (default "—"). table: what a missing cell and its tooltip print instead of "—". */
   missingLabel?: string;
@@ -447,6 +462,8 @@ export interface Spec {
   /** sankey: separate crowded node labels (true = 31 px between centers, or a number of px), with leader lines to moved ones; grows the height when it is not set. */
   relax?: boolean | number;
   /** sankey: labels of the middle stages beside the node ("side", default) or centred on it across the room between the neighbouring stages, wrapped to two lines ("center": the narrow composition). */
+  /** flowchart: lanes as columns; by default a narrow chart writes the lane in each step. */
+  swimlanes?: boolean;
   midLabels?: 'side' | 'center';
   /** sankey: flows take the source's or the target's color, or one per stage. */
   linkColor?: 'source' | 'target' | Array<'source' | 'target'>;
@@ -455,7 +472,7 @@ export interface Spec {
   /** facet: each panel name in a colour — true: its series colour; { panel: color }; or (panel, rows) => color. Hex colours are darkened if needed to stay readable. */
   panelColor?: boolean | Record<string, string> | ((key: string, rows: Row[]) => string | null | undefined);
   yLabel?: string;
-  aggregate?: 'sum' | 'mean' | 'max' | 'min' | 'count' | 'last' | 'first';
+  aggregate?: 'sum' | 'mean' | 'median' | 'max' | 'min' | 'count' | 'last' | 'first';
   /** Entity → color. Any color may be "var(--name, #fallback)": the page decides it, the fallback is used to compute. */
   colors?: Record<string, string>;
   /** Several color sets in one SVG, chosen by page CSS. The first is the default; the rest need `when` (a CSS selector of an ancestor). */
@@ -474,9 +491,9 @@ export interface Spec {
    * inheritable attributes hoisted to their <g>. Rules in the SVG's <style>, or once per page from
    * baseCSS({ compact: true }) with `baseCSS: false`. An object turns parts off. Not for standalone SVG files.
    */
+  compact?: boolean | { skins?: boolean; root?: boolean; tips?: boolean; hoist?: boolean };
   /** choropleth: false leaves out each region's data-key, for a map no page script reads. */
   regionKeys?: boolean;
-  compact?: boolean | { skins?: boolean; root?: boolean; tips?: boolean; hoist?: boolean };
   /** false: the <style> of the SVG leaves out the rules every chart repeats; the page writes them once from baseCSS(). Skins, views and the accessible name stay. */
   baseCSS?: boolean;
   /** wordcloud: extra words to ignore when counting raw text. */
@@ -492,11 +509,18 @@ export interface Spec {
   palettes?: Array<PaletteFamily | (string & {})> | boolean | string | null;
   ramp?: string | string[];
   hue?: string;
+  /** subplots: different charts in one SVG. Each panel inherits data, fields and look from the outer spec. */
+  plots?: Array<Spec & { span?: number; rowSpan?: number }>;
+  /** subplots: relative column widths / row heights. */
+  widths?: number[];
+  heights?: number[];
+  /** subplots: panel letters: true | "a" → a), "A" → A), "(a)" → (a). */
+  letters?: boolean | 'a' | 'A' | '(a)' | '(A)';
   facet?: string;
   col?: string;
   /** facet: shared y scale; "span" = same span, own floor, same plot size in px. */
-  sharey?: boolean | 'span';
-  sharex?: boolean;
+  sharey?: boolean | 'row' | 'col' | 'span';
+  sharex?: boolean | 'row' | 'col';
   panelHeight?: number;
   time?: string;
   timeValue?: string | number;
@@ -523,7 +547,14 @@ export interface Spec {
   stat?: 'count' | 'percent' | 'density' | 'probability';
   kde?: boolean;
   multiple?: 'layer' | 'stack' | 'dodge' | 'fill';
-  fill?: boolean;
+  /** kde/line: fill the area. ridgeline: "median" (default without `hue`) shades each row by its median; true, one color; false, outline only. */
+  fill?: boolean | 'median';
+  /** ridgeline: share of the tallest ridge that may cover the row above (0–0.85, default 0.6). */
+  overlap?: number;
+  /** hexbin: cell shape. */
+  shape?: 'hex' | 'square';
+  /** waterfall: name of the opening bar when `start` is a number. */
+  startLabel?: string;
   order?: number | string[];
   lowess?: boolean;
   logx?: boolean;
@@ -645,9 +676,10 @@ export interface Spec {
   microstates?: boolean | 'all';
   /** network: node rows (id, group, size). flowchart: steps (id, label, type, lane). */
   nodes?: Row[];
-  /** flowchart: connections (from, to, label). Same as `data`. */
+  /** flowchart/network: connections (from, to, label). Same as `data`. */
   edges?: Row[];
-  layout?: NetworkLayout;
+  /** network layout; sunburst: "icicle" (levels as columns); in subplots a mosaic: ["AAB", "CCB"]. */
+  layout?: NetworkLayout | 'sunburst' | 'icicle' | 'year' | 'months' | string | string[];
   /** network: edge curvature, 0 straight (default 0.3). */
   curveness?: number;
   nodeId?: string;
@@ -730,19 +762,32 @@ export interface Spec {
   missing?: 'hatch' | 'plain' | 'context' | 'tint' | 'gap';
   thresholds?: number[];
   classes?: number;
-  scale?: 'quantile' | 'equal' | 'continuous' | 'categorical' | number[] | string;
+  scale?: 'quantile' | 'equal' | 'continuous' | 'categorical' | 'share' | 'value' | 'rank' | number[] | string;
   values?: boolean;
   tall?: boolean;
   /** Seaborn-style options */
   orient?: 'v' | 'h';
   valueDomain?: [number, number];
   bandwidth?: number;
+  /** alluvial: column thickness in px. */
+  nodeWidth?: number;
+  /** alluvial: px between two series in a column. */
+  nodeGap?: number;
+  /** alluvial, vertical: px from one period to the next. */
+  rowStep?: number;
+  /** alluvial: writes the shares of labels and tooltips (percent 0–100 → text). */
+  shareFormat?: (percent: number) => string;
+  /** subplots, inside a panel: columns and rows it takes. */
+  span?: number;
+  rowSpan?: number;
   bwAdjust?: number;
   /** kde/violin: density past the data, in bandwidths. dendrogram: height to cut at (colored groups). */
   cut?: number;
   jitter?: number | boolean;
   dodge?: boolean;
   hueOrder?: string[];
+  /** point: the line between categories (off by default in horizontal rows of one series with no natural order). */
+  join?: boolean;
   showMeans?: boolean;
   cumulative?: boolean;
   rug?: boolean;
@@ -810,9 +855,12 @@ export interface Spec {
   xTicks?: { every?: number } | 'data';
   yTicks?: { every?: number };
   facetOrder?: string[];
+  /** row × col grid: order of the rows. */
+  rowOrder?: string[];
   /** gantt */
   task?: string;
-  start?: string;
+  /** gantt: start field. waterfall: opening balance (a number). */
+  start?: string | number;
   end?: string;
   duration?: string;
   progress?: string;
@@ -850,7 +898,8 @@ export interface Spec {
   /** table: browser search box (default: on above 20 rows). */
   search?: boolean;
   /** table: totals row. */
-  total?: boolean | 'sum' | 'mean' | 'min' | 'max' | Record<string, string | boolean>;
+  /** waterfall: a field that marks totals, a list of names, or false (no final total). table: totals row. */
+  total?: boolean | 'sum' | 'mean' | 'min' | 'max' | (string & {}) | string[] | Record<string, string | boolean>;
   totalLabel?: string;
   /** table: "#" column with the position. bump: a field that already holds the rank. */
   rank?: boolean | string;
@@ -872,7 +921,7 @@ export interface Spec {
   dotSize?: number;
   /** dumbbell: the last series minus the first at the end of each row, signed; a string also heads that column. */
   diff?: boolean | string;
-  /** ribbon: the field naming the row each part belongs to (default "row"). */
+  /** With `col`: a grid of panels, one row per value (every type but ribbon). ribbon: the field naming the row each part belongs to (default "row"). */
   row?: string;
   /** ribbon: the rows in order: `label` on the left (linking to `href`), `note` after the row total. */
   rows?: Array<{ id: string | number; label?: string; note?: string; href?: string }>;
@@ -896,7 +945,7 @@ export interface Spec {
   min?: string | number;
   max?: string | number;
   /** rail: the median notch. */
-  median?: string | number;
+  median?: string | number | boolean;
   /** rail: one reference tick (same as a one-entry `refs`), named by `refLabel`. */
   ref?: string | number;
   /** rail: reference ticks, each with its own label in the tooltip. */
@@ -912,8 +961,8 @@ export interface Spec {
   domainLabel?: string;
   /** rail: the scale as [from, to] numbers or fields (e.g. ["p5", "p95"]); past an end, a chevron. */
   domain?: [string | number, string | number];
-  /** rail: the scale is [min, max]; a value past an end is a chevron, not a stretched scale. */
-  clip?: boolean;
+  /** rail: the scale is [min, max]; a value past an end is a chevron, not a stretched scale. kde/ridgeline: [min, max] cuts the density there. */
+  clip?: boolean | [number, number];
   /** rail: a row with no min/max (and no domain) prints its figure (default) or nothing — never a lone dot. */
   fallback?: 'value' | 'none';
   /** rail: thickness of the min–max line in px. */
@@ -968,7 +1017,17 @@ export declare function lint(spec: Spec): LintReport;
 /** Text description of the chart (also in the SVG <desc>). */
 export declare function describe(spec: Spec): string;
 /** Browser: draws into an element with tooltips, responsive width, time sliders and drill-down. */
-export declare function render(target: string | Element, spec: Spec, opts?: { controls?: boolean }): { readonly svg: SVGSVGElement | null; readonly spec: Spec; update(spec: Spec): unknown; destroy(): void };
+export interface ChartHandle {
+  readonly svg: SVGSVGElement | null;
+  readonly spec: Spec;
+  /** What the reader changed since it was drawn: { timeValue, sortBy, focus, exclude… }. */
+  readonly view: Partial<Spec>;
+  update(spec: Spec): ChartHandle;
+  destroy(): void;
+  /** Only while a map is loaded from a URL. */
+  ready?: Promise<ChartHandle>;
+}
+export declare function render(target: string | Element, spec: Spec, opts?: { controls?: boolean }): ChartHandle;
 /** Self-contained HTML page with one or more interactive charts. */
 export interface LoaderOptions {
   /** "alpaca" (default): the icon with light running over its facets. "spinner": six triangles in the text color. */
@@ -1054,7 +1113,7 @@ export declare function mapSprite(spec: Spec): string;
 export declare function loadGeo(url: string): Promise<object>;
 export declare const palettes: Record<string, string[]>;
 /** Built-in palette families. */
-export type PaletteFamily = 'alpaca' | 'cdia' | 'arcilla' | 'nordico' | 'tinta';
+export type PaletteFamily = 'alpaca' | 'cdia' | 'arcilla' | 'nordico' | 'tinta' | 'fiesta' | 'tierra' | 'bosque' | 'joya' | 'pastel' | 'costa' | 'ocaso' | 'cobre' | 'hielo';
 /** A palette family: validated categorical colors for light and dark surfaces, plus matching ramps. */
 export interface PaletteFamilyDef { label: { es: string; en: string }; minChroma?: number; colors: string[]; dark: string[]; sequential: string[]; sequentialDark: string[]; diverging: string[]; divergingDark: string[] }
 export declare const paletteFamilies: Record<PaletteFamily, PaletteFamilyDef> & Record<string, PaletteFamilyDef>;
@@ -1065,7 +1124,8 @@ export declare function themeFor(spec: Spec): Theme;
 export declare function timeValues(spec: Spec): (string | number)[];
 export declare function validatePalette(colors: string[], opts?: { mode?: 'light' | 'dark'; surface?: string; pairs?: 'adjacent' | 'all'; locale?: string; minChroma?: number }): { ok: boolean; checks: { name: string; status: 'pass' | 'warn' | 'fail'; detail: string }[] };
 export declare function bundleSource(file?: string): string | null;
-export declare function toolDefinition(opts?: { name?: string; flavor?: 'anthropic' | 'openai'; kind?: 'chart' | 'dashboard' }): Record<string, unknown>;
+/** `compact: true`: a small schema (about 2k tokens) with the options agents use most; the rest still work. */
+export declare function toolDefinition(opts?: { name?: string; flavor?: 'anthropic' | 'openai'; kind?: 'chart' | 'dashboard'; compact?: boolean }): Record<string, unknown>;
 export declare const themes: Record<'papel' | 'noche' | 'light' | 'dark' | 'alpaca' | 'alpaca-noche', Theme> & Record<string, Theme>;
 export declare function getTheme(t?: Spec['theme']): Theme;
 /** Registers a named theme (merged over `extends`, default papel); use it as theme: "name" or configure({ theme: "name" }). */

@@ -22,9 +22,9 @@ export const unesc = (s) => String(s ?? '').replace(/&(?:amp|lt|gt|quot|#39);/g,
 /** Redondea a 2 decimales para SVG compactos. */
 export const r2 = (n) => Math.round(n * 100) / 100;
 
-/** Redondea a 1 decimal y lo devuelve como texto. */
 /** Redondea a décimas (número). */
 export const r1 = (v) => Math.round(v * 10) / 10;
+/** Redondea a 1 decimal y lo devuelve como texto. */
 export const f1 = (v) => r1(v).toString();
 /** Redondea a `d` decimales (número: sin ceros de cola en el SVG). */
 export const rd = (v, d = 2) => { const k = 10 ** d; return Math.round(v * k) / k; };
@@ -77,6 +77,11 @@ const attrName = (k) => {
   return n;
 };
 
+// Un color que apunta fuera del documento (`url(https://…)`, también con escapes
+// CSS) haría que el navegador pidiera esa dirección: solo vale `url(#id)`.
+const REMOTE_PAINT = /url\(\s*["']?(?!#)|\\/i;
+const safePaint = (v) => (v[0] !== '#' && v.length > 4 && REMOTE_PAINT.test(v) ? 'currentColor' : v);
+
 export function el(tag, attrs = {}, children) {
   let s = '<' + tag;
   for (const k in attrs) {
@@ -87,7 +92,7 @@ export function el(tag, attrs = {}, children) {
     if (typeof v === 'object' && v instanceof JsonValue) { s += ` ${name}='${v.text}'`; continue; }
     // Escala de texto global: todo font-size numérico se multiplica aquí.
     // Un ancho o alto negativo (lienzo diminuto) es un error en SVG: se deja en 0.
-    const val = typeof v === 'number' ? r2(k === 'fontSize' ? v * ctx.textScale : (k === 'width' || k === 'height') && v < 0 ? 0 : v) : v;
+    const val = typeof v === 'number' ? r2(k === 'fontSize' ? v * ctx.textScale : (k === 'width' || k === 'height') && v < 0 ? 0 : v) : (k === 'fill' || k === 'stroke') && typeof v === 'string' ? safePaint(v) : v;
     s += ` ${name}="${esc(val)}"`;
   }
   if (children === undefined || children === null || children === '') return s + '/>';
@@ -129,6 +134,8 @@ export function barPath(x, y, w, h, dir = 'up', radius = 4) {
 /** Texto de tooltip: líneas unidas por \n en un atributo data-tip. */
 export const tip = (...lines) => lines.filter((l) => l !== undefined && l !== null && l !== '').join('\n');
 
+const tipText = (c) => (typeof c['data-tip'] === 'function' ? c['data-tip']() : c['data-tip']);
+
 /**
  * Capa de puntos. Con pocos puntos, un <circle> por punto (tooltip propio).
  * Con muchos (> threshold), un solo <path> por estilo —los círculos como
@@ -139,44 +146,56 @@ export const tip = (...lines) => lines.filter((l) => l !== undefined && l !== nu
  * cada punto es un trazo de largo cero con punta redonda (`m dx dy h0`, ~10 bytes
  * en vez de ~45 con dos arcos). El color va en `stroke` y no en `fill`. El borde va debajo: el mismo trazo, más ancho, en el color
  * del borde; los trazos se definen una vez y se dibujan con dos <use>.
+ * `data-tip` puede ser una función: se llama sólo para los puntos que guardan su texto.
  */
 export function dotLayer(circles, { threshold = 1500, maxTips = 20000, caps = threshold } = {}) {
   if (circles.length <= threshold) {
     // Un décimo de píxel basta para la posición (el valor por defecto de `el` serían dos decimales).
     const t = (v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v);
-    return circles.map(({ 'data-href': href, ...c }) => linkWrap(href, el('circle', { ...c, cx: t(c.cx), cy: t(c.cy) }))).join('');
+    // El borde y la opacidad que comparten todos van una vez, en el grupo.
+    const a = circles[0], common = circles.length > 20 && circles.every((c) => c.fillOpacity === a.fillOpacity && c.stroke === a.stroke && c.strokeWidth === a.strokeWidth);
+    const own = common ? { fillOpacity: undefined, stroke: undefined, strokeWidth: undefined } : {};
+    const dots = circles.map(({ 'data-href': href, z: _z, ...c }) => linkWrap(href, el('circle', { ...c, ...own, 'data-tip': tipText(c), cx: t(c.cx), cy: t(c.cy) }))).join('');
+    return common ? g({ fillOpacity: a.fillOpacity, stroke: a.stroke, strokeWidth: a.strokeWidth }, dots) : dots;
   }
   const groups = new Map();
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  const near = [], pal = [], palIdx = new Map();
+  let near = [];
+  const pal = [], palIdx = new Map();
   let last = null, lastG = null;
   const round = caps !== false && caps !== null && circles.length > +caps;
   for (const c of circles) {
+    if (round) c.r = Math.max(0.5, Math.round(+c.r * 4) / 4);
     delete c['data-href']; // en capas densas no hay enlaces por punto
     // Puntos seguidos suelen compartir estilo: se reutiliza el grupo anterior sin armar la clave.
-    let gr = last && last.fill === c.fill && last.fillOpacity === c.fillOpacity && last.r === c.r && last.stroke === c.stroke && last.strokeWidth === c.strokeWidth ? lastG : null;
+    let gr = last && last.fill === c.fill && last.fillOpacity === c.fillOpacity && last.r === c.r && last.stroke === c.stroke && last.strokeWidth === c.strokeWidth && last.z === c.z ? lastG : null;
     if (!gr) {
-      const k = [c.fill, c.fillOpacity, c.r, c.stroke, c.strokeWidth].join('|');
+      // `z`: capas de un mismo estilo, para que las series se entremezclen y la densidad se acumule.
+      const k = [c.fill, c.fillOpacity, c.r, c.stroke, c.strokeWidth, c.z].join('|');
       gr = groups.get(k);
-      if (!gr) groups.set(k, (gr = { attrs: c, d: [], px: 0, py: 0 }));
+      if (!gr) groups.set(k, (gr = { attrs: c, d: [], px: 0, py: 0, at: [] }));
     }
     last = c; lastG = gr;
     const r = +c.r, cx = +c.cx, cy = +c.cy;
     // Un décimo de píxel basta; el movimiento es relativo al punto anterior del grupo
     // (sobre coordenadas ya redondeadas, así el error no se acumula).
     const sx = Math.round((round ? cx : cx - r) * 10), sy = Math.round(cy * 10);
-    const dx = sx - gr.px, dy = sy - gr.py;
-    gr.px = sx; gr.py = sy;
-    gr.d.push(`${gr.d.length ? 'm' : 'M'}${dx / 10}${dy < 0 ? '' : ' '}${dy / 10}`);
+    if (round) gr.at.push(sx, sy);
+    else {
+      const dx = sx - gr.px, dy = sy - gr.py;
+      gr.px = sx; gr.py = sy;
+      gr.d.push(`${gr.d.length ? 'm' : 'M'}${dx / 10}${dy < 0 ? '' : ' '}${dy / 10}`);
+    }
     x0 = Math.min(x0, cx - r); y0 = Math.min(y0, cy - r); x1 = Math.max(x1, cx + r); y1 = Math.max(y1, cy + r);
-    if (near.length < maxTips) {
+    if (maxTips > 0) {
       let ci = palIdx.get(c.fill);
       if (ci === undefined) palIdx.set(c.fill, (ci = pal.push(c.fill) - 1));
-      near.push([Math.round(cx * 10) / 10, Math.round(cy * 10) / 10, c['data-tip'] || '', ci]);
+      near.push([Math.round(cx * 10) / 10, Math.round(cy * 10) / 10, c, ci]);
     }
   }
-  const paths = [...groups.values()].map(({ attrs, d }) => {
-    if (round) return capsPath(attrs, d);
+  if (round && circles.length > 5000) dropHidden([...groups.values()]);
+  const paths = [...groups.values()].map(({ attrs, d, at }) => {
+    if (round) return at.length ? capsPath(attrs, nearOrder(at)) : '';
     const r = +attrs.r, R = r2(r), W = r2(2 * r);
     // Dos arcos por círculo. Las banderas van separadas: pegadas (`0 106`) son válidas,
     // pero algunos conversores a PDF (Batik, librsvg antiguo) no las leen.
@@ -185,8 +204,56 @@ export function dotLayer(circles, { threshold = 1500, maxTips = 20000, caps = th
   });
   // maxTips = 0: nadie pidió hover, así que no se escribe el índice.
   if (!near.length) return g({ class: 'pa-dense' }, paths);
+  // Sobre el tope, un punto por celda de unos 3 px (el que quedó encima): el
+  // mouse no separa dos puntos más juntos, y ninguna serie ni zona queda sin tooltip.
+  if (near.length > maxTips) {
+    const cell = Math.max(3, Math.sqrt(((x1 - x0) * (y1 - y0)) / maxTips));
+    const top = new Map();
+    for (const q of near) top.set(Math.floor((q[0] - x0) / cell) + ',' + Math.floor((q[1] - y0) / cell), q);
+    near = [...top.values()];
+  }
+  for (const q of near) q[2] = tipText(q[2]) || '';
   const hover = `<rect class="pa-near" x="${r2(x0)}" y="${r2(y0)}" width="${r2(Math.max(1, x1 - x0))}" height="${r2(Math.max(1, y1 - y0))}" fill="transparent"${jsonAttr('data-near', { c: pal, p: near })}/>`;
   return g({ class: 'pa-dense' }, [...paths, hover]);
+}
+
+/**
+ * Quita los puntos que otros tapan. Cada grupo es un solo trazo, y en un trazo
+ * la opacidad no se acumula: basta un punto por celda de medio radio. Entre
+ * grupos sí, así que se recorren de arriba hacia abajo y sobra lo que queda bajo
+ * tantas capas que el color ya no cambia (con menos opacidad, más capas).
+ */
+function dropHidden(groups) {
+  const layers = new Map();
+  for (const gr of groups.reverse()) {
+    const { r, fillOpacity } = gr.attrs, a = Math.min(0.99, Math.max(0.02, +(fillOpacity ?? 1)));
+    const cell = Math.max(5, r * 5), enough = Math.ceil(Math.log(0.01) / Math.log(1 - a));
+    const own = new Set(), keep = [];
+    for (let i = gr.at.length - 2; i >= 0; i -= 2) {
+      const x = gr.at[i], y = gr.at[i + 1], k = Math.floor(x / cell) * 1e6 + Math.floor(y / cell);
+      if (own.has(k) || layers.get(k) >= enough) continue;
+      own.add(k);
+      keep.push(x, y);
+    }
+    for (const k of own) layers.set(k, (layers.get(k) || 0) + 1);
+    gr.at = keep;
+  }
+}
+
+/**
+ * Los puntos en franjas de 1 px, ida y vuelta: cada movimiento relativo es corto
+ * y el texto ocupa menos. En un mismo estilo el orden no cambia la imagen.
+ */
+function nearOrder(at) {
+  const pts = [];
+  for (let i = 0; i < at.length; i += 2) pts.push([at[i], at[i + 1], Math.floor(at[i + 1] / 10)]);
+  pts.sort((p, q) => p[2] - q[2] || (p[2] & 1 ? q[0] - p[0] : p[0] - q[0]) || p[1] - q[1]);
+  let px = 0, py = 0;
+  return pts.map(([x, y], i) => {
+    const dx = x - px, dy = y - py;
+    px = x; py = y;
+    return `${i ? 'm' : 'M'}${dx / 10}${dy < 0 ? '' : ' '}${dy / 10}`;
+  });
 }
 
 /**
@@ -229,6 +296,9 @@ export function arcPath(cx, cy, r0, r1, a0, a1) {
   if (r0 <= 0.01) return `M${f(cx)},${f(cy)}L${p(r1, a0)}A${f(r1)},${f(r1)} 0 ${large} 1 ${p(r1, a1)}Z`;
   return `M${p(r1, a0)}A${f(r1)},${f(r1)} 0 ${large} 1 ${p(r1, a1)}L${p(r0, a1)}A${f(r0)},${f(r0)} 0 ${large} 0 ${p(r0, a0)}Z`;
 }
+
+/** Círculo entero como path (un anillo: dos con `fillRule: 'evenodd'`), sin la costura radial del arco de 360°. */
+export const circlePath = (cx, cy, r) => `M${r2(cx - r)},${r2(cy)}a${r2(r)},${r2(r)} 0 1,0 ${r2(2 * r)},0a${r2(r)},${r2(r)} 0 1,0 ${r2(-2 * r)},0Z`;
 
 /** ¿Se toca la caja [x0, y0, x1, y1] con alguna de `boxes`? (choques de etiquetas) */
 export const hitsAny = (box, boxes) => boxes.some((b) => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]));

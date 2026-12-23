@@ -3,7 +3,7 @@ name: alpaca-dashboard
 description: Build a dashboard as a claude.ai Artifact with alpaca-chart, in the Alpaca style (navy band, white cards, Geist, magenta only for what is highlighted, the Alpaca loader while data loads). Use this skill whenever the user asks for a dashboard, tablero, panel de indicadores, KPI page, scorecard, metrics or monitoring page, or a data report to view or share, from data in the conversation, a file, a database or a connected source, even if they do not say "artifact" or "skill". It covers the spec, the offline build, live data and publishing. Not for one chart (use the alpaca-chart skill) or a dashboard that belongs in the user's codebase.
 license: MIT
 metadata:
-  version: "0.17.0"
+  version: "0.18.0"
   repository: https://github.com/cdia-udec/alpaca-chart
 ---
 
@@ -82,8 +82,8 @@ Write only the part the automatic choice gets wrong; the rest stays automatic.
 - **`insights`**: your own sentences (`["…", "…"]`), `true` (computed) or `false`.
 
 Leave the look alone: no colors, fonts, widths, `span`, `size` or `layout`. The template already
-gives the same entity the same color in every chart, keeps 5 series or fewer in color (or uses your
-`highlight`), puts tables and flows on a row of their own and pairs the rest.
+gives the same entity the same color in every chart, has 8 distinct colors for series (or uses your
+`highlight`), puts tables, flows, Gantt charts and calendars on a row of their own and pairs the rest.
 
 ## A report
 

@@ -7,8 +7,8 @@ import { getTheme, themeFor, themes, palettes, ramps, paletteFamilies, familyCol
 import { validatePalette } from './palette.js';
 import { squarify } from './charts/treemap.js';
 import { countWords } from './charts/wordcloud.js';
-import { choropleth, symbolMap, mapSprite } from './charts/choropleth.js';
-import { pointmap, embedTiles, TILE_PROVIDERS } from './charts/pointmap.js';
+import { mapSprite } from './charts/choropleth.js';
+import { embedTiles, TILE_PROVIDERS } from './charts/pointmap.js';
 import { registerGeo, getGeo, registeredGeo, toFeatureCollection, isGeoUrl } from './geo/registry.js';
 // Mapas incluidos (Chile por regiones, estados de EE. UU. y países del mundo): listos sin importar nada más.
 // El bundle del navegador los separa en dist/alpaca-chart-geo.js.
@@ -16,7 +16,6 @@ import './geo/chile.js';
 import './geo/world.js';
 import './geo/usa.js';
 import { correlations } from './charts/corr.js';
-import { table } from './charts/table.js';
 import { detectLocale, isEn } from './i18n.js';
 import { PlotError, toRows, packTable } from './data.js';
 import { TYPES, ALIASES } from './infer.js';
@@ -27,6 +26,7 @@ import { render, _bind, _bindRemote, loadGeo } from './runtime.js';
 import { mountDashboard } from './dashboard.js';
 import { dashboard, lintDashboard, safeDashboard, renderDashboard, planDashboard, packRows, balancedRows, _bindDashboard } from './dashboard-node.js';
 import { makeFormat, formatNumber, formatCompact } from './format.js';
+import { childSpecs } from './subplots.js';
 import { esc, unesc } from './svg.js';
 import { metaOf, stripMeta, pageMeta } from './meta.js';
 import { pageBundle } from './page-bundle.js';
@@ -35,13 +35,12 @@ import { paletteAlternatives } from './skins.js';
 import { resolveColorScale, colorScaleNames, interpolate as interpolateColor, COLORMAPS, QUALITATIVE } from './colorscales.js';
 
 import './core.js';
+// La entrada completa: el núcleo más mapas (con sus geometrías) y tablas.
+import './types/choropleth.js';
+import './types/pointmap.js';
+import './table-entry.js';
 import { RENDERERS, resolve, plot, configure, timeValues, withDefaults, registerRenderer, skinCSS, baseCSS } from './base.js';
 
-// La entrada completa: el núcleo más mapas (con sus geometrías) y tablas.
-registerRenderer('table', (s, t) => table(s, t));
-registerRenderer('choropleth', (s, t) => choropleth(s, t));
-registerRenderer('symbolmap', (s, t) => symbolMap(s, t));
-registerRenderer('pointmap', (s, t) => pointmap(s, t));
 export { resolve, plot, configure, timeValues, registerRenderer, skinCSS, baseCSS };
 
 /**
@@ -55,7 +54,7 @@ export function safePlot(spec) {
     // Se dibujó (con valores de respaldo), pero los errores de lint igual se devuelven: ok = sin errores.
     return { ok: report.errors.length === 0, svg, type: report.type, description: describeSvg(svg), errors: report.errors, warnings: report.warnings, suggestions: report.suggestions };
   } catch (e) {
-    const errors = report.errors.length ? report.errors : [{ code: 'render', message: e.message.split('\n')[0], fix: e.hint || 'Revisa los campos del spec contra el schema (`toolDefinition()`): textos donde van textos, listas donde van listas.' }];
+    const errors = report.errors.length ? report.errors : [{ code: 'render', message: e.message.split('\n')[0], fix: e.hint || (isEn(spec?.locale) ? 'Check the spec against the schema (`toolDefinition()`): strings where strings go, lists where lists go.' : 'Revisa los campos del spec contra el schema (`toolDefinition()`): textos donde van textos, listas donde van listas.') }];
     return { ok: false, svg: null, type: report.type, description: '', errors, warnings: report.warnings, suggestions: report.suggestions };
   }
 }
@@ -77,10 +76,12 @@ function describeSvg(svg) {
  */
 export function toHTML(specs, { title, lang = 'es', columns = 1 } = {}) {
   const list = Array.isArray(specs) ? specs : [specs];
+  if (!list.length || list.some((s) => !s || typeof s !== 'object')) throw new PlotError(isEn(lang) ? 'toHTML() needs at least one spec.' : 'toHTML() necesita al menos un spec.', 'toHTML([{ type: "bar", data, x: "region", y: "ventas" }])');
   const themesOf = list.map((s) => themeFor(withDefaults(s)));
   const dark = themesOf.every((t) => t.mode === 'dark');
   // Fondo de la página = fondo del tema (también uno global de configure()).
-  const bg = themesOf.every((t) => t.surface === themesOf[0].surface) ? themesOf[0].surface : dark ? '#082959' : '#F4F8F7';
+  const same = themesOf.every((t) => t.surface === themesOf[0].surface);
+  const page = same ? themesOf[0] : getTheme(dark ? 'noche' : 'papel'), bg = page.surface;
   const bundle = pageScript(list);
   const safeJSON = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
   // Datos incrustados una sola vez por tabla (varios gráficos de la misma tabla
@@ -123,16 +124,16 @@ ${[...new Set([FONT_CSS, ...list.map((s) => themeFor(withDefaults(s)).font?.impo
 :root{color-scheme:${dark ? 'dark' : 'light'}}
 body{margin:0;background:${cssText(bg)};font-family:${cssText(themeFor(withDefaults(list[0])).font?.family || "'Geist',system-ui,sans-serif")}}
 main{max-width:${columns > 1 ? 1500 : 820}px;margin:0 auto;padding:24px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,${columns > 1 ? 560 : 320}px),1fr));gap:24px}
-figure.pa{margin:0;min-width:0}
+figure.pa{margin:0;min-width:0;break-inside:avoid}
 figure.pa svg{width:100%;height:auto;display:block}
 .pa-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}${switcher ? `
 .pa-palettes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
-.pa-palettes button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid ${dark ? '#2E3666' : '#C9CDE0'};border-radius:999px;padding:4px 10px 4px 6px;cursor:pointer}
+.pa-palettes button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid ${cssText(page.axis)};border-radius:999px;padding:4px 10px 4px 6px;cursor:pointer}
 .pa-palettes button[aria-pressed="true"]{border-color:currentColor}
 .pa-palettes i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:-3px}
 .pa-palettes span{margin-left:5px}` : ''}
 </style></head>
-<body${switcher ? ` style="color:${dark ? '#E6EEF6' : '#082959'}"` : ''}><main>
+<body${switcher ? ` style="color:${esc(cssText(page.ink))}"` : ''}><main>
 ${switcher}
 ${charts}
 </main>
@@ -149,15 +150,17 @@ const cssText = (v) => String(v ?? '').replace(/[<>{};\\&]/g, '');
  * y geometrías (una página con una línea pesa una fracción de la biblioteca).
  * Si algo no se puede resolver, la biblioteca entera, como antes.
  */
+const deepResolve = (s) => { const r = resolve(s); return r.type === 'subplots' ? [r, ...childSpecs(r).flatMap(deepResolve)] : [r]; };
+
 function pageScript(specs, { dashboard = false } = {}) {
   const lib = bundleSource();
   if (!lib) return null;
   try {
-    const resolved = specs.map((s) => resolve(s));
+    const resolved = specs.flatMap(deepResolve);
     const light = pageBundle(resolved, (f) => (f === 'alpaca-chart.js' ? lib : bundleSource(f)), { dashboard });
     if (light) return light;
   } catch { /* abajo: la biblioteca entera */ }
-  const needsGeo = specs.some((s) => { try { return ['choropleth', 'symbolmap', 'pointmap'].includes(resolve(s).type); } catch { return false; } });
+  const needsGeo = specs.some((s) => { try { return deepResolve(s).some((r) => ['choropleth', 'symbolmap', 'pointmap'].includes(r.type)); } catch { return false; } });
   return needsGeo ? lib + '\n' + (bundleSource('alpaca-chart-geo.js') || '') : lib;
 }
 

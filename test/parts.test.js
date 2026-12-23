@@ -92,8 +92,8 @@ test('treemap groupTitles "auto" (por omisión): títulos sólo cuando el color 
   assert.ok(bands({ colorBy: 'change', compareData: data.map((d) => ({ ...d, v: d.v * 0.9 })) }) >= 3, 'color por variación');
   assert.ok(bands({ legend: false }) >= 3, 'sin leyenda');
   assert.equal(bands({ highlight: 'A', groupTitles: false }), 0, 'false los apaga siempre');
-  const six = [...data, { g: 'F', m: 'F0', v: 7 }, { g: 'F', m: 'F1', v: 3 }];
-  assert.ok(count(plot({ ...spec, data: six }), /class="pa-band"/g) >= 3, 'un sexto grupo cae en el gris de Otros');
+  const nine = [...data, ...['F', 'G', 'H', 'I'].flatMap((g) => [{ g, m: g + '0', v: 7 }, { g, m: g + '1', v: 3 }])];
+  assert.ok(count(plot({ ...spec, data: nine }), /class="pa-band"/g) >= 3, 'un noveno grupo cae en el gris de Otros');
   // Dentro de un grupo, los subgrupos comparten el color del padre: llevan título.
   const deep = data.map((d) => ({ ...d, s: d.m.endsWith('0') ? 'uno' : 'dos' }));
   assert.ok(count(plot({ ...spec, data: deep, path: ['g', 's', 'm'], focus: ['A'] }), /class="pa-band"/g) >= 2);
@@ -407,4 +407,136 @@ test('treemap tileLabels "wrap": una baldosa alta escribe más de tres líneas y
   const name = t.slice(t.indexOf('Otro') + 2, i);
   assert.ok(name.length > 3, name.join('|'));
   assert.equal(name.join(' '), 'Servicios de alojamiento y de comidas para turistas');
+});
+
+// ── Color de familia, vacíos, icicle y casos borde ─────────────────────────
+const fam = [{ g: 'Norte', k: 'Tienda', v: 6 }, { g: 'Norte', k: 'Online', v: 4 }, { g: 'Sur', k: 'Tienda', v: 3 }, { g: 'Sur', k: null, v: 2 }];
+const fspec = { data: fam, path: ['g', 'k'], value: 'v' };
+
+test('treemap y sunburst: un nombre de más abajo no le quita el color a su familia; la ruta entera sí', () => {
+  for (const type of ['treemap', 'sunburst']) {
+    assert.ok(!plot({ type, ...fspec, colors: { Tienda: '#123456' } }).includes('#123456'), type);
+    assert.equal(count(plot({ type, ...fspec, colors: { 'Norte › Tienda': '#123456' } }), /fill="#123456"/g), 1, type);
+    // con `highlight`, la leyenda de lo apagado va apagada
+    const dim = plot({ type, ...fspec, highlight: 'Norte' });
+    assert.ok(count(dim, /#D2DDE6/gi) >= 2, type);
+  }
+});
+
+test('jerarquía: un nivel vacío corta la rama; infinitos y negativos se omiten y se dicen; sin positivos es un error', () => {
+  const { root } = buildHierarchy(fspec);
+  assert.deepEqual(findNode(root, ['Sur']).children.map((c) => c.name), ['Tienda']);
+  assert.ok(!plot({ type: 'sunburst', ...fspec }).includes('sin dato'));
+  assert.ok(plot({ type: 'treemap', ...fspec }).includes('Sur › (sin dato)'), 'el treemap no estira a los hermanos');
+  for (const type of ['treemap', 'sunburst']) {
+    const svg = plot({ type, ...fspec, data: [...fam, { g: 'Norte', k: 'x', v: Infinity }, { g: 'Sur', k: 'y', v: -1 }] });
+    assert.ok(clean(svg) && svg.includes('Se omite 1 valor'), type);
+    assert.throws(() => plot({ type, ...fspec, data: [{ g: 'a', k: 'b', v: 0 }] }), /valores positivos/);
+  }
+});
+
+test('sunburst layout "icicle": mismas marcas, drill y tooltips, el alto es el valor; muchas hojas ínfimas van juntas', () => {
+  const svg = plot({ type: 'sunburst', layout: 'icicle', ...fspec, legend: false });
+  const sun = plot({ type: 'sunburst', ...fspec, legend: false });
+  assert.ok(clean(svg) && svg.includes(`data-drill='["Norte"]'`) && svg.includes('data-pa-type="sunburst"'));
+  assert.deepEqual(tips(svg), tips(sun));
+  assert.equal(plot({ type: 'icicle', ...fspec, legend: false }), svg);
+  assert.ok(plot({ type: 'icicle', ...fspec, focus: ['Norte'] }).includes(`class="pa-center" data-drill='[]'`));
+  const many = Array.from({ length: 20000 }, (_, i) => ({ g: 'G' + (i % 5), k: 'k' + i, v: 1 }));
+  for (const layout of [undefined, 'icicle']) {
+    const big = plot({ type: 'sunburst', layout, data: many, path: ['g', 'k'], value: 'v' });
+    assert.ok(big.length < 100000 && />?G0 › 4000 más/.test(big));
+  }
+});
+
+test('dona: legend false, bottom y left; con height la tabla entra entera; un Otros propio se suma al resto', () => {
+  const data = ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco'].map((k, i) => ({ k, v: 9 - i }));
+  const base = { type: 'donut', data, label: 'k', value: 'v' };
+  const outs = [undefined, false, 'bottom', 'top', 'left'].map((legend) => plot({ ...base, legend }));
+  assert.equal(new Set(outs).size, 5);
+  assert.ok(!/<rect[^>]*width="10"/.test(outs[1]), 'sin tabla');
+  for (const height of [200, 260, 360]) for (const width of [320, 440]) {
+    const svg = plot({ ...base, height, width });
+    const ys = [...svg.matchAll(/<text[^>]* y="([\d.]+)"/g)].map((m) => +m[1]);
+    assert.ok(ys.length >= 10 && Math.max(...ys) < height, `${width}×${height}`);
+  }
+  const o = plot({ ...base, data: [{ k: 'Otros', v: 50 }, ...data, { k: 'Seis', v: 1 }] });
+  assert.equal(tips(o).filter((t) => t.startsWith('Otros')).length / 2, 1);
+  assert.match(o, /Otros\n5[16]/);
+});
+
+test('ribbon: suma pares repetidos, highlight de una parte y filas en cero', () => {
+  const data = [{ r: 'A', k: 'x', v: 2 }, { r: 'A', k: 'y', v: 3 }, { r: 'A', k: 'x', v: 5 }, { r: 'Z', k: 'x', v: 0 }];
+  const s = { type: 'ribbon', data, row: 'r', label: 'k', value: 'v' };
+  assert.equal(marks(plot(s)), 2);
+  assert.match(plot(s), /data-tip="x\n7 /);
+  assert.ok(clean(plot(s)));
+  const hl = plot({ ...s, highlight: 'y' });
+  assert.ok(!hl.includes('opacity="0.32"') && /#D2DDE6/i.test(hl));
+  assert.equal(safePlot({ ...s, data: [data[3]] }).ok, false);
+});
+
+test('radar: un valor vacío no va al centro; wordcloud: frases largas en dos líneas; kpi: 1250 no es un año', () => {
+  const data = ['a', 'b', 'c', 'd'].map((a, i) => ({ a, v: i === 1 ? null : 5 + i }));
+  const r = plot({ type: 'radar', data, axis: 'a', value: 'v' });
+  assert.equal(count(r, /<circle/g), 3);
+  assert.match(r, /stroke-dasharray/);
+  const cloud = plot({ type: 'wordcloud', width: 360, text: 't', value: 'v', data: [{ t: 'Ministerio de Desarrollo Social y Familia', v: 10 }, { t: 'Subsecretaría de Educación Superior', v: 9 }, { t: 'Salud', v: 7 }] });
+  assert.ok(cloud.includes('Social y Familia</text>') && !/No caben|menos frecuente/.test(cloud));
+  const k = plot({ type: 'kpi', items: [{ label: 'Pedidos', value: 1250 }, { label: 'Año', value: 2024 }] });
+  assert.ok(k.includes('>1.250<') && k.includes('>2024<'));
+});
+
+// ── segunda ronda ──────────────────────────────────────────────────────────
+const tri = ['Minería', 'Forestal'].flatMap((g, i) => ['Uno', 'Dos'].flatMap((k, j) => ['Asia', 'Europa'].map((z) => ({ g, k: k + i, z, v: 40 - 10 * i - 5 * j }))));
+const tspec = { data: tri, path: ['g', 'k', 'z'], value: 'v', width: 480 };
+
+test('treemap de tres niveles: el segundo lleva título por omisión; false lo quita', () => {
+  const svg = plot({ type: 'treemap', ...tspec });
+  assert.equal(count(svg, /class="pa-band"/g), 4);
+  assert.match(svg, />Uno0</);
+  assert.ok(!plot({ type: 'treemap', ...tspec, groupTitles: false }).includes('pa-band'));
+});
+
+test('icicle: sin leyenda si la primera columna nombra a todos; cada columna más suave', () => {
+  const svg = plot({ type: 'icicle', ...tspec });
+  assert.ok(!svg.includes('pa-legend') && svg.includes('fill-opacity="0.8"') && svg.includes('fill-opacity="0.55"'));
+  assert.ok(plot({ type: 'icicle', ...tspec, legend: 'bottom' }).includes('pa-legend'));
+  const low = [...tri, { g: 'Ínfimo', k: 'x', z: 'y', v: 0.5 }];
+  assert.ok(plot({ type: 'icicle', ...tspec, data: low }).includes('pa-legend'), 'una caja sin nombre: la leyenda queda');
+});
+
+test('jerarquía con highlight de una hoja: una leyenda toda gris no va', () => {
+  for (const type of ['treemap', 'sunburst']) {
+    assert.ok(!plot({ type, ...tspec, highlight: 'Asia' }).includes('pa-legend'), type);
+    assert.ok(plot({ type, ...tspec, highlight: 'Forestal' }).includes('pa-legend'), type);
+  }
+});
+
+test('treemap: href por hoja, también en una rama corta', () => {
+  const data = [{ g: 'A', k: 'x', v: 3, u: '/ax' }, { g: 'A', k: 'y', v: 2, u: '/ay' }, { g: 'B', k: null, v: 4, u: '/b' }];
+  const svg = plot({ type: 'treemap', data, path: ['g', 'k'], value: 'v', href: 'u' });
+  for (const u of ['/ax', '/ay', '/b']) assert.ok(svg.includes(`href="${u}"`), u);
+});
+
+test('dona: en un ancho medio la tabla va debajo con los nombres enteros; con la leyenda pedida al lado, sin alto vacío', () => {
+  const data = ['Educación superior y técnica', 'Salud', 'Vivienda y urbanismo', 'Transporte'].map((k, i) => ({ k, v: 100 - 20 * i }));
+  const d = { type: 'donut', data, label: 'k', value: 'v', width: 480 };
+  assert.ok(plot(d).includes('>Educación superior y técnica<'));
+  assert.ok(+/height="([\d.]+)"/.exec(plot({ ...d, legend: 'right' }))[1] < 300);
+  // Sin leyenda: cada segmento con su nombre afuera, en dos o tres líneas.
+  const no = plot({ ...d, legend: false });
+  for (const w of ['Educación', 'Salud', 'urbanismo', 'Transporte']) assert.ok(new RegExp(`>[^<]*${w}[^<]*<`).test(no.replace(/<desc[^]*?<\/desc>/, '')), w);
+});
+
+test('waffle con facet: mismo tamaño de cuadro en todos los paneles; columns son paneles', () => {
+  const data = [['N', 60], ['S', 190]].flatMap(([f, v]) => [{ f, k: 'a', v }, { f, k: 'b', v: 20 }]);
+  const svg = plot({ type: 'waffle', data, series: 'k', value: 'v', facet: 'f', columns: 2, perSquare: true, width: 600 });
+  assert.equal(new Set([...svg.matchAll(/class="pa-m"[^>]*><rect[^>]* height="([\d.]+)"/g)].map((m) => m[1])).size, 1);
+  assert.ok(+/height="([\d.]+)"/.exec(svg)[1] < 400);
+  assert.match(plot({ type: 'waffle', data: data.map((r) => ({ ...r, v: r.v * 10 })), series: 'k', value: 'v', facet: 'f' }), /1 cuadro = 10/);
+});
+
+test('ribbon: la parte destacada se nombra en la leyenda', () => {
+  assert.match(plot({ ...rspec, highlight: 'North' }), /pa-legend[^]*?>North</);
 });

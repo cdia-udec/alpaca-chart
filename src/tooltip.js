@@ -13,7 +13,7 @@
 
 import { tip } from './svg.js';
 import { makeFormat } from './format.js';
-import { num, push, humanize } from './data.js';
+import { num, push, humanize, yearFormat } from './data.js';
 
 function normalize(t) {
   if (t === undefined || t === null || t === true) return null;
@@ -58,7 +58,7 @@ export function tipper(spec, data, locale) {
   const dropped = (l) => omit.some((p) => (p instanceof RegExp ? p.test(l) : l === String(p) || l.startsWith(String(p) + ':')));
   const fmts = new Map();
   const fmtField = (f, fmt) => {
-    if (!fmts.has(f)) fmts.set(f, makeFormat(fmt ?? spec.format, locale, (data || []).map((r) => num(r[f])).filter(Number.isFinite)));
+    if (!fmts.has(f)) fmts.set(f, makeFormat(fmt ?? yearFormat(data || [], f) ?? spec.format, locale, (data || []).map((r) => num(r[f])).filter(Number.isFinite)));
     return fmts.get(f);
   };
   const show = (v, f, fmt) => {

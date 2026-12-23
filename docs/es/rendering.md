@@ -29,7 +29,7 @@ Reprodúcelo con `node scripts/bench.js` (necesita Playwright con Chromium insta
 | Temas con CSS, modo oscuro, estados al pasar el cursor | Clases CSS | Redibujo manual |
 | 50.000 puntos o más | Rápido con agrupación (ver arriba) | Rápido |
 
-Canvas solo gana cuando un gráfico necesita redibujar cientos de miles de marcas en cada cuadro, como en transmisiones en vivo o campos de partículas animados. Eso está fuera de lo que necesita un gráfico para tomar decisiones, y mucho más allá del punto en que un mapa de calor o un gráfico de densidad (`kde`, `hist`) cuenta la historia mejor que puntos superpuestos.
+Canvas solo gana cuando un gráfico necesita redibujar cientos de miles de marcas en cada cuadro, como en transmisiones en vivo o campos de partículas animados. Eso está fuera de lo que necesita un gráfico para tomar decisiones, y mucho más allá del punto en que un mapa de calor o un gráfico de densidad (`hexbin`, `kde`, `hist`) cuenta la historia mejor que puntos superpuestos.
 
 ## Cómo funciona la agrupación
 
@@ -44,7 +44,7 @@ Scatter, bubble, regplot, residplot, jointplot, strip y swarm la usan automátic
 
 - **Medición de texto sin DOM.** Tablas de anchos calibradas para tipografías sans humanistas permiten ajustar, partir y truncar las etiquetas de la misma forma en Node y en el navegador.
 - **Números redondeados a dos decimales** en todas las coordenadas, para que los archivos sean livianos.
-- **Un solo archivo para el navegador.** `toHTML()` y `dashboard()` incrustan la biblioteca (sin dependencias), así que las páginas interactivas funcionan sin conexión, desde un archivo local o dentro de un artifact. Incrustan solo los módulos que la página usa: sus tipos de gráfico y, en los mapas, solo la geometría que dibujan. Una página con un gráfico de líneas lleva unos 190 kB y la de un tablero unos 235 kB, en vez de la biblioteca entera (830 kB, minificada al compilar; el paquete publicado sigue sin dependencias). Los mapas suman su geometría, el registro de geometrías y el loader; la página de un tablero lleva solo el código que monta filtros, KPIs y tablas, porque la disposición ya viene dibujada. Los datos que comparten varios gráficos van una sola vez, con los nombres de campo escritos una vez.
+- **Un solo archivo para el navegador.** `toHTML()` y `dashboard()` incrustan la biblioteca (sin dependencias), así que las páginas interactivas funcionan sin conexión, desde un archivo local o dentro de un artifact. Incrustan solo los módulos que la página usa: sus tipos de gráfico y, en los mapas, solo la geometría que dibujan. Una página con un gráfico de líneas lleva unos 260 kB y la de un tablero unos 310 kB, en vez de la biblioteca entera (1.050 kB, minificada al compilar; el paquete publicado sigue sin dependencias). Los mapas suman su geometría, el registro de geometrías y el loader; la página de un tablero lleva solo el código que monta filtros, KPIs y tablas, porque la disposición ya viene dibujada. Los datos que comparten varios gráficos van una sola vez, con los nombres de campo escritos una vez.
 
 ## Legible para LLM y buscadores
 
@@ -63,7 +63,7 @@ La indexación pasa en las páginas. `toHTML()` y `dashboard()` ponen el resumen
 - **`<title>`**: el nombre del gráfico. La capa del navegador (`render()`, `toHTML`, dashboards) lo quita al poner su propio tooltip, así que el nativo nunca aparece encima. Spark y rail no lo llevan.
 - **`<metadata>`**: un `Dataset` de schema.org en JSON-LD, con los datos como CSV en `distribution.text`: sólo los campos que usa el gráfico, valores crudos (`1240.5`, no `1.240,5`; fechas en ISO), hasta 50 filas y 4.000 caracteres, con `contentSize` diciendo cuántas filas hay y cuántas van. Las columnas de enlaces (`href`) y los valores `javascript:` no van. En el JSON, `<`, `>` y `&` van escapados: ningún dato cierra el elemento, un `<script>` o una sección CDATA.
 
-Costo de `meta: true` en los 97 gráficos de la galería: una mediana de 885 bytes (7,7 %) por SVG; en mapas, menos de 1 %. Por omisión no cuesta nada.
+Costo de `meta: true` en los 114 gráficos de la galería: una mediana de 881 bytes (8 %) por SVG. Por omisión no cuesta nada.
 
 | Opción | Efecto |
 |---|---|

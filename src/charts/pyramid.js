@@ -10,7 +10,7 @@ import { niceStep, linear } from '../scale.js';
 import { colorMap, readable, halo } from '../theme.js';
 import { ensureData, requireField, num, uniq, fieldsOf, fieldKind, PlotError, seriesField } from '../data.js';
 import { createFrame, chartId } from '../frame.js';
-import { esEn as T } from '../i18n.js';
+import { esEn as T, say } from '../i18n.js';
 import { hatcher, dashedAttrs } from '../dashed.js';
 import { viewSelectorOf, viewCSS, checkViews } from '../viewcss.js';
 
@@ -80,7 +80,7 @@ export function pyramid(spec, theme) {
   const allV = ages.flatMap((a) => sides.flatMap((s) => [V(a, s), C(a, s)])).filter(Number.isFinite);
   const vmax = Math.max(...allV, 1e-9);
   // Facet: el largo de las barras se comparte entre paneles (facet lee `_domains.x` y devuelve `xDomain`).
-  if (spec._domains) spec._domains.x = [0, vmax];
+  if (spec._domains) { spec._domains.x = [0, vmax]; spec._domains.share = { sides }; spec._domains.xBand = 10; } // el mismo lado (y color) en todos los paneles
   // Una función de formato manda también en porcentajes (recibe la fracción, 0–1).
   const fmt = pct && typeof spec.format !== 'function' ? makeFormat({ type: 'percent', scale: 100, decimals: spec.format?.decimals }, locale) : makeFormat(spec.format, locale, allV);
   const TT = tipper(spec, rows, locale);
@@ -96,8 +96,9 @@ export function pyramid(spec, theme) {
   let area = frame.layout(legend);
   const n = ages.length;
   const headerH = 24, axisH = 24;
-  const step = spec.barHeight ? spec.barHeight + 2 : Math.max(14, Math.min(26, frame.width < 480 ? 17 : 21));
+  const step = spec.barHeight ? spec.barHeight + 2 : Math.max(14, Math.min(26, frame.width < 480 ? 17 : 21), Math.min(44, 300 / n)); // pocos tramos: filas más altas
   area = frame.fit(area.y + headerH + n * step + axisH, area);
+  if (spec._measure) return frame.outline();
   const ageSize = theme.type?.axis ?? 11.5;
   // Etiquetas de edad larguísimas se recortan para que las barras no queden con ancho negativo.
   const centerMax = Math.max(40, area.w * 0.4);
@@ -110,9 +111,9 @@ export function pyramid(spec, theme) {
   const plotTop = area.y + headerH;
   const plotH = area.h - headerH - axisH;
   const st = plotH / n;
-  const bh = Math.max(4, Math.min(spec.barHeight ?? 24, st - 2));
+  const bh = Math.max(4, Math.min(spec.barHeight ?? 36, st - 2));
   // Escala ajustada al dato (sin aire vacío), marcas "bonitas" dentro de ella.
-  const nd = { step: niceStep(vmax, Math.max(2, Math.round((halfW - endPad) / 85))) };
+  const nd = { step: niceStep(vmax, Math.max(2, Math.round((halfW - endPad) / 55))) };
   const dmax = spec.xDomain ? spec.xDomain[1] : vmax * 1.02;
   const len = linear(0, dmax, 0, halfW - endPad);
   const yOf = (i) => plotTop + i * st + (st - bh) / 2;
@@ -173,9 +174,8 @@ export function pyramid(spec, theme) {
   // Descripción
   let big = null;
   for (const a of ages) for (const s of sides) { const v = cur.get(a + '\u0000' + s) || 0; if (!big || v > big[2]) big = [a, s, v]; }
-  const desc = T(locale, 'Pirámide de población. ', 'Population pyramid. ')
-    + sides.map((s) => `${s} ${share(sideTot(s))}`).join(', ') + '. '
-    + (big ? T(locale, `Grupo más numeroso: ${big[0]} (${big[1]}), ${fmt(pct ? big[2] / total : big[2])}.`, `Largest group: ${big[0]} (${big[1]}), ${fmt(pct ? big[2] / total : big[2])}.`) : '');
+  const desc = say(locale, ['Pirámide de población. {0}.', 'Population pyramid. {0}.', 'Pirâmide populacional. {0}.', 'Pyramide des âges. {0}.', 'Bevölkerungspyramide. {0}.'], sides.map((s) => `${s} ${share(sideTot(s))}`).join(', '))
+    + (big ? say(locale, [' Grupo más numeroso: {0} ({1}), {2}.', ' Largest group: {0} ({1}), {2}.', ' Grupo mais numeroso: {0} ({1}), {2}.', ' Groupe le plus nombreux : {0} ({1}), {2}.', ' Größte Gruppe: {0} ({1}), {2}.'], big[0], big[1], fmt(pct ? big[2] / total : big[2])) : '');
   return frame.finish(body, { desc, type: 'pyramid' });
 }
 
@@ -341,11 +341,12 @@ function pyramidLayers(spec, theme) {
   const headerH = 24, axisH = 24;
   const capH = perYear ? 16 : 0;
   const noteH = layers.some((L) => L.m.unknown.length) ? (narrow ? 32 : 18) : 0;
-  const step = spec.barHeight ? spec.barHeight + 2 : Math.max(14, Math.min(26, narrow ? 17 : 21));
+  const step = spec.barHeight ? spec.barHeight + 2 : Math.max(14, Math.min(26, narrow ? 17 : 21), rows ? Math.min(44, 300 / rows.length) : 0);
   const ph = perYear ? Math.round(ageMax * (narrow ? 2.6 : 3.4)) : rows.length * step;
   area = frame.fit(area.y + headerH + ph + axisH + capH + noteH, area);
   const plotTop = area.y + headerH;
   const plotH = area.h - headerH - axisH - capH - noteH;
+  if (spec._measure) return frame.outline();
   const ageSize = theme.type?.axis ?? 11.5;
   const yAge = (a) => plotTop + plotH * (1 - Math.min(a, ageMax) / ageMax);
   const ageStep = plotH / ageMax * 10 < 24 ? 20 : 10;
@@ -356,8 +357,8 @@ function pyramidLayers(spec, theme) {
   const cx0 = area.x + halfW, cx1 = cx0 + centerW;
   const n = rows ? rows.length : 0;
   const st = rows ? plotH / n : 0;
-  const bh = rows ? Math.max(4, Math.min(spec.barHeight ?? 24, st - 2)) : 0;
-  const nd = { step: niceStep(vmax, Math.max(2, Math.round((halfW - 4) / 85))) };
+  const bh = rows ? Math.max(4, Math.min(spec.barHeight ?? 36, st - 2)) : 0;
+  const nd = { step: niceStep(vmax, Math.max(2, Math.round((halfW - 4) / 55))) };
   const dmax = spec.xDomain ? spec.xDomain[1] : vmax * 1.02;
   const len = linear(0, dmax, 0, halfW - 4);
   // La banda de un tramo: con `perYear`, de su edad inicial a la final; si no, su fila.
@@ -472,8 +473,9 @@ function pyramidLayers(spec, theme) {
   if (shared) body.push(contour(shared));
 
   const names = layers.map((L) => L.label ?? L.id);
-  let desc = T(locale, 'Pirámide de población', 'Population pyramid') + (perYear ? T(locale, ', por año de edad', ', per year of age') : '') + '. ';
-  if (hasViews) desc += T(locale, `${layers.length} vistas: ${names.join(', ')}.`, `${layers.length} views: ${names.join(', ')}.`);
+  let desc = (perYear ? say(locale, ['Pirámide de población, por año de edad. ', 'Population pyramid, per year of age. ', 'Pirâmide populacional, por ano de idade. ', 'Pyramide des âges, par année d’âge. ', 'Bevölkerungspyramide nach Altersjahren. '])
+    : say(locale, ['Pirámide de población. ', 'Population pyramid. ', 'Pirâmide populacional. ', 'Pyramide des âges. ', 'Bevölkerungspyramide. ']));
+  if (hasViews) desc += say(locale, ['{0 vista|vistas}: {1}.', '{0 view|views}: {1}.', '{0 vista|vistas}: {1}.', '{0 vue|vues} : {1}.', '{0 Ansicht|Ansichten}: {1}.'], layers.length, names.join(', '));
   else desc += sides.map((sd) => `${sd} ${pctTxt(layers[0].m.known.concat(layers[0].m.unknown).reduce((a, b) => a + (b.v.get(sd) || 0), 0), layers[0].m.total)}`).join(', ') + '.';
   if (!hasViews) return frame.finish(body, { desc, type: 'pyramid', defs: H.defs() });
   const ids = layers.map((L) => L.id);
@@ -488,7 +490,7 @@ function mirrorGrid(ticks, len, cx0, cx1, top, h, tf, fontSize, theme) {
   for (const t of ticks) for (const x of [cx0 - len(t), cx1 + len(t)]) {
     const px = Math.round(x) + 0.5;
     out.push(el('line', { x1: px, x2: px, y1: top - 4, y2: top + h, stroke: t === 0 ? theme.axis : theme.grid, strokeWidth: 1, shapeRendering: 'crispEdges' }));
-    if (t !== 0) out.push(text(px, top + h + 16, tf(t), { fill: theme.muted, fontSize, textAnchor: 'middle' }));
+    out.push(text(px, top + h + 16, tf(t), { fill: theme.muted, fontSize, textAnchor: 'middle' }));
   }
   return out;
 }

@@ -1,457 +1,457 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 520" width="720" height="520" role="img" aria-label="49 de los 69 personajes comparten escena directamente con Julián; nadie está a más de 2 pasos" aria-describedby="pak3n9ii-d" font-family="&#39;Geist&#39;, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif" class="pa-chart" data-pa-type="network" data-pa-mode="light" data-pa-lang="es" data-pa-top="101" style="max-width:100%;height:auto;font-variant-numeric:lining-nums"><desc id="pak3n9ii-d">Red de 70 nodos y 246 conexiones. Más conectados: Julián (49), Capitán Ríos (15), Andrés (13).</desc><style>.pa-m{transition:opacity .15s ease}.pa-focus .pa-m{opacity:.28}.pa-focus .pa-m.pa-on{opacity:1}@media (prefers-reduced-motion:reduce){.pa-m{transition:none}}.pa-chart:focus-visible{outline:2px solid #2E5297;outline-offset:2px}.pa-key,.pa-crumb,[data-drill],[data-node]{cursor:pointer}.pa-focus .pa-net .pa-m{opacity:.12}.pa-focus .pa-net .pa-m.pa-on{opacity:1}</style><rect width="720" height="520" fill="#F4F8F7"/><g class="pa-header"><text x="0" y="27.8" fill="#082959" font-size="22" font-weight="600" letter-spacing="-0.01em">49 de los 69 personajes comparten escena</text><text x="0" y="56.8" fill="#082959" font-size="22" font-weight="600" letter-spacing="-0.01em">directamente con Julián; nadie está a más de 2 pasos</text><text x="0" y="82.5" fill="#55657D" font-size="14.5">Anillos según la distancia a la protagonista, en escenas compartidas</text><g class="pa-legend"><g class="pa-key" data-color="#2E5297" data-value="Casa Valdés"><rect x="-3" y="98" width="99.24" height="19" rx="4" fill="transparent"/><circle cx="5" cy="107.5" r="5" fill="#2E5297"/><text x="16" y="112" fill="#55657D" font-size="12.5">Casa Valdés</text></g><g class="pa-key" data-color="#7BB7DA" data-value="Barricada"><rect x="106.24" y="98" width="82.57" height="19" rx="4" fill="transparent"/><circle cx="114.24" cy="107.5" r="5" fill="#7BB7DA"/><text x="125.24" y="112" fill="#55657D" font-size="12.5">Barricada</text></g><g class="pa-key" data-color="#1D777B" data-value="Puerto"><rect x="198.81" y="98" width="65.11" height="19" rx="4" fill="transparent"/><circle cx="206.81" cy="107.5" r="5" fill="#1D777B"/><text x="217.81" y="112" fill="#55657D" font-size="12.5">Puerto</text></g><g class="pa-key" data-color="#9D99C2" data-value="Convento"><rect x="273.92" y="98" width="81.65" height="19" rx="4" fill="transparent"/><circle cx="281.92" cy="107.5" r="5" fill="#9D99C2"/><text x="292.92" y="112" fill="#55657D" font-size="12.5">Convento</text></g><g class="pa-key" data-color="#435A73" data-value="Posada"><rect x="365.57" y="98" width="69.84" height="19" rx="4" fill="transparent"/><circle cx="373.57" cy="107.5" r="5" fill="#435A73"/><text x="384.57" y="112" fill="#55657D" font-size="12.5">Posada</text></g><g class="pa-key" data-color="#A2AFBE" data-value="Tribunal"><rect x="445.41" y="98" width="74.04" height="19" rx="4" fill="transparent"/><circle cx="453.41" cy="107.5" r="5" fill="#A2AFBE"/><text x="464.41" y="112" fill="#55657D" font-size="12.5">Tribunal</text></g><g class="pa-key" data-color="#737D89" data-value="Mercado"><rect x="529.44" y="98" width="77.45" height="19" rx="4" fill="transparent"/><circle cx="537.44" cy="107.5" r="5" fill="#737D89"/><text x="548.44" y="112" fill="#55657D" font-size="12.5">Mercado</text></g><g class="pa-key" data-color="#8A95A1" data-value="Taller"><rect x="616.89" y="98" width="59.86" height="19" rx="4" fill="transparent"/><circle cx="624.89" cy="107.5" r="5" fill="#8A95A1"/><text x="635.89" y="112" fill="#55657D" font-size="12.5">Taller</text></g><g class="pa-key" data-color="#A2AFBE" data-value="Colegio"><rect x="-3" y="118" width="69.31" height="19" rx="4" fill="transparent"/><circle cx="5" cy="127.5" r="5" fill="#A2AFBE"/><text x="16" y="132" fill="#55657D" font-size="12.5">Colegio</text></g></g></g><g class="pa-body"><g class="pa-net" data-layout="radial"><g class="pa-rings" fill="none" stroke="#6B7A90" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3 4"><circle cx="360" cy="319.5" r="92.39"/><circle cx="360" cy="319.5" r="157.07"/></g><g class="pa-links" fill="none" stroke-linecap="round" stroke-opacity="0.3" stroke-width="1"><path class="pa-m" d="M360,319.5Q333.1,280.7 292.8,256.1" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Inés" data-tip="Julián — Inés
-1"/><path class="pa-m" d="M360,319.5Q347.9,273.9 318.5,236.9" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Rosaura" data-tip="Julián — Rosaura
-1"/><path class="pa-m" d="M360,319.5Q328.7,284.1 285.9,264.3" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Elías" data-tip="Julián — Elías
-1"/><path class="pa-m" d="M360,319.5Q324.8,288 280,273.3" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Leonor" data-tip="Julián — Leonor
-1"/><path class="pa-m" d="M360,319.5Q342.7,275.6 309.2,242.3" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Ramiro" data-tip="Julián — Ramiro
-1"/><path class="pa-m" d="M360,319.5Q337.7,277.9 300.6,248.7" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Celia" data-tip="Julián — Celia
-1"/><path class="pa-m" d="M292.8,256.1Q305.1,254.1 309.2,242.3" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Inés" data-t="Ramiro" data-tip="Inés — Ramiro
-1"/><path class="pa-m" d="M292.8,256.1Q265.5,341.9 328.4,406.3" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Inés" data-t="Fermín" data-tip="Inés — Fermín
-1"/><path class="pa-m" d="M370.7,227.7Q285.6,257.1 271.5,346" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Bruno" data-t="Nieves" data-tip="Bruno — Nieves
-1"/><path class="pa-m" d="M338.7,409.4Q374.1,317 309.2,242.3" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Gaspar" data-t="Ramiro" data-tip="Gaspar — Ramiro
-1"/><path class="pa-m" d="M338.7,409.4Q322.5,369.9 280,365.7" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Gaspar" data-t="Olga" data-tip="Gaspar — Olga
-1"/><path class="pa-m" d="M275.2,356.1Q274.7,362.3 280,365.7" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Dámaso" data-t="Olga" data-tip="Dámaso — Olga
-1"/><path class="pa-m" d="M267.8,324.9Q379.5,284.3 396.2,166.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Andrés" data-t="Noé" data-tip="Andrés — Noé
-1"/><path class="pa-m" d="M318.5,402.1Q366.3,427.1 410.8,396.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Lucio" data-t="Vera" data-tip="Lucio — Vera
-1"/><path class="pa-m" d="M318.5,402.1Q435.2,315.5 413.7,171.9" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Lucio" data-t="Íñigo" data-tip="Lucio — Íñigo
-1"/><path class="pa-m" d="M318.5,402.1Q428,307.7 396.2,166.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Lucio" data-t="Noé" data-tip="Lucio — Noé
-1"/><path class="pa-m" d="M318.5,402.1Q298,427.9 289.5,459.9" stroke="#7BB7DA" stroke-width="1.29" data-s="Lucio" data-t="Hugo" data-tip="Lucio — Hugo
-1"/><path class="pa-m" d="M391.6,232.7Q301.2,290 309.2,396.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Marcial" data-t="Simón" data-tip="Marcial — Simón
-1"/><path class="pa-m" d="M391.6,232.7Q416.7,210 430.5,179.1" stroke="#7BB7DA" stroke-width="1.29" data-s="Marcial" data-t="Ruth" data-tip="Marcial — Ruth
-1"/><path class="pa-m" d="M309.2,396.7Q360,427.2 410.8,396.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Simón" data-t="Vera" data-tip="Simón — Vera
-1"/><path class="pa-m" d="M309.2,396.7Q428.9,315.6 413.7,171.9" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Simón" data-t="Íñigo" data-tip="Simón — Íñigo
-1"/><path class="pa-m" d="M413.7,171.9Q387,309.7 496,398" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Íñigo" data-t="Pablo" data-tip="Íñigo — Pablo
-1"/><path class="pa-m" d="M496,398Q528.9,268.9 430.5,179.1" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Pablo" data-t="Ruth" data-tip="Pablo — Ruth
-1"/><path class="pa-m" d="M430.5,179.1Q417.1,162.6 396.2,166.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Ruth" data-t="Noé" data-tip="Ruth — Noé
-1"/><path class="pa-m" d="M401.5,402.1Q481.2,400 516.8,328.6" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.29" data-s="Capitán Ríos" data-t="Eloy" data-tip="Capitán Ríos — Eloy
-1"/><path class="pa-m" d="M391.6,406.3Q436.7,438.1 486,413.3" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.29" data-s="Marta" data-t="Fabia" data-tip="Marta — Fabia
-1"/><path class="pa-m" d="M452.4,319.5Q459.6,298.9 444.8,282.9" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.29" data-s="Esteban" data-t="Basilio" data-tip="Esteban — Basilio
-1"/><path class="pa-m" d="M452.4,319.5Q485.6,321.7 516.8,310.4" stroke="#1D777B" stroke-width="1.29" data-s="Esteban" data-t="Ciro" data-tip="Esteban — Ciro
-1"/><path class="pa-m" d="M452.4,319.5Q483.6,330.8 516.8,328.6" stroke="#1D777B" stroke-width="1.29" data-s="Esteban" data-t="Eloy" data-tip="Esteban — Eloy
-1"/><path class="pa-m" d="M516.8,310.4Q450,358.3 461,439.8" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.29" data-s="Ciro" data-t="Dora" data-tip="Ciro — Dora
-1"/><path class="pa-m" d="M516.8,310.4Q511.3,319.5 516.8,328.6" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.29" data-s="Ciro" data-t="Eloy" data-tip="Ciro — Eloy
-1"/><path class="pa-m" d="M461,439.8Q481.4,434.1 486,413.3" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.29" data-s="Dora" data-t="Fabia" data-tip="Dora — Fabia
-1"/><path class="pa-m" d="M516.8,328.6Q476,361.7 486,413.3" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.29" data-s="Eloy" data-t="Fabia" data-tip="Eloy — Fabia
-1"/><path class="pa-m" d="M267.8,314.1Q401,367.1 510.5,274.5" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.29" data-s="Sor Pía" data-t="Sor Rita" data-tip="Sor Pía — Sor Rita
-1"/><path class="pa-m" d="M360,319.5Q353.3,272.8 328.4,232.7" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Padre Anselmo" data-tip="Julián — Padre Anselmo
-1"/><path class="pa-m" d="M300.6,390.3Q400.1,349.3 410.8,242.3" stroke="#435A73" stroke-opacity="0.15" stroke-width="1.29" data-s="Doña Benita" data-t="Don Cosme" data-tip="Doña Benita — Don Cosme
-1"/><path class="pa-m" d="M300.6,390.3Q376.3,460.9 474.2,427.3" stroke="#435A73" stroke-opacity="0.15" stroke-width="1.29" data-s="Doña Benita" data-t="Quique" data-tip="Doña Benita — Quique
-1"/><path class="pa-m" d="M410.8,242.3Q434.2,219 446.3,188.3" stroke="#435A73" stroke-width="1.29" data-s="Don Cosme" data-t="Toña" data-tip="Don Cosme — Toña
-1"/><path class="pa-m" d="M360,319.5Q358.8,272.3 338.7,229.6" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Paca" data-tip="Julián — Paca
-1"/><path class="pa-m" d="M360,319.5Q364.3,272.5 349.3,227.7" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Amparo" data-tip="Julián — Amparo
-1"/><path class="pa-m" d="M300.6,390.3Q323.8,418.9 360,411.9" stroke="#435A73" stroke-opacity="0.15" stroke-width="1.29" data-s="Doña Benita" data-t="Pepa" data-tip="Doña Benita — Pepa
-1"/><path class="pa-m" d="M269,303.5Q361.9,352.1 448.5,293" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.29" data-s="Hermano Luis" data-t="Sor Edith" data-tip="Hermano Luis — Sor Edith
-1"/><path class="pa-m" d="M245.8,427.3Q273.9,410 292.8,382.9" stroke="#8A95A1" stroke-width="1.29" data-s="Rufo" data-t="Vicente" data-tip="Rufo — Vicente
-1"/><path class="pa-m" d="M318.5,402.1Q450.6,343.4 461,199.2" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Lucio" data-t="Testigo Roca" data-tip="Lucio — Testigo Roca
-1"/><path class="pa-m" d="M275.2,282.9Q304.4,272.8 309.2,242.3" stroke="#8A95A1" stroke-opacity="0.15" stroke-width="1.29" data-s="Clemente" data-t="Ramiro" data-tip="Clemente — Ramiro
-1"/><path class="pa-m" d="M280,365.7Q382.4,343.2 410.8,242.3" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Olga" data-t="Don Cosme" data-tip="Olga — Don Cosme
-1"/><path class="pa-m" d="M410.8,396.7Q457.1,319.5 410.8,242.3" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Vera" data-t="Don Cosme" data-tip="Vera — Don Cosme
-1"/><path class="pa-m" d="M461,199.2Q359.8,177.2 292.8,256.1" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="1.29" data-s="Testigo Roca" data-t="Inés" data-tip="Testigo Roca — Inés
-1"/><path class="pa-m" d="M440,365.7Q391.7,367.7 370.7,411.3" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Teo" data-t="Remigio" data-tip="Teo — Remigio
-1"/><path class="pa-m" d="M440,273.3Q402.5,221.1 338.7,229.6" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="1.29" data-s="Alguacil Mora" data-t="Paca" data-tip="Alguacil Mora — Paca
-1"/><path class="pa-m" d="M292.8,382.9Q307.8,409.9 338.7,409.4" stroke="#737D89" stroke-opacity="0.15" stroke-width="1.29" data-s="Vicente" data-t="Gaspar" data-tip="Vicente — Gaspar
-1"/><path class="pa-m" d="M486,225.7Q429.7,319.5 486,413.3" stroke="#737D89" stroke-opacity="0.15" stroke-width="1.29" data-s="Telmo" data-t="Fabia" data-tip="Telmo — Fabia
-1"/><path class="pa-m" d="M413.7,171.9Q394.8,242.9 448.5,293" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Íñigo" data-t="Sor Edith" data-tip="Íñigo — Sor Edith
-1"/><path class="pa-m" d="M292.8,382.9Q341.4,425.1 401.5,402.1" stroke="#737D89" stroke-opacity="0.15" stroke-width="1.29" data-s="Vicente" data-t="Capitán Ríos" data-tip="Vicente — Capitán Ríos
-1"/><path class="pa-m" d="M410.8,396.7Q491.1,303.1 446.3,188.3" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Vera" data-t="Toña" data-tip="Vera — Toña
-1"/><path class="pa-m" d="M349.3,227.7Q409.6,237.1 446.3,188.3" stroke="#737D89" stroke-opacity="0.15" stroke-width="1.29" data-s="Amparo" data-t="Toña" data-tip="Amparo — Toña
-1"/><path class="pa-m" d="M349.3,411.3Q426.6,448.7 496,398" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="1.29" data-s="Alumna Sol" data-t="Pablo" data-tip="Alumna Sol — Pablo
-1"/><path class="pa-m" d="M271.5,293Q293.2,280.9 292.8,256.1" stroke="#8A95A1" stroke-opacity="0.15" stroke-width="1.29" data-s="Aprendiz Leo" data-t="Inés" data-tip="Aprendiz Leo — Inés
-1"/><path class="pa-m" d="M391.6,406.3Q487.4,386.2 514.7,292.2" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.29" data-s="Marta" data-t="Novicia Eva" data-tip="Marta — Novicia Eva
-1"/><path class="pa-m" d="M267.8,314.1Q364.5,357.8 448.5,293" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.29" data-s="Sor Pía" data-t="Sor Edith" data-tip="Sor Pía — Sor Edith
-1"/><path class="pa-m" d="M360,411.9Q465.1,316.7 430.5,179.1" stroke="#737D89" stroke-opacity="0.15" stroke-width="1.29" data-s="Pepa" data-t="Ruth" data-tip="Pepa — Ruth
-1"/><path class="pa-m" d="M486,225.7Q367.1,322.1 396.2,472.3" stroke="#737D89" stroke-opacity="0.15" stroke-width="1.29" data-s="Telmo" data-t="Sabina" data-tip="Telmo — Sabina
-1"/><path class="pa-m" d="M396.2,166.7Q421.7,212.6 474.2,211.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Noé" data-t="Abogado Sanz" data-tip="Noé — Abogado Sanz
-1"/><path class="pa-m" d="M516.8,310.4Q480.1,348 496,398" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.29" data-s="Ciro" data-t="Pablo" data-tip="Ciro — Pablo
-1"/><path class="pa-m" d="M280,273.3Q387.3,362.9 516.8,310.4" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Leonor" data-t="Ciro" data-tip="Leonor — Ciro
-1"/><path class="pa-m" d="M486,225.7Q417,185.7 349.3,227.7" stroke="#737D89" stroke-opacity="0.15" stroke-width="1.29" data-s="Telmo" data-t="Amparo" data-tip="Telmo — Amparo
-1"/><path class="pa-m" d="M461,199.2Q420.6,256.8 452.4,319.5" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="1.29" data-s="Testigo Roca" data-t="Esteban" data-tip="Testigo Roca — Esteban
-1"/><path class="pa-m" d="M510.5,274.5Q395.6,204.7 280,273.3" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.29" data-s="Sor Rita" data-t="Leonor" data-tip="Sor Rita — Leonor
-1"/><path class="pa-m" d="M370.7,411.3Q443.2,381.4 451,303.5" stroke="#435A73" stroke-opacity="0.15" stroke-width="1.29" data-s="Remigio" data-t="Fiscal Ponce" data-tip="Remigio — Fiscal Ponce
-1"/><path class="pa-m" d="M328.4,406.3Q386.6,321 338.7,229.6" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Fermín" data-t="Paca" data-tip="Fermín — Paca
-1"/><path class="pa-m" d="M292.8,256.1Q396.8,288.3 474.2,211.7" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Inés" data-t="Abogado Sanz" data-tip="Inés — Abogado Sanz
-1"/><path class="pa-m" d="M309.2,396.7Q303.9,372.4 280,365.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Simón" data-t="Olga" data-tip="Simón — Olga
-1"/><path class="pa-m" d="M413.7,171.9Q352.8,176.7 328.4,232.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.29" data-s="Íñigo" data-t="Padre Anselmo" data-tip="Íñigo — Padre Anselmo
-1"/><path class="pa-m" d="M370.7,227.7Q340.1,324.2 410.8,396.7" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Bruno" data-t="Vera" data-tip="Bruno — Vera
-1"/><path class="pa-m" d="M434.1,374.7Q494.7,367.3 516.8,310.4" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.29" data-s="Lola" data-t="Ciro" data-tip="Lola — Ciro
-1"/><path class="pa-m" d="M309.2,242.3Q295.1,347.5 381.3,409.4" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Ramiro" data-t="Sor Clara" data-tip="Ramiro — Sor Clara
-1"/><path class="pa-m" d="M349.3,411.3Q340.3,402.5 328.4,406.3" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="1.29" data-s="Alumna Sol" data-t="Fermín" data-tip="Alumna Sol — Fermín
-1"/><path class="pa-m" d="M419.4,390.3Q435,419.4 461,439.8" stroke="#2E5297" stroke-width="1.29" data-s="Catalina" data-t="Dora" data-tip="Catalina — Dora
-1"/><path class="pa-m" d="M440,273.3Q471.4,263 496,241" stroke="#A2AFBE" stroke-width="1.29" data-s="Alguacil Mora" data-t="Sor Ana" data-tip="Alguacil Mora — Sor Ana
-1"/><path class="pa-m" d="M328.4,232.7Q353,370.3 486,413.3" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.29" data-s="Padre Anselmo" data-t="Fabia" data-tip="Padre Anselmo — Fabia
-1"/><path class="pa-m" d="M360,319.5Q312.8,318 269,335.5" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Abril" data-tip="Julián — Abril
-2"/><path class="pa-m" d="M360,319.5Q313.7,328.9 275.2,356.1" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Dámaso" data-tip="Julián — Dámaso
-2"/><path class="pa-m" d="M360,319.5Q315.1,334.2 280,365.7" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Olga" data-tip="Julián — Olga
-2"/><path class="pa-m" d="M360,319.5Q313,323.5 271.5,346" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Nieves" data-tip="Julián — Nieves
-2"/><path class="pa-m" d="M360,227.1Q278.9,266.1 275.2,356.1" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Tomasa" data-t="Dámaso" data-tip="Tomasa — Dámaso
-2"/><path class="pa-m" d="M360,227.1Q278.4,272.4 280,365.7" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Tomasa" data-t="Olga" data-tip="Tomasa — Olga
-2"/><path class="pa-m" d="M318.5,236.9Q262.3,277.4 271.5,346" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Rosaura" data-t="Nieves" data-tip="Rosaura — Nieves
-2"/><path class="pa-m" d="M285.9,264.3Q268.8,352.7 338.7,409.4" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Elías" data-t="Gaspar" data-tip="Elías — Gaspar
-2"/><path class="pa-m" d="M267.8,324.9Q359.9,429.9 496,398" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.58" data-s="Andrés" data-t="Pablo" data-tip="Andrés — Pablo
-2"/><path class="pa-m" d="M318.5,402.1Q315.5,396.6 309.2,396.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.58" data-s="Lucio" data-t="Simón" data-tip="Lucio — Simón
-2"/><path class="pa-m" d="M318.5,402.1Q441.4,324.2 430.5,179.1" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.58" data-s="Lucio" data-t="Ruth" data-tip="Lucio — Ruth
-2"/><path class="pa-m" d="M440,365.7Q416.1,372.4 410.8,396.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.58" data-s="Teo" data-t="Vera" data-tip="Teo — Vera
-2"/><path class="pa-m" d="M440,365.7Q491.2,269.6 430.5,179.1" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.58" data-s="Teo" data-t="Ruth" data-tip="Teo — Ruth
-2"/><path class="pa-m" d="M391.6,232.7Q409,204.6 413.7,171.9" stroke="#7BB7DA" stroke-width="1.58" data-s="Marcial" data-t="Íñigo" data-tip="Marcial — Íñigo
-2"/><path class="pa-m" d="M410.8,396.7Q453,422.9 496,398" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.58" data-s="Vera" data-t="Pablo" data-tip="Vera — Pablo
-2"/><path class="pa-m" d="M413.7,171.9Q265.2,278.6 289.5,459.9" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.58" data-s="Íñigo" data-t="Hugo" data-tip="Íñigo — Hugo
-2"/><path class="pa-m" d="M360,319.5Q313.3,312.5 267.8,324.9" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Andrés" data-tip="Julián — Andrés
-2"/><path class="pa-m" d="M401.5,402.1Q419.9,438.8 461,439.8" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.58" data-s="Capitán Ríos" data-t="Dora" data-tip="Capitán Ríos — Dora
-2"/><path class="pa-m" d="M391.6,406.3Q483,395.9 516.8,310.4" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.58" data-s="Marta" data-t="Ciro" data-tip="Marta — Ciro
-2"/><path class="pa-m" d="M269,303.5Q401.3,340.3 496,241" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.58" data-s="Hermano Luis" data-t="Sor Ana" data-tip="Hermano Luis — Sor Ana
-2"/><path class="pa-m" d="M360,319.5Q314.4,307.1 267.8,314.1" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Sor Pía" data-tip="Julián — Sor Pía
-2"/><path class="pa-m" d="M360,319.5Q316.2,301.9 269,303.5" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Hermano Luis" data-tip="Julián — Hermano Luis
-2"/><path class="pa-m" d="M427.2,256.1Q455.4,238.8 474.2,211.7" stroke="#A2AFBE" stroke-width="1.58" data-s="Juez Arteaga" data-t="Abogado Sanz" data-tip="Juez Arteaga — Abogado Sanz
-2"/><path class="pa-m" d="M451,303.5Q454.5,285.1 440,273.3" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="1.58" data-s="Fiscal Ponce" data-t="Alguacil Mora" data-tip="Fiscal Ponce — Alguacil Mora
-2"/><path class="pa-m" d="M451,303.5Q487.3,254.3 461,199.2" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="1.58" data-s="Fiscal Ponce" data-t="Testigo Roca" data-tip="Fiscal Ponce — Testigo Roca
-2"/><path class="pa-m" d="M451,335.5Q499.8,280.6 474.2,211.7" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="1.58" data-s="Escribano Gil" data-t="Abogado Sanz" data-tip="Escribano Gil — Abogado Sanz
-2"/><path class="pa-m" d="M360,319.5Q318.5,297 271.5,293" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Aprendiz Leo" data-tip="Julián — Aprendiz Leo
-2"/><path class="pa-m" d="M360,319.5Q321.4,292.3 275.2,282.9" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Clemente" data-tip="Julián — Clemente
-2"/><path class="pa-m" d="M292.8,382.9Q367.6,322.3 349.3,227.7" stroke="#737D89" stroke-opacity="0.15" stroke-width="1.58" data-s="Vicente" data-t="Amparo" data-tip="Vicente — Amparo
-2"/><path class="pa-m" d="M267.8,324.9Q311.5,403.6 401.5,402.1" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.58" data-s="Andrés" data-t="Capitán Ríos" data-tip="Andrés — Capitán Ríos
-2"/><path class="pa-m" d="M267.8,324.9Q264.6,367.4 300.6,390.3" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.58" data-s="Andrés" data-t="Doña Benita" data-tip="Andrés — Doña Benita
-2"/><path class="pa-m" d="M401.5,402.1Q420.1,400.2 427.2,382.9" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.58" data-s="Capitán Ríos" data-t="Profesor Lago" data-tip="Capitán Ríos — Profesor Lago
-2"/><path class="pa-m" d="M280,365.7Q425.4,368.1 496,241" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Olga" data-t="Sor Ana" data-tip="Olga — Sor Ana
-2"/><path class="pa-m" d="M430.5,179.1Q344.7,175 300.6,248.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.58" data-s="Ruth" data-t="Celia" data-tip="Ruth — Celia
-2"/><path class="pa-m" d="M318.5,402.1Q326.4,411.8 338.7,409.4" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.58" data-s="Lucio" data-t="Gaspar" data-tip="Lucio — Gaspar
-2"/><path class="pa-m" d="M410.8,396.7Q461.2,331.3 427.2,256.1" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.58" data-s="Vera" data-t="Juez Arteaga" data-tip="Vera — Juez Arteaga
-2"/><path class="pa-m" d="M300.6,248.7Q340.5,345.7 444.8,356.1" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Celia" data-t="Matías" data-tip="Celia — Matías
-2"/><path class="pa-m" d="M267.8,314.1Q343.7,388.2 444.8,356.1" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.58" data-s="Sor Pía" data-t="Matías" data-tip="Sor Pía — Matías
-2"/><path class="pa-m" d="M446.3,188.3Q449.3,260.8 514.7,292.2" stroke="#435A73" stroke-opacity="0.15" stroke-width="1.58" data-s="Toña" data-t="Novicia Eva" data-tip="Toña — Novicia Eva
-2"/><path class="pa-m" d="M280,273.3Q391.7,353.2 514.7,292.2" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Leonor" data-t="Novicia Eva" data-tip="Leonor — Novicia Eva
-2"/><path class="pa-m" d="M370.7,411.3Q474,404.6 516.8,310.4" stroke="#435A73" stroke-opacity="0.15" stroke-width="1.58" data-s="Remigio" data-t="Ciro" data-tip="Remigio — Ciro
-2"/><path class="pa-m" d="M514.7,292.2Q481.7,291.2 451,303.5" stroke="#9D99C2" stroke-width="1.58" data-s="Novicia Eva" data-t="Fiscal Ponce" data-tip="Novicia Eva — Fiscal Ponce
-2"/><path class="pa-m" d="M474.2,427.3Q455.4,400.2 427.2,382.9" stroke="#435A73" stroke-width="1.58" data-s="Quique" data-t="Profesor Lago" data-tip="Quique — Profesor Lago
-2"/><path class="pa-m" d="M440,365.7Q455.7,284.7 391.6,232.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.58" data-s="Teo" data-t="Marcial" data-tip="Teo — Marcial
-2"/><path class="pa-m" d="M486,225.7Q415.4,284.6 434.1,374.7" stroke="#737D89" stroke-opacity="0.15" stroke-width="1.58" data-s="Telmo" data-t="Lola" data-tip="Telmo — Lola
-2"/><path class="pa-m" d="M328.4,232.7Q362.6,365.6 496,398" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.58" data-s="Padre Anselmo" data-t="Pablo" data-tip="Padre Anselmo — Pablo
-2"/><path class="pa-m" d="M496,398Q413.9,356.5 338.7,409.4" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.58" data-s="Pablo" data-t="Gaspar" data-tip="Pablo — Gaspar
-2"/><path class="pa-m" d="M285.9,374.7Q319,319.5 285.9,264.3" stroke="#8A95A1" stroke-opacity="0.15" stroke-width="1.58" data-s="Maestro Ibar" data-t="Elías" data-tip="Maestro Ibar — Elías
-2"/><path class="pa-m" d="M516.8,328.6Q390.2,294.6 300.6,390.3" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.58" data-s="Eloy" data-t="Doña Benita" data-tip="Eloy — Doña Benita
-2"/><path class="pa-m" d="M275.2,282.9Q342.9,366.5 448.5,346" stroke="#8A95A1" stroke-opacity="0.15" stroke-width="1.58" data-s="Clemente" data-t="Bedel Juan" data-tip="Clemente — Bedel Juan
-2"/><path class="pa-m" d="M396.2,472.3Q395.4,439.3 381.3,409.4" stroke="#8A95A1" stroke-width="1.58" data-s="Sabina" data-t="Sor Clara" data-tip="Sabina — Sor Clara
-2"/><path class="pa-m" d="M267.8,314.1Q279.4,387.2 349.3,411.3" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.58" data-s="Sor Pía" data-t="Alumna Sol" data-tip="Sor Pía — Alumna Sol
-2"/><path class="pa-m" d="M269,303.5Q220.2,358.4 245.8,427.3" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.58" data-s="Hermano Luis" data-t="Rufo" data-tip="Hermano Luis — Rufo
-2"/><path class="pa-m" d="M452.4,319.5Q497.3,282.7 486,225.7" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.58" data-s="Esteban" data-t="Telmo" data-tip="Esteban — Telmo
-2"/><path class="pa-m" d="M280,365.7Q317.5,417.9 381.3,409.4" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Olga" data-t="Sor Clara" data-tip="Olga — Sor Clara
-2"/><path class="pa-m" d="M360,411.9Q383.7,419.4 401.5,402.1" stroke="#737D89" stroke-opacity="0.15" stroke-width="1.58" data-s="Pepa" data-t="Capitán Ríos" data-tip="Pepa — Capitán Ríos
-2"/><path class="pa-m" d="M381.3,409.4Q451.5,359 440,273.3" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.58" data-s="Sor Clara" data-t="Alguacil Mora" data-tip="Sor Clara — Alguacil Mora
-2"/><path class="pa-m" d="M516.8,310.4Q525.1,248.3 474.2,211.7" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.58" data-s="Ciro" data-t="Abogado Sanz" data-tip="Ciro — Abogado Sanz
-2"/><path class="pa-m" d="M427.2,256.1Q459.8,247.1 486,225.7" stroke="#A2AFBE" stroke-width="1.58" data-s="Juez Arteaga" data-t="Telmo" data-tip="Juez Arteaga — Telmo
-2"/><path class="pa-m" d="M427.2,382.9Q504.2,332.6 496,241" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="1.58" data-s="Profesor Lago" data-t="Sor Ana" data-tip="Profesor Lago — Sor Ana
-2"/><path class="pa-m" d="M280,273.3Q268.4,403.9 378.2,475.5" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Leonor" data-t="Zoilo" data-tip="Leonor — Zoilo
-2"/><path class="pa-m" d="M396.2,472.3Q505.1,427.5 516.8,310.4" stroke="#8A95A1" stroke-opacity="0.15" stroke-width="1.58" data-s="Sabina" data-t="Ciro" data-tip="Sabina — Ciro
-2"/><path class="pa-m" d="M360,319.5Q339.9,362.2 338.7,409.4" stroke="#2E5297" stroke-width="1.8" data-s="Julián" data-t="Gaspar" data-tip="Julián — Gaspar
-3"/><path class="pa-m" d="M360,319.5Q335.1,359.6 328.4,406.3" stroke="#2E5297" stroke-width="1.8" data-s="Julián" data-t="Fermín" data-tip="Julián — Fermín
-3"/><path class="pa-m" d="M338.7,409.4Q322.9,363.7 275.2,356.1" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.8" data-s="Gaspar" data-t="Dámaso" data-tip="Gaspar — Dámaso
-3"/><path class="pa-m" d="M444.8,356.1Q360,305.2 275.2,356.1" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.8" data-s="Matías" data-t="Dámaso" data-tip="Matías — Dámaso
-3"/><path class="pa-m" d="M280,365.7Q281.6,353.3 271.5,346" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.8" data-s="Olga" data-t="Nieves" data-tip="Olga — Nieves
-3"/><path class="pa-m" d="M267.8,324.9Q386.6,292.2 413.7,171.9" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.8" data-s="Andrés" data-t="Íñigo" data-tip="Andrés — Íñigo
-3"/><path class="pa-m" d="M267.8,324.9Q392.8,300.8 430.5,179.1" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.8" data-s="Andrés" data-t="Ruth" data-tip="Andrés — Ruth
-3"/><path class="pa-m" d="M391.6,232.7Q400.8,200.2 396.2,166.7" stroke="#7BB7DA" stroke-width="1.8" data-s="Marcial" data-t="Noé" data-tip="Marcial — Noé
-3"/><path class="pa-m" d="M410.8,396.7Q472.5,277.3 396.2,166.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.8" data-s="Vera" data-t="Noé" data-tip="Vera — Noé
-3"/><path class="pa-m" d="M413.7,171.9Q406.5,164 396.2,166.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.8" data-s="Íñigo" data-t="Noé" data-tip="Íñigo — Noé
-3"/><path class="pa-m" d="M396.2,166.7Q254.9,281.2 289.5,459.9" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.8" data-s="Noé" data-t="Hugo" data-tip="Noé — Hugo
-3"/><path class="pa-m" d="M360,319.5Q330.6,356.4 318.5,402.1" stroke="#2E5297" stroke-width="1.8" data-s="Julián" data-t="Lucio" data-tip="Julián — Lucio
-3"/><path class="pa-m" d="M360,319.5Q326.5,352.8 309.2,396.7" stroke="#2E5297" stroke-width="1.8" data-s="Julián" data-t="Simón" data-tip="Julián — Simón
-3"/><path class="pa-m" d="M391.6,406.3Q422.4,403.3 434.1,374.7" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.8" data-s="Marta" data-t="Lola" data-tip="Marta — Lola
-3"/><path class="pa-m" d="M381.3,409.4Q407.9,305.2 328.4,232.7" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.8" data-s="Sor Clara" data-t="Padre Anselmo" data-tip="Sor Clara — Padre Anselmo
-3"/><path class="pa-m" d="M381.3,409.4Q483.1,390.8 514.7,292.2" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.8" data-s="Sor Clara" data-t="Novicia Eva" data-tip="Sor Clara — Novicia Eva
-3"/><path class="pa-m" d="M328.4,232.7Q273.6,255.2 267.8,314.1" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.8" data-s="Padre Anselmo" data-t="Sor Pía" data-tip="Padre Anselmo — Sor Pía
-3"/><path class="pa-m" d="M510.5,274.5Q513.3,253.4 496,241" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.8" data-s="Sor Rita" data-t="Sor Ana" data-tip="Sor Rita — Sor Ana
-3"/><path class="pa-m" d="M510.5,274.5Q507.2,284.6 514.7,292.2" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.8" data-s="Sor Rita" data-t="Novicia Eva" data-tip="Sor Rita — Novicia Eva
-3"/><path class="pa-m" d="M338.7,229.6Q347.2,369.1 474.2,427.3" stroke="#435A73" stroke-opacity="0.15" stroke-width="1.8" data-s="Paca" data-t="Quique" data-tip="Paca — Quique
-3"/><path class="pa-m" d="M370.7,411.3Q367.7,444.2 378.2,475.5" stroke="#435A73" stroke-width="1.8" data-s="Remigio" data-t="Zoilo" data-tip="Remigio — Zoilo
-3"/><path class="pa-m" d="M370.7,411.3Q417.7,450.3 474.2,427.3" stroke="#435A73" stroke-opacity="0.15" stroke-width="1.8" data-s="Remigio" data-t="Quique" data-tip="Remigio — Quique
-3"/><path class="pa-m" d="M360,319.5Q322.9,348.7 300.6,390.3" stroke="#2E5297" stroke-width="1.8" data-s="Julián" data-t="Doña Benita" data-tip="Julián — Doña Benita
-3"/><path class="pa-m" d="M360,319.5Q317.2,339.3 285.9,374.7" stroke="#2E5297" stroke-width="1.8" data-s="Julián" data-t="Maestro Ibar" data-tip="Julián — Maestro Ibar
-3"/><path class="pa-m" d="M360,319.5Q319.7,344.1 292.8,382.9" stroke="#2E5297" stroke-width="1.8" data-s="Julián" data-t="Vicente" data-tip="Julián — Vicente
-3"/><path class="pa-m" d="M360,319.5Q382.3,361.1 419.4,390.3" stroke="#2E5297" stroke-width="1.99" data-s="Julián" data-t="Catalina" data-tip="Julián — Catalina
-4"/><path class="pa-m" d="M360,227.1Q311.8,223.5 285.9,264.3" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.99" data-s="Tomasa" data-t="Elías" data-tip="Tomasa — Elías
-4"/><path class="pa-m" d="M370.7,227.7Q369.3,314.1 444.8,356.1" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.99" data-s="Bruno" data-t="Matías" data-tip="Bruno — Matías
-4"/><path class="pa-m" d="M280,273.3Q252.3,319.5 280,365.7" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.99" data-s="Leonor" data-t="Olga" data-tip="Leonor — Olga
-4"/><path class="pa-m" d="M269,335.5Q265.9,347.7 275.2,356.1" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.99" data-s="Abril" data-t="Dámaso" data-tip="Abril — Dámaso
-4"/><path class="pa-m" d="M267.8,324.9Q317.7,403.7 410.8,396.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.99" data-s="Andrés" data-t="Vera" data-tip="Andrés — Vera
-4"/><path class="pa-m" d="M318.5,402.1Q390.2,420.3 440,365.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.99" data-s="Lucio" data-t="Teo" data-tip="Lucio — Teo
-4"/><path class="pa-m" d="M440,365.7Q464.6,387.7 496,398" stroke="#7BB7DA" stroke-width="1.99" data-s="Teo" data-t="Pablo" data-tip="Teo — Pablo
-4"/><path class="pa-m" d="M309.2,396.7Q280.4,422.4 289.5,459.9" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.99" data-s="Simón" data-t="Hugo" data-tip="Simón — Hugo
-4"/><path class="pa-m" d="M413.7,171.9Q419.9,180.6 430.5,179.1" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.99" data-s="Íñigo" data-t="Ruth" data-tip="Íñigo — Ruth
-4"/><path class="pa-m" d="M496,398Q374.2,367 289.5,459.9" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="1.99" data-s="Pablo" data-t="Hugo" data-tip="Pablo — Hugo
-4"/><path class="pa-m" d="M360,319.5Q377.3,363.4 410.8,396.7" stroke="#2E5297" stroke-width="1.99" data-s="Julián" data-t="Vera" data-tip="Julián — Vera
-4"/><path class="pa-m" d="M434.1,374.7Q489.3,376.5 516.8,328.6" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.99" data-s="Lola" data-t="Eloy" data-tip="Lola — Eloy
-4"/><path class="pa-m" d="M434.1,374.7Q456,399.4 486,413.3" stroke="#1D777B" stroke-width="1.99" data-s="Lola" data-t="Fabia" data-tip="Lola — Fabia
-4"/><path class="pa-m" d="M360,319.5Q372.1,365.1 401.5,402.1" stroke="#2E5297" stroke-width="1.99" data-s="Julián" data-t="Capitán Ríos" data-tip="Julián — Capitán Ríos
-4"/><path class="pa-m" d="M360,319.5Q366.7,366.2 391.6,406.3" stroke="#2E5297" stroke-width="1.99" data-s="Julián" data-t="Marta" data-tip="Julián — Marta
-4"/><path class="pa-m" d="M448.5,293Q481.4,290.2 510.5,274.5" stroke="#9D99C2" stroke-width="1.99" data-s="Sor Edith" data-t="Sor Rita" data-tip="Sor Edith — Sor Rita
-4"/><path class="pa-m" d="M328.4,232.7Q409.7,287.1 496,241" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.99" data-s="Padre Anselmo" data-t="Sor Ana" data-tip="Padre Anselmo — Sor Ana
-4"/><path class="pa-m" d="M269,303.5Q398.4,361.4 510.5,274.5" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.99" data-s="Hermano Luis" data-t="Sor Rita" data-tip="Hermano Luis — Sor Rita
-4"/><path class="pa-m" d="M496,241Q490,272.2 514.7,292.2" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="1.99" data-s="Sor Ana" data-t="Novicia Eva" data-tip="Sor Ana — Novicia Eva
-4"/><path class="pa-m" d="M360,319.5Q361.2,366.7 381.3,409.4" stroke="#2E5297" stroke-width="1.99" data-s="Julián" data-t="Sor Clara" data-tip="Julián — Sor Clara
-4"/><path class="pa-m" d="M338.7,229.6Q404.9,241.2 446.3,188.3" stroke="#435A73" stroke-opacity="0.15" stroke-width="1.99" data-s="Paca" data-t="Toña" data-tip="Paca — Toña
-4"/><path class="pa-m" d="M446.3,188.3Q388.6,316.2 474.2,427.3" stroke="#435A73" stroke-opacity="0.15" stroke-width="1.99" data-s="Toña" data-t="Quique" data-tip="Toña — Quique
-4"/><path class="pa-m" d="M360,319.5Q355.7,366.5 370.7,411.3" stroke="#2E5297" stroke-width="1.99" data-s="Julián" data-t="Remigio" data-tip="Julián — Remigio
-4"/><path class="pa-m" d="M427.2,256.1Q424.9,286.9 451,303.5" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="1.99" data-s="Juez Arteaga" data-t="Fiscal Ponce" data-tip="Juez Arteaga — Fiscal Ponce
-4"/><path class="pa-m" d="M427.2,256.1Q450.1,231.2 461,199.2" stroke="#A2AFBE" stroke-width="1.99" data-s="Juez Arteaga" data-t="Testigo Roca" data-tip="Juez Arteaga — Testigo Roca
-4"/><path class="pa-m" d="M451,303.5Q490.1,264.6 474.2,211.7" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="1.99" data-s="Fiscal Ponce" data-t="Abogado Sanz" data-tip="Fiscal Ponce — Abogado Sanz
-4"/><path class="pa-m" d="M285.9,374.7Q308.1,325.6 275.2,282.9" stroke="#8A95A1" stroke-opacity="0.15" stroke-width="1.99" data-s="Maestro Ibar" data-t="Clemente" data-tip="Maestro Ibar — Clemente
-4"/><path class="pa-m" d="M360,319.5Q350.3,365.7 360,411.9" stroke="#2E5297" stroke-width="1.99" data-s="Julián" data-t="Pepa" data-tip="Julián — Pepa
-4"/><path class="pa-m" d="M360,319.5Q345,364.3 349.3,411.3" stroke="#2E5297" stroke-width="1.99" data-s="Julián" data-t="Alumna Sol" data-tip="Julián — Alumna Sol
-4"/><path class="pa-m" d="M401.5,402.1Q351.9,353.7 285.9,374.7" stroke="#1D777B" stroke-opacity="0.15" stroke-width="1.99" data-s="Capitán Ríos" data-t="Maestro Ibar" data-tip="Capitán Ríos — Maestro Ibar
-4"/><path class="pa-m" d="M427.2,256.1Q346.9,313.8 360,411.9" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="1.99" data-s="Juez Arteaga" data-t="Pepa" data-tip="Juez Arteaga — Pepa
-4"/><path class="pa-m" d="M360,319.5Q398.6,346.7 444.8,356.1" stroke="#2E5297" stroke-width="2.15" data-s="Julián" data-t="Matías" data-tip="Julián — Matías
-5"/><path class="pa-m" d="M267.8,324.9Q266.9,373.2 309.2,396.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="2.15" data-s="Andrés" data-t="Simón" data-tip="Andrés — Simón
-5"/><path class="pa-m" d="M267.8,324.9Q238.1,398.9 289.5,459.9" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="2.15" data-s="Andrés" data-t="Hugo" data-tip="Andrés — Hugo
-5"/><path class="pa-m" d="M360,319.5Q395.2,351 440,365.7" stroke="#2E5297" stroke-width="2.15" data-s="Julián" data-t="Teo" data-tip="Julián — Teo
-5"/><path class="pa-m" d="M401.5,402.1Q458.9,355.5 444.8,282.9" stroke="#1D777B" stroke-opacity="0.15" stroke-width="2.15" data-s="Capitán Ríos" data-t="Basilio" data-tip="Capitán Ríos — Basilio
-5"/><path class="pa-m" d="M401.5,402.1Q486.6,390.8 516.8,310.4" stroke="#1D777B" stroke-opacity="0.15" stroke-width="2.15" data-s="Capitán Ríos" data-t="Ciro" data-tip="Capitán Ríos — Ciro
-5"/><path class="pa-m" d="M401.5,402.1Q440.4,433 486,413.3" stroke="#1D777B" stroke-opacity="0.15" stroke-width="2.15" data-s="Capitán Ríos" data-t="Fabia" data-tip="Capitán Ríos — Fabia
-5"/><path class="pa-m" d="M360,319.5Q391.3,354.9 434.1,374.7" stroke="#2E5297" stroke-width="2.15" data-s="Julián" data-t="Lola" data-tip="Julián — Lola
-5"/><path class="pa-m" d="M381.3,409.4Q356.9,322.7 269,303.5" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="2.15" data-s="Sor Clara" data-t="Hermano Luis" data-tip="Sor Clara — Hermano Luis
-5"/><path class="pa-m" d="M381.3,409.4Q486.4,380.7 510.5,274.5" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="2.15" data-s="Sor Clara" data-t="Sor Rita" data-tip="Sor Clara — Sor Rita
-5"/><path class="pa-m" d="M381.3,409.4Q489.2,359.6 496,241" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="2.15" data-s="Sor Clara" data-t="Sor Ana" data-tip="Sor Clara — Sor Ana
-5"/><path class="pa-m" d="M300.6,390.3Q434.1,333 446.3,188.3" stroke="#435A73" stroke-opacity="0.15" stroke-width="2.15" data-s="Doña Benita" data-t="Toña" data-tip="Doña Benita — Toña
-5"/><path class="pa-m" d="M300.6,390.3Q313.9,456.2 378.2,475.5" stroke="#435A73" stroke-opacity="0.15" stroke-width="2.15" data-s="Doña Benita" data-t="Zoilo" data-tip="Doña Benita — Zoilo
-5"/><path class="pa-m" d="M285.9,374.7Q250,388.9 245.8,427.3" stroke="#8A95A1" stroke-opacity="0.15" stroke-width="2.15" data-s="Maestro Ibar" data-t="Rufo" data-tip="Maestro Ibar — Rufo
-5"/><path class="pa-m" d="M360,319.5Q386.9,358.3 427.2,382.9" stroke="#2E5297" stroke-width="2.15" data-s="Julián" data-t="Profesor Lago" data-tip="Julián — Profesor Lago
-5"/><path class="pa-m" d="M401.5,402.1Q389.2,399.7 381.3,409.4" stroke="#1D777B" stroke-opacity="0.15" stroke-width="2.15" data-s="Capitán Ríos" data-t="Sor Clara" data-tip="Capitán Ríos — Sor Clara
-5"/><path class="pa-m" d="M267.8,324.9Q341.6,397 440,365.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="2.3" data-s="Andrés" data-t="Teo" data-tip="Andrés — Teo
-6"/><path class="pa-m" d="M300.6,390.3Q329.4,421.8 370.7,411.3" stroke="#435A73" stroke-opacity="0.15" stroke-width="2.3" data-s="Doña Benita" data-t="Remigio" data-tip="Doña Benita — Remigio
-6"/><path class="pa-m" d="M427.2,256.1Q415.3,303 451,335.5" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="2.3" data-s="Juez Arteaga" data-t="Escribano Gil" data-tip="Juez Arteaga — Escribano Gil
-6"/><path class="pa-m" d="M427.2,256.1Q428.4,268.5 440,273.3" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="2.3" data-s="Juez Arteaga" data-t="Alguacil Mora" data-tip="Juez Arteaga — Alguacil Mora
-6"/><path class="pa-m" d="M360,319.5Q403.8,337.1 451,335.5" stroke="#2E5297" stroke-width="2.3" data-s="Julián" data-t="Escribano Gil" data-tip="Julián — Escribano Gil
-6"/><path class="pa-m" d="M360,319.5Q401.5,342 448.5,346" stroke="#2E5297" stroke-width="2.3" data-s="Julián" data-t="Bedel Juan" data-tip="Julián — Bedel Juan
-6"/><path class="pa-m" d="M401.5,402.1Q451.7,376.1 452.4,319.5" stroke="#1D777B" stroke-opacity="0.15" stroke-width="2.43" data-s="Capitán Ríos" data-t="Esteban" data-tip="Capitán Ríos — Esteban
-7"/><path class="pa-m" d="M360,319.5Q406.2,329.2 452.4,319.5" stroke="#2E5297" stroke-width="2.43" data-s="Julián" data-t="Esteban" data-tip="Julián — Esteban
-7"/><path class="pa-m" d="M381.3,409.4Q353.1,327.7 267.8,314.1" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="2.43" data-s="Sor Clara" data-t="Sor Pía" data-tip="Sor Clara — Sor Pía
-7"/><path class="pa-m" d="M360,319.5Q406.3,310.1 444.8,282.9" stroke="#2E5297" stroke-width="2.56" data-s="Julián" data-t="Basilio" data-tip="Julián — Basilio
-8"/><path class="pa-m" d="M360,319.5Q407,315.5 448.5,293" stroke="#2E5297" stroke-width="2.56" data-s="Julián" data-t="Sor Edith" data-tip="Julián — Sor Edith
-8"/><path class="pa-m" d="M360,319.5Q407.2,321 451,303.5" stroke="#2E5297" stroke-width="2.56" data-s="Julián" data-t="Fiscal Ponce" data-tip="Julián — Fiscal Ponce
-8"/><path class="pa-m" d="M285.9,374.7Q311.8,456.6 396.2,472.3" stroke="#8A95A1" stroke-opacity="0.15" stroke-width="2.56" data-s="Maestro Ibar" data-t="Sabina" data-tip="Maestro Ibar — Sabina
-8"/><path class="pa-m" d="M267.8,324.9Q357.3,315.9 391.6,232.7" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="2.68" data-s="Andrés" data-t="Marcial" data-tip="Andrés — Marcial
-9"/><path class="pa-m" d="M360,319.5Q384.9,279.4 391.6,232.7" stroke="#2E5297" stroke-width="2.68" data-s="Julián" data-t="Marcial" data-tip="Julián — Marcial
-9"/><path class="pa-m" d="M300.6,390.3Q367.9,321.4 338.7,229.6" stroke="#435A73" stroke-opacity="0.15" stroke-width="2.68" data-s="Doña Benita" data-t="Paca" data-tip="Doña Benita — Paca
-9"/><path class="pa-m" d="M360,319.5Q393.5,286.2 410.8,242.3" stroke="#2E5297" stroke-width="2.68" data-s="Julián" data-t="Don Cosme" data-tip="Julián — Don Cosme
-9"/><path class="pa-m" d="M360,319.5Q400.3,294.9 427.2,256.1" stroke="#2E5297" stroke-width="2.68" data-s="Julián" data-t="Juez Arteaga" data-tip="Julián — Juez Arteaga
-9"/><path class="pa-m" d="M360,319.5Q404.9,304.8 440,273.3" stroke="#2E5297" stroke-width="2.68" data-s="Julián" data-t="Alguacil Mora" data-tip="Julián — Alguacil Mora
-9"/><path class="pa-m" d="M427.2,382.9Q379.7,373.7 349.3,411.3" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="2.68" data-s="Profesor Lago" data-t="Alumna Sol" data-tip="Profesor Lago — Alumna Sol
-9"/><path class="pa-m" d="M401.5,402.1Q395.3,401.2 391.6,406.3" stroke="#1D777B" stroke-opacity="0.15" stroke-width="2.79" data-s="Capitán Ríos" data-t="Marta" data-tip="Capitán Ríos — Marta
-10"/><path class="pa-m" d="M360,411.9Q335.1,377.2 292.8,382.9" stroke="#737D89" stroke-opacity="0.15" stroke-width="2.79" data-s="Pepa" data-t="Vicente" data-tip="Pepa — Vicente
-10"/><path class="pa-m" d="M360,411.9Q478.9,356.6 486,225.7" stroke="#737D89" stroke-opacity="0.15" stroke-width="2.9" data-s="Pepa" data-t="Telmo" data-tip="Pepa — Telmo
-11"/><path class="pa-m" d="M427.2,382.9Q448.9,370.8 448.5,346" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="2.9" data-s="Profesor Lago" data-t="Bedel Juan" data-tip="Profesor Lago — Bedel Juan
-11"/><path class="pa-m" d="M360,319.5Q369.7,273.3 360,227.1" stroke="#2E5297" stroke-width="3" data-s="Julián" data-t="Tomasa" data-tip="Julián — Tomasa
-12"/><path class="pa-m" d="M360,319.5Q375,274.7 370.7,227.7" stroke="#2E5297" stroke-width="3" data-s="Julián" data-t="Bruno" data-tip="Julián — Bruno
-12"/><path class="pa-m" d="M267.8,324.9Q270,378.7 318.5,402.1" stroke="#7BB7DA" stroke-opacity="0.15" stroke-width="3" data-s="Andrés" data-t="Lucio" data-tip="Andrés — Lucio
-12"/><path class="pa-m" d="M401.5,402.1Q426,398.2 434.1,374.7" stroke="#1D777B" stroke-opacity="0.15" stroke-width="3" data-s="Capitán Ríos" data-t="Lola" data-tip="Capitán Ríos — Lola
-12"/><path class="pa-m" d="M381.3,409.4Q449.8,371.4 448.5,293" stroke="#9D99C2" stroke-opacity="0.15" stroke-width="3" data-s="Sor Clara" data-t="Sor Edith" data-tip="Sor Clara — Sor Edith
-12"/><path class="pa-m" d="M285.9,374.7Q303.2,329.5 271.5,293" stroke="#8A95A1" stroke-opacity="0.15" stroke-width="3" data-s="Maestro Ibar" data-t="Aprendiz Leo" data-tip="Maestro Ibar — Aprendiz Leo
-12"/><path class="pa-m" d="M360,411.9Q409.9,316.6 349.3,227.7" stroke="#737D89" stroke-opacity="0.15" stroke-width="3" data-s="Pepa" data-t="Amparo" data-tip="Pepa — Amparo
-12"/></g><g class="pa-nodes"><circle class="pa-m" cx="360" cy="319.5" r="10.23" fill="#2E5297" data-tip="Julián
+<svg lang="es" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 691" width="720" height="691" role="img" aria-label="49 de los 69 personajes comparten escena directamente con Julián; nadie está a más de 2 pasos" aria-describedby="pag4f5fm-d" font-family="&#39;Geist&#39;, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif" class="pa-chart" data-pa-type="network" data-pa-mode="light" data-pa-lang="es" data-pa-top="101" data-pa-ui="#F4F8F7|#082959|#637186|#E6EFF4" style="max-width:100%;height:auto;font-variant-numeric:lining-nums"><desc id="pag4f5fm-d">Red de 70 nodos y 246 conexiones. Más conectados: Julián (49), Capitán Ríos (15), Andrés (13).</desc><style>.pa-m{transition:opacity .15s ease}.pa-focus .pa-m{opacity:.28}.pa-focus .pa-m.pa-on{opacity:1}@media (prefers-reduced-motion:reduce){.pa-m{transition:none}}.pa-chart:focus-visible{outline:2px solid #2E5297;outline-offset:2px}.pa-key,.pa-crumb,[data-drill],[data-node]{cursor:pointer}.pa-focus .pa-net .pa-m{opacity:.12}.pa-focus .pa-net .pa-m.pa-on{opacity:1}</style><rect width="720" height="691" fill="#F4F8F7"/><g class="pa-header"><text x="0" y="27.8" fill="#082959" font-size="22" font-weight="600" letter-spacing="-0.01em">49 de los 69 personajes comparten escena</text><text x="0" y="56.8" fill="#082959" font-size="22" font-weight="600" letter-spacing="-0.01em">directamente con Julián; nadie está a más de 2 pasos</text><text x="0" y="82.5" fill="#55657D" font-size="14.5">Anillos según la distancia a la protagonista, en escenas compartidas</text><g class="pa-legend"><g class="pa-key" data-color="#2E5297" data-value="Casa Valdés"><rect x="-3" y="98" width="100.16" height="19" rx="4" fill="transparent"/><circle cx="5" cy="107.5" r="5" fill="#2E5297"/><text x="16" y="112" fill="#55657D" font-size="12.5">Casa Valdés</text></g><g class="pa-key" data-color="#C15625" data-value="Barricada"><rect x="107.16" y="98" width="83.23" height="19" rx="4" fill="transparent"/><circle cx="115.16" cy="107.5" r="5" fill="#C15625"/><text x="126.16" y="112" fill="#55657D" font-size="12.5">Barricada</text></g><g class="pa-key" data-color="#008671" data-value="Puerto"><rect x="200.38" y="98" width="65.51" height="19" rx="4" fill="transparent"/><circle cx="208.38" cy="107.5" r="5" fill="#008671"/><text x="219.38" y="112" fill="#55657D" font-size="12.5">Puerto</text></g><g class="pa-key" data-color="#E0A137" data-value="Convento"><rect x="275.89" y="98" width="82.5" height="19" rx="4" fill="transparent"/><circle cx="283.89" cy="107.5" r="5" fill="#E0A137"/><text x="294.89" y="112" fill="#55657D" font-size="12.5">Convento</text></g><g class="pa-key" data-color="#9486D6" data-value="Posada"><rect x="368.39" y="98" width="69.84" height="19" rx="4" fill="transparent"/><circle cx="376.39" cy="107.5" r="5" fill="#9486D6"/><text x="387.39" y="112" fill="#55657D" font-size="12.5">Posada</text></g><g class="pa-key" data-color="#9A9E48" data-value="Tribunal"><rect x="448.23" y="98" width="74.76" height="19" rx="4" fill="transparent"/><circle cx="456.23" cy="107.5" r="5" fill="#9A9E48"/><text x="467.23" y="112" fill="#55657D" font-size="12.5">Tribunal</text></g><g class="pa-key" data-color="#8C452E" data-value="Mercado"><rect x="532.99" y="98" width="77.65" height="19" rx="4" fill="transparent"/><circle cx="540.99" cy="107.5" r="5" fill="#8C452E"/><text x="551.99" y="112" fill="#55657D" font-size="12.5">Mercado</text></g><g class="pa-key" data-color="#5EB4DD" data-value="Taller"><rect x="620.63" y="98" width="60.58" height="19" rx="4" fill="transparent"/><circle cx="628.63" cy="107.5" r="5" fill="#5EB4DD"/><text x="639.63" y="112" fill="#55657D" font-size="12.5">Taller</text></g><g class="pa-key" data-color="#A2AFBE" data-value="Colegio"><rect x="-3" y="118" width="70.49" height="19" rx="4" fill="transparent"/><circle cx="5" cy="127.5" r="5" fill="#A2AFBE"/><text x="16" y="132" fill="#55657D" font-size="12.5">Colegio</text></g></g></g><g class="pa-body"><g class="pa-net" data-layout="radial"><g class="pa-rings" fill="none" stroke="#637186" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3 4"><circle cx="360" cy="405" r="141.14"/><circle cx="360" cy="405" r="239.93"/></g><g class="pa-links" fill="none" stroke-linecap="round" stroke-opacity="0.3" stroke-width="1"><path class="pa-m" d="M360,405Q318.8,345.8 257.3,308.1" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Inés" data-tip="Julián — Inés
+1"/><path class="pa-m" d="M360,405Q341.6,335.3 296.7,278.9" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Rosaura" data-tip="Julián — Rosaura
+1"/><path class="pa-m" d="M360,405Q312.2,351 246.8,320.7" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Elías" data-tip="Julián — Elías
+1"/><path class="pa-m" d="M360,405Q306.3,356.9 237.8,334.4" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Leonor" data-tip="Julián — Leonor
+1"/><path class="pa-m" d="M360,405Q333.6,337.9 282.4,287.1" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Ramiro" data-tip="Julián — Ramiro
+1"/><path class="pa-m" d="M360,405Q326,341.4 269.3,296.9" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Celia" data-tip="Julián — Celia
+1"/><path class="pa-m" d="M257.3,308.1Q276.2,305.1 282.4,287.1" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Inés" data-t="Ramiro" data-tip="Inés — Ramiro
+1"/><path class="pa-m" d="M257.3,308.1Q215.7,439.2 311.7,537.6" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Inés" data-t="Fermín" data-tip="Inés — Fermín
+1"/><path class="pa-m" d="M376.4,264.8Q246.4,309.7 224.8,445.5" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Bruno" data-t="Nieves" data-tip="Bruno — Nieves
+1"/><path class="pa-m" d="M327.5,542.3Q381.5,401.2 282.4,287.1" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Gaspar" data-t="Ramiro" data-tip="Gaspar — Ramiro
+1"/><path class="pa-m" d="M327.5,542.3Q302.6,482 237.8,475.6" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Gaspar" data-t="Olga" data-tip="Gaspar — Olga
+1"/><path class="pa-m" d="M230.4,460.9Q229.7,470.4 237.8,475.6" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Dámaso" data-t="Olga" data-tip="Dámaso — Olga
+1"/><path class="pa-m" d="M219.1,413.2Q389.7,351.2 415.3,171.5" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Andrés" data-t="Noé" data-tip="Andrés — Noé
+1"/><path class="pa-m" d="M296.7,531.1Q369.6,569.3 437.6,522.9" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Lucio" data-t="Vera" data-tip="Lucio — Vera
+1"/><path class="pa-m" d="M296.7,531.1Q474.8,399 442.1,179.5" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Lucio" data-t="Íñigo" data-tip="Lucio — Íñigo
+1"/><path class="pa-m" d="M296.7,531.1Q463.9,386.9 415.3,171.5" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Lucio" data-t="Noé" data-tip="Lucio — Noé
+1"/><path class="pa-m" d="M296.7,531.1Q265.2,570.6 252.3,619.4" stroke="#C15625" stroke-width="1.29" data-s="Lucio" data-t="Hugo" data-tip="Lucio — Hugo
+1"/><path class="pa-m" d="M408.3,272.4Q270.2,359.9 282.4,522.9" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Marcial" data-t="Simón" data-tip="Marcial — Simón
+1"/><path class="pa-m" d="M408.3,272.4Q446.6,237.7 467.7,190.6" stroke="#C15625" stroke-width="1.29" data-s="Marcial" data-t="Ruth" data-tip="Marcial — Ruth
+1"/><path class="pa-m" d="M282.4,522.9Q360,569.5 437.6,522.9" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Simón" data-t="Vera" data-tip="Simón — Vera
+1"/><path class="pa-m" d="M282.4,522.9Q465.3,399.1 442.1,179.5" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Simón" data-t="Íñigo" data-tip="Simón — Íñigo
+1"/><path class="pa-m" d="M442.1,179.5Q401.3,390 567.8,525" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Íñigo" data-t="Pablo" data-tip="Íñigo — Pablo
+1"/><path class="pa-m" d="M567.8,525Q618,327.7 467.7,190.6" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Pablo" data-t="Ruth" data-tip="Pablo — Ruth
+1"/><path class="pa-m" d="M467.7,190.6Q447.2,165.4 415.3,171.5" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Ruth" data-t="Noé" data-tip="Ruth — Noé
+1"/><path class="pa-m" d="M423.3,531.1Q545.1,527.9 599.5,419" stroke="#008671" stroke-opacity="0.15" stroke-width="1.29" data-s="Capitán Ríos" data-t="Eloy" data-tip="Capitán Ríos — Eloy
+1"/><path class="pa-m" d="M408.3,537.6Q477.2,586.2 552.5,548.3" stroke="#008671" stroke-opacity="0.15" stroke-width="1.29" data-s="Marta" data-t="Fabia" data-tip="Marta — Fabia
+1"/><path class="pa-m" d="M501.1,405Q512.1,373.6 489.6,349.1" stroke="#008671" stroke-opacity="0.15" stroke-width="1.29" data-s="Esteban" data-t="Basilio" data-tip="Esteban — Basilio
+1"/><path class="pa-m" d="M501.1,405Q551.8,408.4 599.5,391" stroke="#008671" stroke-width="1.29" data-s="Esteban" data-t="Ciro" data-tip="Esteban — Ciro
+1"/><path class="pa-m" d="M501.1,405Q548.9,422.3 599.5,419" stroke="#008671" stroke-width="1.29" data-s="Esteban" data-t="Eloy" data-tip="Esteban — Eloy
+1"/><path class="pa-m" d="M599.5,391Q497.6,464.3 514.2,588.8" stroke="#008671" stroke-opacity="0.15" stroke-width="1.29" data-s="Ciro" data-t="Dora" data-tip="Ciro — Dora
+1"/><path class="pa-m" d="M599.5,391Q591.2,405 599.5,419" stroke="#008671" stroke-opacity="0.15" stroke-width="1.29" data-s="Ciro" data-t="Eloy" data-tip="Ciro — Eloy
+1"/><path class="pa-m" d="M514.2,588.8Q545.5,580 552.5,548.3" stroke="#008671" stroke-opacity="0.15" stroke-width="1.29" data-s="Dora" data-t="Fabia" data-tip="Dora — Fabia
+1"/><path class="pa-m" d="M599.5,419Q537.2,469.5 552.5,548.3" stroke="#008671" stroke-opacity="0.15" stroke-width="1.29" data-s="Eloy" data-t="Fabia" data-tip="Eloy — Fabia
+1"/><path class="pa-m" d="M219.1,396.8Q422.7,477.7 589.9,336.2" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.29" data-s="Sor Pía" data-t="Sor Rita" data-tip="Sor Pía — Sor Rita
+1"/><path class="pa-m" d="M360,405Q349.8,333.6 311.7,272.4" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Padre Anselmo" data-tip="Julián — Padre Anselmo
+1"/><path class="pa-m" d="M269.3,513.1Q421.2,450.6 437.6,287.1" stroke="#9486D6" stroke-opacity="0.15" stroke-width="1.29" data-s="Doña Benita" data-t="Don Cosme" data-tip="Doña Benita — Don Cosme
+1"/><path class="pa-m" d="M269.3,513.1Q384.9,621 534.5,569.7" stroke="#9486D6" stroke-opacity="0.15" stroke-width="1.29" data-s="Doña Benita" data-t="Quique" data-tip="Doña Benita — Quique
+1"/><path class="pa-m" d="M437.6,287.1Q473.4,251.5 491.8,204.5" stroke="#9486D6" stroke-width="1.29" data-s="Don Cosme" data-t="Toña" data-tip="Don Cosme — Toña
+1"/><path class="pa-m" d="M360,405Q358.1,332.9 327.5,267.7" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Paca" data-tip="Julián — Paca
+1"/><path class="pa-m" d="M360,405Q366.5,333.2 343.6,264.8" stroke="#2E5297" stroke-width="1.29" data-s="Julián" data-t="Amparo" data-tip="Julián — Amparo
+1"/><path class="pa-m" d="M269.3,513.1Q304.7,556.8 360,546.1" stroke="#9486D6" stroke-opacity="0.15" stroke-width="1.29" data-s="Doña Benita" data-t="Pepa" data-tip="Doña Benita — Pepa
+1"/><path class="pa-m" d="M221,380.5Q362.9,454.8 495.2,364.5" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.29" data-s="Hermano Luis" data-t="Sor Edith" data-tip="Hermano Luis — Sor Edith
+1"/><path class="pa-m" d="M185.5,569.7Q228.5,543.3 257.3,501.9" stroke="#5EB4DD" stroke-width="1.29" data-s="Rufo" data-t="Vicente" data-tip="Rufo — Vicente
+1"/><path class="pa-m" d="M296.7,531.1Q498.4,441.4 514.2,221.2" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Lucio" data-t="Testigo Roca" data-tip="Lucio — Testigo Roca
+1"/><path class="pa-m" d="M230.4,349.1Q275,333.7 282.4,287.1" stroke="#5EB4DD" stroke-opacity="0.15" stroke-width="1.29" data-s="Clemente" data-t="Ramiro" data-tip="Clemente — Ramiro
+1"/><path class="pa-m" d="M237.8,475.6Q394.2,441.3 437.6,287.1" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Olga" data-t="Don Cosme" data-tip="Olga — Don Cosme
+1"/><path class="pa-m" d="M437.6,522.9Q508.3,405 437.6,287.1" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Vera" data-t="Don Cosme" data-tip="Vera — Don Cosme
+1"/><path class="pa-m" d="M514.2,221.2Q359.7,187.6 257.3,308.1" stroke="#9A9E48" stroke-opacity="0.15" stroke-width="1.29" data-s="Testigo Roca" data-t="Inés" data-tip="Testigo Roca — Inés
+1"/><path class="pa-m" d="M482.2,475.6Q408.4,478.6 376.4,545.2" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Teo" data-t="Remigio" data-tip="Teo — Remigio
+1"/><path class="pa-m" d="M482.2,334.4Q424.9,254.6 327.5,267.7" stroke="#9A9E48" stroke-opacity="0.15" stroke-width="1.29" data-s="Alguacil Mora" data-t="Paca" data-tip="Alguacil Mora — Paca
+1"/><path class="pa-m" d="M257.3,501.9Q280.3,543.1 327.5,542.3" stroke="#8C452E" stroke-opacity="0.15" stroke-width="1.29" data-s="Vicente" data-t="Gaspar" data-tip="Vicente — Gaspar
+1"/><path class="pa-m" d="M552.5,261.7Q466.5,405 552.5,548.3" stroke="#8C452E" stroke-opacity="0.15" stroke-width="1.29" data-s="Telmo" data-t="Fabia" data-tip="Telmo — Fabia
+1"/><path class="pa-m" d="M442.1,179.5Q413.1,288 495.2,364.5" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Íñigo" data-t="Sor Edith" data-tip="Íñigo — Sor Edith
+1"/><path class="pa-m" d="M257.3,501.9Q331.6,566.3 423.3,531.1" stroke="#8C452E" stroke-opacity="0.15" stroke-width="1.29" data-s="Vicente" data-t="Capitán Ríos" data-tip="Vicente — Capitán Ríos
+1"/><path class="pa-m" d="M437.6,522.9Q560.2,380 491.8,204.5" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Vera" data-t="Toña" data-tip="Vera — Toña
+1"/><path class="pa-m" d="M343.6,264.8Q435.8,279.1 491.8,204.5" stroke="#8C452E" stroke-opacity="0.15" stroke-width="1.29" data-s="Amparo" data-t="Toña" data-tip="Amparo — Toña
+1"/><path class="pa-m" d="M343.6,545.2Q461.8,602.3 567.8,525" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="1.29" data-s="Alumna Sol" data-t="Pablo" data-tip="Alumna Sol — Pablo
+1"/><path class="pa-m" d="M224.8,364.5Q258,346.1 257.3,308.1" stroke="#5EB4DD" stroke-opacity="0.15" stroke-width="1.29" data-s="Aprendiz Leo" data-t="Inés" data-tip="Aprendiz Leo — Inés
+1"/><path class="pa-m" d="M408.3,537.6Q554.6,506.9 596.3,363.3" stroke="#008671" stroke-opacity="0.15" stroke-width="1.29" data-s="Marta" data-t="Novicia Eva" data-tip="Marta — Novicia Eva
+1"/><path class="pa-m" d="M219.1,396.8Q366.8,463.5 495.2,364.5" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.29" data-s="Sor Pía" data-t="Sor Edith" data-tip="Sor Pía — Sor Edith
+1"/><path class="pa-m" d="M360,546.1Q520.5,400.7 467.7,190.6" stroke="#8C452E" stroke-opacity="0.15" stroke-width="1.29" data-s="Pepa" data-t="Ruth" data-tip="Pepa — Ruth
+1"/><path class="pa-m" d="M552.5,261.7Q370.9,409 415.3,638.5" stroke="#8C452E" stroke-opacity="0.15" stroke-width="1.29" data-s="Telmo" data-t="Sabina" data-tip="Telmo — Sabina
+1"/><path class="pa-m" d="M415.3,171.5Q454.3,241.7 534.5,240.3" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Noé" data-t="Abogado Sanz" data-tip="Noé — Abogado Sanz
+1"/><path class="pa-m" d="M599.5,391Q543.5,448.5 567.8,525" stroke="#008671" stroke-opacity="0.15" stroke-width="1.29" data-s="Ciro" data-t="Pablo" data-tip="Ciro — Pablo
+1"/><path class="pa-m" d="M237.8,334.4Q401.7,471.3 599.5,391" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Leonor" data-t="Ciro" data-tip="Leonor — Ciro
+1"/><path class="pa-m" d="M552.5,261.7Q447.1,200.6 343.6,264.8" stroke="#8C452E" stroke-opacity="0.15" stroke-width="1.29" data-s="Telmo" data-t="Amparo" data-tip="Telmo — Amparo
+1"/><path class="pa-m" d="M514.2,221.2Q452.5,309.2 501.1,405" stroke="#9A9E48" stroke-opacity="0.15" stroke-width="1.29" data-s="Testigo Roca" data-t="Esteban" data-tip="Testigo Roca — Esteban
+1"/><path class="pa-m" d="M589.9,336.2Q414.3,229.7 237.8,334.4" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.29" data-s="Sor Rita" data-t="Leonor" data-tip="Sor Rita — Leonor
+1"/><path class="pa-m" d="M376.4,545.2Q487.1,499.6 499,380.5" stroke="#9486D6" stroke-opacity="0.15" stroke-width="1.29" data-s="Remigio" data-t="Fiscal Ponce" data-tip="Remigio — Fiscal Ponce
+1"/><path class="pa-m" d="M311.7,537.6Q400.6,407.4 327.5,267.7" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Fermín" data-t="Paca" data-tip="Fermín — Paca
+1"/><path class="pa-m" d="M257.3,308.1Q416.3,357.4 534.5,240.3" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Inés" data-t="Abogado Sanz" data-tip="Inés — Abogado Sanz
+1"/><path class="pa-m" d="M282.4,522.9Q274.3,485.8 237.8,475.6" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Simón" data-t="Olga" data-tip="Simón — Olga
+1"/><path class="pa-m" d="M442.1,179.5Q349,186.9 311.7,272.4" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.29" data-s="Íñigo" data-t="Padre Anselmo" data-tip="Íñigo — Padre Anselmo
+1"/><path class="pa-m" d="M376.4,264.8Q329.5,412.2 437.6,522.9" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Bruno" data-t="Vera" data-tip="Bruno — Vera
+1"/><path class="pa-m" d="M473.2,489.3Q565.8,478.1 599.5,391" stroke="#008671" stroke-opacity="0.15" stroke-width="1.29" data-s="Lola" data-t="Ciro" data-tip="Lola — Ciro
+1"/><path class="pa-m" d="M282.4,287.1Q260.9,447.7 392.5,542.3" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.29" data-s="Ramiro" data-t="Sor Clara" data-tip="Ramiro — Sor Clara
+1"/><path class="pa-m" d="M343.6,545.2Q329.9,531.8 311.7,537.6" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="1.29" data-s="Alumna Sol" data-t="Fermín" data-tip="Alumna Sol — Fermín
+1"/><path class="pa-m" d="M450.7,513.1Q474.5,557.6 514.2,588.8" stroke="#2E5297" stroke-width="1.29" data-s="Catalina" data-t="Dora" data-tip="Catalina — Dora
+1"/><path class="pa-m" d="M482.2,334.4Q530.2,318.7 567.8,285" stroke="#9A9E48" stroke-width="1.29" data-s="Alguacil Mora" data-t="Sor Ana" data-tip="Alguacil Mora — Sor Ana
+1"/><path class="pa-m" d="M311.7,272.4Q349.3,482.5 552.5,548.3" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.29" data-s="Padre Anselmo" data-t="Fabia" data-tip="Padre Anselmo — Fabia
+1"/><path class="pa-m" d="M360,405Q287.9,402.7 221,429.5" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Abril" data-tip="Julián — Abril
+2"/><path class="pa-m" d="M360,405Q289.3,419.3 230.4,460.9" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Dámaso" data-tip="Julián — Dámaso
+2"/><path class="pa-m" d="M360,405Q291.5,427.5 237.8,475.6" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Olga" data-tip="Julián — Olga
+2"/><path class="pa-m" d="M360,405Q288.1,411 224.8,445.5" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Nieves" data-tip="Julián — Nieves
+2"/><path class="pa-m" d="M360,263.9Q236.1,323.5 230.4,460.9" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Tomasa" data-t="Dámaso" data-tip="Tomasa — Dámaso
+2"/><path class="pa-m" d="M360,263.9Q235.4,333 237.8,475.6" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Tomasa" data-t="Olga" data-tip="Tomasa — Olga
+2"/><path class="pa-m" d="M296.7,278.9Q210.7,340.6 224.8,445.5" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Rosaura" data-t="Nieves" data-tip="Rosaura — Nieves
+2"/><path class="pa-m" d="M246.8,320.7Q220.6,455.7 327.5,542.3" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Elías" data-t="Gaspar" data-tip="Elías — Gaspar
+2"/><path class="pa-m" d="M219.1,413.2Q359.9,573.7 567.8,525" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.58" data-s="Andrés" data-t="Pablo" data-tip="Andrés — Pablo
+2"/><path class="pa-m" d="M296.7,531.1Q292,522.8 282.4,522.9" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.58" data-s="Lucio" data-t="Simón" data-tip="Lucio — Simón
+2"/><path class="pa-m" d="M296.7,531.1Q484.3,412.2 467.7,190.6" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.58" data-s="Lucio" data-t="Ruth" data-tip="Lucio — Ruth
+2"/><path class="pa-m" d="M482.2,475.6Q445.7,485.8 437.6,522.9" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.58" data-s="Teo" data-t="Vera" data-tip="Teo — Vera
+2"/><path class="pa-m" d="M482.2,475.6Q560.4,328.7 467.7,190.6" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.58" data-s="Teo" data-t="Ruth" data-tip="Teo — Ruth
+2"/><path class="pa-m" d="M408.3,272.4Q434.9,229.5 442.1,179.5" stroke="#C15625" stroke-width="1.58" data-s="Marcial" data-t="Íñigo" data-tip="Marcial — Íñigo
+2"/><path class="pa-m" d="M437.6,522.9Q502.1,563 567.8,525" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.58" data-s="Vera" data-t="Pablo" data-tip="Vera — Pablo
+2"/><path class="pa-m" d="M442.1,179.5Q215.2,342.6 252.3,619.4" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.58" data-s="Íñigo" data-t="Hugo" data-tip="Íñigo — Hugo
+2"/><path class="pa-m" d="M360,405Q288.7,394.3 219.1,413.2" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Andrés" data-tip="Julián — Andrés
+2"/><path class="pa-m" d="M423.3,531.1Q451.5,587.2 514.2,588.8" stroke="#008671" stroke-opacity="0.15" stroke-width="1.58" data-s="Capitán Ríos" data-t="Dora" data-tip="Capitán Ríos — Dora
+2"/><path class="pa-m" d="M408.3,537.6Q547.9,521.7 599.5,391" stroke="#008671" stroke-opacity="0.15" stroke-width="1.58" data-s="Marta" data-t="Ciro" data-tip="Marta — Ciro
+2"/><path class="pa-m" d="M221,380.5Q423,436.8 567.8,285" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.58" data-s="Hermano Luis" data-t="Sor Ana" data-tip="Hermano Luis — Sor Ana
+2"/><path class="pa-m" d="M360,405Q290.4,386.1 219.1,396.8" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Sor Pía" data-tip="Julián — Sor Pía
+2"/><path class="pa-m" d="M360,405Q293.1,378.2 221,380.5" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Hermano Luis" data-tip="Julián — Hermano Luis
+2"/><path class="pa-m" d="M462.7,308.1Q505.7,281.8 534.5,240.3" stroke="#9A9E48" stroke-width="1.58" data-s="Juez Arteaga" data-t="Abogado Sanz" data-tip="Juez Arteaga — Abogado Sanz
+2"/><path class="pa-m" d="M499,380.5Q504.4,352.4 482.2,334.4" stroke="#9A9E48" stroke-opacity="0.15" stroke-width="1.58" data-s="Fiscal Ponce" data-t="Alguacil Mora" data-tip="Fiscal Ponce — Alguacil Mora
+2"/><path class="pa-m" d="M499,380.5Q554.4,305.4 514.2,221.2" stroke="#9A9E48" stroke-opacity="0.15" stroke-width="1.58" data-s="Fiscal Ponce" data-t="Testigo Roca" data-tip="Fiscal Ponce — Testigo Roca
+2"/><path class="pa-m" d="M499,429.5Q573.5,345.6 534.5,240.3" stroke="#9A9E48" stroke-opacity="0.15" stroke-width="1.58" data-s="Escribano Gil" data-t="Abogado Sanz" data-tip="Escribano Gil — Abogado Sanz
+2"/><path class="pa-m" d="M360,405Q296.6,370.6 224.8,364.5" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Aprendiz Leo" data-tip="Julián — Aprendiz Leo
+2"/><path class="pa-m" d="M360,405Q301.1,363.4 230.4,349.1" stroke="#2E5297" stroke-width="1.58" data-s="Julián" data-t="Clemente" data-tip="Julián — Clemente
+2"/><path class="pa-m" d="M257.3,501.9Q371.6,409.2 343.6,264.8" stroke="#8C452E" stroke-opacity="0.15" stroke-width="1.58" data-s="Vicente" data-t="Amparo" data-tip="Vicente — Amparo
+2"/><path class="pa-m" d="M219.1,413.2Q285.8,533.4 423.3,531.1" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.58" data-s="Andrés" data-t="Capitán Ríos" data-tip="Andrés — Capitán Ríos
+2"/><path class="pa-m" d="M219.1,413.2Q214.2,478.2 269.3,513.1" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.58" data-s="Andrés" data-t="Doña Benita" data-tip="Andrés — Doña Benita
+2"/><path class="pa-m" d="M423.3,531.1Q451.8,528.3 462.7,501.9" stroke="#008671" stroke-opacity="0.15" stroke-width="1.58" data-s="Capitán Ríos" data-t="Profesor Lago" data-tip="Capitán Ríos — Profesor Lago
+2"/><path class="pa-m" d="M237.8,475.6Q459.9,479.3 567.8,285" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Olga" data-t="Sor Ana" data-tip="Olga — Sor Ana
+2"/><path class="pa-m" d="M467.7,190.6Q336.6,184.2 269.3,296.9" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.58" data-s="Ruth" data-t="Celia" data-tip="Ruth — Celia
+2"/><path class="pa-m" d="M296.7,531.1Q308.7,546 327.5,542.3" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.58" data-s="Lucio" data-t="Gaspar" data-tip="Lucio — Gaspar
+2"/><path class="pa-m" d="M437.6,522.9Q514.5,423.1 462.7,308.1" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.58" data-s="Vera" data-t="Juez Arteaga" data-tip="Vera — Juez Arteaga
+2"/><path class="pa-m" d="M269.3,296.9Q330.2,445 489.6,460.9" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Celia" data-t="Matías" data-tip="Celia — Matías
+2"/><path class="pa-m" d="M219.1,396.8Q335.1,510 489.6,460.9" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.58" data-s="Sor Pía" data-t="Matías" data-tip="Sor Pía — Matías
+2"/><path class="pa-m" d="M491.8,204.5Q496.4,315.3 596.3,363.3" stroke="#9486D6" stroke-opacity="0.15" stroke-width="1.58" data-s="Toña" data-t="Novicia Eva" data-tip="Toña — Novicia Eva
+2"/><path class="pa-m" d="M237.8,334.4Q408.4,456.4 596.3,363.3" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Leonor" data-t="Novicia Eva" data-tip="Leonor — Novicia Eva
+2"/><path class="pa-m" d="M376.4,545.2Q534.2,535.1 599.5,391" stroke="#9486D6" stroke-opacity="0.15" stroke-width="1.58" data-s="Remigio" data-t="Ciro" data-tip="Remigio — Ciro
+2"/><path class="pa-m" d="M596.3,363.3Q545.8,361.7 499,380.5" stroke="#E0A137" stroke-width="1.58" data-s="Novicia Eva" data-t="Fiscal Ponce" data-tip="Novicia Eva — Fiscal Ponce
+2"/><path class="pa-m" d="M534.5,569.7Q505.7,528.2 462.7,501.9" stroke="#9486D6" stroke-width="1.58" data-s="Quique" data-t="Profesor Lago" data-tip="Quique — Profesor Lago
+2"/><path class="pa-m" d="M482.2,475.6Q506.2,351.8 408.3,272.4" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.58" data-s="Teo" data-t="Marcial" data-tip="Teo — Marcial
+2"/><path class="pa-m" d="M552.5,261.7Q444.6,351.7 473.2,489.3" stroke="#8C452E" stroke-opacity="0.15" stroke-width="1.58" data-s="Telmo" data-t="Lola" data-tip="Telmo — Lola
+2"/><path class="pa-m" d="M311.7,272.4Q364,475.5 567.8,525" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.58" data-s="Padre Anselmo" data-t="Pablo" data-tip="Padre Anselmo — Pablo
+2"/><path class="pa-m" d="M567.8,525Q442.4,461.5 327.5,542.3" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.58" data-s="Pablo" data-t="Gaspar" data-tip="Pablo — Gaspar
+2"/><path class="pa-m" d="M246.8,489.3Q297.4,405 246.8,320.7" stroke="#5EB4DD" stroke-opacity="0.15" stroke-width="1.58" data-s="Maestro Ibar" data-t="Elías" data-tip="Maestro Ibar — Elías
+2"/><path class="pa-m" d="M599.5,419Q406.2,367 269.3,513.1" stroke="#008671" stroke-opacity="0.15" stroke-width="1.58" data-s="Eloy" data-t="Doña Benita" data-tip="Eloy — Doña Benita
+2"/><path class="pa-m" d="M230.4,349.1Q333.9,476.7 495.2,445.5" stroke="#5EB4DD" stroke-opacity="0.15" stroke-width="1.58" data-s="Clemente" data-t="Bedel Juan" data-tip="Clemente — Bedel Juan
+2"/><path class="pa-m" d="M415.3,638.5Q414,588 392.5,542.3" stroke="#5EB4DD" stroke-width="1.58" data-s="Sabina" data-t="Sor Clara" data-tip="Sabina — Sor Clara
+2"/><path class="pa-m" d="M219.1,396.8Q236.8,508.3 343.6,545.2" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.58" data-s="Sor Pía" data-t="Alumna Sol" data-tip="Sor Pía — Alumna Sol
+2"/><path class="pa-m" d="M221,380.5Q146.5,464.4 185.5,569.7" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.58" data-s="Hermano Luis" data-t="Rufo" data-tip="Hermano Luis — Rufo
+2"/><path class="pa-m" d="M501.1,405Q569.8,348.8 552.5,261.7" stroke="#008671" stroke-opacity="0.15" stroke-width="1.58" data-s="Esteban" data-t="Telmo" data-tip="Esteban — Telmo
+2"/><path class="pa-m" d="M237.8,475.6Q295.1,555.4 392.5,542.3" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Olga" data-t="Sor Clara" data-tip="Olga — Sor Clara
+2"/><path class="pa-m" d="M360,546.1Q396.2,557.6 423.3,531.1" stroke="#8C452E" stroke-opacity="0.15" stroke-width="1.58" data-s="Pepa" data-t="Capitán Ríos" data-tip="Pepa — Capitán Ríos
+2"/><path class="pa-m" d="M392.5,542.3Q499.8,465.3 482.2,334.4" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.58" data-s="Sor Clara" data-t="Alguacil Mora" data-tip="Sor Clara — Alguacil Mora
+2"/><path class="pa-m" d="M599.5,391Q612.2,296.2 534.5,240.3" stroke="#008671" stroke-opacity="0.15" stroke-width="1.58" data-s="Ciro" data-t="Abogado Sanz" data-tip="Ciro — Abogado Sanz
+2"/><path class="pa-m" d="M462.7,308.1Q512.4,294.4 552.5,261.7" stroke="#9A9E48" stroke-width="1.58" data-s="Juez Arteaga" data-t="Telmo" data-tip="Juez Arteaga — Telmo
+2"/><path class="pa-m" d="M462.7,501.9Q580.3,425 567.8,285" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="1.58" data-s="Profesor Lago" data-t="Sor Ana" data-tip="Profesor Lago — Sor Ana
+2"/><path class="pa-m" d="M237.8,334.4Q220.2,533.9 387.9,643.3" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.58" data-s="Leonor" data-t="Zoilo" data-tip="Leonor — Zoilo
+2"/><path class="pa-m" d="M415.3,638.5Q581.7,570 599.5,391" stroke="#5EB4DD" stroke-opacity="0.15" stroke-width="1.58" data-s="Sabina" data-t="Ciro" data-tip="Sabina — Ciro
+2"/><path class="pa-m" d="M360,405Q329.3,470.2 327.5,542.3" stroke="#2E5297" stroke-width="1.8" data-s="Julián" data-t="Gaspar" data-tip="Julián — Gaspar
+3"/><path class="pa-m" d="M360,405Q321.9,466.2 311.7,537.6" stroke="#2E5297" stroke-width="1.8" data-s="Julián" data-t="Fermín" data-tip="Julián — Fermín
+3"/><path class="pa-m" d="M327.5,542.3Q303.4,472.5 230.4,460.9" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.8" data-s="Gaspar" data-t="Dámaso" data-tip="Gaspar — Dámaso
+3"/><path class="pa-m" d="M489.6,460.9Q360,383.1 230.4,460.9" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.8" data-s="Matías" data-t="Dámaso" data-tip="Matías — Dámaso
+3"/><path class="pa-m" d="M237.8,475.6Q240.3,456.6 224.8,445.5" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.8" data-s="Olga" data-t="Nieves" data-tip="Olga — Nieves
+3"/><path class="pa-m" d="M219.1,413.2Q400.7,363.3 442.1,179.5" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.8" data-s="Andrés" data-t="Íñigo" data-tip="Andrés — Íñigo
+3"/><path class="pa-m" d="M219.1,413.2Q410.2,376.5 467.7,190.6" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.8" data-s="Andrés" data-t="Ruth" data-tip="Andrés — Ruth
+3"/><path class="pa-m" d="M408.3,272.4Q422.4,222.7 415.3,171.5" stroke="#C15625" stroke-width="1.8" data-s="Marcial" data-t="Noé" data-tip="Marcial — Noé
+3"/><path class="pa-m" d="M437.6,522.9Q531.9,340.6 415.3,171.5" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.8" data-s="Vera" data-t="Noé" data-tip="Vera — Noé
+3"/><path class="pa-m" d="M442.1,179.5Q431.1,167.5 415.3,171.5" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.8" data-s="Íñigo" data-t="Noé" data-tip="Íñigo — Noé
+3"/><path class="pa-m" d="M415.3,171.5Q199.5,346.6 252.3,619.4" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.8" data-s="Noé" data-t="Hugo" data-tip="Noé — Hugo
+3"/><path class="pa-m" d="M360,405Q315.1,461.4 296.7,531.1" stroke="#2E5297" stroke-width="1.8" data-s="Julián" data-t="Lucio" data-tip="Julián — Lucio
+3"/><path class="pa-m" d="M360,405Q308.8,455.8 282.4,522.9" stroke="#2E5297" stroke-width="1.8" data-s="Julián" data-t="Simón" data-tip="Julián — Simón
+3"/><path class="pa-m" d="M408.3,537.6Q455.2,532.9 473.2,489.3" stroke="#008671" stroke-opacity="0.15" stroke-width="1.8" data-s="Marta" data-t="Lola" data-tip="Marta — Lola
+3"/><path class="pa-m" d="M392.5,542.3Q433.1,383.1 311.7,272.4" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.8" data-s="Sor Clara" data-t="Padre Anselmo" data-tip="Sor Clara — Padre Anselmo
+3"/><path class="pa-m" d="M392.5,542.3Q548.1,514 596.3,363.3" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.8" data-s="Sor Clara" data-t="Novicia Eva" data-tip="Sor Clara — Novicia Eva
+3"/><path class="pa-m" d="M311.7,272.4Q228.1,306.8 219.1,396.8" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.8" data-s="Padre Anselmo" data-t="Sor Pía" data-tip="Padre Anselmo — Sor Pía
+3"/><path class="pa-m" d="M589.9,336.2Q594.2,304 567.8,285" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.8" data-s="Sor Rita" data-t="Sor Ana" data-tip="Sor Rita — Sor Ana
+3"/><path class="pa-m" d="M589.9,336.2Q584.9,351.7 596.3,363.3" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.8" data-s="Sor Rita" data-t="Novicia Eva" data-tip="Sor Rita — Novicia Eva
+3"/><path class="pa-m" d="M327.5,267.7Q340.4,480.8 534.5,569.7" stroke="#9486D6" stroke-opacity="0.15" stroke-width="1.8" data-s="Paca" data-t="Quique" data-tip="Paca — Quique
+3"/><path class="pa-m" d="M376.4,545.2Q371.8,595.4 387.9,643.3" stroke="#9486D6" stroke-width="1.8" data-s="Remigio" data-t="Zoilo" data-tip="Remigio — Zoilo
+3"/><path class="pa-m" d="M376.4,545.2Q448.1,604.9 534.5,569.7" stroke="#9486D6" stroke-opacity="0.15" stroke-width="1.8" data-s="Remigio" data-t="Quique" data-tip="Remigio — Quique
+3"/><path class="pa-m" d="M360,405Q303.3,449.5 269.3,513.1" stroke="#2E5297" stroke-width="1.8" data-s="Julián" data-t="Doña Benita" data-tip="Julián — Doña Benita
+3"/><path class="pa-m" d="M360,405Q294.5,435.3 246.8,489.3" stroke="#2E5297" stroke-width="1.8" data-s="Julián" data-t="Maestro Ibar" data-tip="Julián — Maestro Ibar
+3"/><path class="pa-m" d="M360,405Q298.5,442.6 257.3,501.9" stroke="#2E5297" stroke-width="1.8" data-s="Julián" data-t="Vicente" data-tip="Julián — Vicente
+3"/><path class="pa-m" d="M360,405Q394,468.6 450.7,513.1" stroke="#2E5297" stroke-width="1.99" data-s="Julián" data-t="Catalina" data-tip="Julián — Catalina
+4"/><path class="pa-m" d="M360,263.9Q286.3,258.3 246.8,320.7" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.99" data-s="Tomasa" data-t="Elías" data-tip="Tomasa — Elías
+4"/><path class="pa-m" d="M376.4,264.8Q374.2,396.8 489.6,460.9" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.99" data-s="Bruno" data-t="Matías" data-tip="Bruno — Matías
+4"/><path class="pa-m" d="M237.8,334.4Q195.4,405 237.8,475.6" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.99" data-s="Leonor" data-t="Olga" data-tip="Leonor — Olga
+4"/><path class="pa-m" d="M221,429.5Q216.3,448 230.4,460.9" stroke="#2E5297" stroke-opacity="0.15" stroke-width="1.99" data-s="Abril" data-t="Dámaso" data-tip="Abril — Dámaso
+4"/><path class="pa-m" d="M219.1,413.2Q295.4,533.6 437.6,522.9" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.99" data-s="Andrés" data-t="Vera" data-tip="Andrés — Vera
+4"/><path class="pa-m" d="M296.7,531.1Q406.1,559 482.2,475.6" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.99" data-s="Lucio" data-t="Teo" data-tip="Lucio — Teo
+4"/><path class="pa-m" d="M482.2,475.6Q519.8,509.3 567.8,525" stroke="#C15625" stroke-width="1.99" data-s="Teo" data-t="Pablo" data-tip="Teo — Pablo
+4"/><path class="pa-m" d="M282.4,522.9Q238.4,562.1 252.3,619.4" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.99" data-s="Simón" data-t="Hugo" data-tip="Simón — Hugo
+4"/><path class="pa-m" d="M442.1,179.5Q451.6,192.7 467.7,190.6" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.99" data-s="Íñigo" data-t="Ruth" data-tip="Íñigo — Ruth
+4"/><path class="pa-m" d="M567.8,525Q381.7,477.5 252.3,619.4" stroke="#C15625" stroke-opacity="0.15" stroke-width="1.99" data-s="Pablo" data-t="Hugo" data-tip="Pablo — Hugo
+4"/><path class="pa-m" d="M360,405Q386.4,472.1 437.6,522.9" stroke="#2E5297" stroke-width="1.99" data-s="Julián" data-t="Vera" data-tip="Julián — Vera
+4"/><path class="pa-m" d="M473.2,489.3Q557.5,492 599.5,419" stroke="#008671" stroke-opacity="0.15" stroke-width="1.99" data-s="Lola" data-t="Eloy" data-tip="Lola — Eloy
+4"/><path class="pa-m" d="M473.2,489.3Q506.6,527.1 552.5,548.3" stroke="#008671" stroke-width="1.99" data-s="Lola" data-t="Fabia" data-tip="Lola — Fabia
+4"/><path class="pa-m" d="M360,405Q378.4,474.7 423.3,531.1" stroke="#2E5297" stroke-width="1.99" data-s="Julián" data-t="Capitán Ríos" data-tip="Julián — Capitán Ríos
+4"/><path class="pa-m" d="M360,405Q370.2,476.4 408.3,537.6" stroke="#2E5297" stroke-width="1.99" data-s="Julián" data-t="Marta" data-tip="Julián — Marta
+4"/><path class="pa-m" d="M495.2,364.5Q545.5,360.3 589.9,336.2" stroke="#E0A137" stroke-width="1.99" data-s="Sor Edith" data-t="Sor Rita" data-tip="Sor Edith — Sor Rita
+4"/><path class="pa-m" d="M311.7,272.4Q436,355.5 567.8,285" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.99" data-s="Padre Anselmo" data-t="Sor Ana" data-tip="Padre Anselmo — Sor Ana
+4"/><path class="pa-m" d="M221,380.5Q418.7,469 589.9,336.2" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.99" data-s="Hermano Luis" data-t="Sor Rita" data-tip="Hermano Luis — Sor Rita
+4"/><path class="pa-m" d="M567.8,285Q558.5,332.7 596.3,363.3" stroke="#E0A137" stroke-opacity="0.15" stroke-width="1.99" data-s="Sor Ana" data-t="Novicia Eva" data-tip="Sor Ana — Novicia Eva
+4"/><path class="pa-m" d="M360,405Q361.9,477.1 392.5,542.3" stroke="#2E5297" stroke-width="1.99" data-s="Julián" data-t="Sor Clara" data-tip="Julián — Sor Clara
+4"/><path class="pa-m" d="M327.5,267.7Q428.6,285.4 491.8,204.5" stroke="#9486D6" stroke-opacity="0.15" stroke-width="1.99" data-s="Paca" data-t="Toña" data-tip="Paca — Toña
+4"/><path class="pa-m" d="M491.8,204.5Q403.6,399.9 534.5,569.7" stroke="#9486D6" stroke-opacity="0.15" stroke-width="1.99" data-s="Toña" data-t="Quique" data-tip="Toña — Quique
+4"/><path class="pa-m" d="M360,405Q353.5,476.8 376.4,545.2" stroke="#2E5297" stroke-width="1.99" data-s="Julián" data-t="Remigio" data-tip="Julián — Remigio
+4"/><path class="pa-m" d="M462.7,308.1Q459.1,355.2 499,380.5" stroke="#9A9E48" stroke-opacity="0.15" stroke-width="1.99" data-s="Juez Arteaga" data-t="Fiscal Ponce" data-tip="Juez Arteaga — Fiscal Ponce
+4"/><path class="pa-m" d="M462.7,308.1Q497.6,270.1 514.2,221.2" stroke="#9A9E48" stroke-width="1.99" data-s="Juez Arteaga" data-t="Testigo Roca" data-tip="Juez Arteaga — Testigo Roca
+4"/><path class="pa-m" d="M499,380.5Q558.8,321.1 534.5,240.3" stroke="#9A9E48" stroke-opacity="0.15" stroke-width="1.99" data-s="Fiscal Ponce" data-t="Abogado Sanz" data-tip="Fiscal Ponce — Abogado Sanz
+4"/><path class="pa-m" d="M246.8,489.3Q280.7,414.3 230.4,349.1" stroke="#5EB4DD" stroke-opacity="0.15" stroke-width="1.99" data-s="Maestro Ibar" data-t="Clemente" data-tip="Maestro Ibar — Clemente
+4"/><path class="pa-m" d="M360,405Q345.2,475.6 360,546.1" stroke="#2E5297" stroke-width="1.99" data-s="Julián" data-t="Pepa" data-tip="Julián — Pepa
+4"/><path class="pa-m" d="M360,405Q337.1,473.4 343.6,545.2" stroke="#2E5297" stroke-width="1.99" data-s="Julián" data-t="Alumna Sol" data-tip="Julián — Alumna Sol
+4"/><path class="pa-m" d="M423.3,531.1Q347.6,457.2 246.8,489.3" stroke="#008671" stroke-opacity="0.15" stroke-width="1.99" data-s="Capitán Ríos" data-t="Maestro Ibar" data-tip="Capitán Ríos — Maestro Ibar
+4"/><path class="pa-m" d="M462.7,308.1Q339.9,396.3 360,546.1" stroke="#9A9E48" stroke-opacity="0.15" stroke-width="1.99" data-s="Juez Arteaga" data-t="Pepa" data-tip="Juez Arteaga — Pepa
+4"/><path class="pa-m" d="M360,405Q418.9,446.6 489.6,460.9" stroke="#2E5297" stroke-width="2.15" data-s="Julián" data-t="Matías" data-tip="Julián — Matías
+5"/><path class="pa-m" d="M219.1,413.2Q217.9,487.1 282.4,522.9" stroke="#C15625" stroke-opacity="0.15" stroke-width="2.15" data-s="Andrés" data-t="Simón" data-tip="Andrés — Simón
+5"/><path class="pa-m" d="M219.1,413.2Q173.8,526.3 252.3,619.4" stroke="#C15625" stroke-opacity="0.15" stroke-width="2.15" data-s="Andrés" data-t="Hugo" data-tip="Andrés — Hugo
+5"/><path class="pa-m" d="M360,405Q413.7,453.1 482.2,475.6" stroke="#2E5297" stroke-width="2.15" data-s="Julián" data-t="Teo" data-tip="Julián — Teo
+5"/><path class="pa-m" d="M423.3,531.1Q511.1,460 489.6,349.1" stroke="#008671" stroke-opacity="0.15" stroke-width="2.15" data-s="Capitán Ríos" data-t="Basilio" data-tip="Capitán Ríos — Basilio
+5"/><path class="pa-m" d="M423.3,531.1Q553.5,513.9 599.5,391" stroke="#008671" stroke-opacity="0.15" stroke-width="2.15" data-s="Capitán Ríos" data-t="Ciro" data-tip="Capitán Ríos — Ciro
+5"/><path class="pa-m" d="M423.3,531.1Q482.8,578.4 552.5,548.3" stroke="#008671" stroke-opacity="0.15" stroke-width="2.15" data-s="Capitán Ríos" data-t="Fabia" data-tip="Capitán Ríos — Fabia
+5"/><path class="pa-m" d="M360,405Q407.8,459 473.2,489.3" stroke="#2E5297" stroke-width="2.15" data-s="Julián" data-t="Lola" data-tip="Julián — Lola
+5"/><path class="pa-m" d="M392.5,542.3Q355.3,409.9 221,380.5" stroke="#E0A137" stroke-opacity="0.15" stroke-width="2.15" data-s="Sor Clara" data-t="Hermano Luis" data-tip="Sor Clara — Hermano Luis
+5"/><path class="pa-m" d="M392.5,542.3Q553,498.5 589.9,336.2" stroke="#E0A137" stroke-opacity="0.15" stroke-width="2.15" data-s="Sor Clara" data-t="Sor Rita" data-tip="Sor Clara — Sor Rita
+5"/><path class="pa-m" d="M392.5,542.3Q557.4,466.3 567.8,285" stroke="#E0A137" stroke-opacity="0.15" stroke-width="2.15" data-s="Sor Clara" data-t="Sor Ana" data-tip="Sor Clara — Sor Ana
+5"/><path class="pa-m" d="M269.3,513.1Q473.1,425.6 491.8,204.5" stroke="#9486D6" stroke-opacity="0.15" stroke-width="2.15" data-s="Doña Benita" data-t="Toña" data-tip="Doña Benita — Toña
+5"/><path class="pa-m" d="M269.3,513.1Q289.5,613.8 387.9,643.3" stroke="#9486D6" stroke-opacity="0.15" stroke-width="2.15" data-s="Doña Benita" data-t="Zoilo" data-tip="Doña Benita — Zoilo
+5"/><path class="pa-m" d="M246.8,489.3Q192,511.1 185.5,569.7" stroke="#5EB4DD" stroke-opacity="0.15" stroke-width="2.15" data-s="Maestro Ibar" data-t="Rufo" data-tip="Maestro Ibar — Rufo
+5"/><path class="pa-m" d="M360,405Q401.2,464.2 462.7,501.9" stroke="#2E5297" stroke-width="2.15" data-s="Julián" data-t="Profesor Lago" data-tip="Julián — Profesor Lago
+5"/><path class="pa-m" d="M423.3,531.1Q404.6,527.5 392.5,542.3" stroke="#008671" stroke-opacity="0.15" stroke-width="2.15" data-s="Capitán Ríos" data-t="Sor Clara" data-tip="Capitán Ríos — Sor Clara
+5"/><path class="pa-m" d="M219.1,413.2Q332,523.3 482.2,475.6" stroke="#C15625" stroke-opacity="0.15" stroke-width="2.3" data-s="Andrés" data-t="Teo" data-tip="Andrés — Teo
+6"/><path class="pa-m" d="M269.3,513.1Q313.2,561.3 376.4,545.2" stroke="#9486D6" stroke-opacity="0.15" stroke-width="2.3" data-s="Doña Benita" data-t="Remigio" data-tip="Doña Benita — Remigio
+6"/><path class="pa-m" d="M462.7,308.1Q444.4,379.7 499,429.5" stroke="#9A9E48" stroke-opacity="0.15" stroke-width="2.3" data-s="Juez Arteaga" data-t="Escribano Gil" data-tip="Juez Arteaga — Escribano Gil
+6"/><path class="pa-m" d="M462.7,308.1Q464.6,327.2 482.2,334.4" stroke="#9A9E48" stroke-opacity="0.15" stroke-width="2.3" data-s="Juez Arteaga" data-t="Alguacil Mora" data-tip="Juez Arteaga — Alguacil Mora
+6"/><path class="pa-m" d="M360,405Q426.9,431.8 499,429.5" stroke="#2E5297" stroke-width="2.3" data-s="Julián" data-t="Escribano Gil" data-tip="Julián — Escribano Gil
+6"/><path class="pa-m" d="M360,405Q423.4,439.4 495.2,445.5" stroke="#2E5297" stroke-width="2.3" data-s="Julián" data-t="Bedel Juan" data-tip="Julián — Bedel Juan
+6"/><path class="pa-m" d="M423.3,531.1Q500.1,491.4 501.1,405" stroke="#008671" stroke-opacity="0.15" stroke-width="2.43" data-s="Capitán Ríos" data-t="Esteban" data-tip="Capitán Ríos — Esteban
+7"/><path class="pa-m" d="M360,405Q430.6,419.8 501.1,405" stroke="#2E5297" stroke-width="2.43" data-s="Julián" data-t="Esteban" data-tip="Julián — Esteban
+7"/><path class="pa-m" d="M392.5,542.3Q349.5,417.5 219.1,396.8" stroke="#E0A137" stroke-opacity="0.15" stroke-width="2.43" data-s="Sor Clara" data-t="Sor Pía" data-tip="Sor Clara — Sor Pía
+7"/><path class="pa-m" d="M360,405Q430.7,390.7 489.6,349.1" stroke="#2E5297" stroke-width="2.56" data-s="Julián" data-t="Basilio" data-tip="Julián — Basilio
+8"/><path class="pa-m" d="M360,405Q431.9,399 495.2,364.5" stroke="#2E5297" stroke-width="2.56" data-s="Julián" data-t="Sor Edith" data-tip="Julián — Sor Edith
+8"/><path class="pa-m" d="M360,405Q432.1,407.3 499,380.5" stroke="#2E5297" stroke-width="2.56" data-s="Julián" data-t="Fiscal Ponce" data-tip="Julián — Fiscal Ponce
+8"/><path class="pa-m" d="M246.8,489.3Q286.3,614.4 415.3,638.5" stroke="#5EB4DD" stroke-opacity="0.15" stroke-width="2.56" data-s="Maestro Ibar" data-t="Sabina" data-tip="Maestro Ibar — Sabina
+8"/><path class="pa-m" d="M219.1,413.2Q355.9,399.5 408.3,272.4" stroke="#C15625" stroke-opacity="0.15" stroke-width="2.68" data-s="Andrés" data-t="Marcial" data-tip="Andrés — Marcial
+9"/><path class="pa-m" d="M360,405Q398.1,343.8 408.3,272.4" stroke="#2E5297" stroke-width="2.68" data-s="Julián" data-t="Marcial" data-tip="Julián — Marcial
+9"/><path class="pa-m" d="M269.3,513.1Q372,407.8 327.5,267.7" stroke="#9486D6" stroke-opacity="0.15" stroke-width="2.68" data-s="Doña Benita" data-t="Paca" data-tip="Doña Benita — Paca
+9"/><path class="pa-m" d="M360,405Q411.2,354.2 437.6,287.1" stroke="#2E5297" stroke-width="2.68" data-s="Julián" data-t="Don Cosme" data-tip="Julián — Don Cosme
+9"/><path class="pa-m" d="M360,405Q421.5,367.4 462.7,308.1" stroke="#2E5297" stroke-width="2.68" data-s="Julián" data-t="Juez Arteaga" data-tip="Julián — Juez Arteaga
+9"/><path class="pa-m" d="M360,405Q428.5,382.5 482.2,334.4" stroke="#2E5297" stroke-width="2.68" data-s="Julián" data-t="Alguacil Mora" data-tip="Julián — Alguacil Mora
+9"/><path class="pa-m" d="M462.7,501.9Q390.1,487.8 343.6,545.2" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="2.68" data-s="Profesor Lago" data-t="Alumna Sol" data-tip="Profesor Lago — Alumna Sol
+9"/><path class="pa-m" d="M423.3,531.1Q413.9,529.9 408.3,537.6" stroke="#008671" stroke-opacity="0.15" stroke-width="2.79" data-s="Capitán Ríos" data-t="Marta" data-tip="Capitán Ríos — Marta
+10"/><path class="pa-m" d="M360,546.1Q322,493.2 257.3,501.9" stroke="#8C452E" stroke-opacity="0.15" stroke-width="2.79" data-s="Pepa" data-t="Vicente" data-tip="Pepa — Vicente
+10"/><path class="pa-m" d="M360,546.1Q541.6,461.7 552.5,261.7" stroke="#8C452E" stroke-opacity="0.15" stroke-width="2.9" data-s="Pepa" data-t="Telmo" data-tip="Pepa — Telmo
+11"/><path class="pa-m" d="M462.7,501.9Q495.8,483.4 495.2,445.5" stroke="#A2AFBE" stroke-opacity="0.15" stroke-width="2.9" data-s="Profesor Lago" data-t="Bedel Juan" data-tip="Profesor Lago — Bedel Juan
+11"/><path class="pa-m" d="M360,405Q374.8,334.4 360,263.9" stroke="#2E5297" stroke-width="3" data-s="Julián" data-t="Tomasa" data-tip="Julián — Tomasa
+12"/><path class="pa-m" d="M360,405Q382.9,336.6 376.4,264.8" stroke="#2E5297" stroke-width="3" data-s="Julián" data-t="Bruno" data-tip="Julián — Bruno
+12"/><path class="pa-m" d="M219.1,413.2Q222.5,495.4 296.7,531.1" stroke="#C15625" stroke-opacity="0.15" stroke-width="3" data-s="Andrés" data-t="Lucio" data-tip="Andrés — Lucio
+12"/><path class="pa-m" d="M423.3,531.1Q460.8,525.2 473.2,489.3" stroke="#008671" stroke-opacity="0.15" stroke-width="3" data-s="Capitán Ríos" data-t="Lola" data-tip="Capitán Ríos — Lola
+12"/><path class="pa-m" d="M392.5,542.3Q497.2,484.2 495.2,364.5" stroke="#E0A137" stroke-opacity="0.15" stroke-width="3" data-s="Sor Clara" data-t="Sor Edith" data-tip="Sor Clara — Sor Edith
+12"/><path class="pa-m" d="M246.8,489.3Q273.2,420.3 224.8,364.5" stroke="#5EB4DD" stroke-opacity="0.15" stroke-width="3" data-s="Maestro Ibar" data-t="Aprendiz Leo" data-tip="Maestro Ibar — Aprendiz Leo
+12"/><path class="pa-m" d="M360,546.1Q436.2,400.6 343.6,264.8" stroke="#8C452E" stroke-opacity="0.15" stroke-width="3" data-s="Pepa" data-t="Amparo" data-tip="Pepa — Amparo
+12"/></g><g class="pa-nodes"><circle class="pa-m" cx="360" cy="405" r="16.5" fill="#2E5297" data-tip="Julián
 Casa Valdés
 Conexiones: 49
-Grado ponderado: 203" data-node="Julián"/><circle class="pa-m" cx="401.47" cy="402.07" r="5.88" fill="#1D777B" data-tip="Capitán Ríos
+Grado ponderado: 203" data-node="Julián"/><circle class="pa-m" cx="423.34" cy="531.12" r="9.48" fill="#008671" data-tip="Capitán Ríos
 Puerto
 Conexiones: 15
-Grado ponderado: 67" data-node="Capitán Ríos"/><circle class="pa-m" cx="267.76" cy="324.87" r="5.37" fill="#7BB7DA" data-tip="Andrés
+Grado ponderado: 67" data-node="Capitán Ríos"/><circle class="pa-m" cx="219.1" cy="413.21" r="8.67" fill="#C15625" data-tip="Andrés
 Barricada
 Conexiones: 13
-Grado ponderado: 56" data-node="Andrés"/><circle class="pa-m" cx="381.31" cy="409.4" r="5.37" fill="#9D99C2" data-tip="Sor Clara
+Grado ponderado: 56" data-node="Andrés"/><circle class="pa-m" cx="392.55" cy="542.33" r="8.67" fill="#E0A137" data-tip="Sor Clara
 Convento
 Conexiones: 13
-Grado ponderado: 56" data-node="Sor Clara"/><circle class="pa-m" cx="360" cy="411.89" r="4.82" fill="#737D89" data-tip="Pepa
+Grado ponderado: 56" data-node="Sor Clara"/><circle class="pa-m" cx="360" cy="546.14" r="7.77" fill="#8C452E" data-tip="Pepa
 Mercado
 Conexiones: 8
-Grado ponderado: 45" data-node="Pepa"/><circle class="pa-m" cx="427.2" cy="256.1" r="4.48" fill="#A2AFBE" data-tip="Juez Arteaga
+Grado ponderado: 45" data-node="Pepa"/><circle class="pa-m" cx="462.66" cy="308.15" r="7.23" fill="#9A9E48" data-tip="Juez Arteaga
 Tribunal
 Conexiones: 9
-Grado ponderado: 39" data-node="Juez Arteaga"/><circle class="pa-m" cx="285.89" cy="374.67" r="4.43" fill="#8A95A1" data-tip="Maestro Ibar
+Grado ponderado: 39" data-node="Juez Arteaga"/><circle class="pa-m" cx="246.79" cy="489.28" r="7.14" fill="#5EB4DD" data-tip="Maestro Ibar
 Taller
 Conexiones: 7
-Grado ponderado: 38" data-node="Maestro Ibar"/><circle class="pa-m" cx="300.61" cy="390.28" r="4.25" fill="#435A73" data-tip="Doña Benita
+Grado ponderado: 38" data-node="Maestro Ibar"/><circle class="pa-m" cx="269.28" cy="513.12" r="6.85" fill="#9486D6" data-tip="Doña Benita
 Posada
 Conexiones: 10
-Grado ponderado: 35" data-node="Doña Benita"/><circle class="pa-m" cx="434.11" cy="374.67" r="4" fill="#1D777B" data-tip="Lola
+Grado ponderado: 35" data-node="Doña Benita"/><circle class="pa-m" cx="473.21" cy="489.28" r="6.45" fill="#008671" data-tip="Lola
 Puerto
 Conexiones: 7
-Grado ponderado: 31" data-node="Lola"/><circle class="pa-m" cx="427.2" cy="382.9" r="4" fill="#A2AFBE" data-tip="Profesor Lago
+Grado ponderado: 31" data-node="Lola"/><circle class="pa-m" cx="462.66" cy="501.85" r="6.45" fill="#A2AFBE" data-tip="Profesor Lago
 Colegio
 Conexiones: 6
-Grado ponderado: 31" data-node="Profesor Lago"/><circle class="pa-m" cx="318.53" cy="402.07" r="3.93" fill="#7BB7DA" data-tip="Lucio
+Grado ponderado: 31" data-node="Profesor Lago"/><circle class="pa-m" cx="296.66" cy="531.12" r="6.34" fill="#C15625" data-tip="Lucio
 Barricada
 Conexiones: 11
-Grado ponderado: 30" data-node="Lucio"/><circle class="pa-m" cx="391.6" cy="232.68" r="3.73" fill="#7BB7DA" data-tip="Marcial
+Grado ponderado: 30" data-node="Lucio"/><circle class="pa-m" cx="408.27" cy="272.38" r="6.02" fill="#C15625" data-tip="Marcial
 Barricada
 Conexiones: 7
-Grado ponderado: 27" data-node="Marcial"/><circle class="pa-m" cx="448.51" cy="293" r="3.73" fill="#9D99C2" data-tip="Sor Edith
+Grado ponderado: 27" data-node="Marcial"/><circle class="pa-m" cx="495.21" cy="364.52" r="6.02" fill="#E0A137" data-tip="Sor Edith
 Convento
 Conexiones: 6
-Grado ponderado: 27" data-node="Sor Edith"/><circle class="pa-m" cx="440.02" cy="365.7" r="3.66" fill="#7BB7DA" data-tip="Teo
+Grado ponderado: 27" data-node="Sor Edith"/><circle class="pa-m" cx="482.23" cy="475.57" r="5.91" fill="#C15625" data-tip="Teo
 Barricada
 Conexiones: 8
-Grado ponderado: 26" data-node="Teo"/><circle class="pa-m" cx="450.99" cy="303.46" r="3.44" fill="#A2AFBE" data-tip="Fiscal Ponce
+Grado ponderado: 26" data-node="Teo"/><circle class="pa-m" cx="498.99" cy="380.49" r="5.55" fill="#9A9E48" data-tip="Fiscal Ponce
 Tribunal
 Conexiones: 7
-Grado ponderado: 23" data-node="Fiscal Ponce"/><circle class="pa-m" cx="496.03" cy="240.97" r="3.44" fill="#9D99C2" data-tip="Sor Ana
+Grado ponderado: 23" data-node="Fiscal Ponce"/><circle class="pa-m" cx="567.79" cy="285.03" r="5.55" fill="#E0A137" data-tip="Sor Ana
 Convento
 Conexiones: 8
-Grado ponderado: 23" data-node="Sor Ana"/><circle class="pa-m" cx="410.77" cy="396.69" r="3.37" fill="#7BB7DA" data-tip="Vera
+Grado ponderado: 23" data-node="Sor Ana"/><circle class="pa-m" cx="437.56" cy="522.92" r="5.43" fill="#C15625" data-tip="Vera
 Barricada
 Conexiones: 11
-Grado ponderado: 22" data-node="Vera"/><circle class="pa-m" cx="440.02" cy="273.3" r="3.29" fill="#A2AFBE" data-tip="Alguacil Mora
+Grado ponderado: 22" data-node="Vera"/><circle class="pa-m" cx="482.23" cy="334.43" r="5.31" fill="#9A9E48" data-tip="Alguacil Mora
 Tribunal
 Conexiones: 6
-Grado ponderado: 21" data-node="Alguacil Mora"/><circle class="pa-m" cx="391.6" cy="406.32" r="3.29" fill="#1D777B" data-tip="Marta
+Grado ponderado: 21" data-node="Alguacil Mora"/><circle class="pa-m" cx="408.27" cy="537.62" r="5.31" fill="#008671" data-tip="Marta
 Puerto
 Conexiones: 6
-Grado ponderado: 21" data-node="Marta"/><circle class="pa-m" cx="510.47" cy="274.45" r="3.29" fill="#9D99C2" data-tip="Sor Rita
+Grado ponderado: 21" data-node="Marta"/><circle class="pa-m" cx="589.85" cy="336.19" r="5.31" fill="#E0A137" data-tip="Sor Rita
 Convento
 Conexiones: 7
-Grado ponderado: 21" data-node="Sor Rita"/><circle class="pa-m" cx="452.39" cy="319.5" r="3.21" fill="#1D777B" data-tip="Esteban
+Grado ponderado: 21" data-node="Sor Rita"/><circle class="pa-m" cx="501.14" cy="405" r="5.18" fill="#008671" data-tip="Esteban
 Puerto
 Conexiones: 7
-Grado ponderado: 20" data-node="Esteban"/><circle class="pa-m" cx="496.03" cy="398.03" r="3.21" fill="#7BB7DA" data-tip="Pablo
+Grado ponderado: 20" data-node="Esteban"/><circle class="pa-m" cx="567.79" cy="524.97" r="5.18" fill="#C15625" data-tip="Pablo
 Barricada
 Conexiones: 10
-Grado ponderado: 20" data-node="Pablo"/><circle class="pa-m" cx="370.73" cy="411.27" r="3.21" fill="#435A73" data-tip="Remigio
+Grado ponderado: 20" data-node="Pablo"/><circle class="pa-m" cx="376.38" cy="545.18" r="5.18" fill="#9486D6" data-tip="Remigio
 Posada
 Conexiones: 7
-Grado ponderado: 20" data-node="Remigio"/><circle class="pa-m" cx="485.99" cy="225.7" r="3.21" fill="#737D89" data-tip="Telmo
+Grado ponderado: 20" data-node="Remigio"/><circle class="pa-m" cx="552.45" cy="261.72" r="5.18" fill="#8C452E" data-tip="Telmo
 Mercado
 Conexiones: 7
-Grado ponderado: 20" data-node="Telmo"/><circle class="pa-m" cx="360" cy="227.11" r="3.21" fill="#2E5297" data-tip="Tomasa
+Grado ponderado: 20" data-node="Telmo"/><circle class="pa-m" cx="360" cy="263.86" r="5.18" fill="#2E5297" data-tip="Tomasa
 Casa Valdés
 Conexiones: 4
-Grado ponderado: 20" data-node="Tomasa"/><circle class="pa-m" cx="448.51" cy="346" r="3.13" fill="#A2AFBE" data-tip="Bedel Juan
+Grado ponderado: 20" data-node="Tomasa"/><circle class="pa-m" cx="495.21" cy="445.48" r="5.05" fill="#A2AFBE" data-tip="Bedel Juan
 Colegio
 Conexiones: 3
-Grado ponderado: 19" data-node="Bedel Juan"/><circle class="pa-m" cx="516.8" cy="310.37" r="3.13" fill="#1D777B" data-tip="Ciro
+Grado ponderado: 19" data-node="Bedel Juan"/><circle class="pa-m" cx="599.53" cy="391.05" r="5.05" fill="#008671" data-tip="Ciro
 Puerto
 Conexiones: 11
-Grado ponderado: 19" data-node="Ciro"/><circle class="pa-m" cx="289.51" cy="459.86" r="3.13" fill="#7BB7DA" data-tip="Hugo
+Grado ponderado: 19" data-node="Ciro"/><circle class="pa-m" cx="252.32" cy="619.41" r="5.05" fill="#C15625" data-tip="Hugo
 Barricada
 Conexiones: 6
-Grado ponderado: 19" data-node="Hugo"/><circle class="pa-m" cx="279.98" cy="365.7" r="3.13" fill="#2E5297" data-tip="Olga
+Grado ponderado: 19" data-node="Hugo"/><circle class="pa-m" cx="237.77" cy="475.57" r="5.05" fill="#2E5297" data-tip="Olga
 Casa Valdés
 Conexiones: 10
-Grado ponderado: 19" data-node="Olga"/><circle class="pa-m" cx="338.69" cy="229.6" r="3.13" fill="#435A73" data-tip="Paca
+Grado ponderado: 19" data-node="Olga"/><circle class="pa-m" cx="327.45" cy="267.67" r="5.05" fill="#9486D6" data-tip="Paca
 Posada
 Conexiones: 6
-Grado ponderado: 19" data-node="Paca"/><circle class="pa-m" cx="413.72" cy="171.9" r="3.13" fill="#7BB7DA" data-tip="Íñigo
+Grado ponderado: 19" data-node="Paca"/><circle class="pa-m" cx="442.06" cy="179.54" r="5.05" fill="#C15625" data-tip="Íñigo
 Barricada
 Conexiones: 10
-Grado ponderado: 19" data-node="Íñigo"/><circle class="pa-m" cx="370.73" cy="227.73" r="3.05" fill="#2E5297" data-tip="Bruno
+Grado ponderado: 19" data-node="Íñigo"/><circle class="pa-m" cx="376.38" cy="264.82" r="4.91" fill="#2E5297" data-tip="Bruno
 Casa Valdés
 Conexiones: 4
-Grado ponderado: 18" data-node="Bruno"/><circle class="pa-m" cx="309.23" cy="396.69" r="3.05" fill="#7BB7DA" data-tip="Simón
+Grado ponderado: 18" data-node="Bruno"/><circle class="pa-m" cx="282.44" cy="522.92" r="4.91" fill="#C15625" data-tip="Simón
 Barricada
 Conexiones: 8
-Grado ponderado: 18" data-node="Simón"/><circle class="pa-m" cx="267.76" cy="314.13" r="3.05" fill="#9D99C2" data-tip="Sor Pía
+Grado ponderado: 18" data-node="Simón"/><circle class="pa-m" cx="219.1" cy="396.79" r="4.91" fill="#E0A137" data-tip="Sor Pía
 Convento
 Conexiones: 7
-Grado ponderado: 18" data-node="Sor Pía"/><circle class="pa-m" cx="446.31" cy="188.27" r="3.05" fill="#435A73" data-tip="Toña
+Grado ponderado: 18" data-node="Sor Pía"/><circle class="pa-m" cx="491.84" cy="204.54" r="4.91" fill="#9486D6" data-tip="Toña
 Posada
 Conexiones: 7
-Grado ponderado: 18" data-node="Toña"/><circle class="pa-m" cx="292.8" cy="382.9" r="3.05" fill="#737D89" data-tip="Vicente
+Grado ponderado: 18" data-node="Toña"/><circle class="pa-m" cx="257.34" cy="501.85" r="4.91" fill="#8C452E" data-tip="Vicente
 Mercado
 Conexiones: 6
-Grado ponderado: 18" data-node="Vicente"/><circle class="pa-m" cx="474.25" cy="211.71" r="3" fill="#A2AFBE" data-tip="Abogado Sanz
-Tribunal
-Conexiones: 6
-Grado ponderado: 12" data-node="Abogado Sanz"/><circle class="pa-m" cx="349.27" cy="411.27" r="3" fill="#A2AFBE" data-tip="Alumna Sol
+Grado ponderado: 18" data-node="Vicente"/><circle class="pa-m" cx="343.62" cy="545.18" r="4.78" fill="#A2AFBE" data-tip="Alumna Sol
 Colegio
 Conexiones: 5
-Grado ponderado: 17" data-node="Alumna Sol"/><circle class="pa-m" cx="349.27" cy="227.73" r="3" fill="#737D89" data-tip="Amparo
+Grado ponderado: 17" data-node="Alumna Sol"/><circle class="pa-m" cx="343.62" cy="264.82" r="4.78" fill="#8C452E" data-tip="Amparo
 Mercado
 Conexiones: 5
-Grado ponderado: 17" data-node="Amparo"/><circle class="pa-m" cx="271.49" cy="293" r="3" fill="#8A95A1" data-tip="Aprendiz Leo
-Taller
-Conexiones: 3
-Grado ponderado: 15" data-node="Aprendiz Leo"/><circle class="pa-m" cx="444.84" cy="282.9" r="3" fill="#1D777B" data-tip="Basilio
-Puerto
-Conexiones: 3
-Grado ponderado: 14" data-node="Basilio"/><circle class="pa-m" cx="275.16" cy="282.9" r="3" fill="#8A95A1" data-tip="Clemente
-Taller
-Conexiones: 4
-Grado ponderado: 9" data-node="Clemente"/><circle class="pa-m" cx="410.77" cy="242.31" r="3" fill="#435A73" data-tip="Don Cosme
-Posada
-Conexiones: 5
-Grado ponderado: 13" data-node="Don Cosme"/><circle class="pa-m" cx="275.16" cy="356.1" r="3" fill="#2E5297" data-tip="Dámaso
-Casa Valdés
-Conexiones: 6
-Grado ponderado: 15" data-node="Dámaso"/><circle class="pa-m" cx="516.8" cy="328.63" r="3" fill="#1D777B" data-tip="Eloy
-Puerto
-Conexiones: 6
-Grado ponderado: 10" data-node="Eloy"/><circle class="pa-m" cx="285.89" cy="264.33" r="3" fill="#2E5297" data-tip="Elías
-Casa Valdés
-Conexiones: 4
-Grado ponderado: 9" data-node="Elías"/><circle class="pa-m" cx="450.99" cy="335.54" r="3" fill="#A2AFBE" data-tip="Escribano Gil
-Tribunal
-Conexiones: 3
-Grado ponderado: 14" data-node="Escribano Gil"/><circle class="pa-m" cx="485.99" cy="413.3" r="3" fill="#1D777B" data-tip="Fabia
-Puerto
-Conexiones: 7
-Grado ponderado: 14" data-node="Fabia"/><circle class="pa-m" cx="338.69" cy="409.4" r="3" fill="#2E5297" data-tip="Gaspar
-Casa Valdés
-Conexiones: 8
-Grado ponderado: 15" data-node="Gaspar"/><circle class="pa-m" cx="269.01" cy="303.46" r="3" fill="#9D99C2" data-tip="Hermano Luis
-Convento
-Conexiones: 6
-Grado ponderado: 16" data-node="Hermano Luis"/><circle class="pa-m" cx="279.98" cy="273.3" r="3" fill="#2E5297" data-tip="Leonor
-Casa Valdés
-Conexiones: 6
-Grado ponderado: 11" data-node="Leonor"/><circle class="pa-m" cx="444.84" cy="356.1" r="3" fill="#2E5297" data-tip="Matías
-Casa Valdés
-Conexiones: 5
-Grado ponderado: 16" data-node="Matías"/><circle class="pa-m" cx="514.68" cy="292.23" r="3" fill="#9D99C2" data-tip="Novicia Eva
+Grado ponderado: 17" data-node="Amparo"/><circle class="pa-m" cx="596.29" cy="363.34" r="4.78" fill="#E0A137" data-tip="Novicia Eva
 Convento
 Conexiones: 7
-Grado ponderado: 17" data-node="Novicia Eva"/><circle class="pa-m" cx="396.22" cy="166.66" r="3" fill="#7BB7DA" data-tip="Noé
-Barricada
-Conexiones: 8
-Grado ponderado: 16" data-node="Noé"/><circle class="pa-m" cx="328.4" cy="232.68" r="3" fill="#9D99C2" data-tip="Padre Anselmo
-Convento
-Conexiones: 7
-Grado ponderado: 15" data-node="Padre Anselmo"/><circle class="pa-m" cx="474.25" cy="427.29" r="3" fill="#435A73" data-tip="Quique
-Posada
-Conexiones: 5
-Grado ponderado: 13" data-node="Quique"/><circle class="pa-m" cx="430.49" cy="179.14" r="3" fill="#7BB7DA" data-tip="Ruth
+Grado ponderado: 17" data-node="Novicia Eva"/><circle class="pa-m" cx="467.68" cy="190.59" r="4.78" fill="#C15625" data-tip="Ruth
 Barricada
 Conexiones: 9
-Grado ponderado: 17" data-node="Ruth"/><circle class="pa-m" cx="396.22" cy="472.34" r="3" fill="#8A95A1" data-tip="Sabina
-Taller
-Conexiones: 4
-Grado ponderado: 13" data-node="Sabina"/><circle class="pa-m" cx="460.96" cy="199.18" r="3" fill="#A2AFBE" data-tip="Testigo Roca
-Tribunal
+Grado ponderado: 17" data-node="Ruth"/><circle class="pa-m" cx="221.01" cy="380.49" r="4.63" fill="#E0A137" data-tip="Hermano Luis
+Convento
+Conexiones: 6
+Grado ponderado: 16" data-node="Hermano Luis"/><circle class="pa-m" cx="489.59" cy="460.9" r="4.63" fill="#2E5297" data-tip="Matías
+Casa Valdés
 Conexiones: 5
-Grado ponderado: 9" data-node="Testigo Roca"/><circle class="pa-m" cx="378.23" cy="475.51" r="3" fill="#435A73" data-tip="Zoilo
-Posada
-Conexiones: 3
-Grado ponderado: 10" data-node="Zoilo"/><circle class="pa-m" cx="271.49" cy="346" r="2.88" fill="#2E5297" data-tip="Nieves
-Casa Valdés
-Conexiones: 4
-Grado ponderado: 8" data-node="Nieves"/><circle class="pa-m" cx="245.75" cy="427.29" r="2.88" fill="#8A95A1" data-tip="Rufo
+Grado ponderado: 16" data-node="Matías"/><circle class="pa-m" cx="415.33" cy="171.54" r="4.63" fill="#C15625" data-tip="Noé
+Barricada
+Conexiones: 8
+Grado ponderado: 16" data-node="Noé"/><circle class="pa-m" cx="224.79" cy="364.52" r="4.49" fill="#5EB4DD" data-tip="Aprendiz Leo
 Taller
 Conexiones: 3
-Grado ponderado: 8" data-node="Rufo"/><circle class="pa-m" cx="269.01" cy="335.54" r="2.5" fill="#2E5297" data-tip="Abril
-Casa Valdés
-Conexiones: 2
-Grado ponderado: 6" data-node="Abril"/><circle class="pa-m" cx="419.39" cy="390.28" r="2.5" fill="#2E5297" data-tip="Catalina
-Casa Valdés
-Conexiones: 2
-Grado ponderado: 5" data-node="Catalina"/><circle class="pa-m" cx="300.61" cy="248.72" r="2.5" fill="#2E5297" data-tip="Celia
-Casa Valdés
-Conexiones: 3
-Grado ponderado: 5" data-node="Celia"/><circle class="pa-m" cx="460.96" cy="439.82" r="2.5" fill="#1D777B" data-tip="Dora
-Puerto
-Conexiones: 4
-Grado ponderado: 5" data-node="Dora"/><circle class="pa-m" cx="328.4" cy="406.32" r="2.5" fill="#2E5297" data-tip="Fermín
-Casa Valdés
-Conexiones: 4
-Grado ponderado: 6" data-node="Fermín"/><circle class="pa-m" cx="292.8" cy="256.1" r="2.5" fill="#2E5297" data-tip="Inés
+Grado ponderado: 15" data-node="Aprendiz Leo"/><circle class="pa-m" cx="230.41" cy="460.9" r="4.49" fill="#2E5297" data-tip="Dámaso
 Casa Valdés
 Conexiones: 6
-Grado ponderado: 6" data-node="Inés"/><circle class="pa-m" cx="309.23" cy="242.31" r="2.5" fill="#2E5297" data-tip="Ramiro
+Grado ponderado: 15" data-node="Dámaso"/><circle class="pa-m" cx="327.45" cy="542.33" r="4.49" fill="#2E5297" data-tip="Gaspar
 Casa Valdés
+Conexiones: 8
+Grado ponderado: 15" data-node="Gaspar"/><circle class="pa-m" cx="311.73" cy="272.38" r="4.49" fill="#E0A137" data-tip="Padre Anselmo
+Convento
+Conexiones: 7
+Grado ponderado: 15" data-node="Padre Anselmo"/><circle class="pa-m" cx="489.59" cy="349.1" r="4.33" fill="#008671" data-tip="Basilio
+Puerto
+Conexiones: 3
+Grado ponderado: 14" data-node="Basilio"/><circle class="pa-m" cx="498.99" cy="429.51" r="4.33" fill="#9A9E48" data-tip="Escribano Gil
+Tribunal
+Conexiones: 3
+Grado ponderado: 14" data-node="Escribano Gil"/><circle class="pa-m" cx="552.45" cy="548.28" r="4.33" fill="#008671" data-tip="Fabia
+Puerto
+Conexiones: 7
+Grado ponderado: 14" data-node="Fabia"/><circle class="pa-m" cx="437.56" cy="287.08" r="4.18" fill="#9486D6" data-tip="Don Cosme
+Posada
 Conexiones: 5
-Grado ponderado: 5" data-node="Ramiro"/><circle class="pa-m" cx="318.53" cy="236.93" r="2.5" fill="#2E5297" data-tip="Rosaura
+Grado ponderado: 13" data-node="Don Cosme"/><circle class="pa-m" cx="534.52" cy="569.65" r="4.18" fill="#9486D6" data-tip="Quique
+Posada
+Conexiones: 5
+Grado ponderado: 13" data-node="Quique"/><circle class="pa-m" cx="415.33" cy="638.46" r="4.18" fill="#5EB4DD" data-tip="Sabina
+Taller
+Conexiones: 4
+Grado ponderado: 13" data-node="Sabina"/><circle class="pa-m" cx="534.52" cy="240.35" r="4.01" fill="#9A9E48" data-tip="Abogado Sanz
+Tribunal
+Conexiones: 6
+Grado ponderado: 12" data-node="Abogado Sanz"/><circle class="pa-m" cx="237.77" cy="334.43" r="3.84" fill="#2E5297" data-tip="Leonor
+Casa Valdés
+Conexiones: 6
+Grado ponderado: 11" data-node="Leonor"/><circle class="pa-m" cx="599.53" cy="418.95" r="3.66" fill="#008671" data-tip="Eloy
+Puerto
+Conexiones: 6
+Grado ponderado: 10" data-node="Eloy"/><circle class="pa-m" cx="387.85" cy="643.31" r="3.66" fill="#9486D6" data-tip="Zoilo
+Posada
+Conexiones: 3
+Grado ponderado: 10" data-node="Zoilo"/><circle class="pa-m" cx="230.41" cy="349.1" r="3.47" fill="#5EB4DD" data-tip="Clemente
+Taller
+Conexiones: 4
+Grado ponderado: 9" data-node="Clemente"/><circle class="pa-m" cx="246.79" cy="320.72" r="3.47" fill="#2E5297" data-tip="Elías
+Casa Valdés
+Conexiones: 4
+Grado ponderado: 9" data-node="Elías"/><circle class="pa-m" cx="514.22" cy="221.2" r="3.47" fill="#9A9E48" data-tip="Testigo Roca
+Tribunal
+Conexiones: 5
+Grado ponderado: 9" data-node="Testigo Roca"/><circle class="pa-m" cx="224.79" cy="445.48" r="3.28" fill="#2E5297" data-tip="Nieves
+Casa Valdés
+Conexiones: 4
+Grado ponderado: 8" data-node="Nieves"/><circle class="pa-m" cx="185.48" cy="569.65" r="3.28" fill="#5EB4DD" data-tip="Rufo
+Taller
+Conexiones: 3
+Grado ponderado: 8" data-node="Rufo"/><circle class="pa-m" cx="221.01" cy="429.51" r="3" fill="#2E5297" data-tip="Abril
 Casa Valdés
 Conexiones: 2
-Grado ponderado: 3" data-node="Rosaura"/></g><g class="pa-labels"><text x="375.23" y="323.52" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="Julián">Julián</text><text x="393.35" y="395.95" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="Capitán Ríos">Capitán Ríos</text><text x="278.14" y="328.9" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="Andrés">Andrés</text><text x="381.31" y="427.28" text-anchor="middle" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="Sor Clara">Sor Clara</text><text x="436.69" y="260.12" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="Juez Arteaga">Juez Arteaga</text><text x="276.46" y="378.7" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="Maestro Ibar">Maestro Ibar</text><text x="293.64" y="402.45" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="Doña Benita">Doña Benita</text></g></g></g><text x="720" y="510" fill="#6B7A90" font-size="11" text-anchor="end">Fuente: datos ilustrativos</text></svg>
+Grado ponderado: 6" data-node="Abril"/><circle class="pa-m" cx="311.73" cy="537.62" r="3" fill="#2E5297" data-tip="Fermín
+Casa Valdés
+Conexiones: 4
+Grado ponderado: 6" data-node="Fermín"/><circle class="pa-m" cx="257.34" cy="308.15" r="3" fill="#2E5297" data-tip="Inés
+Casa Valdés
+Conexiones: 6
+Grado ponderado: 6" data-node="Inés"/><circle class="pa-m" cx="450.72" cy="513.12" r="2.78" fill="#2E5297" data-tip="Catalina
+Casa Valdés
+Conexiones: 2
+Grado ponderado: 5" data-node="Catalina"/><circle class="pa-m" cx="269.28" cy="296.88" r="2.78" fill="#2E5297" data-tip="Celia
+Casa Valdés
+Conexiones: 3
+Grado ponderado: 5" data-node="Celia"/><circle class="pa-m" cx="514.22" cy="588.8" r="2.78" fill="#008671" data-tip="Dora
+Puerto
+Conexiones: 4
+Grado ponderado: 5" data-node="Dora"/><circle class="pa-m" cx="282.44" cy="287.08" r="2.78" fill="#2E5297" data-tip="Ramiro
+Casa Valdés
+Conexiones: 5
+Grado ponderado: 5" data-node="Ramiro"/><circle class="pa-m" cx="296.66" cy="278.88" r="2.5" fill="#2E5297" data-tip="Rosaura
+Casa Valdés
+Conexiones: 2
+Grado ponderado: 3" data-node="Rosaura"/></g><g class="pa-labels"><text x="338.5" y="409.03" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Julián">Julián</text><text x="433.98" y="546.96" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Capitán Ríos">Capitán Ríos</text><text x="205.44" y="417.23" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Andrés">Andrés</text><text x="392.55" y="563.5" text-anchor="middle" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Sor Clara">Sor Clara</text><text x="350.56" y="560.77" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Pepa">Pepa</text><text x="471.72" y="322.41" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Juez Arteaga">Juez Arteaga</text><text x="234.65" y="493.31" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Maestro Ibar">Maestro Ibar</text><text x="257.43" y="517.14" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Doña Benita">Doña Benita</text></g></g></g><text x="720" y="681" fill="#637186" font-size="11" text-anchor="end">Fuente: datos ilustrativos</text></svg>

@@ -1,210 +1,210 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 520" width="720" height="520" role="img" aria-label="U. Minera del Norte participa en 41 proyectos conjuntos, más que cualquier otra organización" aria-describedby="pa142yf5g-d" font-family="&#39;Geist&#39;, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif" class="pa-chart" data-pa-type="network" data-pa-mode="light" data-pa-lang="es" data-pa-top="101" style="max-width:100%;height:auto;font-variant-numeric:lining-nums"><desc id="pa142yf5g-d">Red de 44 nodos y 77 conexiones. Más conectados: U. del Pacífico Sur (12), U. Minera del Norte (11), U. Austral Andina (11).</desc><style>.pa-m{transition:opacity .15s ease}.pa-focus .pa-m{opacity:.28}.pa-focus .pa-m.pa-on{opacity:1}@media (prefers-reduced-motion:reduce){.pa-m{transition:none}}.pa-chart:focus-visible{outline:2px solid #2E5297;outline-offset:2px}.pa-key,.pa-crumb,[data-drill],[data-node]{cursor:pointer}.pa-focus .pa-net .pa-m{opacity:.12}.pa-focus .pa-net .pa-m.pa-on{opacity:1}</style><rect width="720" height="520" fill="#F4F8F7"/><g class="pa-header"><text x="0" y="27.8" fill="#082959" font-size="22" font-weight="600" letter-spacing="-0.01em">U. Minera del Norte participa en 41 proyectos</text><text x="0" y="56.8" fill="#082959" font-size="22" font-weight="600" letter-spacing="-0.01em">conjuntos, más que cualquier otra organización</text><text x="0" y="82.5" fill="#55657D" font-size="14.5">Proyectos conjuntos de I+D; anillos de mayor a menor número de proyectos</text><g class="pa-legend"><g class="pa-key" data-color="#2E5297" data-value="Universidades"><rect x="-3" y="98" width="109.48" height="19" rx="4" fill="transparent"/><circle cx="5" cy="107.5" r="5" fill="#2E5297"/><text x="16" y="112" fill="#55657D" font-size="12.5">Universidades</text></g><g class="pa-key" data-color="#7BB7DA" data-value="Centros de investigación"><rect x="116.48" y="98" width="171.82" height="19" rx="4" fill="transparent"/><circle cx="124.48" cy="107.5" r="5" fill="#7BB7DA"/><text x="135.48" y="112" fill="#55657D" font-size="12.5">Centros de investigación</text></g><g class="pa-key" data-color="#1D777B" data-value="Empresas"><rect x="298.29" y="98" width="85.32" height="19" rx="4" fill="transparent"/><circle cx="306.29" cy="107.5" r="5" fill="#1D777B"/><text x="317.29" y="112" fill="#55657D" font-size="12.5">Empresas</text></g><g class="pa-key" data-color="#9D99C2" data-value="Startups"><rect x="393.62" y="98" width="76.93" height="19" rx="4" fill="transparent"/><circle cx="401.62" cy="107.5" r="5" fill="#9D99C2"/><text x="412.62" y="112" fill="#55657D" font-size="12.5">Startups</text></g><g class="pa-key" data-color="#435A73" data-value="Servicios públicos"><rect x="480.54" y="98" width="133.76" height="19" rx="4" fill="transparent"/><circle cx="488.54" cy="107.5" r="5" fill="#435A73"/><text x="499.54" y="112" fill="#55657D" font-size="12.5">Servicios públicos</text></g></g></g><g class="pa-body"><g class="pa-net" data-layout="concentric"><g class="pa-rings" fill="none" stroke="#6B7A90" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3 4"><circle cx="360" cy="309.5" r="74.4"/><circle cx="360" cy="309.5" r="156.79"/></g><g class="pa-links" fill="none" stroke-linecap="round" stroke-opacity="0.5" stroke-width="1"><path class="pa-m" d="M515.2,287.2Q470.8,234.8 403.7,249.3" stroke="#1D777B" stroke-width="1.45" data-s="Viña Cordillera" data-t="U. Austral Andina" data-tip="Viña Cordillera — U. Austral Andina
-1"/><path class="pa-m" d="M468.2,423Q538.2,318 478.5,206.8" stroke="#1D777B" stroke-width="1.45" data-s="Pesquera Bahía" data-t="Instituto de Datos Abiertos" data-tip="Pesquera Bahía — Instituto de Datos Abiertos
-1"/><path class="pa-m" d="M468.2,423Q448.1,333.8 360,309.5" stroke="#1D777B" stroke-width="1.45" data-s="Pesquera Bahía" data-t="U. Minera del Norte" data-tip="Pesquera Bahía — U. Minera del Norte
-1"/><path class="pa-m" d="M360,466.3Q429.4,350.7 360,235.1" stroke="#1D777B" stroke-width="1.45" data-s="Solar Atacama" data-t="U. del Pacífico Sur" data-tip="Solar Atacama — U. del Pacífico Sur
-1"/><path class="pa-m" d="M330.3,463.5Q391.4,395.4 360,309.5" stroke="#1D777B" stroke-width="1.45" data-s="Lácteos del Sur" data-t="U. Minera del Norte" data-tip="Lácteos del Sur — U. Minera del Norte
-1"/><path class="pa-m" d="M345.1,153.4Q328,198.7 360,235.1" stroke="#435A73" stroke-width="1.45" data-s="Servicio de Salud Regional" data-t="U. del Pacífico Sur" data-tip="Servicio de Salud Regional — U. del Pacífico Sur
-1"/><path class="pa-m" d="M301.7,455.1Q460,367.2 456.9,186.3" stroke="#9D99C2" stroke-width="1.45" data-s="SolarTrack" data-t="Centro de Bosque Nativo" data-tip="SolarTrack — Centro de Bosque Nativo
-1"/><path class="pa-m" d="M301.7,455.1Q374.5,399.8 360,309.5" stroke="#9D99C2" stroke-width="1.45" data-s="SolarTrack" data-t="U. Minera del Norte" data-tip="SolarTrack — U. Minera del Norte
-1"/><path class="pa-m" d="M207.6,346.5Q337.2,383.4 430.8,286.5" stroke="#9D99C2" stroke-width="1.45" data-s="AquaIA" data-t="U. Técnica del Litoral" data-tip="AquaIA — U. Técnica del Litoral
-1"/><path class="pa-m" d="M430.8,332.5Q362.4,316.7 316.3,369.7" stroke="#2E5297" stroke-width="1.45" data-s="U. de los Lagos Altos" data-t="Instituto del Litio" data-tip="U. de los Lagos Altos — Instituto del Litio
-1"/><path class="pa-m" d="M374.9,153.4Q406.1,194.4 456.9,186.3" stroke="#7BB7DA" stroke-width="1.45" data-s="Centro de Acuicultura" data-t="Centro de Bosque Nativo" data-tip="Centro de Acuicultura — Centro de Bosque Nativo
-1"/><path class="pa-m" d="M418.3,455.1Q475.1,374.5 430.8,286.5" stroke="#1D777B" stroke-width="1.8" data-s="Salmones Fiordo" data-t="U. Técnica del Litoral" data-tip="Salmones Fiordo — U. Técnica del Litoral
-2"/><path class="pa-m" d="M444.8,441.4Q481.9,333 403.7,249.3" stroke="#1D777B" stroke-width="1.8" data-s="Minera Altiplano" data-t="U. Austral Andina" data-tip="Minera Altiplano — U. Austral Andina
-2"/><path class="pa-m" d="M444.8,441.4Q464.3,312.8 360,235.1" stroke="#1D777B" stroke-width="1.8" data-s="Minera Altiplano" data-t="U. del Pacífico Sur" data-tip="Minera Altiplano — U. del Pacífico Sur
-2"/><path class="pa-m" d="M360,466.3Q410.8,431.1 403.7,369.7" stroke="#1D777B" stroke-width="1.8" data-s="Solar Atacama" data-t="U. del Valle Central" data-tip="Solar Atacama — U. del Valle Central
-2"/><path class="pa-m" d="M508.2,258.2Q458.6,222.4 403.7,249.3" stroke="#1D777B" stroke-width="1.8" data-s="Química Pacífico" data-t="U. Austral Andina" data-tip="Química Pacífico — U. Austral Andina
-2"/><path class="pa-m" d="M263.1,186.3Q364.6,261.2 478.5,206.8" stroke="#435A73" stroke-width="1.8" data-s="Gobierno Regional" data-t="Instituto de Datos Abiertos" data-tip="Gobierno Regional — Instituto de Datos Abiertos
-2"/><path class="pa-m" d="M288.2,170.1Q324.5,271.1 430.8,286.5" stroke="#435A73" stroke-width="1.8" data-s="Agencia de Fomento" data-t="U. Técnica del Litoral" data-tip="Agencia de Fomento — U. Técnica del Litoral
-2"/><path class="pa-m" d="M241.5,206.8Q227.7,284 289.2,332.5" stroke="#435A73" stroke-width="1.8" data-s="Agencia Ambiental" data-t="Lab. de Robótica Agrícola" data-tip="Agencia Ambiental — Lab. de Robótica Agrícola
-2"/><path class="pa-m" d="M224.2,231.1Q310.9,320.8 430.8,286.5" stroke="#435A73" stroke-width="1.8" data-s="Municipalidad Costera" data-t="U. Técnica del Litoral" data-tip="Municipalidad Costera — U. Técnica del Litoral
-2"/><path class="pa-m" d="M203.4,317Q323.9,343.2 403.7,249.3" stroke="#9D99C2" stroke-width="1.8" data-s="Riego360" data-t="U. Austral Andina" data-tip="Riego360 — U. Austral Andina
-2"/><path class="pa-m" d="M203.4,317Q326.2,369.9 430.8,286.5" stroke="#9D99C2" stroke-width="1.8" data-s="Riego360" data-t="U. Técnica del Litoral" data-tip="Riego360 — U. Técnica del Litoral
-2"/><path class="pa-m" d="M211.8,258.2Q292.9,291.1 360,235.1" stroke="#9D99C2" stroke-width="1.8" data-s="ForestEye" data-t="U. del Pacífico Sur" data-tip="ForestEye — U. del Pacífico Sur
-2"/><path class="pa-m" d="M211.8,258.2Q228.3,318.6 289.2,332.5" stroke="#9D99C2" stroke-width="1.8" data-s="ForestEye" data-t="Lab. de Robótica Agrícola" data-tip="ForestEye — Lab. de Robótica Agrícola
-2"/><path class="pa-m" d="M204.8,287.2Q315.6,327.9 403.7,249.3" stroke="#9D99C2" stroke-width="1.8" data-s="RoboFruit" data-t="U. Austral Andina" data-tip="RoboFruit — U. Austral Andina
-2"/><path class="pa-m" d="M403.7,249.3Q367.6,309.5 403.7,369.7" stroke="#2E5297" stroke-width="1.8" data-s="U. Austral Andina" data-t="U. del Valle Central" data-tip="U. Austral Andina — U. del Valle Central
-2"/><path class="pa-m" d="M430.8,286.5Q442.8,203.2 374.9,153.4" stroke="#2E5297" stroke-width="1.8" data-s="U. Técnica del Litoral" data-t="Centro de Acuicultura" data-tip="U. Técnica del Litoral — Centro de Acuicultura
-2"/><path class="pa-m" d="M403.7,369.7Q428.4,359.2 430.8,332.5" stroke="#2E5297" stroke-width="1.8" data-s="U. del Valle Central" data-t="U. de los Lagos Altos" data-tip="U. del Valle Central — U. de los Lagos Altos
-2"/><path class="pa-m" d="M478.5,206.8Q442.7,149 374.9,153.4" stroke="#7BB7DA" stroke-width="1.8" data-s="Instituto de Datos Abiertos" data-t="Centro de Acuicultura" data-tip="Instituto de Datos Abiertos — Centro de Acuicultura
-2"/><path class="pa-m" d="M203.4,317Q269.4,450.5 418.3,455.1" stroke="#9D99C2" stroke-width="1.8" data-s="Riego360" data-t="Salmones Fiordo" data-tip="Riego360 — Salmones Fiordo
-2"/><path class="pa-m" d="M468.2,423Q502.4,260.2 374.9,153.4" stroke="#1D777B" stroke-width="2.07" data-s="Pesquera Bahía" data-t="Centro de Acuicultura" data-tip="Pesquera Bahía — Centro de Acuicultura
-3"/><path class="pa-m" d="M502.6,374.6Q490.8,282.3 403.7,249.3" stroke="#1D777B" stroke-width="2.07" data-s="Frutícola Maule" data-t="U. Austral Andina" data-tip="Frutícola Maule — U. Austral Andina
-3"/><path class="pa-m" d="M502.6,374.6Q528.6,251.2 431.8,170.1" stroke="#1D777B" stroke-width="2.07" data-s="Frutícola Maule" data-t="Centro de Genómica Vegetal" data-tip="Frutícola Maule — Centro de Genómica Vegetal
-3"/><path class="pa-m" d="M389.7,463.5Q488.2,315.6 404.2,159.1" stroke="#1D777B" stroke-width="2.07" data-s="Metalúrgica Bío" data-t="Centro de Energía Marina" data-tip="Metalúrgica Bío — Centro de Energía Marina
-3"/><path class="pa-m" d="M315.8,159.1Q250.5,237.8 289.2,332.5" stroke="#435A73" stroke-width="2.07" data-s="Oficina de Riego" data-t="Lab. de Robótica Agrícola" data-tip="Oficina de Riego — Lab. de Robótica Agrícola
-3"/><path class="pa-m" d="M316.3,249.3Q280.2,309.5 316.3,369.7" stroke="#435A73" stroke-width="2.07" data-s="Servicio de Pesca" data-t="Instituto del Litio" data-tip="Servicio de Pesca — Instituto del Litio
-3"/><path class="pa-m" d="M217.4,374.6Q330.5,347.7 360,235.1" stroke="#9D99C2" stroke-width="2.07" data-s="AgroSense" data-t="U. del Pacífico Sur" data-tip="AgroSense — U. del Pacífico Sur
-3"/><path class="pa-m" d="M251.8,423Q382.2,408.4 430.8,286.5" stroke="#9D99C2" stroke-width="2.07" data-s="DataMar" data-t="U. Técnica del Litoral" data-tip="DataMar — U. Técnica del Litoral
-3"/><path class="pa-m" d="M275.2,441.4Q379.5,363.7 360,235.1" stroke="#9D99C2" stroke-width="2.07" data-s="BioLitio" data-t="U. del Pacífico Sur" data-tip="BioLitio — U. del Pacífico Sur
-3"/><path class="pa-m" d="M232.3,400.4Q345.7,356.1 360,235.1" stroke="#9D99C2" stroke-width="2.07" data-s="VinoLab" data-t="U. del Pacífico Sur" data-tip="VinoLab — U. del Pacífico Sur
-3"/><path class="pa-m" d="M360,235.1Q295.4,262.6 289.2,332.5" stroke="#2E5297" stroke-width="2.07" data-s="U. del Pacífico Sur" data-t="Lab. de Robótica Agrícola" data-tip="U. del Pacífico Sur — Lab. de Robótica Agrícola
-3"/><path class="pa-m" d="M430.8,286.5Q455.7,214.8 404.2,159.1" stroke="#2E5297" stroke-width="2.07" data-s="U. Técnica del Litoral" data-t="Centro de Energía Marina" data-tip="U. Técnica del Litoral — Centro de Energía Marina
-3"/><path class="pa-m" d="M430.8,286.5Q348.6,293.8 316.3,369.7" stroke="#2E5297" stroke-width="2.07" data-s="U. Técnica del Litoral" data-t="Instituto del Litio" data-tip="U. Técnica del Litoral — Instituto del Litio
-3"/><path class="pa-m" d="M430.8,286.5Q473.9,244.2 456.9,186.3" stroke="#2E5297" stroke-width="2.07" data-s="U. Técnica del Litoral" data-t="Centro de Bosque Nativo" data-tip="U. Técnica del Litoral — Centro de Bosque Nativo
-3"/><path class="pa-m" d="M360,309.5Q427.2,247.5 404.2,159.1" stroke="#2E5297" stroke-width="2.07" data-s="U. Minera del Norte" data-t="Centro de Energía Marina" data-tip="U. Minera del Norte — Centro de Energía Marina
-3"/><path class="pa-m" d="M430.8,332.5Q492.3,284 478.5,206.8" stroke="#2E5297" stroke-width="2.07" data-s="U. de los Lagos Altos" data-t="Instituto de Datos Abiertos" data-tip="U. de los Lagos Altos — Instituto de Datos Abiertos
-3"/><path class="pa-m" d="M431.8,170.1Q331.8,255.5 360,383.9" stroke="#7BB7DA" stroke-width="2.07" data-s="Centro de Genómica Vegetal" data-t="Lab. de Materiales" data-tip="Centro de Genómica Vegetal — Lab. de Materiales
-3"/><path class="pa-m" d="M404.2,159.1Q422.4,188.5 456.9,186.3" stroke="#7BB7DA" stroke-width="2.07" data-s="Centro de Energía Marina" data-t="Centro de Bosque Nativo" data-tip="Centro de Energía Marina — Centro de Bosque Nativo
-3"/><path class="pa-m" d="M301.7,455.1Q464,418.6 508.2,258.2" stroke="#9D99C2" stroke-width="2.07" data-s="SolarTrack" data-t="Química Pacífico" data-tip="SolarTrack — Química Pacífico
-3"/><path class="pa-m" d="M204.8,287.2Q351.8,395.6 516.6,317" stroke="#9D99C2" stroke-width="2.07" data-s="RoboFruit" data-t="Agrícola Itata" data-tip="RoboFruit — Agrícola Itata
-3"/><path class="pa-m" d="M515.2,287.2Q430.9,251.8 360,309.5" stroke="#1D777B" stroke-width="2.3" data-s="Viña Cordillera" data-t="U. Minera del Norte" data-tip="Viña Cordillera — U. Minera del Norte
-4"/><path class="pa-m" d="M516.6,317Q418.2,303.4 360,383.9" stroke="#1D777B" stroke-width="2.3" data-s="Agrícola Itata" data-t="Lab. de Materiales" data-tip="Agrícola Itata — Lab. de Materiales
-4"/><path class="pa-m" d="M288.2,170.1Q282.3,261.4 360,309.5" stroke="#435A73" stroke-width="2.3" data-s="Agencia de Fomento" data-t="U. Minera del Norte" data-tip="Agencia de Fomento — U. Minera del Norte
-4"/><path class="pa-m" d="M316.3,249.3Q360,275.5 403.7,249.3" stroke="#435A73" stroke-width="2.3" data-s="Servicio de Pesca" data-t="U. Austral Andina" data-tip="Servicio de Pesca — U. Austral Andina
-4"/><path class="pa-m" d="M217.4,374.6Q336.7,417.6 430.8,332.5" stroke="#9D99C2" stroke-width="2.3" data-s="AgroSense" data-t="U. de los Lagos Altos" data-tip="AgroSense — U. de los Lagos Altos
-4"/><path class="pa-m" d="M403.7,249.3Q392.3,299 430.8,332.5" stroke="#2E5297" stroke-width="2.3" data-s="U. Austral Andina" data-t="U. de los Lagos Altos" data-tip="U. Austral Andina — U. de los Lagos Altos
-4"/><path class="pa-m" d="M403.7,249.3Q323.9,283.3 316.3,369.7" stroke="#2E5297" stroke-width="2.3" data-s="U. Austral Andina" data-t="Instituto del Litio" data-tip="U. Austral Andina — Instituto del Litio
-4"/><path class="pa-m" d="M430.8,286.5Q346.2,267 289.2,332.5" stroke="#2E5297" stroke-width="2.3" data-s="U. Técnica del Litoral" data-t="Lab. de Robótica Agrícola" data-tip="U. Técnica del Litoral — Lab. de Robótica Agrícola
-4"/><path class="pa-m" d="M360,309.5Q437.7,261.4 431.8,170.1" stroke="#2E5297" stroke-width="2.3" data-s="U. Minera del Norte" data-t="Centro de Genómica Vegetal" data-tip="U. Minera del Norte — Centro de Genómica Vegetal
-4"/><path class="pa-m" d="M430.8,332.5Q456.6,226.2 374.9,153.4" stroke="#2E5297" stroke-width="2.3" data-s="U. de los Lagos Altos" data-t="Centro de Acuicultura" data-tip="U. de los Lagos Altos — Centro de Acuicultura
-4"/><path class="pa-m" d="M487.7,400.4Q451.1,316.7 360,309.5" stroke="#1D777B" stroke-width="2.5" data-s="Forestal Ríos" data-t="U. Minera del Norte" data-tip="Forestal Ríos — U. Minera del Norte
-5"/><path class="pa-m" d="M289.2,286.5Q277.8,336.2 316.3,369.7" stroke="#1D777B" stroke-width="2.5" data-s="Celulosa Laja" data-t="Instituto del Litio" data-tip="Celulosa Laja — Instituto del Litio
-5"/><path class="pa-m" d="M495.8,231.1Q408.2,272.8 403.7,369.7" stroke="#1D777B" stroke-width="2.5" data-s="Logística Puerto" data-t="U. del Valle Central" data-tip="Logística Puerto — U. del Valle Central
-5"/><path class="pa-m" d="M263.1,186.3Q252.2,314.2 360,383.9" stroke="#435A73" stroke-width="2.5" data-s="Gobierno Regional" data-t="Lab. de Materiales" data-tip="Gobierno Regional — Lab. de Materiales
-5"/><path class="pa-m" d="M251.8,423Q362.3,361.5 360,235.1" stroke="#9D99C2" stroke-width="2.5" data-s="DataMar" data-t="U. del Pacífico Sur" data-tip="DataMar — U. del Pacífico Sur
-5"/><path class="pa-m" d="M301.7,455.1Q378.3,443 403.7,369.7" stroke="#9D99C2" stroke-width="2.5" data-s="SolarTrack" data-t="U. del Valle Central" data-tip="SolarTrack — U. del Valle Central
-5"/><path class="pa-m" d="M207.6,346.5Q317.2,336.5 360,235.1" stroke="#9D99C2" stroke-width="2.5" data-s="AquaIA" data-t="U. del Pacífico Sur" data-tip="AquaIA — U. del Pacífico Sur
-5"/><path class="pa-m" d="M232.3,400.4Q323.4,393.3 360,309.5" stroke="#9D99C2" stroke-width="2.5" data-s="VinoLab" data-t="U. Minera del Norte" data-tip="VinoLab — U. Minera del Norte
-5"/><path class="pa-m" d="M515.2,287.2Q408.6,289 360,383.9" stroke="#1D777B" stroke-width="2.68" data-s="Viña Cordillera" data-t="Lab. de Materiales" data-tip="Viña Cordillera — Lab. de Materiales
-6"/><path class="pa-m" d="M508.2,258.2Q441,202.2 360,235.1" stroke="#1D777B" stroke-width="2.68" data-s="Química Pacífico" data-t="U. del Pacífico Sur" data-tip="Química Pacífico — U. del Pacífico Sur
-6"/><path class="pa-m" d="M495.8,231.1Q426.7,192.4 360,235.1" stroke="#1D777B" stroke-width="2.68" data-s="Logística Puerto" data-t="U. del Pacífico Sur" data-tip="Logística Puerto — U. del Pacífico Sur
-6"/><path class="pa-m" d="M512.4,346.5Q447.3,282.3 360,309.5" stroke="#1D777B" stroke-width="2.68" data-s="Cervecera Calle-Calle" data-t="U. Minera del Norte" data-tip="Cervecera Calle-Calle — U. Minera del Norte
-6"/><path class="pa-m" d="M316.3,249.3Q323.9,335.7 403.7,369.7" stroke="#435A73" stroke-width="2.68" data-s="Servicio de Pesca" data-t="U. del Valle Central" data-tip="Servicio de Pesca — U. del Valle Central
-6"/><path class="pa-m" d="M241.5,206.8Q247.6,330.9 360,383.9" stroke="#435A73" stroke-width="2.68" data-s="Agencia Ambiental" data-t="Lab. de Materiales" data-tip="Agencia Ambiental — Lab. de Materiales
-6"/><path class="pa-m" d="M275.2,441.4Q397.1,383.9 403.7,249.3" stroke="#9D99C2" stroke-width="2.68" data-s="BioLitio" data-t="U. Austral Andina" data-tip="BioLitio — U. Austral Andina
-6"/><path class="pa-m" d="M224.2,231.1Q268.6,311 360,309.5" stroke="#435A73" stroke-width="2.84" data-s="Municipalidad Costera" data-t="U. Minera del Norte" data-tip="Municipalidad Costera — U. Minera del Norte
-7"/><path class="pa-m" d="M289.2,286.5Q346.2,352 430.8,332.5" stroke="#1D777B" stroke-width="3" data-s="Celulosa Laja" data-t="U. de los Lagos Altos" data-tip="Celulosa Laja — U. de los Lagos Altos
-8"/></g><g class="pa-nodes"><circle class="pa-m" cx="360" cy="309.5" r="17.78" fill="#2E5297" stroke="#F4F8F7" stroke-width="0.75" data-tip="U. Minera del Norte
+<svg lang="es" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 671" width="720" height="671" role="img" aria-label="U. Minera del Norte participa en 41 proyectos conjuntos, más que cualquier otra organización" aria-describedby="paoysib2-d" font-family="&#39;Geist&#39;, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif" class="pa-chart" data-pa-type="network" data-pa-mode="light" data-pa-lang="es" data-pa-top="101" data-pa-ui="#F4F8F7|#082959|#637186|#E6EFF4" style="max-width:100%;height:auto;font-variant-numeric:lining-nums"><desc id="paoysib2-d">Red de 44 nodos y 77 conexiones. Más conectados: U. del Pacífico Sur (12), U. Minera del Norte (11), U. Austral Andina (11).</desc><style>.pa-m{transition:opacity .15s ease}.pa-focus .pa-m{opacity:.28}.pa-focus .pa-m.pa-on{opacity:1}@media (prefers-reduced-motion:reduce){.pa-m{transition:none}}.pa-chart:focus-visible{outline:2px solid #2E5297;outline-offset:2px}.pa-key,.pa-crumb,[data-drill],[data-node]{cursor:pointer}.pa-focus .pa-net .pa-m{opacity:.12}.pa-focus .pa-net .pa-m.pa-on{opacity:1}</style><rect width="720" height="671" fill="#F4F8F7"/><g class="pa-header"><text x="0" y="27.8" fill="#082959" font-size="22" font-weight="600" letter-spacing="-0.01em">U. Minera del Norte participa en 41 proyectos</text><text x="0" y="56.8" fill="#082959" font-size="22" font-weight="600" letter-spacing="-0.01em">conjuntos, más que cualquier otra organización</text><text x="0" y="82.5" fill="#55657D" font-size="14.5">Proyectos conjuntos de I+D; anillos de mayor a menor número de proyectos</text><g class="pa-legend"><g class="pa-key" data-color="#2E5297" data-value="Universidades"><rect x="-3" y="98" width="110.85" height="19" rx="4" fill="transparent"/><circle cx="5" cy="107.5" r="5" fill="#2E5297"/><text x="16" y="112" fill="#55657D" font-size="12.5">Universidades</text></g><g class="pa-key" data-color="#C15625" data-value="Centros de investigación"><rect x="117.85" y="98" width="173.85" height="19" rx="4" fill="transparent"/><circle cx="125.85" cy="107.5" r="5" fill="#C15625"/><text x="136.85" y="112" fill="#55657D" font-size="12.5">Centros de investigación</text></g><g class="pa-key" data-color="#008671" data-value="Empresas"><rect x="301.71" y="98" width="85.52" height="19" rx="4" fill="transparent"/><circle cx="309.71" cy="107.5" r="5" fill="#008671"/><text x="320.71" y="112" fill="#55657D" font-size="12.5">Empresas</text></g><g class="pa-key" data-color="#E0A137" data-value="Startups"><rect x="397.23" y="98" width="77.52" height="19" rx="4" fill="transparent"/><circle cx="405.23" cy="107.5" r="5" fill="#E0A137"/><text x="416.23" y="112" fill="#55657D" font-size="12.5">Startups</text></g><g class="pa-key" data-color="#9486D6" data-value="Servicios públicos"><rect x="484.74" y="98" width="135" height="19" rx="4" fill="transparent"/><circle cx="492.74" cy="107.5" r="5" fill="#9486D6"/><text x="503.74" y="112" fill="#55657D" font-size="12.5">Servicios públicos</text></g></g></g><g class="pa-body"><g class="pa-net" data-layout="concentric"><g class="pa-rings" fill="none" stroke="#637186" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3 4"><circle cx="360" cy="385" r="108.12"/><circle cx="360" cy="385" r="227.86"/></g><g class="pa-links" fill="none" stroke-linecap="round" stroke-opacity="0.5" stroke-width="1"><path class="pa-m" d="M585.5,352.6Q521.1,276.5 423.6,297.5" stroke="#008671" stroke-width="1.45" data-s="Viña Cordillera" data-t="U. Austral Andina" data-tip="Viña Cordillera — U. Austral Andina
+1"/><path class="pa-m" d="M517.2,549.9Q619,397.3 532.2,235.8" stroke="#008671" stroke-width="1.45" data-s="Pesquera Bahía" data-t="Instituto de Datos Abiertos" data-tip="Pesquera Bahía — Instituto de Datos Abiertos
+1"/><path class="pa-m" d="M517.2,549.9Q488.1,420.3 360,385" stroke="#008671" stroke-width="1.45" data-s="Pesquera Bahía" data-t="U. Minera del Norte" data-tip="Pesquera Bahía — U. Minera del Norte
+1"/><path class="pa-m" d="M360,612.9Q460.8,444.9 360,276.9" stroke="#008671" stroke-width="1.45" data-s="Solar Atacama" data-t="U. del Pacífico Sur" data-tip="Solar Atacama — U. del Pacífico Sur
+1"/><path class="pa-m" d="M316.9,608.7Q405.6,509.8 360,385" stroke="#008671" stroke-width="1.45" data-s="Lácteos del Sur" data-t="U. Minera del Norte" data-tip="Lácteos del Sur — U. Minera del Norte
+1"/><path class="pa-m" d="M338.3,158.2Q313.6,224 360,276.9" stroke="#9486D6" stroke-width="1.45" data-s="Servicio de Salud Regional" data-t="U. del Pacífico Sur" data-tip="Servicio de Salud Regional — U. del Pacífico Sur
+1"/><path class="pa-m" d="M275.3,596.5Q505.3,468.9 500.9,205.9" stroke="#E0A137" stroke-width="1.45" data-s="SolarTrack" data-t="Centro de Bosque Nativo" data-tip="SolarTrack — Centro de Bosque Nativo
+1"/><path class="pa-m" d="M275.3,596.5Q381.1,516.2 360,385" stroke="#E0A137" stroke-width="1.45" data-s="SolarTrack" data-t="U. Minera del Norte" data-tip="SolarTrack — U. Minera del Norte
+1"/><path class="pa-m" d="M138.6,438.7Q326.8,492.4 462.8,351.6" stroke="#E0A137" stroke-width="1.45" data-s="AquaIA" data-t="U. Técnica del Litoral" data-tip="AquaIA — U. Técnica del Litoral
+1"/><path class="pa-m" d="M462.8,418.4Q363.4,395.5 296.4,472.5" stroke="#2E5297" stroke-width="1.45" data-s="U. de los Lagos Altos" data-t="Instituto del Litio" data-tip="U. de los Lagos Altos — Instituto del Litio
+1"/><path class="pa-m" d="M381.7,158.2Q426.9,217.8 500.9,205.9" stroke="#C15625" stroke-width="1.45" data-s="Centro de Acuicultura" data-t="Centro de Bosque Nativo" data-tip="Centro de Acuicultura — Centro de Bosque Nativo
+1"/><path class="pa-m" d="M444.7,596.5Q527.2,479.5 462.8,351.6" stroke="#008671" stroke-width="1.8" data-s="Salmones Fiordo" data-t="U. Técnica del Litoral" data-tip="Salmones Fiordo — U. Técnica del Litoral
+2"/><path class="pa-m" d="M483.2,576.7Q537.1,419.2 423.6,297.5" stroke="#008671" stroke-width="1.8" data-s="Minera Altiplano" data-t="U. Austral Andina" data-tip="Minera Altiplano — U. Austral Andina
+2"/><path class="pa-m" d="M483.2,576.7Q511.5,389.8 360,276.9" stroke="#008671" stroke-width="1.8" data-s="Minera Altiplano" data-t="U. del Pacífico Sur" data-tip="Minera Altiplano — U. del Pacífico Sur
+2"/><path class="pa-m" d="M360,612.9Q433.9,561.7 423.6,472.5" stroke="#008671" stroke-width="1.8" data-s="Solar Atacama" data-t="U. del Valle Central" data-tip="Solar Atacama — U. del Valle Central
+2"/><path class="pa-m" d="M575.3,310.5Q503.3,258.5 423.6,297.5" stroke="#008671" stroke-width="1.8" data-s="Química Pacífico" data-t="U. Austral Andina" data-tip="Química Pacífico — U. Austral Andina
+2"/><path class="pa-m" d="M219.1,205.9Q366.7,314.8 532.2,235.8" stroke="#9486D6" stroke-width="1.8" data-s="Gobierno Regional" data-t="Instituto de Datos Abiertos" data-tip="Gobierno Regional — Instituto de Datos Abiertos
+2"/><path class="pa-m" d="M255.6,182.5Q308.5,329.2 462.8,351.6" stroke="#9486D6" stroke-width="1.8" data-s="Agencia de Fomento" data-t="U. Técnica del Litoral" data-tip="Agencia de Fomento — U. Técnica del Litoral
+2"/><path class="pa-m" d="M187.8,235.8Q167.7,347.9 257.2,418.4" stroke="#9486D6" stroke-width="1.8" data-s="Agencia Ambiental" data-t="Lab. de Robótica Agrícola" data-tip="Agencia Ambiental — Lab. de Robótica Agrícola
+2"/><path class="pa-m" d="M162.7,271.1Q288.6,401.4 462.8,351.6" stroke="#9486D6" stroke-width="1.8" data-s="Municipalidad Costera" data-t="U. Técnica del Litoral" data-tip="Municipalidad Costera — U. Técnica del Litoral
+2"/><path class="pa-m" d="M132.4,395.8Q307.5,434 423.6,297.5" stroke="#E0A137" stroke-width="1.8" data-s="Riego360" data-t="U. Austral Andina" data-tip="Riego360 — U. Austral Andina
+2"/><path class="pa-m" d="M132.4,395.8Q310.9,472.8 462.8,351.6" stroke="#E0A137" stroke-width="1.8" data-s="Riego360" data-t="U. Técnica del Litoral" data-tip="Riego360 — U. Técnica del Litoral
+2"/><path class="pa-m" d="M144.7,310.5Q262.4,358.3 360,276.9" stroke="#E0A137" stroke-width="1.8" data-s="ForestEye" data-t="U. del Pacífico Sur" data-tip="ForestEye — U. del Pacífico Sur
+2"/><path class="pa-m" d="M144.7,310.5Q168.5,398.2 257.2,418.4" stroke="#E0A137" stroke-width="1.8" data-s="ForestEye" data-t="Lab. de Robótica Agrícola" data-tip="ForestEye — Lab. de Robótica Agrícola
+2"/><path class="pa-m" d="M134.5,352.6Q295.5,411.8 423.6,297.5" stroke="#E0A137" stroke-width="1.8" data-s="RoboFruit" data-t="U. Austral Andina" data-tip="RoboFruit — U. Austral Andina
+2"/><path class="pa-m" d="M423.6,297.5Q371.1,385 423.6,472.5" stroke="#2E5297" stroke-width="1.8" data-s="U. Austral Andina" data-t="U. del Valle Central" data-tip="U. Austral Andina — U. del Valle Central
+2"/><path class="pa-m" d="M462.8,351.6Q480.3,230.5 381.7,158.2" stroke="#2E5297" stroke-width="1.8" data-s="U. Técnica del Litoral" data-t="Centro de Acuicultura" data-tip="U. Técnica del Litoral — Centro de Acuicultura
+2"/><path class="pa-m" d="M423.6,472.5Q459.4,457.2 462.8,418.4" stroke="#2E5297" stroke-width="1.8" data-s="U. del Valle Central" data-t="U. de los Lagos Altos" data-tip="U. del Valle Central — U. de los Lagos Altos
+2"/><path class="pa-m" d="M532.2,235.8Q480.2,151.8 381.7,158.2" stroke="#C15625" stroke-width="1.8" data-s="Instituto de Datos Abiertos" data-t="Centro de Acuicultura" data-tip="Instituto de Datos Abiertos — Centro de Acuicultura
+2"/><path class="pa-m" d="M132.4,395.8Q228.3,589.9 444.7,596.5" stroke="#E0A137" stroke-width="1.8" data-s="Riego360" data-t="Salmones Fiordo" data-tip="Riego360 — Salmones Fiordo
+2"/><path class="pa-m" d="M517.2,549.9Q567,313.4 381.7,158.2" stroke="#008671" stroke-width="2.07" data-s="Pesquera Bahía" data-t="Centro de Acuicultura" data-tip="Pesquera Bahía — Centro de Acuicultura
+3"/><path class="pa-m" d="M567.3,479.7Q550,345.5 423.6,297.5" stroke="#008671" stroke-width="2.07" data-s="Frutícola Maule" data-t="U. Austral Andina" data-tip="Frutícola Maule — U. Austral Andina
+3"/><path class="pa-m" d="M567.3,479.7Q605,300.2 464.4,182.5" stroke="#008671" stroke-width="2.07" data-s="Frutícola Maule" data-t="Centro de Genómica Vegetal" data-tip="Frutícola Maule — Centro de Genómica Vegetal
+3"/><path class="pa-m" d="M403.1,608.7Q546.4,393.9 424.2,166.4" stroke="#008671" stroke-width="2.07" data-s="Metalúrgica Bío" data-t="Centro de Energía Marina" data-tip="Metalúrgica Bío — Centro de Energía Marina
+3"/><path class="pa-m" d="M295.8,166.4Q200.9,280.8 257.2,418.4" stroke="#9486D6" stroke-width="2.07" data-s="Oficina de Riego" data-t="Lab. de Robótica Agrícola" data-tip="Oficina de Riego — Lab. de Robótica Agrícola
+3"/><path class="pa-m" d="M296.4,297.5Q244,385 296.4,472.5" stroke="#9486D6" stroke-width="2.07" data-s="Servicio de Pesca" data-t="Instituto del Litio" data-tip="Servicio de Pesca — Instituto del Litio
+3"/><path class="pa-m" d="M152.7,479.7Q317.2,440.4 360,276.9" stroke="#E0A137" stroke-width="2.07" data-s="AgroSense" data-t="U. del Pacífico Sur" data-tip="AgroSense — U. del Pacífico Sur
+3"/><path class="pa-m" d="M202.8,549.9Q392.3,528.8 462.8,351.6" stroke="#E0A137" stroke-width="2.07" data-s="DataMar" data-t="U. Técnica del Litoral" data-tip="DataMar — U. Técnica del Litoral
+3"/><path class="pa-m" d="M236.8,576.7Q388.3,463.7 360,276.9" stroke="#E0A137" stroke-width="2.07" data-s="BioLitio" data-t="U. del Pacífico Sur" data-tip="BioLitio — U. del Pacífico Sur
+3"/><path class="pa-m" d="M174.4,517.2Q339.3,452.7 360,276.9" stroke="#E0A137" stroke-width="2.07" data-s="VinoLab" data-t="U. del Pacífico Sur" data-tip="VinoLab — U. del Pacífico Sur
+3"/><path class="pa-m" d="M360,276.9Q266.1,316.8 257.2,418.4" stroke="#2E5297" stroke-width="2.07" data-s="U. del Pacífico Sur" data-t="Lab. de Robótica Agrícola" data-tip="U. del Pacífico Sur — Lab. de Robótica Agrícola
+3"/><path class="pa-m" d="M462.8,351.6Q499.1,247.4 424.2,166.4" stroke="#2E5297" stroke-width="2.07" data-s="U. Técnica del Litoral" data-t="Centro de Energía Marina" data-tip="U. Técnica del Litoral — Centro de Energía Marina
+3"/><path class="pa-m" d="M462.8,351.6Q343.4,362.1 296.4,472.5" stroke="#2E5297" stroke-width="2.07" data-s="U. Técnica del Litoral" data-t="Instituto del Litio" data-tip="U. Técnica del Litoral — Instituto del Litio
+3"/><path class="pa-m" d="M462.8,351.6Q525.5,290.1 500.9,205.9" stroke="#2E5297" stroke-width="2.07" data-s="U. Técnica del Litoral" data-t="Centro de Bosque Nativo" data-tip="U. Técnica del Litoral — Centro de Bosque Nativo
+3"/><path class="pa-m" d="M360,385Q457.7,294.9 424.2,166.4" stroke="#2E5297" stroke-width="2.07" data-s="U. Minera del Norte" data-t="Centro de Energía Marina" data-tip="U. Minera del Norte — Centro de Energía Marina
+3"/><path class="pa-m" d="M462.8,418.4Q552.3,347.9 532.2,235.8" stroke="#2E5297" stroke-width="2.07" data-s="U. de los Lagos Altos" data-t="Instituto de Datos Abiertos" data-tip="U. de los Lagos Altos — Instituto de Datos Abiertos
+3"/><path class="pa-m" d="M464.4,182.5Q319,306.5 360,493.1" stroke="#C15625" stroke-width="2.07" data-s="Centro de Genómica Vegetal" data-t="Lab. de Materiales" data-tip="Centro de Genómica Vegetal — Lab. de Materiales
+3"/><path class="pa-m" d="M424.2,166.4Q450.7,209.1 500.9,205.9" stroke="#C15625" stroke-width="2.07" data-s="Centro de Energía Marina" data-t="Centro de Bosque Nativo" data-tip="Centro de Energía Marina — Centro de Bosque Nativo
+3"/><path class="pa-m" d="M275.3,596.5Q511.1,543.5 575.3,310.5" stroke="#E0A137" stroke-width="2.07" data-s="SolarTrack" data-t="Química Pacífico" data-tip="SolarTrack — Química Pacífico
+3"/><path class="pa-m" d="M134.5,352.6Q348,510.1 587.6,395.8" stroke="#E0A137" stroke-width="2.07" data-s="RoboFruit" data-t="Agrícola Itata" data-tip="RoboFruit — Agrícola Itata
+3"/><path class="pa-m" d="M585.5,352.6Q463,301.1 360,385" stroke="#008671" stroke-width="2.3" data-s="Viña Cordillera" data-t="U. Minera del Norte" data-tip="Viña Cordillera — U. Minera del Norte
+4"/><path class="pa-m" d="M587.6,395.8Q444.6,376.2 360,493.1" stroke="#008671" stroke-width="2.3" data-s="Agrícola Itata" data-t="Lab. de Materiales" data-tip="Agrícola Itata — Lab. de Materiales
+4"/><path class="pa-m" d="M255.6,182.5Q247,315.1 360,385" stroke="#9486D6" stroke-width="2.3" data-s="Agencia de Fomento" data-t="U. Minera del Norte" data-tip="Agencia de Fomento — U. Minera del Norte
+4"/><path class="pa-m" d="M296.4,297.5Q360,335.7 423.6,297.5" stroke="#9486D6" stroke-width="2.3" data-s="Servicio de Pesca" data-t="U. Austral Andina" data-tip="Servicio de Pesca — U. Austral Andina
+4"/><path class="pa-m" d="M152.7,479.7Q326.2,542.1 462.8,418.4" stroke="#E0A137" stroke-width="2.3" data-s="AgroSense" data-t="U. de los Lagos Altos" data-tip="AgroSense — U. de los Lagos Altos
+4"/><path class="pa-m" d="M423.6,297.5Q406.9,369.8 462.8,418.4" stroke="#2E5297" stroke-width="2.3" data-s="U. Austral Andina" data-t="U. de los Lagos Altos" data-tip="U. Austral Andina — U. de los Lagos Altos
+4"/><path class="pa-m" d="M423.6,297.5Q307.5,346.9 296.4,472.5" stroke="#2E5297" stroke-width="2.3" data-s="U. Austral Andina" data-t="Instituto del Litio" data-tip="U. Austral Andina — Instituto del Litio
+4"/><path class="pa-m" d="M462.8,351.6Q340,323.3 257.2,418.4" stroke="#2E5297" stroke-width="2.3" data-s="U. Técnica del Litoral" data-t="Lab. de Robótica Agrícola" data-tip="U. Técnica del Litoral — Lab. de Robótica Agrícola
+4"/><path class="pa-m" d="M360,385Q473,315.1 464.4,182.5" stroke="#2E5297" stroke-width="2.3" data-s="U. Minera del Norte" data-t="Centro de Genómica Vegetal" data-tip="U. Minera del Norte — Centro de Genómica Vegetal
+4"/><path class="pa-m" d="M462.8,418.4Q500.3,263.9 381.7,158.2" stroke="#2E5297" stroke-width="2.3" data-s="U. de los Lagos Altos" data-t="Centro de Acuicultura" data-tip="U. de los Lagos Altos — Centro de Acuicultura
+4"/><path class="pa-m" d="M545.6,517.2Q492.5,395.4 360,385" stroke="#008671" stroke-width="2.5" data-s="Forestal Ríos" data-t="U. Minera del Norte" data-tip="Forestal Ríos — U. Minera del Norte
+5"/><path class="pa-m" d="M257.2,351.6Q240.5,423.8 296.4,472.5" stroke="#008671" stroke-width="2.5" data-s="Celulosa Laja" data-t="Instituto del Litio" data-tip="Celulosa Laja — Instituto del Litio
+5"/><path class="pa-m" d="M557.3,271.1Q430,331.6 423.6,472.5" stroke="#008671" stroke-width="2.5" data-s="Logística Puerto" data-t="U. del Valle Central" data-tip="Logística Puerto — U. del Valle Central
+5"/><path class="pa-m" d="M219.1,205.9Q203.4,391.8 360,493.1" stroke="#9486D6" stroke-width="2.5" data-s="Gobierno Regional" data-t="Lab. de Materiales" data-tip="Gobierno Regional — Lab. de Materiales
+5"/><path class="pa-m" d="M202.8,549.9Q363.3,460.6 360,276.9" stroke="#E0A137" stroke-width="2.5" data-s="DataMar" data-t="U. del Pacífico Sur" data-tip="DataMar — U. del Pacífico Sur
+5"/><path class="pa-m" d="M275.3,596.5Q386.7,579 423.6,472.5" stroke="#E0A137" stroke-width="2.5" data-s="SolarTrack" data-t="U. del Valle Central" data-tip="SolarTrack — U. del Valle Central
+5"/><path class="pa-m" d="M138.6,438.7Q297.8,424.2 360,276.9" stroke="#E0A137" stroke-width="2.5" data-s="AquaIA" data-t="U. del Pacífico Sur" data-tip="AquaIA — U. del Pacífico Sur
+5"/><path class="pa-m" d="M174.4,517.2Q306.8,506.8 360,385" stroke="#E0A137" stroke-width="2.5" data-s="VinoLab" data-t="U. Minera del Norte" data-tip="VinoLab — U. Minera del Norte
+5"/><path class="pa-m" d="M585.5,352.6Q430.6,355.2 360,493.1" stroke="#008671" stroke-width="2.68" data-s="Viña Cordillera" data-t="Lab. de Materiales" data-tip="Viña Cordillera — Lab. de Materiales
+6"/><path class="pa-m" d="M575.3,310.5Q477.7,229.1 360,276.9" stroke="#008671" stroke-width="2.68" data-s="Química Pacífico" data-t="U. del Pacífico Sur" data-tip="Química Pacífico — U. del Pacífico Sur
+6"/><path class="pa-m" d="M557.3,271.1Q456.9,214.8 360,276.9" stroke="#008671" stroke-width="2.68" data-s="Logística Puerto" data-t="U. del Pacífico Sur" data-tip="Logística Puerto — U. del Pacífico Sur
+6"/><path class="pa-m" d="M581.4,438.7Q486.8,345.4 360,385" stroke="#008671" stroke-width="2.68" data-s="Cervecera Calle-Calle" data-t="U. Minera del Norte" data-tip="Cervecera Calle-Calle — U. Minera del Norte
+6"/><path class="pa-m" d="M296.4,297.5Q307.5,423.1 423.6,472.5" stroke="#9486D6" stroke-width="2.68" data-s="Servicio de Pesca" data-t="U. del Valle Central" data-tip="Servicio de Pesca — U. del Valle Central
+6"/><path class="pa-m" d="M187.8,235.8Q196.7,416.1 360,493.1" stroke="#9486D6" stroke-width="2.68" data-s="Agencia Ambiental" data-t="Lab. de Materiales" data-tip="Agencia Ambiental — Lab. de Materiales
+6"/><path class="pa-m" d="M236.8,576.7Q413.9,493.1 423.6,297.5" stroke="#E0A137" stroke-width="2.68" data-s="BioLitio" data-t="U. Austral Andina" data-tip="BioLitio — U. Austral Andina
+6"/><path class="pa-m" d="M162.7,271.1Q227.2,387.2 360,385" stroke="#9486D6" stroke-width="2.84" data-s="Municipalidad Costera" data-t="U. Minera del Norte" data-tip="Municipalidad Costera — U. Minera del Norte
+7"/><path class="pa-m" d="M257.2,351.6Q340,446.7 462.8,418.4" stroke="#008671" stroke-width="3" data-s="Celulosa Laja" data-t="U. de los Lagos Altos" data-tip="Celulosa Laja — U. de los Lagos Altos
+8"/></g><g class="pa-nodes"><circle class="pa-m" cx="360" cy="385" r="21.11" fill="#2E5297" stroke="#F4F8F7" stroke-width="0.75" data-tip="U. Minera del Norte
 Universidades
 Conexiones: 11
-Grado ponderado: 41" data-node="U. Minera del Norte"/><circle class="pa-m" cx="360" cy="235.1" r="17.56" fill="#2E5297" stroke="#F4F8F7" stroke-width="0.75" data-tip="U. del Pacífico Sur
+Grado ponderado: 41" data-node="U. Minera del Norte"/><circle class="pa-m" cx="360" cy="276.88" r="20.85" fill="#2E5297" stroke="#F4F8F7" stroke-width="0.75" data-tip="U. del Pacífico Sur
 Universidades
 Conexiones: 12
-Grado ponderado: 40" data-node="U. del Pacífico Sur"/><circle class="pa-m" cx="403.73" cy="249.31" r="15.71" fill="#2E5297" stroke="#F4F8F7" stroke-width="0.75" data-tip="U. Austral Andina
+Grado ponderado: 40" data-node="U. del Pacífico Sur"/><circle class="pa-m" cx="423.55" cy="297.53" r="18.65" fill="#2E5297" stroke="#F4F8F7" stroke-width="0.75" data-tip="U. Austral Andina
 Universidades
 Conexiones: 11
-Grado ponderado: 32" data-node="U. Austral Andina"/><circle class="pa-m" cx="430.76" cy="286.51" r="14.43" fill="#2E5297" stroke="#F4F8F7" stroke-width="0.75" data-tip="U. Técnica del Litoral
+Grado ponderado: 32" data-node="U. Austral Andina"/><circle class="pa-m" cx="462.83" cy="351.59" r="17.13" fill="#2E5297" stroke="#F4F8F7" stroke-width="0.75" data-tip="U. Técnica del Litoral
 Universidades
 Conexiones: 11
-Grado ponderado: 27" data-node="U. Técnica del Litoral"/><circle class="pa-m" cx="430.76" cy="332.49" r="14.16" fill="#2E5297" stroke="#F4F8F7" stroke-width="0.75" data-tip="U. de los Lagos Altos
+Grado ponderado: 27" data-node="U. Técnica del Litoral"/><circle class="pa-m" cx="462.83" cy="418.41" r="16.81" fill="#2E5297" stroke="#F4F8F7" stroke-width="0.75" data-tip="U. de los Lagos Altos
 Universidades
 Conexiones: 7
-Grado ponderado: 26" data-node="U. de los Lagos Altos"/><circle class="pa-m" cx="360" cy="383.9" r="13.6" fill="#7BB7DA" stroke="#F4F8F7" stroke-width="0.75" data-tip="Lab. de Materiales
+Grado ponderado: 26" data-node="U. de los Lagos Altos"/><circle class="pa-m" cx="360" cy="493.12" r="16.15" fill="#C15625" stroke="#F4F8F7" stroke-width="0.75" data-tip="Lab. de Materiales
 Centros de investigación
 Conexiones: 5
-Grado ponderado: 24" data-node="Lab. de Materiales"/><circle class="pa-m" cx="403.73" cy="369.69" r="13.03" fill="#2E5297" stroke="#F4F8F7" stroke-width="0.75" data-tip="U. del Valle Central
+Grado ponderado: 24" data-node="Lab. de Materiales"/><circle class="pa-m" cx="423.55" cy="472.47" r="15.46" fill="#2E5297" stroke="#F4F8F7" stroke-width="0.75" data-tip="U. del Valle Central
 Universidades
 Conexiones: 6
-Grado ponderado: 22" data-node="U. del Valle Central"/><circle class="pa-m" cx="316.27" cy="369.69" r="11.11" fill="#7BB7DA" stroke="#F4F8F7" stroke-width="0.75" data-tip="Instituto del Litio
+Grado ponderado: 22" data-node="U. del Valle Central"/><circle class="pa-m" cx="296.45" cy="472.47" r="13.19" fill="#C15625" stroke="#F4F8F7" stroke-width="0.75" data-tip="Instituto del Litio
 Centros de investigación
 Conexiones: 5
-Grado ponderado: 16" data-node="Instituto del Litio"/><circle class="pa-m" cx="289.24" cy="332.49" r="10.39" fill="#7BB7DA" stroke="#F4F8F7" stroke-width="0.75" data-tip="Lab. de Robótica Agrícola
+Grado ponderado: 16" data-node="Instituto del Litio"/><circle class="pa-m" cx="257.17" cy="418.41" r="12.33" fill="#C15625" stroke="#F4F8F7" stroke-width="0.75" data-tip="Lab. de Robótica Agrícola
 Centros de investigación
 Conexiones: 5
-Grado ponderado: 14" data-node="Lab. de Robótica Agrícola"/><circle class="pa-m" cx="289.24" cy="286.51" r="10.01" fill="#1D777B" stroke="#F4F8F7" stroke-width="0.75" data-tip="Celulosa Laja
+Grado ponderado: 14" data-node="Lab. de Robótica Agrícola"/><circle class="pa-m" cx="257.17" cy="351.59" r="11.89" fill="#008671" stroke="#F4F8F7" stroke-width="0.75" data-tip="Celulosa Laja
 Empresas
 Conexiones: 2
-Grado ponderado: 13" data-node="Celulosa Laja"/><circle class="pa-m" cx="316.27" cy="249.31" r="10.01" fill="#435A73" stroke="#F4F8F7" stroke-width="0.75" data-tip="Servicio de Pesca
+Grado ponderado: 13" data-node="Celulosa Laja"/><circle class="pa-m" cx="296.45" cy="297.53" r="11.89" fill="#9486D6" stroke="#F4F8F7" stroke-width="0.75" data-tip="Servicio de Pesca
 Servicios públicos
 Conexiones: 3
-Grado ponderado: 13" data-node="Servicio de Pesca"/><circle class="pa-m" cx="374.9" cy="153.42" r="9.62" fill="#7BB7DA" stroke="#F4F8F7" stroke-width="0.75" data-tip="Centro de Acuicultura
+Grado ponderado: 13" data-node="Servicio de Pesca"/><circle class="pa-m" cx="381.66" cy="158.18" r="11.42" fill="#C15625" stroke="#F4F8F7" stroke-width="0.75" data-tip="Centro de Acuicultura
 Centros de investigación
 Conexiones: 5
-Grado ponderado: 12" data-node="Centro de Acuicultura"/><circle class="pa-m" cx="404.17" cy="159.06" r="9.62" fill="#7BB7DA" stroke="#F4F8F7" stroke-width="0.75" data-tip="Centro de Energía Marina
+Grado ponderado: 12" data-node="Centro de Acuicultura"/><circle class="pa-m" cx="424.19" cy="166.37" r="11.42" fill="#C15625" stroke="#F4F8F7" stroke-width="0.75" data-tip="Centro de Energía Marina
 Centros de investigación
 Conexiones: 4
-Grado ponderado: 12" data-node="Centro de Energía Marina"/><circle class="pa-m" cx="495.79" cy="231.1" r="9.21" fill="#1D777B" stroke="#F4F8F7" stroke-width="0.75" data-tip="Logística Puerto
+Grado ponderado: 12" data-node="Centro de Energía Marina"/><circle class="pa-m" cx="557.33" cy="271.07" r="10.93" fill="#008671" stroke="#F4F8F7" stroke-width="0.75" data-tip="Logística Puerto
 Empresas
 Conexiones: 2
-Grado ponderado: 11" data-node="Logística Puerto"/><circle class="pa-m" cx="508.17" cy="258.22" r="9.21" fill="#1D777B" stroke="#F4F8F7" stroke-width="0.75" data-tip="Química Pacífico
+Grado ponderado: 11" data-node="Logística Puerto"/><circle class="pa-m" cx="575.32" cy="310.48" r="10.93" fill="#008671" stroke="#F4F8F7" stroke-width="0.75" data-tip="Química Pacífico
 Empresas
 Conexiones: 3
-Grado ponderado: 11" data-node="Química Pacífico"/><circle class="pa-m" cx="515.2" cy="287.19" r="9.21" fill="#1D777B" stroke="#F4F8F7" stroke-width="0.75" data-tip="Viña Cordillera
+Grado ponderado: 11" data-node="Química Pacífico"/><circle class="pa-m" cx="585.54" cy="352.57" r="10.93" fill="#008671" stroke="#F4F8F7" stroke-width="0.75" data-tip="Viña Cordillera
 Empresas
 Conexiones: 3
-Grado ponderado: 11" data-node="Viña Cordillera"/><circle class="pa-m" cx="431.85" cy="170.14" r="8.78" fill="#7BB7DA" stroke="#F4F8F7" stroke-width="0.75" data-tip="Centro de Genómica Vegetal
+Grado ponderado: 11" data-node="Viña Cordillera"/><circle class="pa-m" cx="464.41" cy="182.47" r="10.42" fill="#C15625" stroke="#F4F8F7" stroke-width="0.75" data-tip="Centro de Genómica Vegetal
 Centros de investigación
 Conexiones: 3
-Grado ponderado: 10" data-node="Centro de Genómica Vegetal"/><circle class="pa-m" cx="301.73" cy="455.06" r="8.78" fill="#9D99C2" stroke="#F4F8F7" stroke-width="0.75" data-tip="SolarTrack
+Grado ponderado: 10" data-node="Centro de Genómica Vegetal"/><circle class="pa-m" cx="275.31" cy="596.53" r="10.42" fill="#E0A137" stroke="#F4F8F7" stroke-width="0.75" data-tip="SolarTrack
 Startups
 Conexiones: 4
-Grado ponderado: 10" data-node="SolarTrack"/><circle class="pa-m" cx="275.23" cy="441.4" r="8.33" fill="#9D99C2" stroke="#F4F8F7" stroke-width="0.75" data-tip="BioLitio
+Grado ponderado: 10" data-node="SolarTrack"/><circle class="pa-m" cx="236.81" cy="576.68" r="9.89" fill="#E0A137" stroke="#F4F8F7" stroke-width="0.75" data-tip="BioLitio
 Startups
 Conexiones: 2
-Grado ponderado: 9" data-node="BioLitio"/><circle class="pa-m" cx="224.21" cy="231.1" r="8.33" fill="#435A73" stroke="#F4F8F7" stroke-width="0.75" data-tip="Municipalidad Costera
+Grado ponderado: 9" data-node="BioLitio"/><circle class="pa-m" cx="162.67" cy="271.07" r="9.89" fill="#9486D6" stroke="#F4F8F7" stroke-width="0.75" data-tip="Municipalidad Costera
 Servicios públicos
 Conexiones: 2
-Grado ponderado: 9" data-node="Municipalidad Costera"/><circle class="pa-m" cx="241.5" cy="206.82" r="7.85" fill="#435A73" stroke="#F4F8F7" stroke-width="0.75" data-tip="Agencia Ambiental
+Grado ponderado: 9" data-node="Municipalidad Costera"/><circle class="pa-m" cx="187.8" cy="235.79" r="9.32" fill="#9486D6" stroke="#F4F8F7" stroke-width="0.75" data-tip="Agencia Ambiental
 Servicios públicos
 Conexiones: 2
-Grado ponderado: 8" data-node="Agencia Ambiental"/><circle class="pa-m" cx="456.92" cy="186.25" r="7.85" fill="#7BB7DA" stroke="#F4F8F7" stroke-width="0.75" data-tip="Centro de Bosque Nativo
+Grado ponderado: 8" data-node="Agencia Ambiental"/><circle class="pa-m" cx="500.85" cy="205.89" r="9.32" fill="#C15625" stroke="#F4F8F7" stroke-width="0.75" data-tip="Centro de Bosque Nativo
 Centros de investigación
 Conexiones: 4
-Grado ponderado: 8" data-node="Centro de Bosque Nativo"/><circle class="pa-m" cx="251.8" cy="422.98" r="7.85" fill="#9D99C2" stroke="#F4F8F7" stroke-width="0.75" data-tip="DataMar
+Grado ponderado: 8" data-node="Centro de Bosque Nativo"/><circle class="pa-m" cx="202.76" cy="549.91" r="9.32" fill="#E0A137" stroke="#F4F8F7" stroke-width="0.75" data-tip="DataMar
 Startups
 Conexiones: 2
-Grado ponderado: 8" data-node="DataMar"/><circle class="pa-m" cx="478.5" cy="206.82" r="7.85" fill="#7BB7DA" stroke="#F4F8F7" stroke-width="0.75" data-tip="Instituto de Datos Abiertos
+Grado ponderado: 8" data-node="DataMar"/><circle class="pa-m" cx="532.2" cy="235.79" r="9.32" fill="#C15625" stroke="#F4F8F7" stroke-width="0.75" data-tip="Instituto de Datos Abiertos
 Centros de investigación
 Conexiones: 4
-Grado ponderado: 8" data-node="Instituto de Datos Abiertos"/><circle class="pa-m" cx="232.28" cy="400.45" r="7.85" fill="#9D99C2" stroke="#F4F8F7" stroke-width="0.75" data-tip="VinoLab
+Grado ponderado: 8" data-node="Instituto de Datos Abiertos"/><circle class="pa-m" cx="174.39" cy="517.17" r="9.32" fill="#E0A137" stroke="#F4F8F7" stroke-width="0.75" data-tip="VinoLab
 Startups
 Conexiones: 2
-Grado ponderado: 8" data-node="VinoLab"/><circle class="pa-m" cx="217.38" cy="374.63" r="7.35" fill="#9D99C2" stroke="#F4F8F7" stroke-width="0.75" data-tip="AgroSense
+Grado ponderado: 8" data-node="VinoLab"/><circle class="pa-m" cx="152.74" cy="479.65" r="8.72" fill="#E0A137" stroke="#F4F8F7" stroke-width="0.75" data-tip="AgroSense
 Startups
 Conexiones: 2
-Grado ponderado: 7" data-node="AgroSense"/><circle class="pa-m" cx="516.61" cy="316.96" r="7.35" fill="#1D777B" stroke="#F4F8F7" stroke-width="0.75" data-tip="Agrícola Itata
+Grado ponderado: 7" data-node="AgroSense"/><circle class="pa-m" cx="587.6" cy="395.84" r="8.72" fill="#008671" stroke="#F4F8F7" stroke-width="0.75" data-tip="Agrícola Itata
 Empresas
 Conexiones: 2
-Grado ponderado: 7" data-node="Agrícola Itata"/><circle class="pa-m" cx="263.08" cy="186.25" r="7.35" fill="#435A73" stroke="#F4F8F7" stroke-width="0.75" data-tip="Gobierno Regional
+Grado ponderado: 7" data-node="Agrícola Itata"/><circle class="pa-m" cx="219.15" cy="205.89" r="8.72" fill="#9486D6" stroke="#F4F8F7" stroke-width="0.75" data-tip="Gobierno Regional
 Servicios públicos
 Conexiones: 2
-Grado ponderado: 7" data-node="Gobierno Regional"/><circle class="pa-m" cx="288.15" cy="170.14" r="6.8" fill="#435A73" stroke="#F4F8F7" stroke-width="0.75" data-tip="Agencia de Fomento
+Grado ponderado: 7" data-node="Gobierno Regional"/><circle class="pa-m" cx="255.59" cy="182.47" r="8.07" fill="#9486D6" stroke="#F4F8F7" stroke-width="0.75" data-tip="Agencia de Fomento
 Servicios públicos
 Conexiones: 2
-Grado ponderado: 6" data-node="Agencia de Fomento"/><circle class="pa-m" cx="207.63" cy="346.46" r="6.8" fill="#9D99C2" stroke="#F4F8F7" stroke-width="0.75" data-tip="AquaIA
+Grado ponderado: 6" data-node="Agencia de Fomento"/><circle class="pa-m" cx="138.57" cy="438.72" r="8.07" fill="#E0A137" stroke="#F4F8F7" stroke-width="0.75" data-tip="AquaIA
 Startups
 Conexiones: 2
-Grado ponderado: 6" data-node="AquaIA"/><circle class="pa-m" cx="512.37" cy="346.46" r="6.8" fill="#1D777B" stroke="#F4F8F7" stroke-width="0.75" data-tip="Cervecera Calle-Calle
+Grado ponderado: 6" data-node="AquaIA"/><circle class="pa-m" cx="581.43" cy="438.72" r="8.07" fill="#008671" stroke="#F4F8F7" stroke-width="0.75" data-tip="Cervecera Calle-Calle
 Empresas
 Conexiones: 1
-Grado ponderado: 6" data-node="Cervecera Calle-Calle"/><circle class="pa-m" cx="502.62" cy="374.63" r="6.8" fill="#1D777B" stroke="#F4F8F7" stroke-width="0.75" data-tip="Frutícola Maule
+Grado ponderado: 6" data-node="Cervecera Calle-Calle"/><circle class="pa-m" cx="567.26" cy="479.65" r="8.07" fill="#008671" stroke="#F4F8F7" stroke-width="0.75" data-tip="Frutícola Maule
 Empresas
 Conexiones: 2
-Grado ponderado: 6" data-node="Frutícola Maule"/><circle class="pa-m" cx="203.39" cy="316.96" r="6.8" fill="#9D99C2" stroke="#F4F8F7" stroke-width="0.75" data-tip="Riego360
+Grado ponderado: 6" data-node="Frutícola Maule"/><circle class="pa-m" cx="132.4" cy="395.84" r="8.07" fill="#E0A137" stroke="#F4F8F7" stroke-width="0.75" data-tip="Riego360
 Startups
 Conexiones: 3
-Grado ponderado: 6" data-node="Riego360"/><circle class="pa-m" cx="487.72" cy="400.45" r="6.21" fill="#1D777B" stroke="#F4F8F7" stroke-width="0.75" data-tip="Forestal Ríos
+Grado ponderado: 6" data-node="Riego360"/><circle class="pa-m" cx="545.61" cy="517.17" r="7.37" fill="#008671" stroke="#F4F8F7" stroke-width="0.75" data-tip="Forestal Ríos
 Empresas
 Conexiones: 1
-Grado ponderado: 5" data-node="Forestal Ríos"/><circle class="pa-m" cx="468.2" cy="422.98" r="6.21" fill="#1D777B" stroke="#F4F8F7" stroke-width="0.75" data-tip="Pesquera Bahía
+Grado ponderado: 5" data-node="Forestal Ríos"/><circle class="pa-m" cx="517.24" cy="549.91" r="7.37" fill="#008671" stroke="#F4F8F7" stroke-width="0.75" data-tip="Pesquera Bahía
 Empresas
 Conexiones: 3
-Grado ponderado: 5" data-node="Pesquera Bahía"/><circle class="pa-m" cx="204.8" cy="287.19" r="6.21" fill="#9D99C2" stroke="#F4F8F7" stroke-width="0.75" data-tip="RoboFruit
+Grado ponderado: 5" data-node="Pesquera Bahía"/><circle class="pa-m" cx="134.46" cy="352.57" r="7.37" fill="#E0A137" stroke="#F4F8F7" stroke-width="0.75" data-tip="RoboFruit
 Startups
 Conexiones: 2
-Grado ponderado: 5" data-node="RoboFruit"/><circle class="pa-m" cx="211.83" cy="258.22" r="5.55" fill="#9D99C2" stroke="#F4F8F7" stroke-width="0.75" data-tip="ForestEye
+Grado ponderado: 5" data-node="RoboFruit"/><circle class="pa-m" cx="144.68" cy="310.48" r="6.59" fill="#E0A137" stroke="#F4F8F7" stroke-width="0.75" data-tip="ForestEye
 Startups
 Conexiones: 2
-Grado ponderado: 4" data-node="ForestEye"/><circle class="pa-m" cx="444.77" cy="441.4" r="5.55" fill="#1D777B" stroke="#F4F8F7" stroke-width="0.75" data-tip="Minera Altiplano
+Grado ponderado: 4" data-node="ForestEye"/><circle class="pa-m" cx="483.19" cy="576.68" r="6.59" fill="#008671" stroke="#F4F8F7" stroke-width="0.75" data-tip="Minera Altiplano
 Empresas
 Conexiones: 2
-Grado ponderado: 4" data-node="Minera Altiplano"/><circle class="pa-m" cx="418.27" cy="455.06" r="5.55" fill="#1D777B" stroke="#F4F8F7" stroke-width="0.75" data-tip="Salmones Fiordo
+Grado ponderado: 4" data-node="Minera Altiplano"/><circle class="pa-m" cx="444.69" cy="596.53" r="6.59" fill="#008671" stroke="#F4F8F7" stroke-width="0.75" data-tip="Salmones Fiordo
 Empresas
 Conexiones: 2
-Grado ponderado: 4" data-node="Salmones Fiordo"/><circle class="pa-m" cx="389.67" cy="463.46" r="4.81" fill="#1D777B" stroke="#F4F8F7" stroke-width="0.75" data-tip="Metalúrgica Bío
+Grado ponderado: 4" data-node="Salmones Fiordo"/><circle class="pa-m" cx="403.12" cy="608.74" r="5.71" fill="#008671" stroke="#F4F8F7" stroke-width="0.75" data-tip="Metalúrgica Bío
 Empresas
 Conexiones: 1
-Grado ponderado: 3" data-node="Metalúrgica Bío"/><circle class="pa-m" cx="315.83" cy="159.06" r="4.81" fill="#435A73" stroke="#F4F8F7" stroke-width="0.75" data-tip="Oficina de Riego
+Grado ponderado: 3" data-node="Metalúrgica Bío"/><circle class="pa-m" cx="295.81" cy="166.37" r="5.71" fill="#9486D6" stroke="#F4F8F7" stroke-width="0.75" data-tip="Oficina de Riego
 Servicios públicos
 Conexiones: 1
-Grado ponderado: 3" data-node="Oficina de Riego"/><circle class="pa-m" cx="360" cy="466.29" r="4.81" fill="#1D777B" stroke="#F4F8F7" stroke-width="0.75" data-tip="Solar Atacama
+Grado ponderado: 3" data-node="Oficina de Riego"/><circle class="pa-m" cx="360" cy="612.86" r="5.71" fill="#008671" stroke="#F4F8F7" stroke-width="0.75" data-tip="Solar Atacama
 Empresas
 Conexiones: 2
-Grado ponderado: 3" data-node="Solar Atacama"/><circle class="pa-m" cx="330.33" cy="463.46" r="2.78" fill="#1D777B" stroke="#F4F8F7" stroke-width="0.75" data-tip="Lácteos del Sur
+Grado ponderado: 3" data-node="Solar Atacama"/><circle class="pa-m" cx="316.88" cy="608.74" r="3.3" fill="#008671" stroke="#F4F8F7" stroke-width="0.75" data-tip="Lácteos del Sur
 Empresas
 Conexiones: 1
-Grado ponderado: 1" data-node="Lácteos del Sur"/><circle class="pa-m" cx="345.1" cy="153.42" r="2.78" fill="#435A73" stroke="#F4F8F7" stroke-width="0.75" data-tip="Servicio de Salud Regional
+Grado ponderado: 1" data-node="Lácteos del Sur"/><circle class="pa-m" cx="338.34" cy="158.18" r="3.3" fill="#9486D6" stroke="#F4F8F7" stroke-width="0.75" data-tip="Servicio de Salud Regional
 Servicios públicos
 Conexiones: 1
-Grado ponderado: 1" data-node="Servicio de Salud Regional"/></g><g class="pa-labels"><text x="382.78" y="313.52" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="U. Minera del Norte">U. Minera del Norte</text><text x="360" y="213.54" text-anchor="middle" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="U. del Pacífico Sur">U. del Pacífico Sur</text><text x="416.84" y="351.6" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="U. de los Lagos Altos">U. de los Lagos Altos</text><text x="360" y="410" text-anchor="middle" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="Lab. de Materiales">Lab. de Materiales</text><text x="289.24" y="272.5" text-anchor="middle" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="Celulosa Laja">Celulosa Laja</text><text x="374.9" y="139.8" text-anchor="middle" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="Centro de Acuicultura">Centro de Acuicultura</text><text x="510" y="235.13" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="Logística Puerto">Logística Puerto</text><text x="522.38" y="262.24" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="Química Pacífico">Química Pacífico</text><text x="529.41" y="291.21" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="Viña Cordillera">Viña Cordillera</text><text x="445.63" y="174.16" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="Centro de Genómica Vegetal">Centro de Genómica Vegetal</text><text x="311.87" y="446.91" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="SolarTrack">SolarTrack</text><text x="261.9" y="445.43" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="BioLitio">BioLitio</text><text x="210.88" y="235.13" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="2" paint-order="stroke" stroke-linejoin="round" data-node="Municipalidad Costera">Municipalidad Costera</text></g></g></g><text x="720" y="510" fill="#6B7A90" font-size="11" text-anchor="end">Fuente: datos ilustrativos</text></svg>
+Grado ponderado: 1" data-node="Servicio de Salud Regional"/></g><g class="pa-labels"><text x="386.11" y="389.03" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="U. Minera del Norte">U. Minera del Norte</text><text x="360" y="252.03" text-anchor="middle" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="U. del Pacífico Sur">U. del Pacífico Sur</text><text x="440.6" y="319.78" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="U. Austral Andina">U. Austral Andina</text><text x="478.82" y="337.6" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="U. Técnica del Litoral">U. Técnica del Litoral</text><text x="484.64" y="422.44" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="U. de los Lagos Altos">U. de los Lagos Altos</text><text x="375.3" y="513.62" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Lab. de Materiales">Lab. de Materiales</text><text x="444.01" y="476.49" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="U. del Valle Central">U. del Valle Central</text><text x="278.26" y="476.49" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Instituto del Litio">Instituto del Litio</text><text x="239.84" y="422.44" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Lab. de Robótica Agrícola">Lab. de Robótica Agrícola</text><text x="240.29" y="355.61" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Celulosa Laja">Celulosa Laja</text><text x="284.13" y="287.21" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Servicio de Pesca">Servicio de Pesca</text><text x="381.66" y="142.76" text-anchor="middle" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Centro de Acuicultura">Centro de Acuicultura</text><text x="436.19" y="156.38" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Centro de Energía Marina">Centro de Energía Marina</text><text x="573.26" y="275.1" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Logística Puerto">Logística Puerto</text><text x="591.26" y="314.5" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Química Pacífico">Química Pacífico</text><text x="601.47" y="356.6" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Viña Cordillera">Viña Cordillera</text><text x="475.71" y="173.18" text-anchor="start" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Centro de Genómica Vegetal">Centro de Genómica Vegetal</text><text x="259.89" y="600.56" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="SolarTrack">SolarTrack</text><text x="221.92" y="580.71" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="BioLitio">BioLitio</text><text x="147.78" y="275.1" text-anchor="end" fill="#082959" font-size="11.5" font-weight="500" stroke="#F4F8F7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" data-node="Municipalidad Costera">Municipalidad Costera</text></g></g></g><text x="720" y="661" fill="#637186" font-size="11" text-anchor="end">Fuente: datos ilustrativos</text></svg>

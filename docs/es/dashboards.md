@@ -32,7 +32,7 @@ Un solo diseño para cada tablero y cada informe:
 | **Secciones** | En un informe, secciones numeradas: un titular que dice un hallazgo, su texto, un recuadro opcional, sus KPIs y sus tarjetas. |
 | **Pie** | Fuentes y notas, una vez. |
 
-Las filas se calculan solas en una grilla de 12 columnas: el gráfico principal (la primera serie de tiempo, o `primary: true`) va a todo el ancho; tablas, flujos y treemaps de dos niveles van solos en su fila; el resto, en pares, o tres angostos juntos. La misma entidad conserva su color en todos los gráficos. En el teléfono es una columna, con los KPIs en dos; en papel, sin filtros ni selectores y con las tarjetas enteras. De noche el fondo es el azul Alpaca y las tarjetas, un azul más claro.
+Las filas se calculan solas en una grilla de 12 columnas: el gráfico principal (la primera serie de tiempo, o `primary: true`) va a todo el ancho; tablas, flujos, cartas Gantt, calendarios y treemaps de dos niveles van solos en su fila; el resto, en pares, o tres angostos juntos. La misma entidad conserva su color en todos los gráficos. En el teléfono es una columna, con los KPIs en dos; en papel, sin filtros ni selectores y con las tarjetas enteras. De noche el fondo es el azul Alpaca y las tarjetas, un azul más claro.
 
 ## El tablero automático
 
@@ -56,7 +56,7 @@ Con esos roles: un KPI por medida (el último periodo frente al anterior, con su
 | `kpis` | Fijos: `[{ label, value, delta, previous, period, note, trend, good, format, deltaFormat }]`. Calculados: `[{ label, field, agg, over, scale, compare, trendBy, format }]`. `agg`: `sum`, `mean`, `median`, `min`, `max`, `count`, `distinct`, `ratio` (con `over`). `compare: { field, current, previous }`; `trendBy: "mes"` dibuja el minigráfico. Una tasa con `deltaFormat: "points"` cambia en puntos ("+0,4 pts"); una variación que redondea a cero dice "sin cambio". |
 | `charts` | Specs de gráficos, como en `plot()`. `primary: true` marca el principal; `about` agrega una nota a su vista Fuentes; `tabs: false` lo deja sin selector. |
 | `filters` | `["region"]` o `[{ field, label, control: "buttons" \| "select", value }]`. |
-| `colors` | `{ "Biobío": "#2E5297" }` para todos los gráficos. |
+| `colors` | `{ "Biobío": "#2E5297" }` para todos los gráficos. También una medida, por el nombre de su campo: `{ "ventas": "#2E5297" }`. |
 | `intro`, `sections` | Un informe: párrafos de apertura y `[{ title, text, insight, kpis, charts, note, id }]`. |
 | `insights` | `["oración", …]`, `true` (calculados) o `false`. |
 
@@ -97,4 +97,4 @@ const tool = toolDefinition({ kind: 'dashboard' });   // JSON Schema del spec de
 const { ok, html, plan, errors, warnings, suggestions } = safeDashboard(input);
 ```
 
-`safeDashboard` nunca lanza. Revisa el tablero entero (demasiados gráficos o KPIs, varias tortas, temas mezclados, filtros sobre campos que ningún gráfico tiene) y cada gráfico, marcando cada problema con el número y el título del gráfico. `planDashboard(spec)` devuelve las decisiones (paneles, anchos, filas, colores, filtros y, en un tablero automático, `auto: { time, measures, dimensions }`) sin dibujar nada.
+`safeDashboard` nunca lanza. Cuando un gráfico no se puede dibujar, `ok` es `false` y su error dice cuál (`{ code, message, fix, chart }`, contando desde 0); `html` trae igual el resto de la página. Revisa el tablero entero (demasiados gráficos o KPIs, varias tortas, temas mezclados, filtros sobre campos que ningún gráfico tiene) y cada gráfico, marcando cada problema con el número y el título del gráfico. `planDashboard(spec)` devuelve las decisiones (paneles, anchos, filas, colores, filtros y, en un tablero automático, `auto: { time, measures, dimensions }`) sin dibujar nada.

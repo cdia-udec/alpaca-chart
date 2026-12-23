@@ -1,71 +1,71 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 446" width="720" height="446" role="img" aria-label="El cobre bajó de 67% a 55% de las exportaciones" aria-describedby="pafx7qcy-d" font-family="&#39;Geist&#39;, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif" class="pa-chart" data-pa-type="treemap" data-pa-mode="light" data-pa-lang="es" data-pa-top="72" style="max-width:100%;height:auto;font-variant-numeric:lining-nums"><desc id="pafx7qcy-d">Treemap de valor en 2 niveles, total 91,7. Mayores: Cobre 55%, Salmón 7,1%, Litio 6,8%.</desc><style>.pa-m{transition:opacity .15s ease}.pa-focus .pa-m{opacity:.28}.pa-focus .pa-m.pa-on{opacity:1}@media (prefers-reduced-motion:reduce){.pa-m{transition:none}}.pa-chart:focus-visible{outline:2px solid #2E5297;outline-offset:2px}.pa-key,.pa-crumb,[data-drill],[data-node]{cursor:pointer}</style><rect width="720" height="446" fill="#F4F8F7"/><g class="pa-header"><text x="0" y="27.8" fill="#082959" font-size="22" font-weight="600" letter-spacing="-0.01em">El cobre bajó de 67% a 55% de las exportaciones</text><text x="0" y="53.5" fill="#55657D" font-size="14.5">Exportaciones por sector y producto, miles de millones de US$ · 2025</text><g class="pa-legend"><g class="pa-key" data-color="#2E5297" data-value="Minería"><rect x="-3" y="69" width="98.84" height="19" rx="4" fill="transparent"/><rect x="0" y="73.5" width="10" height="10" rx="2.5" fill="#2E5297"/><text x="16" y="83" fill="#55657D" font-size="12.5">Minería 69%</text></g><g class="pa-key" data-color="#7BB7DA" data-value="Agro"><rect x="105.84" y="69" width="85.72" height="19" rx="4" fill="transparent"/><rect x="108.84" y="73.5" width="10" height="10" rx="2.5" fill="#7BB7DA"/><text x="124.84" y="83" fill="#55657D" font-size="12.5">Agro 8,9%</text></g><g class="pa-key" data-color="#1D777B" data-value="Pesca y acuicultura"><rect x="201.56" y="69" width="174.97" height="19" rx="4" fill="transparent"/><rect x="204.56" y="73.5" width="10" height="10" rx="2.5" fill="#1D777B"/><text x="220.56" y="83" fill="#55657D" font-size="12.5">Pesca y acuicultura 8,1%</text></g><g class="pa-key" data-color="#9D99C2" data-value="Industria"><rect x="386.53" y="69" width="110.53" height="19" rx="4" fill="transparent"/><rect x="389.53" y="73.5" width="10" height="10" rx="2.5" fill="#9D99C2"/><text x="405.53" y="83" fill="#55657D" font-size="12.5">Industria 7,3%</text></g><g class="pa-key" data-color="#435A73" data-value="Forestal"><rect x="507.06" y="69" width="107.9" height="19" rx="4" fill="transparent"/><rect x="510.06" y="73.5" width="10" height="10" rx="2.5" fill="#435A73"/><text x="526.06" y="83" fill="#55657D" font-size="12.5">Forestal 6,2%</text></g></g></g><g class="pa-body"><g class="pa-groups"><g class="pa-group" data-tip="Minería
+<svg lang="es" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 583" width="720" height="583" role="img" aria-label="El cobre bajó de 67% a 55% de las exportaciones" aria-describedby="pa1yyjxyt-d" font-family="&#39;Geist&#39;, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif" class="pa-chart" data-pa-type="treemap" data-pa-mode="light" data-pa-lang="es" data-pa-top="72" data-pa-ui="#F4F8F7|#082959|#637186|#E6EFF4" style="max-width:100%;height:auto;font-variant-numeric:lining-nums"><desc id="pa1yyjxyt-d">Treemap de valor en 2 niveles, total 91,7. Mayores: Cobre 55%, Salmón 7,1%, Litio 6,8%.</desc><style>.pa-m{transition:opacity .15s ease}.pa-focus .pa-m{opacity:.28}.pa-focus .pa-m.pa-on{opacity:1}@media (prefers-reduced-motion:reduce){.pa-m{transition:none}}.pa-chart:focus-visible{outline:2px solid #2E5297;outline-offset:2px}.pa-key,.pa-crumb,[data-drill],[data-node]{cursor:pointer}</style><rect width="720" height="583" fill="#F4F8F7"/><g class="pa-header"><text x="0" y="27.8" fill="#082959" font-size="22" font-weight="600" letter-spacing="-0.01em">El cobre bajó de 67% a 55% de las exportaciones</text><text x="0" y="53.5" fill="#55657D" font-size="14.5">Exportaciones por sector y producto, miles de millones de US$ · 2025</text><g class="pa-legend"><g class="pa-key" data-color="#2E5297" data-value="Minería"><rect x="-3" y="69" width="100.62" height="19" rx="4" fill="transparent"/><rect x="0" y="73.5" width="10" height="10" rx="2.5" fill="#2E5297"/><text x="16" y="83" fill="#55657D" font-size="12.5">Minería 69%</text></g><g class="pa-key" data-color="#C15625" data-value="Agro"><rect x="107.62" y="69" width="86.97" height="19" rx="4" fill="transparent"/><rect x="110.62" y="73.5" width="10" height="10" rx="2.5" fill="#C15625"/><text x="126.62" y="83" fill="#55657D" font-size="12.5">Agro 8,9%</text></g><g class="pa-key" data-color="#008671" data-value="Pesca y acuicultura"><rect x="204.58" y="69" width="174.97" height="19" rx="4" fill="transparent"/><rect x="207.58" y="73.5" width="10" height="10" rx="2.5" fill="#008671"/><text x="223.58" y="83" fill="#55657D" font-size="12.5">Pesca y acuicultura 8,1%</text></g><g class="pa-key" data-color="#E0A137" data-value="Industria"><rect x="389.55" y="69" width="111.44" height="19" rx="4" fill="transparent"/><rect x="392.55" y="73.5" width="10" height="10" rx="2.5" fill="#E0A137"/><text x="408.55" y="83" fill="#55657D" font-size="12.5">Industria 7,3%</text></g><g class="pa-key" data-color="#9486D6" data-value="Forestal"><rect x="510.99" y="69" width="109.61" height="19" rx="4" fill="transparent"/><rect x="513.99" y="73.5" width="10" height="10" rx="2.5" fill="#9486D6"/><text x="529.99" y="83" fill="#55657D" font-size="12.5">Forestal 6,2%</text></g></g></g><g class="pa-body"><g class="pa-groups"><g class="pa-group" data-tip="Minería
 63,7 · 69% del total
 ▼ 2,1% vs 2024" data-drill='["Minería"]'><g class="pa-m" data-tip="Minería › Cobre
 50,1 · 55% del total
 79% de Minería
-▼ 4,4% vs 2024"><rect x="0.75" y="96.75" width="390.43" height="322.5" rx="2" fill="#2E5297"/><text x="8.75" y="120.59" fill="#FFFFFF" font-size="18" font-weight="600">Cobre</text><text x="8.75" y="138.63" fill="#FFFFFF" font-size="14.04" opacity="0.86">55% · ▼ 4,4%</text></g><g class="pa-m" data-tip="Minería › Litio
+▼ 4,4% vs 2024"><rect x="0.75" y="96.75" width="390.43" height="459.5" rx="2" fill="#2E5297"/><text x="8.75" y="120.59" fill="#FFFFFF" font-size="18" font-weight="600">Cobre</text><text x="8.75" y="138.63" fill="#FFFFFF" font-size="14.04">55% · ▼ 4,4%</text></g><g class="pa-m" data-tip="Minería › Litio
 6,2 · 6,8% del total
 9,7% de Minería
-▲ 24% vs 2024"><rect x="392.68" y="96.75" width="104.89" height="146.21" rx="2" fill="#2E5297"/><text x="400.68" y="117.57" fill="#FFFFFF" font-size="14.57" font-weight="600">Litio</text><text x="400.68" y="132.93" fill="#FFFFFF" font-size="11.36" opacity="0.86">6,8% · ▲ 24%</text></g><g class="pa-m" data-tip="Minería › Molibdeno
+▲ 24% vs 2024"><rect x="392.68" y="96.75" width="104.89" height="208.66" rx="2" fill="#2E5297"/><text x="400.68" y="120.07" fill="#FFFFFF" font-size="17.4" font-weight="600">Litio</text></g><g class="pa-m" data-tip="Minería › Molibdeno
 3,1 · 3,4% del total
 4,9% de Minería
-▼ 1,9% vs 2024"><rect x="392.68" y="244.46" width="104.89" height="72.35" rx="2" fill="#2E5297"/><text x="400.68" y="261.47" fill="#FFFFFF" font-size="10.25" font-weight="600">Molibdeno</text><text x="400.68" y="274.97" fill="#FFFFFF" font-size="9.5" opacity="0.86">3,4% · ▼ 1,9%</text></g><g class="pa-m" data-tip="Minería › Hierro
+▼ 1,9% vs 2024"><rect x="392.68" y="306.91" width="104.89" height="103.58" rx="2" fill="#2E5297"/><text x="400.68" y="325.7" fill="#FFFFFF" font-size="12.26" font-weight="600">Molibdeno</text><text x="400.68" y="339.27" fill="#FFFFFF" font-size="9.57">3,4% · ▼ 1,9%</text></g><g class="pa-m" data-tip="Minería › Hierro
 2,4 · 2,6% del total
 3,8% de Minería
-▼ 5,9% vs 2024"><rect x="392.68" y="318.31" width="57.88" height="100.94" rx="2" fill="#2E5297"/><text x="397.68" y="332.11" fill="#FFFFFF" font-size="10" font-weight="600">Hierro</text></g><g class="pa-m" data-tip="Minería › Oro y plata
+▼ 5,9% vs 2024"><rect x="392.68" y="411.99" width="104.89" height="79.85" rx="2" fill="#2E5297"/><text x="400.68" y="429.47" fill="#FFFFFF" font-size="10.77" font-weight="600">Hierro</text><text x="400.68" y="442.97" fill="#FFFFFF" font-size="9.5">2,6% · ▼ 5,9%</text></g><g class="pa-m" data-tip="Minería › Oro y plata
 1,9 · 2,1% del total
 3% de Minería
-▼ 2,1% vs 2024"><rect x="452.06" y="318.31" width="45.51" height="100.94" rx="2" fill="#2E5297"/><text x="457.06" y="331.67" fill="#FFFFFF" font-size="9.5" font-weight="600">Oro y</text><text x="457.06" y="342.5" fill="#FFFFFF" font-size="9.5" font-weight="600">plata</text></g></g><g class="pa-group" data-tip="Agro
+▼ 2,1% vs 2024"><rect x="392.68" y="493.35" width="104.89" height="62.9" rx="2" fill="#2E5297"/><text x="400.68" y="510.15" fill="#FFFFFF" font-size="10" font-weight="600">Oro y plata</text><text x="400.68" y="523.65" fill="#FFFFFF" font-size="9.5">2,1% · ▼ 2,1%</text></g></g><g class="pa-group" data-tip="Agro
 8,2 · 8,9% del total
 ▲ 6,4% vs 2024" data-drill='["Agro"]'><g class="pa-m" data-tip="Agro › Cerezas
 3,5 · 3,8% del total
 43% de Agro
-▲ 15% vs 2024"><rect x="505.07" y="96.75" width="109.02" height="74.41" rx="2" fill="#7BB7DA"/><text x="513.07" y="114.08" fill="#082959" font-size="10.6" font-weight="600">Cerezas</text><text x="513.07" y="127.58" fill="#082959" font-size="9.5" opacity="0.86">3,8% · ▲ 15%</text></g><g class="pa-m" data-tip="Agro › Vino
+▲ 15% vs 2024"><rect x="505.07" y="96.75" width="90.56" height="129.26" rx="2" fill="#C15625"/><text x="513.07" y="115.95" fill="#FFFFFF" font-size="12.73" font-weight="600">Cerezas</text><text x="513.07" y="129.88" fill="#FFFFFF" font-size="9.93">3,8% · ▲ 15%</text></g><g class="pa-m" data-tip="Agro › Vino
 1,6 · 1,7% del total
 20% de Agro
-▼ 4,2% vs 2024"><rect x="505.07" y="172.66" width="64.34" height="56.75" rx="2" fill="#7BB7DA"/><text x="513.07" y="189.46" fill="#082959" font-size="10" font-weight="600">Vino</text></g><g class="pa-m" data-tip="Agro › Uvas
+▼ 4,2% vs 2024"><rect x="597.13" y="96.75" width="69.14" height="76.4" rx="2" fill="#C15625"/><text x="605.13" y="113.55" fill="#FFFFFF" font-size="10" font-weight="600">Vino</text></g><g class="pa-m" data-tip="Agro › Uvas
 1,2 · 1,3% del total
 15% de Agro
-▲ 1,7% vs 2024"><rect x="505.07" y="230.92" width="64.34" height="42.19" rx="2" fill="#7BB7DA"/><text x="513.07" y="247.72" fill="#082959" font-size="10" font-weight="600">Uvas</text></g><g class="pa-m" data-tip="Agro › Arándanos
+▲ 1,7% vs 2024"><rect x="667.77" y="96.75" width="51.48" height="76.4" rx="2" fill="#C15625"/><text x="672.77" y="110.55" fill="#FFFFFF" font-size="10" font-weight="600">Uvas</text></g><g class="pa-m" data-tip="Agro › Arándanos
 0,8 · 0,9% del total
 9,8% de Agro
-▲ 8,1% vs 2024"><rect x="570.91" y="172.66" width="43.18" height="41.42" rx="2" fill="#7BB7DA"/></g><g class="pa-m" data-tip="Agro › Manzanas
+▲ 8,1% vs 2024"><rect x="597.13" y="174.65" width="50.55" height="51.36" rx="2" fill="#C15625"/></g><g class="pa-m" data-tip="Agro › Manzanas
 0,6 · 0,7% del total
 7,3% de Agro
-▲ 1,7% vs 2024"><rect x="570.91" y="215.59" width="43.18" height="30.69" rx="2" fill="#7BB7DA"/></g><g class="pa-m" data-tip="Agro › Nueces
+▲ 1,7% vs 2024"><rect x="649.18" y="174.65" width="37.54" height="51.36" rx="2" fill="#C15625"/></g><g class="pa-m" data-tip="Agro › Nueces
 0,5 · 0,5% del total
 6,1% de Agro
-▲ 2% vs 2024"><rect x="570.91" y="247.78" width="43.18" height="25.33" rx="2" fill="#7BB7DA"/></g></g><g class="pa-group" data-tip="Pesca y acuicultura
+▲ 2% vs 2024"><rect x="688.22" y="174.65" width="31.03" height="51.36" rx="2" fill="#C15625"/><text x="0" y="0" transform="translate(707.23,180.65) rotate(-90)" fill="#FFFFFF" font-size="10" font-weight="600" text-anchor="end">Nueces</text></g></g><g class="pa-group" data-tip="Pesca y acuicultura
 7,4 · 8,1% del total
 ▲ 5% vs 2024" data-drill='["Pesca y acuicultura"]'><g class="pa-m" data-tip="Pesca y acuicultura › Salmón
 6,5 · 7,1% del total
 88% de Pesca y acuicultura
-▲ 6,2% vs 2024"><rect x="621.59" y="96.75" width="97.66" height="154.73" rx="2" fill="#1D777B"/><text x="629.59" y="117.48" fill="#FFFFFF" font-size="14.46" font-weight="600">Salmón</text><text x="629.59" y="132.76" fill="#FFFFFF" font-size="11.28" opacity="0.86">7,1% · ▲ 6,2%</text></g><g class="pa-m" data-tip="Pesca y acuicultura › Harina de pescado
+▲ 6,2% vs 2024"><rect x="505.07" y="233.51" width="187.95" height="115.92" rx="2" fill="#008671"/><text x="513.07" y="256.8" fill="#FFFFFF" font-size="17.37" font-weight="600">Salmón</text><text x="513.07" y="274.34" fill="#FFFFFF" font-size="13.54">7,1% · ▲ 6,2%</text></g><g class="pa-m" data-tip="Pesca y acuicultura › Harina de pescado
 0,6 · 0,7% del total
 8,1% de Pesca y acuicultura
-▼ 6,3% vs 2024"><rect x="621.59" y="252.98" width="64.6" height="20.13" rx="2" fill="#1D777B"/></g><g class="pa-m" data-tip="Pesca y acuicultura › Choritos
+▼ 6,3% vs 2024"><rect x="694.52" y="233.51" width="24.73" height="76.78" rx="2" fill="#008671"/></g><g class="pa-m" data-tip="Pesca y acuicultura › Choritos
 0,3 · 0,3% del total
 4,1% de Pesca y acuicultura
-▲ 3,4% vs 2024"><rect x="687.7" y="252.98" width="31.55" height="20.13" rx="2" fill="#1D777B"/></g></g><g class="pa-group" data-tip="Industria
+▲ 3,4% vs 2024"><rect x="694.52" y="311.8" width="24.73" height="37.64" rx="2" fill="#008671"/></g></g><g class="pa-group" data-tip="Industria
 6,7 · 7,3% del total
 ▲ 3,2% vs 2024" data-drill='["Industria"]'><g class="pa-m" data-tip="Industria › Alimentos procesados
 3,1 · 3,4% del total
 46% de Industria
-▲ 2% vs 2024"><rect x="505.07" y="280.61" width="112.28" height="63.34" rx="2" fill="#9D99C2"/><text x="513.07" y="297.41" fill="#082959" font-size="10" font-weight="600">Alimentos</text><text x="513.07" y="308.81" fill="#082959" font-size="10" font-weight="600">procesados</text><text x="513.07" y="322.31" fill="#082959" font-size="9.5" opacity="0.86">3,4% · ▲ 2%</text></g><g class="pa-m" data-tip="Industria › Químicos
+▲ 2% vs 2024"><rect x="505.07" y="356.94" width="112.28" height="91.41" rx="2" fill="#E0A137"/><text x="513.07" y="375.42" fill="#082959" font-size="11.92" font-weight="600">Alimentos</text><text x="513.07" y="389.01" fill="#082959" font-size="11.92" font-weight="600">procesados</text><text x="513.07" y="402.51" fill="#082959" font-size="9.5">3,4% · ▲ 2%</text></g><g class="pa-m" data-tip="Industria › Químicos
 2,6 · 2,8% del total
 39% de Industria
-▲ 5,3% vs 2024"><rect x="505.07" y="345.45" width="80.67" height="73.8" rx="2" fill="#9D99C2"/><text x="513.07" y="362.25" fill="#082959" font-size="10" font-weight="600">Químicos</text><text x="513.07" y="375.75" fill="#082959" font-size="9.5" opacity="0.86">2,8% · ▲ 5,3%</text></g><g class="pa-m" data-tip="Industria › Metalmecánica
+▲ 5,3% vs 2024"><rect x="505.07" y="449.85" width="80.67" height="106.4" rx="2" fill="#E0A137"/><text x="513.07" y="467.44" fill="#082959" font-size="10.9" font-weight="600">Químicos</text></g><g class="pa-m" data-tip="Industria › Metalmecánica
 1 · 1,1% del total
 15% de Industria
-▲ 2% vs 2024"><rect x="587.24" y="345.45" width="30.11" height="73.8" rx="2" fill="#9D99C2"/></g></g><g class="pa-group" data-tip="Forestal
+▲ 2% vs 2024"><rect x="587.24" y="449.85" width="30.11" height="106.4" rx="2" fill="#E0A137"/><text x="0" y="0" transform="translate(606.5,455.85) rotate(-90)" fill="#082959" font-size="12" font-weight="600" text-anchor="end">Metalmecánica</text></g></g><g class="pa-group" data-tip="Forestal
 5,7 · 6,2% del total
 ▼ 0,5% vs 2024" data-drill='["Forestal"]'><g class="pa-m" data-tip="Forestal › Celulosa
 3 · 3,3% del total
 53% de Forestal
-▼ 2,9% vs 2024"><rect x="624.85" y="280.61" width="94.4" height="72.26" rx="2" fill="#435A73"/><text x="632.85" y="297.41" fill="#FFFFFF" font-size="10" font-weight="600">Celulosa</text><text x="632.85" y="310.91" fill="#FFFFFF" font-size="9.5" opacity="0.86">3,3% · ▼ 2,9%</text></g><g class="pa-m" data-tip="Forestal › Madera aserrada
+▼ 2,9% vs 2024"><rect x="624.85" y="356.94" width="94.4" height="104.19" rx="2" fill="#9486D6"/><text x="632.85" y="375.2" fill="#082959" font-size="11.67" font-weight="600">Celulosa</text><text x="632.85" y="388.7" fill="#082959" font-size="9.5">3,3% · ▼ 2,9%</text></g><g class="pa-m" data-tip="Forestal › Madera aserrada
 1,8 · 2% del total
 32% de Forestal
-▲ 2,3% vs 2024"><rect x="624.85" y="354.37" width="62.43" height="64.88" rx="2" fill="#435A73"/><text x="632.85" y="370.73" fill="#FFFFFF" font-size="9.5" font-weight="600">Madera</text><text x="632.85" y="381.56" fill="#FFFFFF" font-size="9.5" font-weight="600">aserrada</text></g><g class="pa-m" data-tip="Forestal › Tableros
+▲ 2,3% vs 2024"><rect x="624.85" y="462.63" width="62.43" height="93.62" rx="2" fill="#9486D6"/><text x="632.85" y="478.99" fill="#082959" font-size="9.5" font-weight="600">Madera</text><text x="632.85" y="489.82" fill="#082959" font-size="9.5" font-weight="600">aserrada</text></g><g class="pa-m" data-tip="Forestal › Tableros
 0,9 · 1% del total
 16% de Forestal
-▲ 2,3% vs 2024"><rect x="688.78" y="354.37" width="30.47" height="64.88" rx="2" fill="#435A73"/></g></g></g></g><text x="720" y="436" fill="#6B7A90" font-size="11" text-anchor="end">Fuente: datos ilustrativos</text></svg>
+▲ 2,3% vs 2024"><rect x="688.78" y="462.63" width="30.47" height="93.62" rx="2" fill="#9486D6"/><text x="0" y="0" transform="translate(708.22,468.63) rotate(-90)" fill="#082959" font-size="12" font-weight="600" text-anchor="end">Tableros</text><text x="0" y="0" transform="translate(708.22,529.85) rotate(-90)" fill="#082959" font-size="10.2" text-anchor="end">1%</text></g></g></g></g><text x="720" y="573" fill="#637186" font-size="11" text-anchor="end">Fuente: datos ilustrativos</text></svg>

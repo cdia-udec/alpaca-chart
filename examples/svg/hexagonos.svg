@@ -1,0 +1,543 @@
+<svg lang="es" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 599" width="720" height="599" role="img" aria-label="Lo más común es un viaje de 3 km en un cuarto de hora" aria-describedby="pa1cdfu1t-d" font-family="&#39;Geist&#39;, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif" class="pa-chart" data-pa-type="hexbin" data-pa-mode="light" data-pa-lang="es" data-pa-top="72" data-pa-ui="#F4F8F7|#082959|#637186|#E6EFF4" style="max-width:100%;height:auto;font-variant-numeric:lining-nums"><desc id="pa1cdfu1t-d">Densidad de 3.959 puntos: Minutos según Km, en 271 celdas. Máximo cerca de Km ≈ 3,4, Minutos ≈ 14 (110).</desc><style>.pa-m{transition:opacity .15s ease}.pa-focus .pa-m{opacity:.28}.pa-focus .pa-m.pa-on{opacity:1}@media (prefers-reduced-motion:reduce){.pa-m{transition:none}}.pa-chart:focus-visible{outline:2px solid #2E5297;outline-offset:2px}.pa-key,.pa-crumb,[data-drill],[data-node]{cursor:pointer}</style><rect width="720" height="599" fill="#F4F8F7"/><g class="pa-header"><text x="0" y="27.8" fill="#082959" font-size="22" font-weight="600" letter-spacing="-0.01em">Lo más común es un viaje de 3 km en un cuarto de hora</text><text x="0" y="53.5" fill="#55657D" font-size="14.5">Viajes por celda de distancia y duración</text><g class="pa-legend"><defs><linearGradient id="pa-ramp-1cdfu1t1r73zkz"><stop offset="0%" stop-color="#C7DFB2"/><stop offset="6.25%" stop-color="#47A29E"/><stop offset="12.5%" stop-color="#2B8E99"/><stop offset="18.75%" stop-color="#1F8094"/><stop offset="25%" stop-color="#1A7490"/><stop offset="31.25%" stop-color="#14688C"/><stop offset="37.5%" stop-color="#136186"/><stop offset="43.75%" stop-color="#115A80"/><stop offset="50%" stop-color="#10527B"/><stop offset="56.25%" stop-color="#0F4B76"/><stop offset="62.5%" stop-color="#0E4571"/><stop offset="68.75%" stop-color="#0D416D"/><stop offset="75%" stop-color="#0C3C69"/><stop offset="81.25%" stop-color="#0B3865"/><stop offset="87.5%" stop-color="#0A3361"/><stop offset="93.75%" stop-color="#092E5D"/><stop offset="100%" stop-color="#082959"/></linearGradient></defs><text x="0" y="552" fill="#55657D" font-size="12.5">Puntos por celda</text><rect x="111.75" y="543" width="377.12" height="10" rx="3" fill="url(#pa-ramp-1cdfu1t1r73zkz)"/><line x1="111.75" x2="111.75" y1="553" y2="556" stroke="#637186" stroke-width="1" stroke-opacity="0.6"/><text x="111.75" y="567" fill="#637186" font-size="12" text-anchor="start">1</text><line x1="488.87" x2="488.87" y1="553" y2="556" stroke="#637186" stroke-width="1" stroke-opacity="0.6"/><text x="488.87" y="567" fill="#637186" font-size="12" text-anchor="end">110</text><line x1="194.78" x2="194.78" y1="553" y2="556" stroke="#637186" stroke-width="1" stroke-opacity="0.6"/><text x="194.78" y="567" fill="#637186" font-size="12" text-anchor="middle">25</text><line x1="281.28" x2="281.28" y1="553" y2="556" stroke="#637186" stroke-width="1" stroke-opacity="0.6"/><text x="281.28" y="567" fill="#637186" font-size="12" text-anchor="middle">50</text><line x1="367.77" x2="367.77" y1="553" y2="556" stroke="#637186" stroke-width="1" stroke-opacity="0.6"/><text x="367.77" y="567" fill="#637186" font-size="12" text-anchor="middle">75</text></g></g><g class="pa-body"><g><g class="pa-grid"><line x1="24.97" x2="718" y1="405.5" y2="405.5" stroke="#E1E8EC" stroke-width="1" shape-rendering="crispEdges"/><line x1="24.97" x2="718" y1="334.5" y2="334.5" stroke="#E1E8EC" stroke-width="1" shape-rendering="crispEdges"/><line x1="24.97" x2="718" y1="263.5" y2="263.5" stroke="#E1E8EC" stroke-width="1" shape-rendering="crispEdges"/><line x1="24.97" x2="718" y1="192.5" y2="192.5" stroke="#E1E8EC" stroke-width="1" shape-rendering="crispEdges"/><line x1="24.97" x2="718" y1="121.5" y2="121.5" stroke="#E1E8EC" stroke-width="1" shape-rendering="crispEdges"/></g><g class="pa-axis pa-axis-x"><line x1="113.5" x2="113.5" y1="96" y2="488" stroke="#E1E8EC" stroke-width="1" shape-rendering="crispEdges"/><line x1="195.5" x2="195.5" y1="96" y2="488" stroke="#E1E8EC" stroke-width="1" shape-rendering="crispEdges"/><line x1="277.5" x2="277.5" y1="96" y2="488" stroke="#E1E8EC" stroke-width="1" shape-rendering="crispEdges"/><line x1="359.5" x2="359.5" y1="96" y2="488" stroke="#E1E8EC" stroke-width="1" shape-rendering="crispEdges"/><line x1="441.5" x2="441.5" y1="96" y2="488" stroke="#E1E8EC" stroke-width="1" shape-rendering="crispEdges"/><line x1="523.5" x2="523.5" y1="96" y2="488" stroke="#E1E8EC" stroke-width="1" shape-rendering="crispEdges"/><line x1="604.5" x2="604.5" y1="96" y2="488" stroke="#E1E8EC" stroke-width="1" shape-rendering="crispEdges"/><line x1="686.5" x2="686.5" y1="96" y2="488" stroke="#E1E8EC" stroke-width="1" shape-rendering="crispEdges"/><g><text x="113.5" y="506" fill="#637186" font-size="12" text-anchor="middle">2</text><text x="195.5" y="506" fill="#637186" font-size="12" text-anchor="middle">4</text><text x="277.5" y="506" fill="#637186" font-size="12" text-anchor="middle">6</text><text x="359.5" y="506" fill="#637186" font-size="12" text-anchor="middle">8</text><text x="441.5" y="506" fill="#637186" font-size="12" text-anchor="middle">10</text><text x="523.5" y="506" fill="#637186" font-size="12" text-anchor="middle">12</text><text x="604.5" y="506" fill="#637186" font-size="12" text-anchor="middle">14</text><text x="686.5" y="506" fill="#637186" font-size="12" text-anchor="middle">16</text></g></g><path class="pa-m" d="M480.1,114.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 10,7 – 11,2
+Minutos: 47,8 – 50,8"/><path class="pa-m" d="M521.5,114.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 11,7 – 12,2
+Minutos: 47,8 – 50,8"/><path class="pa-m" d="M604.2,114.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 13,7 – 14,2
+Minutos: 47,8 – 50,8"/><path class="pa-m" d="M624.9,114.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 14,2 – 14,8
+Minutos: 47,8 – 50,8"/><path class="pa-m" d="M687,114.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 15,8 – 16,3
+Minutos: 47,8 – 50,8"/><path class="pa-m" d="M449.1,132.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 9,96 – 10,5
+Minutos: 45,3 – 48,2"/><path class="pa-m" d="M531.8,132.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 12 – 12,5
+Minutos: 45,3 – 48,2"/><path class="pa-m" d="M593.9,132.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 13,5 – 14
+Minutos: 45,3 – 48,2"/><path class="pa-m" d="M614.6,132.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 14 – 14,5
+Minutos: 45,3 – 48,2"/><path class="pa-m" d="M635.3,132.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 14,5 – 15
+Minutos: 45,3 – 48,2"/><path class="pa-m" d="M397.3,150.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 8,69 – 9,2
+Minutos: 42,8 – 45,7"/><path class="pa-m" d="M438.7,150.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 9,7 – 10,2
+Minutos: 42,8 – 45,7"/><path class="pa-m" d="M480.1,150.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 10,7 – 11,2
+Minutos: 42,8 – 45,7"/><path class="pa-m" d="M500.8,150.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 11,2 – 11,7
+Minutos: 42,8 – 45,7"/><path class="pa-m" d="M521.5,150.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 11,7 – 12,2
+Minutos: 42,8 – 45,7"/><path class="pa-m" d="M562.8,150.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 12,7 – 13,2
+Minutos: 42,8 – 45,7"/><path class="pa-m" d="M583.5,150.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 13,2 – 13,7
+Minutos: 42,8 – 45,7"/><path class="pa-m" d="M624.9,150.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 14,2 – 14,8
+Minutos: 42,8 – 45,7"/><path class="pa-m" d="M645.6,150.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 14,8 – 15,3
+Minutos: 42,8 – 45,7"/><path class="pa-m" d="M666.3,150.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 15,3 – 15,8
+Minutos: 42,8 – 45,7"/><path class="pa-m" d="M387,168.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 8,44 – 8,95
+Minutos: 40,3 – 43,2"/><path class="pa-m" d="M407.7,168.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 8,95 – 9,45
+Minutos: 40,3 – 43,2"/><path class="pa-m" d="M428.4,168.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 9,45 – 9,96
+Minutos: 40,3 – 43,2"/><path class="pa-m" d="M449.1,168.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 9,96 – 10,5
+Minutos: 40,3 – 43,2"/><path class="pa-m" d="M469.8,168.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 10,5 – 11
+Minutos: 40,3 – 43,2"/><path class="pa-m" d="M490.4,168.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 11 – 11,5
+Minutos: 40,3 – 43,2"/><path class="pa-m" d="M511.1,168.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 11,5 – 12
+Minutos: 40,3 – 43,2"/><path class="pa-m" d="M531.8,168.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 12 – 12,5
+Minutos: 40,3 – 43,2"/><path class="pa-m" d="M573.2,168.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 13 – 13,5
+Minutos: 40,3 – 43,2"/><path class="pa-m" d="M593.9,168.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 13,5 – 14
+Minutos: 40,3 – 43,2"/><path class="pa-m" d="M614.6,168.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 14 – 14,5
+Minutos: 40,3 – 43,2"/><path class="pa-m" d="M635.3,168.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 14,5 – 15
+Minutos: 40,3 – 43,2"/><path class="pa-m" d="M655.9,168.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 15 – 15,5
+Minutos: 40,3 – 43,2"/><path class="pa-m" d="M676.6,168.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 15,5 – 16
+Minutos: 40,3 – 43,2"/><path class="pa-m" d="M335.3,186.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 7,18 – 7,68
+Minutos: 37,8 – 40,7"/><path class="pa-m" d="M356,186.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 7,68 – 8,19
+Minutos: 37,8 – 40,7"/><path class="pa-m" d="M376.7,186.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 8,19 – 8,69
+Minutos: 37,8 – 40,7"/><path class="pa-m" d="M397.3,186.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 8,69 – 9,2
+Minutos: 37,8 – 40,7"/><path class="pa-m" d="M418,186.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 9,2 – 9,7
+Minutos: 37,8 – 40,7"/><path class="pa-m" d="M459.4,186.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#64B3A2" data-tip="4 puntos (0,1%)
+Km: 10,2 – 10,7
+Minutos: 37,8 – 40,7"/><path class="pa-m" d="M480.1,186.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#64B3A2" data-tip="4 puntos (0,1%)
+Km: 10,7 – 11,2
+Minutos: 37,8 – 40,7"/><path class="pa-m" d="M500.8,186.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#64B3A2" data-tip="4 puntos (0,1%)
+Km: 11,2 – 11,7
+Minutos: 37,8 – 40,7"/><path class="pa-m" d="M521.5,186.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 11,7 – 12,2
+Minutos: 37,8 – 40,7"/><path class="pa-m" d="M542.2,186.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 12,2 – 12,7
+Minutos: 37,8 – 40,7"/><path class="pa-m" d="M562.8,186.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 12,7 – 13,2
+Minutos: 37,8 – 40,7"/><path class="pa-m" d="M583.5,186.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 13,2 – 13,7
+Minutos: 37,8 – 40,7"/><path class="pa-m" d="M604.2,186.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 13,7 – 14,2
+Minutos: 37,8 – 40,7"/><path class="pa-m" d="M624.9,186.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 14,2 – 14,8
+Minutos: 37,8 – 40,7"/><path class="pa-m" d="M645.6,186.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 14,8 – 15,3
+Minutos: 37,8 – 40,7"/><path class="pa-m" d="M666.3,186.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 15,3 – 15,8
+Minutos: 37,8 – 40,7"/><path class="pa-m" d="M200.8,204.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 3,9 – 4,4
+Minutos: 35,3 – 38,2"/><path class="pa-m" d="M262.9,204.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 5,41 – 5,92
+Minutos: 35,3 – 38,2"/><path class="pa-m" d="M345.6,204.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 7,43 – 7,94
+Minutos: 35,3 – 38,2"/><path class="pa-m" d="M366.3,204.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 7,94 – 8,44
+Minutos: 35,3 – 38,2"/><path class="pa-m" d="M387,204.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#64B3A2" data-tip="4 puntos (0,1%)
+Km: 8,44 – 8,95
+Minutos: 35,3 – 38,2"/><path class="pa-m" d="M407.7,204.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#64B3A2" data-tip="4 puntos (0,1%)
+Km: 8,95 – 9,45
+Minutos: 35,3 – 38,2"/><path class="pa-m" d="M428.4,204.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 9,45 – 9,96
+Minutos: 35,3 – 38,2"/><path class="pa-m" d="M449.1,204.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#64B3A2" data-tip="4 puntos (0,1%)
+Km: 9,96 – 10,5
+Minutos: 35,3 – 38,2"/><path class="pa-m" d="M490.4,204.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 11 – 11,5
+Minutos: 35,3 – 38,2"/><path class="pa-m" d="M511.1,204.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 11,5 – 12
+Minutos: 35,3 – 38,2"/><path class="pa-m" d="M531.8,204.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 12 – 12,5
+Minutos: 35,3 – 38,2"/><path class="pa-m" d="M552.5,204.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 12,5 – 13
+Minutos: 35,3 – 38,2"/><path class="pa-m" d="M573.2,204.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 13 – 13,5
+Minutos: 35,3 – 38,2"/><path class="pa-m" d="M614.6,204.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 14 – 14,5
+Minutos: 35,3 – 38,2"/><path class="pa-m" d="M273.2,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 5,66 – 6,17
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M293.9,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 6,17 – 6,67
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M314.6,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#64B3A2" data-tip="4 puntos (0,1%)
+Km: 6,67 – 7,18
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M335.3,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#58AEA1" data-tip="5 puntos (0,1%)
+Km: 7,18 – 7,68
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M356,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#429E9D" data-tip="9 puntos (0,2%)
+Km: 7,68 – 8,19
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M376.7,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#429E9D" data-tip="9 puntos (0,2%)
+Km: 8,19 – 8,69
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M397.3,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#429E9D" data-tip="9 puntos (0,2%)
+Km: 8,69 – 9,2
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M418,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#3A989B" data-tip="11 puntos (0,3%)
+Km: 9,2 – 9,7
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M438.7,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#46A19E" data-tip="8 puntos (0,2%)
+Km: 9,7 – 10,2
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M459.4,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#64B3A2" data-tip="4 puntos (0,1%)
+Km: 10,2 – 10,7
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M480.1,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#64B3A2" data-tip="4 puntos (0,1%)
+Km: 10,7 – 11,2
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M500.8,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 11,2 – 11,7
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M521.5,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#58AEA1" data-tip="5 puntos (0,1%)
+Km: 11,7 – 12,2
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M562.8,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 12,7 – 13,2
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M583.5,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 13,2 – 13,7
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M604.2,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 13,7 – 14,2
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M624.9,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 14,2 – 14,8
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M645.6,222l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 14,8 – 15,3
+Minutos: 32,7 – 35,6"/><path class="pa-m" d="M242.2,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 4,91 – 5,41
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M262.9,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 5,41 – 5,92
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M283.6,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 5,92 – 6,42
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M304.3,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#429E9D" data-tip="9 puntos (0,2%)
+Km: 6,42 – 6,93
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M324.9,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#46A19E" data-tip="8 puntos (0,2%)
+Km: 6,93 – 7,43
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M345.6,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#429E9D" data-tip="9 puntos (0,2%)
+Km: 7,43 – 7,94
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M366.3,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#36959B" data-tip="12 puntos (0,3%)
+Km: 7,94 – 8,44
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M387,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#36959B" data-tip="12 puntos (0,3%)
+Km: 8,44 – 8,95
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M407.7,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#2E8F99" data-tip="14 puntos (0,4%)
+Km: 8,95 – 9,45
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M428.4,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#4AA59F" data-tip="7 puntos (0,2%)
+Km: 9,45 – 9,96
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M449.1,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#46A19E" data-tip="8 puntos (0,2%)
+Km: 9,96 – 10,5
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M469.8,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#58AEA1" data-tip="5 puntos (0,1%)
+Km: 10,5 – 11
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M490.4,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#58AEA1" data-tip="5 puntos (0,1%)
+Km: 11 – 11,5
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M511.1,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#4AA59F" data-tip="7 puntos (0,2%)
+Km: 11,5 – 12
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M531.8,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#46A19E" data-tip="8 puntos (0,2%)
+Km: 12 – 12,5
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M552.5,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 12,5 – 13
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M573.2,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 13 – 13,5
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M593.9,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 13,5 – 14
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M655.9,239.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 15 – 15,5
+Minutos: 30,2 – 33,1"/><path class="pa-m" d="M252.5,257.8l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#4FA9A0" data-tip="6 puntos (0,2%)
+Km: 5,16 – 5,66
+Minutos: 27,7 – 30,6"/><path class="pa-m" d="M273.2,257.8l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#429E9D" data-tip="9 puntos (0,2%)
+Km: 5,66 – 6,17
+Minutos: 27,7 – 30,6"/><path class="pa-m" d="M293.9,257.8l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#32929A" data-tip="13 puntos (0,3%)
+Km: 6,17 – 6,67
+Minutos: 27,7 – 30,6"/><path class="pa-m" d="M314.6,257.8l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#298D99" data-tip="15 puntos (0,4%)
+Km: 6,67 – 7,18
+Minutos: 27,7 – 30,6"/><path class="pa-m" d="M335.3,257.8l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#248A98" data-tip="16 puntos (0,4%)
+Km: 7,18 – 7,68
+Minutos: 27,7 – 30,6"/><path class="pa-m" d="M356,257.8l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#32929A" data-tip="13 puntos (0,3%)
+Km: 7,68 – 8,19
+Minutos: 27,7 – 30,6"/><path class="pa-m" d="M376.7,257.8l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#1F7F94" data-tip="22 puntos (0,6%)
+Km: 8,19 – 8,69
+Minutos: 27,7 – 30,6"/><path class="pa-m" d="M397.3,257.8l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#4AA59F" data-tip="7 puntos (0,2%)
+Km: 8,69 – 9,2
+Minutos: 27,7 – 30,6"/><path class="pa-m" d="M418,257.8l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#4AA59F" data-tip="7 puntos (0,2%)
+Km: 9,2 – 9,7
+Minutos: 27,7 – 30,6"/><path class="pa-m" d="M438.7,257.8l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#4AA59F" data-tip="7 puntos (0,2%)
+Km: 9,7 – 10,2
+Minutos: 27,7 – 30,6"/><path class="pa-m" d="M459.4,257.8l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#4FA9A0" data-tip="6 puntos (0,2%)
+Km: 10,2 – 10,7
+Minutos: 27,7 – 30,6"/><path class="pa-m" d="M480.1,257.8l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 10,7 – 11,2
+Minutos: 27,7 – 30,6"/><path class="pa-m" d="M500.8,257.8l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 11,2 – 11,7
+Minutos: 27,7 – 30,6"/><path class="pa-m" d="M542.2,257.8l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 12,2 – 12,7
+Minutos: 27,7 – 30,6"/><path class="pa-m" d="M624.9,257.8l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 14,2 – 14,8
+Minutos: 27,7 – 30,6"/><path class="pa-m" d="M645.6,257.8l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 14,8 – 15,3
+Minutos: 27,7 – 30,6"/><path class="pa-m" d="M159.4,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 2,89 – 3,39
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M180.1,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 3,39 – 3,9
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M200.8,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#4FA9A0" data-tip="6 puntos (0,2%)
+Km: 3,9 – 4,4
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M221.5,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#4FA9A0" data-tip="6 puntos (0,2%)
+Km: 4,4 – 4,91
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M242.2,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#32929A" data-tip="13 puntos (0,3%)
+Km: 4,91 – 5,41
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M262.9,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#3E9B9C" data-tip="10 puntos (0,3%)
+Km: 5,41 – 5,92
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M283.6,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#208194" data-tip="21 puntos (0,5%)
+Km: 5,92 – 6,42
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M304.3,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#208194" data-tip="21 puntos (0,5%)
+Km: 6,42 – 6,93
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M324.9,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#228696" data-tip="18 puntos (0,5%)
+Km: 6,93 – 7,43
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M345.6,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#218496" data-tip="19 puntos (0,5%)
+Km: 7,43 – 7,94
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M366.3,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#1F7F94" data-tip="22 puntos (0,6%)
+Km: 7,94 – 8,44
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M387,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#218496" data-tip="19 puntos (0,5%)
+Km: 8,44 – 8,95
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M407.7,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#4FA9A0" data-tip="6 puntos (0,2%)
+Km: 8,95 – 9,45
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M428.4,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#64B3A2" data-tip="4 puntos (0,1%)
+Km: 9,45 – 9,96
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M449.1,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#58AEA1" data-tip="5 puntos (0,1%)
+Km: 9,96 – 10,5
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M469.8,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 10,5 – 11
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M490.4,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 11 – 11,5
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M511.1,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 11,5 – 12
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M552.5,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 12,5 – 13
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M573.2,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 13 – 13,5
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M655.9,275.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 15 – 15,5
+Minutos: 25,2 – 28,1"/><path class="pa-m" d="M149.1,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 2,64 – 3,14
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M169.8,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 3,14 – 3,65
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M190.5,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#46A19E" data-tip="8 puntos (0,2%)
+Km: 3,65 – 4,15
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M211.2,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#228696" data-tip="18 puntos (0,5%)
+Km: 4,15 – 4,66
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M231.8,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#14678B" data-tip="36 puntos (0,9%)
+Km: 4,66 – 5,16
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M252.5,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#1A7490" data-tip="28 puntos (0,7%)
+Km: 5,16 – 5,66
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M273.2,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#166C8D" data-tip="33 puntos (0,8%)
+Km: 5,66 – 6,17
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M293.9,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#18718F" data-tip="30 puntos (0,8%)
+Km: 6,17 – 6,67
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M314.6,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#218496" data-tip="19 puntos (0,5%)
+Km: 6,67 – 7,18
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M335.3,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#298D99" data-tip="15 puntos (0,4%)
+Km: 7,18 – 7,68
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M356,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#1C7891" data-tip="26 puntos (0,7%)
+Km: 7,68 – 8,19
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M376.7,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#218295" data-tip="20 puntos (0,5%)
+Km: 8,19 – 8,69
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M397.3,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#3E9B9C" data-tip="10 puntos (0,3%)
+Km: 8,69 – 9,2
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M418,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 9,2 – 9,7
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M438.7,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#64B3A2" data-tip="4 puntos (0,1%)
+Km: 9,7 – 10,2
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M459.4,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 10,2 – 10,7
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M480.1,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 10,7 – 11,2
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M500.8,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 11,2 – 11,7
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M583.5,293.7l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 13,2 – 13,7
+Minutos: 22,7 – 25,6"/><path class="pa-m" d="M118.1,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 1,88 – 2,38
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M138.8,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 2,38 – 2,89
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M159.4,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#36959B" data-tip="12 puntos (0,3%)
+Km: 2,89 – 3,39
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M180.1,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#218295" data-tip="20 puntos (0,5%)
+Km: 3,39 – 3,9
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M200.8,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#18718F" data-tip="30 puntos (0,8%)
+Km: 3,9 – 4,4
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M221.5,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#125C83" data-tip="46 puntos (1,2%)
+Km: 4,4 – 4,91
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M242.2,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0D416D" data-tip="75 puntos (1,9%)
+Km: 4,91 – 5,41
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M262.9,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#136388" data-tip="40 puntos (1%)
+Km: 5,41 – 5,92
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M283.6,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#136388" data-tip="40 puntos (1%)
+Km: 5,92 – 6,42
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M304.3,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#1F7F94" data-tip="22 puntos (0,6%)
+Km: 6,42 – 6,93
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M324.9,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#14668A" data-tip="37 puntos (0,9%)
+Km: 6,93 – 7,43
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M345.6,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#3E9B9C" data-tip="10 puntos (0,3%)
+Km: 7,43 – 7,94
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M366.3,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#3A989B" data-tip="11 puntos (0,3%)
+Km: 7,94 – 8,44
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M387,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#429E9D" data-tip="9 puntos (0,2%)
+Km: 8,44 – 8,95
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M407.7,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 8,95 – 9,45
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M428.4,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 9,45 – 9,96
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M449.1,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 9,96 – 10,5
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M490.4,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 11 – 11,5
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M511.1,311.6l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 11,5 – 12
+Minutos: 20,1 – 23,1"/><path class="pa-m" d="M107.7,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 1,63 – 2,13
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M128.4,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#46A19E" data-tip="8 puntos (0,2%)
+Km: 2,13 – 2,64
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M149.1,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#1E7D93" data-tip="23 puntos (0,6%)
+Km: 2,64 – 3,14
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M169.8,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#11587F" data-tip="50 puntos (1,3%)
+Km: 3,14 – 3,65
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M190.5,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0F4A75" data-tip="63 puntos (1,6%)
+Km: 3,65 – 4,15
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M211.2,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0D4470" data-tip="71 puntos (1,8%)
+Km: 4,15 – 4,66
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M231.8,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0F5079" data-tip="58 puntos (1,5%)
+Km: 4,66 – 5,16
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M252.5,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#10547C" data-tip="54 puntos (1,4%)
+Km: 5,16 – 5,66
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M273.2,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#125B82" data-tip="47 puntos (1,2%)
+Km: 5,66 – 6,17
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M293.9,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#186F8E" data-tip="31 puntos (0,8%)
+Km: 6,17 – 6,67
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M314.6,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#1E7D93" data-tip="23 puntos (0,6%)
+Km: 6,67 – 7,18
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M335.3,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#218295" data-tip="20 puntos (0,5%)
+Km: 7,18 – 7,68
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M356,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#3E9B9C" data-tip="10 puntos (0,3%)
+Km: 7,68 – 8,19
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M376.7,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#4AA59F" data-tip="7 puntos (0,2%)
+Km: 8,19 – 8,69
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M397.3,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#64B3A2" data-tip="4 puntos (0,1%)
+Km: 8,69 – 9,2
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M418,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 9,2 – 9,7
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M438.7,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 9,7 – 10,2
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M459.4,329.5l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 10,2 – 10,7
+Minutos: 17,6 – 20,5"/><path class="pa-m" d="M97.4,347.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#3A989B" data-tip="11 puntos (0,3%)
+Km: 1,37 – 1,88
+Minutos: 15,1 – 18"/><path class="pa-m" d="M118.1,347.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#1B7691" data-tip="27 puntos (0,7%)
+Km: 1,88 – 2,38
+Minutos: 15,1 – 18"/><path class="pa-m" d="M138.8,347.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0E4672" data-tip="67 puntos (1,7%)
+Km: 2,38 – 2,89
+Minutos: 15,1 – 18"/><path class="pa-m" d="M159.4,347.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0A3663" data-tip="93 puntos (2,3%)
+Km: 2,89 – 3,39
+Minutos: 15,1 – 18"/><path class="pa-m" d="M180.1,347.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0A3260" data-tip="98 puntos (2,5%)
+Km: 3,39 – 3,9
+Minutos: 15,1 – 18"/><path class="pa-m" d="M200.8,347.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0B3A66" data-tip="87 puntos (2,2%)
+Km: 3,9 – 4,4
+Minutos: 15,1 – 18"/><path class="pa-m" d="M221.5,347.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0F4D77" data-tip="60 puntos (1,5%)
+Km: 4,4 – 4,91
+Minutos: 15,1 – 18"/><path class="pa-m" d="M242.2,347.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0F5079" data-tip="58 puntos (1,5%)
+Km: 4,91 – 5,41
+Minutos: 15,1 – 18"/><path class="pa-m" d="M262.9,347.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#18718F" data-tip="30 puntos (0,8%)
+Km: 5,41 – 5,92
+Minutos: 15,1 – 18"/><path class="pa-m" d="M283.6,347.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#1D7B92" data-tip="24 puntos (0,6%)
+Km: 5,92 – 6,42
+Minutos: 15,1 – 18"/><path class="pa-m" d="M304.3,347.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#36959B" data-tip="12 puntos (0,3%)
+Km: 6,42 – 6,93
+Minutos: 15,1 – 18"/><path class="pa-m" d="M324.9,347.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#429E9D" data-tip="9 puntos (0,2%)
+Km: 6,93 – 7,43
+Minutos: 15,1 – 18"/><path class="pa-m" d="M345.6,347.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 7,43 – 7,94
+Minutos: 15,1 – 18"/><path class="pa-m" d="M366.3,347.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#4FA9A0" data-tip="6 puntos (0,2%)
+Km: 7,94 – 8,44
+Minutos: 15,1 – 18"/><path class="pa-m" d="M387,347.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 8,44 – 8,95
+Minutos: 15,1 – 18"/><path class="pa-m" d="M407.7,347.4l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 8,95 – 9,45
+Minutos: 15,1 – 18"/><path class="pa-m" d="M87,365.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#248A98" data-tip="16 puntos (0,4%)
+Km: 1,12 – 1,63
+Minutos: 12,6 – 15,5"/><path class="pa-m" d="M107.7,365.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#125C83" data-tip="46 puntos (1,2%)
+Km: 1,63 – 2,13
+Minutos: 12,6 – 15,5"/><path class="pa-m" d="M128.4,365.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0E4672" data-tip="68 puntos (1,7%)
+Km: 2,13 – 2,64
+Minutos: 12,6 – 15,5"/><path class="pa-m" d="M149.1,365.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#082B5B" data-tip="107 puntos (2,7%)
+Km: 2,64 – 3,14
+Minutos: 12,6 – 15,5"/><path class="pa-m" d="M169.8,365.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#082959" data-tip="110 puntos (2,8%)
+Km: 3,14 – 3,65
+Minutos: 12,6 – 15,5"/><path class="pa-m" d="M190.5,365.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0D436F" data-tip="72 puntos (1,8%)
+Km: 3,65 – 4,15
+Minutos: 12,6 – 15,5"/><path class="pa-m" d="M211.2,365.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#136489" data-tip="39 puntos (1%)
+Km: 4,15 – 4,66
+Minutos: 12,6 – 15,5"/><path class="pa-m" d="M231.8,365.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#136186" data-tip="42 puntos (1,1%)
+Km: 4,66 – 5,16
+Minutos: 12,6 – 15,5"/><path class="pa-m" d="M252.5,365.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#19728F" data-tip="29 puntos (0,7%)
+Km: 5,16 – 5,66
+Minutos: 12,6 – 15,5"/><path class="pa-m" d="M273.2,365.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#218496" data-tip="19 puntos (0,5%)
+Km: 5,66 – 6,17
+Minutos: 12,6 – 15,5"/><path class="pa-m" d="M293.9,365.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#298D99" data-tip="15 puntos (0,4%)
+Km: 6,17 – 6,67
+Minutos: 12,6 – 15,5"/><path class="pa-m" d="M314.6,365.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 6,67 – 7,18
+Minutos: 12,6 – 15,5"/><path class="pa-m" d="M335.3,365.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#58AEA1" data-tip="5 puntos (0,1%)
+Km: 7,18 – 7,68
+Minutos: 12,6 – 15,5"/><path class="pa-m" d="M356,365.3l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 7,68 – 8,19
+Minutos: 12,6 – 15,5"/><path class="pa-m" d="M56,383.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 0,365 – 0,87
+Minutos: 10,1 – 13"/><path class="pa-m" d="M76.7,383.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#46A19E" data-tip="8 puntos (0,2%)
+Km: 0,87 – 1,37
+Minutos: 10,1 – 13"/><path class="pa-m" d="M97.4,383.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0E4773" data-tip="66 puntos (1,7%)
+Km: 1,37 – 1,88
+Minutos: 10,1 – 13"/><path class="pa-m" d="M118.1,383.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0B3966" data-tip="88 puntos (2,2%)
+Km: 1,88 – 2,38
+Minutos: 10,1 – 13"/><path class="pa-m" d="M138.8,383.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#082B5A" data-tip="108 puntos (2,7%)
+Km: 2,38 – 2,89
+Minutos: 10,1 – 13"/><path class="pa-m" d="M159.4,383.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0B3A66" data-tip="87 puntos (2,2%)
+Km: 2,89 – 3,39
+Minutos: 10,1 – 13"/><path class="pa-m" d="M180.1,383.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0E4874" data-tip="65 puntos (1,6%)
+Km: 3,39 – 3,9
+Minutos: 10,1 – 13"/><path class="pa-m" d="M200.8,383.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#125F84" data-tip="44 puntos (1,1%)
+Km: 3,9 – 4,4
+Minutos: 10,1 – 13"/><path class="pa-m" d="M221.5,383.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#186F8E" data-tip="31 puntos (0,8%)
+Km: 4,4 – 4,91
+Minutos: 10,1 – 13"/><path class="pa-m" d="M242.2,383.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#218295" data-tip="20 puntos (0,5%)
+Km: 4,91 – 5,41
+Minutos: 10,1 – 13"/><path class="pa-m" d="M262.9,383.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#46A19E" data-tip="8 puntos (0,2%)
+Km: 5,41 – 5,92
+Minutos: 10,1 – 13"/><path class="pa-m" d="M283.6,383.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#4FA9A0" data-tip="6 puntos (0,2%)
+Km: 5,92 – 6,42
+Minutos: 10,1 – 13"/><path class="pa-m" d="M304.3,383.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 6,42 – 6,93
+Minutos: 10,1 – 13"/><path class="pa-m" d="M324.9,383.2l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 6,93 – 7,43
+Minutos: 10,1 – 13"/><path class="pa-m" d="M66.3,401.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#3A989B" data-tip="11 puntos (0,3%)
+Km: 0,617 – 1,12
+Minutos: 7,56 – 10,5"/><path class="pa-m" d="M87,401.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#125F84" data-tip="44 puntos (1,1%)
+Km: 1,12 – 1,63
+Minutos: 7,56 – 10,5"/><path class="pa-m" d="M107.7,401.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0E4571" data-tip="69 puntos (1,7%)
+Km: 1,63 – 2,13
+Minutos: 7,56 – 10,5"/><path class="pa-m" d="M128.4,401.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0C406C" data-tip="77 puntos (1,9%)
+Km: 2,13 – 2,64
+Minutos: 7,56 – 10,5"/><path class="pa-m" d="M149.1,401.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#0F4C77" data-tip="61 puntos (1,5%)
+Km: 2,64 – 3,14
+Minutos: 7,56 – 10,5"/><path class="pa-m" d="M169.8,401.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#136186" data-tip="42 puntos (1,1%)
+Km: 3,14 – 3,65
+Minutos: 7,56 – 10,5"/><path class="pa-m" d="M190.5,401.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#1F7F94" data-tip="22 puntos (0,6%)
+Km: 3,65 – 4,15
+Minutos: 7,56 – 10,5"/><path class="pa-m" d="M211.2,401.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#3A989B" data-tip="11 puntos (0,3%)
+Km: 4,15 – 4,66
+Minutos: 7,56 – 10,5"/><path class="pa-m" d="M231.8,401.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#46A19E" data-tip="8 puntos (0,2%)
+Km: 4,66 – 5,16
+Minutos: 7,56 – 10,5"/><path class="pa-m" d="M252.5,401.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#58AEA1" data-tip="5 puntos (0,1%)
+Km: 5,16 – 5,66
+Minutos: 7,56 – 10,5"/><path class="pa-m" d="M273.2,401.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 5,66 – 6,17
+Minutos: 7,56 – 10,5"/><path class="pa-m" d="M293.9,401.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 6,17 – 6,67
+Minutos: 7,56 – 10,5"/><path class="pa-m" d="M56,419.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 0,365 – 0,87
+Minutos: 5,04 – 7,95"/><path class="pa-m" d="M76.7,419.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#298D99" data-tip="15 puntos (0,4%)
+Km: 0,87 – 1,37
+Minutos: 5,04 – 7,95"/><path class="pa-m" d="M97.4,419.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#186F8E" data-tip="31 puntos (0,8%)
+Km: 1,37 – 1,88
+Minutos: 5,04 – 7,95"/><path class="pa-m" d="M118.1,419.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#176D8E" data-tip="32 puntos (0,8%)
+Km: 1,88 – 2,38
+Minutos: 5,04 – 7,95"/><path class="pa-m" d="M138.8,419.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#1D7992" data-tip="25 puntos (0,6%)
+Km: 2,38 – 2,89
+Minutos: 5,04 – 7,95"/><path class="pa-m" d="M159.4,419.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#3E9B9C" data-tip="10 puntos (0,3%)
+Km: 2,89 – 3,39
+Minutos: 5,04 – 7,95"/><path class="pa-m" d="M180.1,419.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#36959B" data-tip="12 puntos (0,3%)
+Km: 3,39 – 3,9
+Minutos: 5,04 – 7,95"/><path class="pa-m" d="M200.8,419.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 3,9 – 4,4
+Minutos: 5,04 – 7,95"/><path class="pa-m" d="M221.5,419.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 4,4 – 4,91
+Minutos: 5,04 – 7,95"/><path class="pa-m" d="M242.2,419.1l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 4,91 – 5,41
+Minutos: 5,04 – 7,95"/><path class="pa-m" d="M66.3,437l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 0,617 – 1,12
+Minutos: 2,52 – 5,43"/><path class="pa-m" d="M87,437l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#46A19E" data-tip="8 puntos (0,2%)
+Km: 1,12 – 1,63
+Minutos: 2,52 – 5,43"/><path class="pa-m" d="M107.7,437l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#2E8F99" data-tip="14 puntos (0,4%)
+Km: 1,63 – 2,13
+Minutos: 2,52 – 5,43"/><path class="pa-m" d="M128.4,437l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#46A19E" data-tip="8 puntos (0,2%)
+Km: 2,13 – 2,64
+Minutos: 2,52 – 5,43"/><path class="pa-m" d="M149.1,437l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#58AEA1" data-tip="5 puntos (0,1%)
+Km: 2,64 – 3,14
+Minutos: 2,52 – 5,43"/><path class="pa-m" d="M169.8,437l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#70BAA4" data-tip="3 puntos (0,1%)
+Km: 3,14 – 3,65
+Minutos: 2,52 – 5,43"/><path class="pa-m" d="M211.2,437l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 4,15 – 4,66
+Minutos: 2,52 – 5,43"/><path class="pa-m" d="M231.8,437l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 4,66 – 5,16
+Minutos: 2,52 – 5,43"/><path class="pa-m" d="M76.7,454.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#C7DFB2" data-tip="1 punto (&lt;0,1%)
+Km: 0,87 – 1,37
+Minutos: 0,0071 – 2,91"/><path class="pa-m" d="M138.8,454.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 2,38 – 2,89
+Minutos: 0,0071 – 2,91"/><path class="pa-m" d="M159.4,454.9l9.8,5.7v11.4l-9.8,5.7l-9.8,-5.7v-11.4z" fill="#7FC4A6" data-tip="2 puntos (0,1%)
+Km: 2,89 – 3,39
+Minutos: 0,0071 – 2,91"/><line x1="24.97" x2="718" y1="488.5" y2="488.5" stroke="#C2CDD8"/><g class="pa-axis pa-axis-y"><text x="16.97" y="409.5" fill="#637186" font-size="11.5" text-anchor="end">10</text><text x="16.97" y="338.5" fill="#637186" font-size="11.5" text-anchor="end">20</text><text x="16.97" y="267.5" fill="#637186" font-size="11.5" text-anchor="end">30</text><text x="16.97" y="196.5" fill="#637186" font-size="11.5" text-anchor="end">40</text><text x="16.97" y="125.5" fill="#637186" font-size="11.5" text-anchor="end">50</text></g><text x="0" y="82" fill="#55657D" font-size="12" font-weight="500">Duración, minutos</text><text x="718" y="526" fill="#55657D" font-size="12" font-weight="500" text-anchor="end">Distancia, km</text><g class="pa-refs"></g><g class="pa-refs"></g></g></g><text x="720" y="589" fill="#637186" font-size="11" text-anchor="end">Fuente: datos ilustrativos</text></svg>

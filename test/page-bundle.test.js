@@ -36,8 +36,13 @@ test('page bundle: only the modules of the page types, and the same SVG as the f
 test('page bundle: maps bring only their geometry', { skip }, () => {
   const chile = pageBundle([resolve({ type: 'choropleth', data: rows, key: 'region', value: 'sales' })], read);
   assert.ok(chile.includes('"geo/chile"') && !chile.includes('"geo/world"') && !chile.includes('"geo/usa"'));
+  assert.ok(!chile.includes('"charts/pointmap"') && !chile.includes('"loader"'));
   // `geo` por URL: el mapa trae el loader y lo conecta a render().
-  assert.ok(chile.includes('"loader"') && chile.includes('._bindRemote('));
+  const url = pageBundle([resolve({ type: 'choropleth', geo: '/mapas/x.geojson', data: rows, key: 'region', value: 'sales' })], read);
+  assert.ok(url.includes('"loader"') && url.includes('._bindRemote('));
+  assert.equal(typeof run(url).render, 'function');
+  const pts = pageBundle([resolve({ type: 'pointmap', data: [{ lon: -73, lat: -36.8 }], lon: 'lon', lat: 'lat' })], read);
+  assert.ok(pts.includes('"charts/pointmap"') && !pts.includes('"charts/choropleth"'));
   const spec = { type: 'choropleth', geo: 'mundo', data: [{ c: 'CL', v: 1 }, { c: 'AR', v: 2 }], key: 'c', value: 'v' };
   const world = pageBundle([resolve(spec)], read);
   assert.ok(world.includes('"geo/world"') && !world.includes('"geo/chile"'));

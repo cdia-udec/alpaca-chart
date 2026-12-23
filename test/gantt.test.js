@@ -34,7 +34,9 @@ test('gantt: inferred from two dates per row, with aliases; lint flags backwards
   for (const t of ['timeline', 'roadmap', 'cronograma']) assert.equal(resolve({ type: t, data }).type, 'gantt');
   const rep = lint({ type: 'gantt', data: [{ task: 'A', start: '2026-03-10', end: '2026-03-01' }] });
   assert.ok(rep.warnings.some((w) => w.code === 'gantt-backwards'));
-  assert.ok(rep.suggestions.some((w) => w.code === 'gantt-today'));
+  // La línea de hoy se propone sólo si hoy cae dentro del plan.
+  assert.ok(!rep.suggestions.some((w) => w.code === 'gantt-today'));
+  assert.ok(lint({ type: 'gantt', data: [{ task: 'A', start: '2001-01-01', end: '2999-01-01' }] }).suggestions.some((w) => w.code === 'gantt-today'));
 });
 
 test('gantt collapsed: a folded phase sums up in its header and hides its tasks, in both locales', () => {
@@ -85,7 +87,7 @@ test('gantt: collapsible false, or no phases, leaves no controls', () => {
 
 test('gantt: critical path (zero slack in working days) and weekends', () => {
   const svg = plot({ ...sucursal, collapsed: [] });
-  assert.match(descOf(svg), /Ruta crítica: Levantamiento del local → Planos y especificaciones → Permiso municipal → Permiso aprobado → Demolición interior → Tabiquería → Climatización → Pintura y pisos → Mobiliario → Marcha blanca → Apertura al público\./);
+  assert.match(descOf(svg), /Ruta crítica \(11 tareas\): Levantamiento del local → Planos y especificaciones → Permiso municipal → … → Marcha blanca → Apertura al público\./);
   assert.match(svg, />Ruta crítica</);
   assert.equal((svg.match(/url\(#[^)]*-arrow-c\)/g) || []).length, 10);
   assert.match(svg, /class="pa-weekends"/);
@@ -94,4 +96,35 @@ test('gantt: critical path (zero slack in working days) and weekends', () => {
   // Contraída, la fase crítica conserva su flecha crítica hacia la obra.
   assert.match(plot(sucursal), /url\(#[^)]*-arrow-c\)/);
   assert.equal(ampliacionSucursal.filter((r) => r.fase === 'Permisos').length, 4);
+});
+
+test('gantt: hours read as hours, years as years, and a missing field is an error', () => {
+  const hours = [{ tarea: 'Montaje', inicio: '2026-03-02T08:00', fin: '2026-03-02T10:30' }, { tarea: 'Ensayo', inicio: '2026-03-02T10:30', fin: '2026-03-02T12:00' }];
+  const svg = plot({ type: 'gantt', data: hours, today: '2026-03-02T11:15' });
+  assert.match(svg, /2 h 30 min/);
+  assert.match(svg, />Ahora · 11:15</);
+  const years = plot({ type: 'gantt', data: [{ tarea: 'Puerto', inicio: 1920, fin: 1978 }, { tarea: 'Tren', inicio: 1890, fin: 1935 }] });
+  assert.ok(axisLabels(years).includes('1920') && !years.includes('1.920'));
+  assert.match(years, /58 años/);
+  for (const k of ['progress', 'dependsOn', 'milestone']) assert.throws(() => plot({ type: 'gantt', data: hours, [k]: 'zz' }), /"zz"/);
+});
+
+test('gantt: a repeated task name links within its phase; unknown names and unreadable dates warn', () => {
+  const data = ['Norte', 'Sur'].flatMap((fase, i) => [
+    { tarea: 'Obra, etapa 1', inicio: `2026-03-0${2 + i}`, fin: `2026-03-0${6 + i}`, fase },
+    { tarea: 'Entrega', inicio: `2026-03-1${i}`, fin: `2026-03-1${3 + i}`, fase, depende: 'Obra, etapa 1' }]);
+  assert.equal(arrows(plot({ type: 'gantt', data })), 2);
+  const bad = lint({ type: 'gantt', data: [...data, { tarea: 'X', inicio: 'pronto', fin: '2026-03-20', depende: 'Entrga' }] }).warnings;
+  assert.match(bad.find((w) => w.code === 'gantt-dependency').fix, /Entrega/);
+  assert.ok(bad.some((w) => w.code === 'date-dropped'));
+});
+
+test('gantt: reference pills never overlap and a long chain has a critical path', () => {
+  const data = [{ tarea: 'A', inicio: '2026-03-02', fin: '2026-03-27' }];
+  const svg = plot({ type: 'gantt', data, width: 360, refLines: [{ x: '2026-03-10', label: 'Comité' }, { x: '2026-03-11', label: 'Directorio' }] });
+  const ys = [...svg.matchAll(/<rect x="[\d.]+" y="([\d.]+)"[^>]*rx="8.5"/g)].map((m) => +m[1]);
+  assert.equal(ys.length, 2);
+  assert.ok(Math.abs(ys[0] - ys[1]) >= 17);
+  const chain = Array.from({ length: 5000 }, (_, i) => ({ tarea: 't' + i, inicio: '2026-03-02', fin: '2026-03-12', depende: i ? 't' + (i - 1) : null }));
+  assert.doesNotThrow(() => plot({ type: 'gantt', data: chain, critical: true }));
 });

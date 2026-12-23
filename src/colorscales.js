@@ -1,3 +1,4 @@
+import { esEn } from './i18n.js';
 import { isColor, isHex, isRgbFn, parseRgb, gam, unit, toOklab, rgbToHex } from './rgb.js';
 // Escalas de color (colormaps) con nombre: todas las de matplotlib, más las
 // propias de alpaca-chart y escalas a medida.
@@ -130,6 +131,18 @@ export function sample(stops, n) {
   return Array.from({ length: n }, (_, i) => interpolate(stops, i / (n - 1)));
 }
 
+// Rampas propias, por nombre (las registra theme.js).
+let OWN = {};
+export const registerScales = (book) => { OWN = book; };
+const plain = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+/** La entrada propia de un objeto por nombre, sin importar mayúsculas ni tildes. */
+export function byName(book, name) {
+  if (typeof name !== 'string') return undefined;
+  if (Object.hasOwn(book, name)) return book[name];
+  const k = plain(name);
+  return Object.hasOwn(book, k) ? book[k] : undefined;
+}
+
 const LOWER = new Map();
 for (const k of [...Object.keys(COLORMAPS), ...Object.keys(QUALITATIVE)]) LOWER.set(k.toLowerCase(), k);
 const unpack = (s) => s.match(/.{6}/g).map((h) => '#' + h);
@@ -167,14 +180,14 @@ export function colorScaleNames() {
  * invierte), lista de colores u objeto { colors | name, reverse }.
  * Devuelve { name, stops, kind: 'sequential' | 'diverging' | 'cyclic' | 'qualitative' } o null.
  */
-export function resolveColorScale(v) {
+export function resolveColorScale(v, mode = 'light') {
   if (!v) return null;
   if (Array.isArray(v)) {
     const stops = v.map(toHex).filter(Boolean);
     return stops.length >= 2 ? { name: 'custom', stops, kind: 'sequential' } : null;
   }
   if (typeof v === 'object') {
-    const base = resolveColorScale(v.colors ?? v.name ?? v.scale);
+    const base = resolveColorScale(v.colors ?? v.name ?? v.scale, mode);
     if (!base) return null;
     const kind = v.diverging === true || v.mid !== undefined ? 'diverging' : base.kind;
     return { ...base, kind, stops: v.reverse ? [...base.stops].reverse() : base.stops };
@@ -183,7 +196,13 @@ export function resolveColorScale(v) {
   let rev = false;
   if (/_r$/i.test(name) && !LOWER.has(name.toLowerCase())) { name = name.slice(0, -2); rev = true; }
   const key = LOWER.get(name.toLowerCase());
-  if (!key) return null;
+  if (!key) {
+    // Las rampas de la casa: cada una trae su versión para fondo oscuro.
+    const r = byName(OWN, name);
+    if (!r) return null;
+    const stops = [...(mode === 'dark' ? r.dark : r.light)];
+    return { name: name.toLowerCase() + (rev ? '_r' : ''), stops: rev ? stops.reverse() : stops, kind: r.kind || 'sequential', own: true };
+  }
   const qual = key in QUALITATIVE;
   const stops = unpack(qual ? QUALITATIVE[key] : COLORMAPS[key]);
   if (rev) stops.reverse();
@@ -222,20 +241,21 @@ export function withMidClass(spec, midColor) {
 export function binnedScale(spec) {
   const cs = spec.colorScale ?? spec.cmap ?? spec.colormap;
   if (!cs || typeof cs !== 'object' || Array.isArray(cs) || !Array.isArray(cs.breaks)) return null;
+  const L = (es, en) => esEn(spec.locale, es, en);
   let breaks = cs.breaks.map(Number);
   // `breaks: []` es una sola clase (pocos datos para cortar): todo de un color.
-  if (breaks.some((b) => !Number.isFinite(b))) throw new PlotError('`colorScale.breaks` debe ser una lista de números.', 'breaks: [-1, 0, 1]');
-  for (let i = 1; i < breaks.length; i++) if (breaks[i] < breaks[i - 1]) throw new PlotError('`colorScale.breaks` debe ir en orden creciente.', `breaks: [${[...new Set(breaks)].sort((a, b) => a - b).join(', ')}]`);
-  if (cs.closed !== undefined && cs.closed !== 'left' && cs.closed !== 'right') throw new PlotError('`colorScale.closed` es "left" (un valor igual a un corte va a la clase de arriba) o "right" (a la de abajo).', 'closed: "right"');
+  if (breaks.some((b) => !Number.isFinite(b))) throw new PlotError(L('`colorScale.breaks` debe ser una lista de números.', '`colorScale.breaks` must be a list of numbers.'), 'breaks: [-1, 0, 1]');
+  for (let i = 1; i < breaks.length; i++) if (breaks[i] < breaks[i - 1]) throw new PlotError(L('`colorScale.breaks` debe ir en orden creciente.', '`colorScale.breaks` must be in ascending order.'), `breaks: [${[...new Set(breaks)].sort((a, b) => a - b).join(', ')}]`);
+  if (cs.closed !== undefined && cs.closed !== 'left' && cs.closed !== 'right') throw new PlotError(L('`colorScale.closed` es "left" (un valor igual a un corte va a la clase de arriba) o "right" (a la de abajo).', '`colorScale.closed` is "left" (a value equal to a break goes to the class above) or "right" (to the one below).'), 'closed: "right"');
   let colors;
   if (Array.isArray(cs.colors)) {
     colors = cs.colors.map(String);
     const bad = colors.find((c) => !isColor(c));
-    if (bad !== undefined) throw new PlotError(`"${bad.slice(0, 40)}" no es un color.`, 'Usa hex ("#1f77b4"), rgb()/hsl() o un nombre CSS.');
-    if (colors.length !== breaks.length + 1) throw new PlotError(`Con ${breaks.length} cortes van ${breaks.length + 1} colores (hay ${colors.length}).`, 'colors.length = breaks.length + 1');
+    if (bad !== undefined) throw new PlotError(L(`"${bad.slice(0, 40)}" no es un color.`, `"${bad.slice(0, 40)}" is not a color.`), L('Usa hex ("#1f77b4"), rgb()/hsl() o un nombre CSS.', 'Use hex ("#1f77b4"), rgb()/hsl() or a CSS name.'));
+    if (colors.length !== breaks.length + 1) throw new PlotError(L(`Con ${breaks.length} cortes van ${breaks.length + 1} colores (hay ${colors.length}).`, `${breaks.length} breaks need ${breaks.length + 1} colors (got ${colors.length}).`), 'colors.length = breaks.length + 1');
   } else {
     const base = resolveColorScale(cs.name ?? 'Blues');
-    if (!base) throw new PlotError(`Escala "${cs.name}" desconocida.`, 'colorScale: { name: "Blues", breaks: [...] }');
+    if (!base) throw new PlotError(L(`Escala "${cs.name}" desconocida.`, `Unknown scale "${cs.name}".`), 'colorScale: { name: "Blues", breaks: [...] }');
     colors = sample(base.stops, breaks.length + 1);
   }
   if (cs.reverse) colors = [...colors].reverse();

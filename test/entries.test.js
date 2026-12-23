@@ -13,6 +13,12 @@ test('entries: a type entry loads only its own types', () => {
   assert.throws(() => linePlot({ type: 'network', data: [{ from: 'a', to: 'b' }] }), /alpaca-chart\/core/);
 });
 
+test('entries: every type in src/types loads by itself, maps included', async () => {
+  const { choropleth: solo, symbolmap, pointmap } = (await import('../src/types/choropleth.js')).RENDERERS;
+  assert.ok(solo && symbolmap && !pointmap);
+  assert.ok((await import('../src/types/pointmap.js')).RENDERERS.pointmap);
+});
+
 test('entries: maps without bundled geometries; core without maps', async () => {
   const maps = await import('../src/maps.js');
   const geo = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { name: 'A' }, geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] } }] };

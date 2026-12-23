@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { plot, safePlot, lint } from '../src/index.js';
+import { measure } from '../src/text.js';
 import { texts, tips, count, clean } from './helpers.js';
 
 const circles = (svg) => [...svg.matchAll(/<circle[^>]*cx="([\d.-]+)" cy="([\d.-]+)"/g)].map((m) => [+m[1], +m[2]]);
@@ -111,11 +112,18 @@ test('una serie que termina antes lleva línea guía a su etiqueta', () => {
   assert.ok(early.includes('<path'));
 });
 
-test('rótulos de anotaciones cercanas bajan de fila en vez de superponerse', () => {
+test('rótulos de anotaciones cercanas no se superponen ni quedan cruzados por la línea de otro evento si hay lugar', () => {
   const data = years(2000, 2019, (y, i) => ({ y, v: 100 + i }));
   const svg = plot({ type: 'line', data, x: 'y', y: 'v', annotations: [{ x: 2007, label: 'Crisis' }, { x: 2008, label: 'Stimulus' }, { x: 2009, label: 'Recovery' }] });
-  const pos = ['Crisis', 'Stimulus', 'Recovery'].map((l) => +svg.match(new RegExp(`y="([\\d.]+)"[^>]*>${l}<`))[1]);
-  assert.ok(pos[0] !== pos[1] && pos[1] !== pos[2]);
+  const box = (l, s = svg) => {
+    const [, x, y, rest] = s.match(new RegExp(`<text x="([\\d.]+)" y="([\\d.]+)"([^>]*)>${l}<`)), w = measure(l, 11.5, 500);
+    return { x0: /"end"/.test(rest) ? +x - w : +x, x1: /"end"/.test(rest) ? +x : +x + w, y: +y };
+  };
+  const b = ['Crisis', 'Stimulus', 'Recovery'].map((l) => box(l));
+  for (let i = 0; i < 3; i++) for (let j = 0; j < i; j++) assert.ok(b[i].x0 >= b[j].x1 || b[j].x0 >= b[i].x1 || Math.abs(b[i].y - b[j].y) >= 13);
+  // Dos eventos pegados: el primero se escribe a la izquierda de su línea; el segundo, a la derecha.
+  const two = plot({ type: 'line', data, x: 'y', y: 'v', annotations: [{ x: 2007, label: 'Nueva sucursal' }, { x: 2008, label: 'Cambio de ley' }] });
+  assert.ok(box('Nueva sucursal', two).x1 < box('Cambio de ley', two).x0);
 });
 
 test('12 series largas a 260 px: el trazado no colapsa, las etiquetas no se salen y los grises van debajo', () => {
@@ -184,7 +192,7 @@ test('connect: false dibuja un punto por valor, sin línea, en su x verdadera', 
   const g = svg.match(/<g class="pa-m"[^>]*>([\s\S]*?)<\/g>/)[1];
   assert.ok(!/<path[^>]*fill="none"/.test(g));
   assert.equal(count(g, /<circle /g), 8);
-  assert.match(svg, /Dots at their dates, not connected/);
+  assert.match(svg, /Separate dots at their dates/);
   const xs = circles(svg).slice(0, 8).map((d) => d[0]);
   const per = (i, j) => (xs[j] - xs[i]) / (census[j].year - census[i].year);
   assert.ok(Math.abs(per(1, 2) - per(2, 3)) < 0.05, 'el espaciado sigue a los años');
@@ -197,7 +205,7 @@ test('mark: "column" dibuja columnas de ancho fijo en su x, que solo se angostan
   assert.equal(c.length, 8);
   for (const k of c) assert.ok(Math.abs(k.x1 - k.x0 - 12) < 0.05);
   assert.ok(c[0].x0 > 0 && c[7].x1 < 720);
-  assert.match(svg, /Columns at their dates/);
+  assert.match(svg, /Separate columns at their dates/);
   const n = cols(plot({ ...loose, mark: 'column', barWidth: 60, width: 358 }));
   for (let i = 1; i < n.length; i++) assert.ok(n[i].x0 > n[i - 1].x1, 'sin superposición');
   assert.ok(n[0].x1 - n[0].x0 < 60);
@@ -341,4 +349,64 @@ test('spark tooltip: false writes no hover strips; bare stays minimal', () => {
   const bare = plot({ ...s, tooltip: false, bare: true });
   assert.doesNotMatch(bare, /<g\b|transparent|data-tip/);
   assert.ok(bare.length < 450, String(bare.length));
+});
+
+// ── Dispersión: rótulos, trayectorias, cuadrantes ───────────────────────────
+
+const cloud = Array.from({ length: 1200 }, (_, i) => ({ a: (i * 37) % 101, b: (i * 53) % 97, g: 'ABC'[Math.floor(i / 400)], n: `n${i % 4}` }));
+
+test('scatter: nombres repetidos no se rotulan solos; una nube densa entremezcla las series y se aclara', () => {
+  const few = plot({ type: 'scatter', data: cloud.slice(0, 20), x: 'a', y: 'b' });
+  assert.ok(!texts(few).some((t) => /^n\d$/.test(t)));
+  const dense = plot({ type: 'scatter', data: cloud, x: 'a', y: 'b', series: 'g' });
+  const op = +dense.match(/class="pa-m"[^>]*fill-opacity="([\d.]+)"|fill-opacity="([\d.]+)"/).slice(1).find(Boolean);
+  assert.ok(op < 0.9, String(op));
+});
+
+test('scatter: `connect` une en el orden del campo y rotula los extremos; `quadrants` y `annotations`', () => {
+  const data = [[2002, 3, 1], [2000, 1, 4], [2001, 2, 9]].map(([t, x, y]) => ({ t, x, y }));
+  const svg = plot({ type: 'scatter', data, x: 'x', y: 'y', connect: 't' });
+  const xs = svg.match(/class="pa-link" d="([^"]+)"/)[1].match(/[\d.]+(?=,)/g).map(Number);
+  assert.ok(xs[0] < xs[1] && xs[1] < xs[2]);
+  assert.ok(texts(svg).includes('2000') && texts(svg).includes('2002'));
+  const q = plot({ type: 'scatter', data, x: 'x', y: 'y', quadrants: { labels: ['AI', 'AD', 'BI', 'BD'] }, annotations: [{ x: 2, y: 9, label: 'pico' }], refLines: [{ x: 'mean' }], locale: 'en' });
+  for (const t of ['AI', 'AD', 'BI', 'BD', 'pico']) assert.ok(texts(q).includes(t), t);
+  assert.match(q, /Mean/);
+});
+
+test('area `stack: "center"`: sin eje y, valores reales en el tooltip; mediana sin el intervalo de la media', () => {
+  const data = years(2000, 2005, (t, i) => ['A', 'B'].map((s, k) => ({ t, s, v: 10 + i * (k + 1) }))).flat();
+  const r = safePlot({ type: 'area', data, x: 't', y: 'v', series: 's', stack: 'center' });
+  assert.ok(r.ok);
+  assert.equal(cross(r.svg)[0].v[0][3], '10');
+  const rep = years(2000, 2003, (t) => [1, 2, 3, 50].map((v) => ({ t, v }))).flat();
+  assert.match(JSON.stringify(cross(plot({ type: 'line', data: rep, x: 't', y: 'v', aggregate: 'sum', errorbar: 'ci' }))[0]), /"56"/);
+});
+
+test('más series que colores en angosto: cada línea con su nombre, sin una leyenda de grises', () => {
+  const data = Array.from({ length: 25 }, (_, k) => years(2000, 2010, (t, i) => ({ t, s: `Comuna ${k + 1}`, v: k * 20 + i }))).flat();
+  const svg = plot({ type: 'line', data, x: 't', y: 'v', series: 's', width: 360 });
+  assert.equal(count(svg, /class="pa-key/g), 0);
+  assert.equal(count(svg, /class="pa-endlabel"/g), 25);
+});
+
+test('una serie que terminó antes lleva guía punteada; `band.label` va con la opacidad de la banda', () => {
+  const data = [...years(2000, 2010, (t, i) => ({ t, s: 'A', v: 10 + i })), ...years(2000, 2004, (t) => ({ t, s: 'B', v: 14 }))];
+  assert.equal(count(plot({ type: 'line', data, x: 't', y: 'v', series: 's' }), /stroke-dasharray="1 4"/g), 1);
+  const svg = plot({ type: 'line', data: years(2000, 2005, (t) => ({ t, v: 5, l: 4, h: 6 })), x: 't', y: 'v', band: { lower: 'l', upper: 'h', label: 'IC' } });
+  assert.match(svg.match(/<g class="pa-legend">.*?IC</s)[0], /fill-opacity="0.3"/);
+});
+
+test('spark de 5000 puntos: una franja de tooltip por píxel, no por dato', () => {
+  const svg = plot({ type: 'spark', data: Array.from({ length: 5000 }, (_, x) => ({ x, y: Math.sin(x / 90) })), x: 'x', y: 'y' });
+  assert.ok(count(svg, /class="pa-m"/g) <= 122 && svg.length < 40000);
+});
+
+test('nombres largos que se recortan igual conservan el final; con xDomain la cifra final es la última visible', () => {
+  const long = Array.from({ length: 6 }, (_, k) => years(2000, 2010, (t, i) => ({ t, s: `Servicio de Salud número ${k + 1}`, v: k * 20 + i }))).flat();
+  const names = [...plot({ type: 'line', data: long, x: 't', y: 'v', series: 's', width: 720 }).matchAll(/class="pa-endlabel">(?:<path[^>]*>)?<text[^>]*>([^<]+)</g)].map((m) => m[1]);
+  assert.equal(new Set(names).size, 6);
+  const svg = plot({ type: 'line', data: years(2000, 2010, (t, i) => ({ t, v: 10 + i * i })), x: 't', y: 'v', xDomain: [2000, 2005] });
+  assert.match(svg.match(/class="pa-endlabel">.*?<\/g>/)[0], />35</);
+  assert.ok(!texts(svg).includes('100'));
 });

@@ -39,25 +39,36 @@ export function attach(root) {
   const dark = svg.getAttribute('data-pa-mode') === 'dark';
   const tipEl = document.createElement('div');
   tipEl.setAttribute('role', 'tooltip');
+  tipEl.className = 'pa-tip';
   tipEl.id = 'pa-tip-' + Math.random().toString(36).slice(2, 8);
+  // Los colores del tema que dejó el marco en la raíz: fondo, tinta, texto suave y tinte.
+  const ui = (svg.getAttribute('data-pa-ui') || '').split('|').map((c) => (/^[#\w\s(),.%-]+$/.test(c) ? c : ''));
+  const surface = ui[0] || 'Canvas', ink = ui[1] || 'CanvasText', muted = ui[2] || ink;
+  const veil = (c, k) => `color-mix(in srgb,${c} ${k}%,transparent)`;
   // Tooltip como tarjeta: fondo del tema (o `theme.tooltip`), cabecera del color de la marca.
   const custom = (svg.getAttribute('data-pa-tip') || '').split(',');
-  const tipBg = custom[0] || (dark ? '#151A3D' : '#FFFFFF');
-  const tipInk = custom[1] || (dark ? '#E6EEF6' : '#082959');
+  const tipBg = custom[0] || (dark ? ui[3] || surface : '#FFFFFF');
+  const tipInk = custom[1] || ink;
   tipEl.style.cssText = [
     'position:absolute', 'pointer-events:none', 'z-index:10', 'opacity:0', 'transition:opacity .12s',
     'padding:9px 12px', 'border-radius:8px', 'font:12.5px/1.45 ' + (svg.getAttribute('font-family') || 'system-ui'),
     // Holgado: un ancho mínimo cómodo (que la cifra no quede pegada a su nombre) y más tope.
-    'width:max-content', 'min-width:min(180px,calc(100% - 8px))', 'max-width:min(340px,calc(100% - 8px))', 'box-sizing:border-box', 'overflow:hidden', 'overflow-wrap:anywhere', 'font-variant-numeric:tabular-nums',
+    'width:max-content', 'min-width:min(180px,calc(100% - 8px))', 'max-width:min(340px,max(240px,calc(100% - 8px)))', 'box-sizing:border-box', 'overflow:hidden', 'overflow-wrap:anywhere', 'font-variant-numeric:tabular-nums',
     `background:${tipBg};color:${tipInk}`,
-    dark ? 'border:1px solid rgba(242,243,250,.14)' : 'border:1px solid rgba(20,26,63,.10)',
-    'box-shadow:0 8px 28px rgba(11,15,43,' + (dark ? '.45' : '.16') + ')',
+    'border:1px solid ' + veil(ink, dark ? 14 : 10),
+    'box-shadow:0 8px 28px ' + (dark ? 'rgba(0,0,0,.45)' : veil(ink, 16)),
   ].join(';');
   root.appendChild(tipEl);
   const NS = 'http://www.w3.org/2000/svg';
   const overlay = document.createElementNS(NS, 'g');
   overlay.setAttribute('pointer-events', 'none');
   svg.appendChild(overlay);
+  // El navegador rodea con un recuadro todo SVG enfocado, también con un clic:
+  // el foco solo se marca al usar el teclado. En papel no van el tooltip, los
+  // botones ni el atenuado que dejó el puntero (el de una clave fija, sí).
+  const sheet = document.createElementNS(NS, 'style');
+  sheet.textContent = '.pa-chart:focus:not(:focus-visible),.pa-chart :focus:not(:focus-visible){outline:none}@media print{.pa-tip,.pa-zoomctl{display:none!important}.pa-focus:not(.pa-pin) .pa-m{opacity:1!important}}';
+  svg.appendChild(sheet);
   let on = null;
   let pinned = null;
   // Lo que el puntero tiene encima: la marca con su tooltip (`cur`) y, en
@@ -80,6 +91,17 @@ export function attach(root) {
     const m = svg.getScreenCTM && svg.getScreenCTM();
     return t && m ? t * m.d + m.f - r.top : 0;
   };
+  // Lo que se ve de la página alrededor del gráfico, en sus coordenadas.
+  const visibleBox = (r) => {
+    const de = document.documentElement;
+    let l = 0, t = 0, R = de.clientWidth, B = de.clientHeight;
+    for (let n = root; n && n !== document.body && n !== de; n = n.parentElement) {
+      if (getComputedStyle(n).overflow === 'visible') continue;
+      const b = n.getBoundingClientRect();
+      l = Math.max(l, b.left); t = Math.max(t, b.top); R = Math.min(R, b.right); B = Math.min(B, b.bottom);
+    }
+    return [l - r.left, t - r.top, R - r.left, B - r.top];
+  };
   const show = (html, ev, anchor, order) => {
     if (html !== tipHtml) { tipEl.innerHTML = tipHtml = html; tipSize = null; }
     tipEl.style.opacity = '1';
@@ -95,36 +117,51 @@ export function attach(root) {
       if (b.width > 0 && b.width * b.height < 0.2 * sb.width * sb.height) a = { l: b.left - r.left, r: b.right - r.left, t: b.top - r.top, b: b.bottom - r.top };
     }
     if (!a) a = { l: cx - 8, r: cx + 8, t: cy - 8, b: cy + 8 };
-    const minY = Math.min(Math.max(M, headerBottom(r) + M), Math.max(M, r.height - h - M));
+    const head = headerBottom(r), minY = Math.min(Math.max(M, head + M), Math.max(M, r.height - h - M));
     const maxY = Math.max(minY, r.height - h - M), maxX = Math.max(M, r.width - w - M);
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     const hx = clamp(cx, a.l, a.r) - w / 2, vy = clamp(cy, a.t, a.b) - h / 2;
-    const C = {
-      top: [clamp(hx, M, maxX), a.t - G - h, 'y'],
-      bottom: [clamp(hx, M, maxX), a.b + G, 'y'],
-      right: [a.r + G, clamp(vy, minY, maxY), 'x'],
-      left: [a.l - G - w, clamp(vy, minY, maxY), 'x'],
+    // El primer lado que cabe entre (x0, y0) y (x1, y1).
+    const fit = (sides, x0, y0, x1, y1) => {
+      const C = {
+        top: [clamp(hx, x0, x1), a.t - G - h],
+        bottom: [clamp(hx, x0, x1), a.b + G],
+        right: [a.r + G, clamp(vy, y0, y1)],
+        left: [a.l - G - w, clamp(vy, y0, y1)],
+      };
+      const sd = x1 >= x0 && y1 >= y0 && sides.find((s) => s && C[s][0] >= x0 - 0.5 && C[s][0] <= x1 + 0.5 && C[s][1] >= y0 - 0.5 && C[s][1] <= y1 + 0.5);
+      return sd ? [sd, ...C[sd]] : null;
     };
-    const ok = ([x, y]) => x >= M - 0.5 && x <= maxX + 0.5 && y >= minY - 0.5 && y <= maxY + 0.5;
     const sides = order || (a.r - a.l > a.b - a.t && a.r - a.l > 40 ? ['right', 'top', 'left', 'bottom'] : ['top', 'right', 'left', 'bottom']);
-    const pick = [lastSide, ...sides].find((sd) => sd && C[sd] && ok(C[sd]));
+    let pick = fit([lastSide, ...sides], M, minY, r.width - w - M, r.height - h - M);
+    if (!pick) {
+      // Un gráfico chico (minilínea, riel, barras en una fila): el tooltip sale
+      // de su cuadro, sin tapar la marca, hasta donde llega la página visible.
+      const [l, t, R, B] = visibleBox(r);
+      pick = fit(['bottom'], l + M, t + M, R - w - M, B - h - M) || fit(['top', 'right', 'left'], l + M, Math.max(t, head) + M, R - w - M, B - h - M);
+    }
     let x, y;
-    if (pick) { [x, y] = C[pick]; lastSide = pick; }
+    if (pick) [lastSide, x, y] = pick;
     else { x = clamp(cx + 14, M, maxX); y = clamp(cy + 14, minY, maxY); lastSide = null; }
     tipEl.style.left = x + 'px';
     tipEl.style.top = y + 'px';
   };
   const type = svg.getAttribute('data-pa-type') || '';
+  // Un mapa dentro de una grilla (facet, subplots) lleva contorno al pasar, sin zoom.
+  const mapAt = (n) => /^(choropleth|symbolmap|pointmap)$/.test((frameOf(n).getAttribute && frameOf(n).getAttribute('data-pa-type')) || type);
   const isMap = type === 'choropleth' || type === 'symbolmap' || type === 'pointmap';
-  const zoomG = svg.querySelector('.pa-zoom');
+  const zoomG = isMap ? svg.querySelector('.pa-zoom') : null;
   const mapOverlay = document.createElementNS(NS, 'g');
   mapOverlay.setAttribute('pointer-events', 'none');
   if (zoomG) zoomG.appendChild(mapOverlay);
   // Red: al pasar sobre un nodo se encienden sus vecinos y sus aristas ; el
   // resto se apaga.
   let extraOn = [];
+  // Una clave fija de la leyenda deja encendidas sus marcas: pasar sobre una no la apaga.
+  let kept = new Set();
+  const off = (n) => { if (n && !kept.has(n)) n.classList.remove('pa-on'); };
   const adjacency = (node) => {
-    extraOn.forEach((n) => n.classList.remove('pa-on'));
+    extraOn.forEach(off);
     extraOn = [];
     const id = node && node.getAttribute && node.getAttribute('data-node');
     const net = id !== null && id !== undefined && node.closest && node.closest('.pa-net');
@@ -136,16 +173,23 @@ export function attach(root) {
     }
     for (const c of net.querySelectorAll('.pa-nodes [data-node]')) if (near.has(c.getAttribute('data-node')) && c !== node) { c.classList.add('pa-on'); extraOn.push(c); }
   };
-  const hide = () => {
-    extraOn.forEach((n) => n.classList.remove('pa-on'));
+  // El atenuado es del panel de la marca, no de toda la grilla.
+  let dimmed = null;
+  const dim = (n) => { const f = n ? frameOf(n) : null; if (dimmed && dimmed !== f && !(pinned && frameOf(pinned) === dimmed)) dimmed.classList.remove('pa-focus'); dimmed = f; if (f) f.classList.add('pa-focus'); };
+  // Apaga la marca encendida (el tooltip y el realce de un punto, no).
+  const unlight = () => {
+    extraOn.forEach(off);
     extraOn = [];
-    tipEl.style.opacity = '0';
-    tipSize = null; cur = null; overKey = null;
-    if (on) on.classList.remove('pa-on');
-    on = null;
-    overlay.innerHTML = '';
+    off(on);
+    on = null; cur = null;
     mapOverlay.innerHTML = '';
-    if (!pinned) svg.classList.remove('pa-focus');
+    dim(null);
+  };
+  const hide = () => {
+    tipEl.style.opacity = '0';
+    tipSize = null; overKey = null;
+    overlay.innerHTML = '';
+    unlight();
   };
   // Cabecera del tooltip con el color de la marca de fondo y texto blanco u
   // oscuro según el contraste (≥ 4,5:1; si ninguno llega, se ajusta el fondo).
@@ -162,7 +206,7 @@ export function attach(root) {
   const headerInk = (c) => {
     let bg = toHex(c);
     if (!bg) return null;
-    const DARK = '#082959', LIGHT = '#FFFFFF';
+    const DARK = toHex(dark ? surface : ink) || '#000000', LIGHT = '#FFFFFF';
     const fg = ratio(LIGHT, bg) >= ratio(DARK, bg) ? LIGHT : DARK;
     const to = fg === LIGHT ? [0, 0, 0] : [255, 255, 255];
     const A = rgb(bg);
@@ -196,7 +240,7 @@ export function attach(root) {
     }
     for (const n of cands) {
       const st = n.getAttribute && n.getAttribute('stroke');
-      if (isLit(st) && st.toLowerCase() !== (dark ? '#0b0f2b' : '#fcfbf9')) return skinned(n, 'stroke') || st;
+      if (isLit(st) && norm(st) !== norm(surface)) return skinned(n, 'stroke') || st;
     }
     // Un punto de mapa (marcador, extremo de línea) lleva el color en su grupo o
     // en una clase: el que se ve es el calculado.
@@ -223,7 +267,7 @@ export function attach(root) {
     }
     return m;
   };
-  const sep = dark ? 'rgba(242,243,250,.14)' : 'rgba(20,26,63,.10)';
+  const sep = veil(tipInk, dark ? 14 : 10);
   const dot = (c) => `<span style="flex:none;width:8px;height:8px;border-radius:50%;background:${col(c)}"></span>`;
   const keyRow = (c, name, val) => `<div style="display:flex;gap:8px;align-items:center">${dot(c)}<span style="opacity:.86;flex:1">${esc(name)}</span><b style="font-weight:600;margin-left:16px">${esc(val)}</b></div>`;
   // El bloque de claves: al pie, con un filete que lo separa de lo de arriba.
@@ -263,83 +307,121 @@ export function attach(root) {
   };
   const overlayIn = (ref) => { if (overlay.parentNode !== ref) ref.appendChild(overlay); };
 
-  svg.addEventListener('pointermove', (ev) => {
-    const t = ev.target;
-    if (t && t.closest && t.closest('.pa-key')) return; // la leyenda maneja su propio foco
-    if (t && t.classList && t.classList.contains('pa-cross')) {
-      // El JSON del crosshair se lee una vez por capa; el realce y el texto, una vez por punto.
-      const data = t.__cross || (t.__cross = JSON.parse(t.getAttribute('data-cross')));
-      const ref = frameOf(t);
-      overlayIn(ref);
-      const p = toSvg(ev, ref);
-      let best = data[0];
-      for (const d of data) if (Math.abs(d.x - p.x) < Math.abs(best.x - p.x)) best = d;
-      if (overKey !== best) {
-        overKey = best;
-        const y0 = +t.getAttribute('data-y0'), y1 = +t.getAttribute('data-y1');
-        overlay.innerHTML =
-          `<line x1="${+best.x}" x2="${+best.x}" y1="${y0}" y2="${y1}" stroke="${dark ? '#7F97B3' : '#6B7A90'}" stroke-width="1"/>` +
-          best.v.map((v) => `<circle cx="${+best.x}" cy="${+v[2]}" r="4.5" fill="${col(v[1])}" stroke="${dark ? '#082959' : '#F4F8F7'}" stroke-width="2"/>`).join('');
-        // Las series (muestra de color, nombre y valor) son el bloque de claves, al pie.
-        overHtml = `<div style="font-weight:600;margin-bottom:4px">${esc(best.t)}</div>` + keyBlock([...best.v].sort((a, b) => a[2] - b[2]).map((v) => keyRow(v[1], v[0], v[3])), false);
-      }
-      const m = ref.getScreenCTM(), rr = root.getBoundingClientRect();
-      const lx = m ? best.x * m.a + m.e - rr.left : ev.clientX - rr.left, ly = ev.clientY - rr.top;
-      show(overHtml, ev, { l: lx - 6, r: lx + 6, t: ly - 4, b: ly + 4 }, ['right', 'left', 'top', 'bottom']);
-      return;
+  const isOf = (t, c) => !!(t && t.classList && t.classList.contains(c));
+  // El JSON de cada capa se lee una vez; el realce y el texto, una vez por punto.
+  const crossOf = (t) => t.__cross || (t.__cross = JSON.parse(t.getAttribute('data-cross')));
+  const nearOf = (t) => t.__near || (t.__near = (() => { const j = JSON.parse(t.getAttribute('data-near')); return Array.isArray(j) ? j : j.p.map((q) => [q[0], q[1], q[2], j.c[q[3]]]); })());
+  const ringAt = (x, y, r, c) => `<circle cx="${+x}" cy="${+y}" r="${r}" fill="${col(c)}" stroke="${esc(surface)}" stroke-width="2"/>`;
+
+  /** El crosshair en el punto `d` de la capa `t`. Sin `ev` (teclado), el tooltip va junto al punto. */
+  const showCross = (t, d, ev) => {
+    const ref = frameOf(t), m = ref.getScreenCTM(), rr = root.getBoundingClientRect();
+    overlayIn(ref);
+    if (overKey !== d) {
+      if (on) unlight();
+      overKey = d; cur = null;
+      overlay.innerHTML =
+        `<line x1="${+d.x}" x2="${+d.x}" y1="${+t.getAttribute('data-y0')}" y2="${+t.getAttribute('data-y1')}" stroke="${esc(muted)}" stroke-width="1"/>` +
+        d.v.map((v) => ringAt(d.x, v[2], 4.5, v[1])).join('');
+      // Las series (muestra de color, nombre y valor) son el bloque de claves, al pie.
+      overHtml = `<div style="font-weight:600;margin-bottom:4px">${esc(d.t)}</div>` + keyBlock([...d.v].sort((a, b) => a[2] - b[2]).map((v) => keyRow(v[1], v[0], v[3])), false);
     }
-    if (t && t.classList && t.classList.contains('pa-near')) {
-      // Capa densa: busca el punto más cercano (≤ 14 px).
-      const pts = t.__near || (t.__near = (() => { const j = JSON.parse(t.getAttribute('data-near')); return Array.isArray(j) ? j : j.p.map((q) => [q[0], q[1], q[2], j.c[q[3]]]); })());
-      const ref = frameOf(t);
-      overlayIn(ref);
-      const p = toSvg(ev, ref);
-      let best = null, bd = 196;
-      for (const q of pts) { const d = (q[0] - p.x) ** 2 + (q[1] - p.y) ** 2; if (d < bd) { bd = d; best = q; } }
-      if (!best) { hide(); return; }
-      if (overKey !== best) {
-        overKey = best;
-        overlay.innerHTML = `<circle cx="${+best[0]}" cy="${+best[1]}" r="6" fill="${col(best[3])}" stroke="${dark ? '#082959' : '#F4F8F7'}" stroke-width="2"/>`;
-        overHtml = best[2] ? linesHtml(best[2], best[3]) : '';
-      }
-      if (best[2]) { const m = ref.getScreenCTM(), rr = root.getBoundingClientRect(); const px = best[0] * m.a + m.e - rr.left, py = best[1] * m.d + m.f - rr.top; show(overHtml, ev, { l: px - 6, r: px + 6, t: py - 6, b: py + 6 }); } else tipEl.style.opacity = '0';
-      return;
+    if (!ev) ev = { clientX: d.x * m.a + m.e, clientY: (d.v[0] ? d.v[0][2] : +t.getAttribute('data-y0')) * m.d + m.f };
+    const lx = m ? d.x * m.a + m.e - rr.left : ev.clientX - rr.left, ly = ev.clientY - rr.top;
+    show(overHtml, ev, { l: lx - 6, r: lx + 6, t: ly - 4, b: ly + 4 }, ['right', 'left', 'top', 'bottom']);
+  };
+  /** Lo mismo en una capa densa: el punto `q` = [x, y, texto, color]. */
+  const showNear = (t, q, ev) => {
+    const ref = frameOf(t), m = ref.getScreenCTM(), rr = root.getBoundingClientRect();
+    overlayIn(ref);
+    if (overKey !== q) {
+      if (on) unlight();
+      overKey = q; cur = null;
+      overlay.innerHTML = ringAt(q[0], q[1], 6, q[3]);
+      overHtml = q[2] ? linesHtml(q[2], q[3]) : '';
     }
-    const tg = t && t.closest ? t.closest('[data-tip]') : null;
-    if (!tg) { hide(); return; }
+    const px = q[0] * m.a + m.e - rr.left, py = q[1] * m.d + m.f - rr.top;
+    if (q[2]) show(overHtml, ev || { clientX: px + rr.left, clientY: py + rr.top }, { l: px - 6, r: px + 6, t: py - 6, b: py + 6 });
+    else tipEl.style.opacity = '0';
+  };
+  /** Una marca con su `data-tip`: la enciende, atenúa el resto y muestra su texto. */
+  const showMark = (tg, ev) => {
     // Sobre la misma marca, solo se mueve el tooltip: su marca, su color y su texto ya están.
     if (cur && cur.tg === tg) { show(cur.html, ev, cur.mark || tg); return; }
-    const ms = tg.classList.contains('pa-m') ? [tg] : tg.querySelectorAll('.pa-m');
+    if (overKey) { overKey = null; overlay.innerHTML = ''; }
+    const ms = isOf(tg, 'pa-m') ? [tg] : tg.querySelectorAll('.pa-m');
     const mark = ms.length === 1 ? ms[0] : null;
     if (mark !== on) {
-      if (on) on.classList.remove('pa-on');
+      off(on);
       on = mark;
-      if (isMap) {
+      mapOverlay.innerHTML = '';
+      if (on && mapAt(on)) {
+        const home = on.closest && on.closest('.pa-zoom') || frameOf(on);
+        if (home.appendChild && mapOverlay.parentNode !== home) home.appendChild(mapOverlay);
         // Mapas: sin atenuar el resto; un contorno marcado sobre la región (o su círculo).
-        mapOverlay.innerHTML = '';
-        if (on && on.tagName === 'path') mapOverlay.innerHTML = `<path d="${esc(on.getAttribute('d'))}" fill="none" stroke="${dark ? '#E6EEF6' : '#082959'}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
-        else if (on && on.tagName === 'circle') mapOverlay.innerHTML = `<circle cx="${+on.getAttribute('cx') || 0}" cy="${+on.getAttribute('cy') || 0}" r="${+on.getAttribute('r') || 0}" fill="none" stroke="${dark ? '#E6EEF6' : '#082959'}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
-      } else if (on) { on.classList.add('pa-on'); svg.classList.add('pa-focus'); adjacency(on); } else svg.classList.remove('pa-focus');
+        const line = `fill="none" stroke="${esc(ink)}" stroke-width="2" vector-effect="non-scaling-stroke"`;
+        if (on.tagName === 'path') mapOverlay.innerHTML = `<path d="${esc(on.getAttribute('d'))}" ${line} stroke-linejoin="round"/>`;
+        else if (on.tagName === 'circle') mapOverlay.innerHTML = `<circle cx="${+on.getAttribute('cx') || 0}" cy="${+on.getAttribute('cy') || 0}" r="${+on.getAttribute('r') || 0}" ${line}/>`;
+      } else if (on) { on.classList.add('pa-on'); dim(on); adjacency(on); } else dim(null);
     }
     cur = { tg, mark, html: linesHtml(tg.getAttribute('data-tip'), markColor(mark || tg)) };
     show(cur.html, ev, mark || tg);
+  };
+  /**
+   * La marca chica (un punto, un cuadrado) más cercana al puntero, a `reach` px
+   * o menos: acertarle a un punto de 6 px con el ratón, o con el dedo, cansa.
+   */
+  const closeMark = (ev, reach) => {
+    let best = null, bd = Infinity;
+    for (let r = reach > 12 ? reach / 3 : reach / 2; r <= reach + 0.1 && !best; r += reach > 12 ? reach / 3 : reach / 2) {
+      for (let i = 0; i < 8; i++) {
+        const n = document.elementFromPoint(ev.clientX + r * Math.cos((i * Math.PI) / 4), ev.clientY + r * Math.sin((i * Math.PI) / 4));
+        const tg = n && n !== svg && svg.contains(n) && n.closest('.pa-body [data-tip]');
+        if (!tg || tg === best) continue;
+        const b = tg.getBoundingClientRect();
+        if (b.width > 32 || b.height > 32) continue;
+        const d = Math.hypot(b.left + b.width / 2 - ev.clientX, b.top + b.height / 2 - ev.clientY);
+        if (d < bd) { bd = d; best = tg; }
+      }
+    }
+    return best;
+  };
+  /** Lo que hay bajo el puntero; `reach`, a cuántos px se busca en una capa densa. ¿Mostró algo? */
+  const hover = (ev, reach) => {
+    const t = ev.target;
+    if (isOf(t, 'pa-cross')) {
+      const data = crossOf(t), p = toSvg(ev, frameOf(t));
+      let best = data[0];
+      for (const d of data) if (Math.abs(d.x - p.x) < Math.abs(best.x - p.x)) best = d;
+      if (best) showCross(t, best, ev);
+      return !!best;
+    }
+    if (isOf(t, 'pa-near')) {
+      const p = toSvg(ev, frameOf(t));
+      let best = null, bd = reach * reach;
+      for (const q of nearOf(t)) { const d = (q[0] - p.x) ** 2 + (q[1] - p.y) ** 2; if (d < bd) { bd = d; best = q; } }
+      if (best) showNear(t, best, ev); else hide();
+      return !!best;
+    }
+    const tg = t && t.closest ? t.closest('[data-tip]') || closeMark(ev, reach > 14 ? reach : 10) : null;
+    if (tg) showMark(tg, ev); else hide();
+    return !!tg;
+  };
+  svg.addEventListener('pointermove', (ev) => {
+    if (ev.target && ev.target.closest && ev.target.closest('.pa-key')) return; // la leyenda maneja su propio foco
+    hover(ev, ev.pointerType === 'touch' ? 24 : 14);
   });
   // Táctil: un toque muestra el tooltip y lo deja abierto hasta otro toque fuera.
+  // Sobre un crosshair, arrastrar a los lados lo recorre (arriba y abajo desplaza la página).
   let touchTip = false;
-  svg.addEventListener('pointerdown', (ev) => {
-    if (ev.pointerType !== 'touch') return;
-    const tg = ev.target && ev.target.closest ? ev.target.closest('[data-tip]') : null;
-    if (!tg) { touchTip = false; hide(); return; }
-    touchTip = true;
-    cur = null;
-    const mark = tg.classList.contains('pa-m') ? tg : null;
-    show(linesHtml(tg.getAttribute('data-tip'), markColor(mark || tg)), ev, mark || tg);
-  });
+  if (!zoomG && svg.querySelector('.pa-cross')) svg.style.touchAction = 'pan-y pinch-zoom';
+  svg.addEventListener('pointerdown', (ev) => { if (ev.pointerType === 'touch') touchTip = hover(ev, 24); });
   svg.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'touch' && touchTip) return; hide(); });
 
-  // Teclado: Tab entra al gráfico; flechas recorren las marcas con datos,
-  // Home/End van al extremo y Esc cierra. El tooltip se ancla a la marca.
-  const lang = svg.getAttribute('data-pa-lang') === 'en';
+  // Teclado: Tab entra al gráfico; las flechas recorren las marcas con datos (y
+  // los puntos de una línea o de una capa densa, por su x), Re Pág y Av Pág
+  // saltan de a muchos, Inicio y Fin van al extremo y Esc cierra.
+  const lang = svg.getAttribute('data-pa-lang') !== 'es';
   svg.setAttribute('role', 'graphics-document');
   svg.setAttribute('aria-roledescription', lang ? 'chart' : 'gráfico');
   if (!svg.hasAttribute('tabindex')) svg.setAttribute('tabindex', '0');
@@ -347,34 +429,39 @@ export function attach(root) {
   live.setAttribute('aria-live', 'polite');
   live.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap';
   root.appendChild(live);
+  // Cada parada: [mostrarla, su texto].
   let kIdx = -1, kList = null;
-  const kMarks = () => kList || (kList = [...svg.querySelectorAll('.pa-body [data-tip]')].filter((n) => !n.parentElement.closest('[data-tip]') && n.getAttribute('data-tip')));
+  const kStops = () => kList || (kList = [...svg.querySelectorAll('.pa-body [data-tip],.pa-cross,.pa-near')].flatMap((n) => {
+    if (isOf(n, 'pa-cross')) return crossOf(n).map((d) => [() => showCross(n, d), () => [d.t, ...d.v.map((v) => `${v[0]}: ${v[3]}`)].join('. ')]);
+    if (isOf(n, 'pa-near')) return nearOf(n).filter((q) => q[2]).sort((a, b) => a[0] - b[0]).map((q) => [() => showNear(n, q), () => q[2]]);
+    if (!n.getAttribute('data-tip') || n.parentElement.closest('[data-tip]')) return [];
+    return [[() => showMark(n, middle(n)), () => n.getAttribute('data-tip')]];
+  }));
+  const middle = (n) => { const b = n.getBoundingClientRect(); return { clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 }; };
   svg.addEventListener('keydown', (ev) => {
+    // Esc suelta primero la clave fija de la leyenda.
+    if (ev.key === 'Escape' && pinned) { ev.stopPropagation(); hide(); pin(null); return; }
     if (ev.target !== svg) return;
     if (ev.key === 'Escape') { kIdx = -1; hide(); return; }
-    const d = ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : ev.key === 'Home' ? -1e9 : ev.key === 'End' ? 1e9 : 0;
-    if (!d) return;
-    const ms = kMarks();
-    if (!ms.length) return;
+    const n = kStops().length, page = Math.max(10, Math.round(n / 20));
+    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, PageDown: page, PageUp: -page, Home: -1e9, End: 1e9 }[ev.key];
+    if (!d || !n) return;
     ev.preventDefault();
-    kIdx = Math.max(0, Math.min(ms.length - 1, kIdx < 0 ? (d > 0 ? 0 : ms.length - 1) : kIdx + d));
-    const tg = ms[kIdx];
-    const b = tg.getBoundingClientRect();
-    const mark = tg.classList.contains('pa-m') ? tg : tg.querySelector('.pa-m');
-    if (on) on.classList.remove('pa-on');
-    on = mark;
-    cur = null;
-    if (!isMap && on) { on.classList.add('pa-on'); svg.classList.add('pa-focus'); }
-    show(linesHtml(tg.getAttribute('data-tip'), markColor(mark || tg)), { clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 }, tg);
-    live.textContent = tg.getAttribute('data-tip').replace(/\n/g, '. ');
+    kIdx = Math.max(0, Math.min(n - 1, kIdx < 0 ? (d > 0 && d < 1e9 ? 0 : d < -1e8 ? 0 : n - 1) : kIdx + d));
+    const [go, say] = kStops()[kIdx];
+    go();
+    live.textContent = say().replace(/\n/g, '. ');
   });
   svg.addEventListener('blur', () => { kIdx = -1; hide(); });
+  // Un nodo de red con el foco del teclado muestra lo mismo que al pasar sobre él.
+  svg.addEventListener('focusin', (ev) => { const n = ev.target; if (n !== svg && n.matches && n.matches('[data-node][data-tip]:focus-visible')) showMark(n, middle(n)); });
+  svg.addEventListener('focusout', (ev) => { if (ev.target !== svg && ev.target.hasAttribute('data-node')) hide(); });
 
   // Leyenda conectada: pasar sobre una clave destaca sus marcas (mismo color);
   // un clic la deja fija, otro clic la suelta.
   const norm = (c) => String(c || '').trim().toLowerCase();
-  const body = svg.querySelector('.pa-body');
-  const marksOf = (color) => {
+  // La leyenda de un panel manda en su panel; la de la grilla, en todos.
+  const marksOf = (color, body) => {
     const c = norm(color);
     const out = new Set();
     if (!body) return out;
@@ -398,41 +485,65 @@ export function attach(root) {
     }
     return out;
   };
-  const focusColor = (color) => {
-    svg.querySelectorAll('.pa-m.pa-on').forEach((n) => n.classList.remove('pa-on'));
-    svg.querySelectorAll('.pa-key').forEach((k) => (k.style.opacity = color && norm(k.getAttribute('data-color')) !== norm(color) ? '0.4' : ''));
-    if (!color) { svg.classList.remove('pa-focus'); return; }
-    const ms = marksOf(color);
+  const focusColor = (color, scope = svg) => {
+    const body = scope.querySelector('.pa-body');
+    kept = new Set();
+    scope.querySelectorAll('.pa-m.pa-on').forEach((n) => n.classList.remove('pa-on'));
+    scope.querySelectorAll('.pa-key').forEach((k) => (k.style.opacity = color && norm(k.getAttribute('data-color')) !== norm(color) ? '0.4' : ''));
+    if (!color) { scope.classList.remove('pa-focus'); scope.classList.remove('pa-pin'); return; }
+    const ms = marksOf(color, body);
     // Marcas sin clase pa-m (p. ej. etiquetas) no se atenúan: solo las que tienen datos.
     for (const n of body ? body.querySelectorAll('[fill],[stroke],[data-color]') : []) if (ms.has(n) && !n.classList.contains('pa-m')) n.classList.add('pa-m');
     ms.forEach((m) => m.classList.add('pa-on'));
-    svg.classList.add('pa-focus');
+    scope.classList.add('pa-focus');
+    if (pinned) { kept = ms; scope.classList.add('pa-pin'); }
   };
-  for (const k of svg.querySelectorAll('.pa-key')) {
-    k.addEventListener('pointerenter', () => { if (!pinned) focusColor(k.getAttribute('data-color')); });
-    k.addEventListener('pointerleave', () => { if (!pinned) focusColor(null); });
+  // La clave fija se recuerda en `root`: un redibujo (reproducir los periodos,
+  // cambiar el ancho) no la suelta.
+  const frames = [svg, ...svg.querySelectorAll('svg')];
+  const idOf = (k) => [k.getAttribute('data-value') || k.getAttribute('data-color'), frames.indexOf(frameOf(k))].join('\n');
+  const pin = (k) => {
+    if (pinned) { pinned.setAttribute('aria-pressed', 'false'); const f = frameOf(pinned); pinned = null; focusColor(null, f); }
+    pinned = k;
+    root.__paPin = k ? idOf(k) : null;
+    if (k) { k.setAttribute('aria-pressed', 'true'); focusColor(k.getAttribute('data-color'), frameOf(k)); }
+  };
+  const keyNodes = [...svg.querySelectorAll('.pa-key')];
+  for (const k of keyNodes) {
+    if (!k.hasAttribute('aria-pressed')) k.setAttribute('aria-pressed', 'false');
+    // Los tramos de una escala de color no llevan texto: su nombre es su lugar en la escala.
+    if (!k.textContent && !k.hasAttribute('aria-label')) {
+      const own = keyNodes.filter((n) => !n.textContent && n.parentNode === k.parentNode);
+      k.setAttribute('aria-label', lang ? `Color range ${own.indexOf(k) + 1} of ${own.length}` : `Tramo ${own.indexOf(k) + 1} de ${own.length}`);
+    }
+    k.addEventListener('pointerenter', () => { if (!pinned) focusColor(k.getAttribute('data-color'), frameOf(k)); });
+    k.addEventListener('pointerleave', () => { if (!pinned) focusColor(null, frameOf(k)); });
     asButton(k, (e) => {
       // render() puede tomar el clic (zoom en treemap, shift + clic = excluir).
       if (root.__paLegend && root.__paLegend(k, e || {})) return;
-      pinned = pinned === k ? null : k; focusColor(pinned ? k.getAttribute('data-color') : null);
+      pin(pinned === k ? null : k);
     });
   }
+  if (root.__paPin) pin(keyNodes.find((k) => idOf(k) === root.__paPin && !k.classList.contains('pa-key-off')) || null);
+  // Un clic donde no hay nada también la suelta.
+  svg.addEventListener('click', (ev) => { if (pinned && !(ev.target.closest && ev.target.closest('.pa-key,[data-tip],[data-drill],.pa-cross,.pa-near,a'))) pin(null); });
 
-  if (zoomG) mapZoom(root, svg, zoomG, { dark, hide });
+  if (zoomG) mapZoom(root, svg, zoomG, { dark, hide, surface, ink, veil });
 }
 
 /**
- * Zoom y paneo de mapas (buenas prácticas de chartjs-plugin-zoom: la rueda
- * sola desplaza la página; el zoom pide Ctrl/⌘, para no secuestrar el scroll).
+ * Zoom y paneo de mapas. La rueda sola desplaza la página; el zoom pide
+ * Ctrl/⌘, para no secuestrar el scroll.
  * - clic en una región: acerca hasta encuadrarla; otro clic (o Esc, o doble
- *   clic, o el botón) vuelve a la vista completa.
+ *   clic, o el botón) vuelve a la vista completa. Con el dedo, el primer
+ *   toque muestra el dato y el segundo, en la misma región, acerca.
  * - Ctrl/⌘ + rueda: zoom alrededor del puntero. Pellizco en pantallas táctiles.
  * - arrastre con zoom > 1: desplaza. Botones +, − y restablecer (teclado).
  * El estado sobrevive a los redibujos (slider temporal) en root.__paZoom.
  */
-function mapZoom(root, svg, z, { dark, hide }) {
+function mapZoom(root, svg, z, { dark, hide, surface, ink, veil }) {
   const [bx, by, bw, bh] = z.getAttribute('data-zoom').split(',').map(Number);
-  const en = svg.getAttribute('data-pa-lang') === 'en';
+  const en = svg.getAttribute('data-pa-lang') !== 'es';
   const L = en ? { in: 'Zoom in', out: 'Zoom out', reset: 'Reset zoom', hint: 'Use Ctrl + scroll to zoom the map' } : { in: 'Acercar', out: 'Alejar', reset: 'Restablecer zoom', hint: 'Usa Ctrl + rueda para hacer zoom en el mapa' };
   const MAX = 14;
   // El zoom anterior solo vale si el mapa tiene el mismo cuadro (no tras cambiar el ancho).
@@ -482,14 +593,14 @@ function mapZoom(root, svg, z, { dark, hide }) {
   // Controles: + / − / restablecer, arriba a la derecha del mapa.
   const box = document.createElement('div');
   box.className = 'pa-zoomctl';
-  const fg = dark ? '#E6EEF6' : '#082959', bg = dark ? 'rgba(5,29,74,.94)' : 'rgba(255,255,255,.96)', bd = dark ? 'rgba(230,238,246,.22)' : 'rgba(8,41,89,.14)';
+  const bg = dark ? veil(surface, 94) : 'rgba(255,255,255,.96)', bd = veil(ink, dark ? 22 : 14);
   box.style.cssText = `position:absolute;display:flex;gap:4px;z-index:5;opacity:.0;transition:opacity .15s`;
   const mk = (label, svgIcon) => {
     const b = document.createElement('button');
     b.type = 'button'; b.setAttribute('aria-label', label);
     // Tamaño fijo en línea: hojas como `figure svg{width:100%}` no deben estirar el ícono.
     b.innerHTML = svgIcon.replace('<svg ', '<svg style="width:12px;height:12px;display:block;flex:none" ');
-    b.style.cssText = `width:28px;height:28px;display:grid;place-items:center;padding:0;border-radius:7px;border:1px solid ${bd};background:${bg};color:${fg};cursor:pointer;box-shadow:0 1px 3px rgba(11,15,43,.12)`;
+    b.style.cssText = `width:28px;height:28px;display:grid;place-items:center;padding:0;border-radius:7px;border:1px solid ${bd};background:${bg};color:${ink};cursor:pointer;box-shadow:0 1px 3px ${veil(dark ? '#000' : ink, 12)}`;
     box.appendChild(b);
     return b;
   };
@@ -497,7 +608,7 @@ function mapZoom(root, svg, z, { dark, hide }) {
   const btnOut = mk(L.out, '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>');
   const btnReset = mk(L.reset, '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 6a3.5 3.5 0 1 0 1.1-2.55M2.5 1.8v2.2h2.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>');
   const hint = document.createElement('div');
-  hint.style.cssText = `position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:8px 12px;border-radius:8px;background:${dark ? '#E6EEF6' : '#082959'};color:${dark ? '#082959' : '#F4F8F7'};font:12.5px/1.4 ${svg.getAttribute('font-family') || 'system-ui'};pointer-events:none;opacity:0;transition:opacity .2s;z-index:6`;
+  hint.style.cssText = `position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:8px 12px;border-radius:8px;background:${ink};color:${surface};font:12.5px/1.4 ${svg.getAttribute('font-family') || 'system-ui'};pointer-events:none;opacity:0;transition:opacity .2s;z-index:6`;
   hint.textContent = L.hint;
   root.appendChild(box); root.appendChild(hint);
   svg.style.userSelect = 'none';
@@ -523,7 +634,7 @@ function mapZoom(root, svg, z, { dark, hide }) {
   apply(st);
 
   // Clic en una región: encuadrarla (otro clic en la misma, volver).
-  let moved = false;
+  let moved = false, touch = false, tapped = null;
   svg.addEventListener('click', (ev) => {
     if (moved) { moved = false; return; }
     if (!(ev.target.closest && ev.target.closest('.pa-zoom'))) return;
@@ -531,13 +642,15 @@ function mapZoom(root, svg, z, { dark, hide }) {
     if (!m || !m.getBBox) return;
     const key = m.getAttribute('data-key') || m.getAttribute('d') || m.getAttribute('cx');
     if (st.key === key) { reset(); return; }
+    if (touch && tapped !== key) { tapped = key; return; }
+    tapped = null;
     const b = m.getBBox();
     const k = Math.max(1.4, Math.min(MAX, 0.62 * Math.min(bw / Math.max(b.width, 4), bh / Math.max(b.height, 4))));
     const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
     hide();
     go({ k, x: bx + bw / 2 - cx * k, y: by + bh / 2 - cy * k, key });
   });
-  svg.addEventListener('dblclick', (ev) => { if (ev.target.closest && ev.target.closest('.pa-zoom')) { ev.preventDefault(); reset(); } });
+  svg.addEventListener('dblclick', (ev) => { if (!touch && ev.target.closest && ev.target.closest('.pa-zoom')) { ev.preventDefault(); reset(); } });
   const onKey = (e) => { if (e.key === 'Escape' && st.k > 1.02 && root.isConnected) reset(); };
   document.addEventListener('keydown', onKey, { signal });
 
@@ -560,7 +673,7 @@ function mapZoom(root, svg, z, { dark, hide }) {
   let drag = null, pinch = null;
   svg.addEventListener('pointerdown', (ev) => {
     if (!(ev.target.closest && ev.target.closest('.pa-zoom-clip'))) return;
-    moved = false;
+    moved = false; touch = ev.pointerType === 'touch';
     ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     if (ptrs.size === 2) {
       const [a, b] = [...ptrs.values()];
@@ -601,4 +714,4 @@ function mapZoom(root, svg, z, { dark, hide }) {
 }
 
 // Fuente autocontenida (toHTML sin bundle): attach más sus ayudantes.
-export const attachSource = `(function(){${asButton.toString()}\n${mapZoom.toString()}\nreturn ${attach.toString()};})()`;
+export const attachSource = `(function(){${releaseChart.toString()}\n${asButton.toString()}\n${mapZoom.toString()}\nreturn ${attach.toString()};})()`;

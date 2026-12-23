@@ -56,14 +56,44 @@
         "ribbon",
         "dumbbell",
         "alluvial",
+        "subplots",
+        "waterfall",
+        "ridgeline",
+        "hexbin",
+        "calendar",
         "barplot",
+        "barh",
+        "stackedbar",
+        "groupedbar",
         "countplot",
         "columns",
         "lineplot",
         "areaplot",
+        "stackedarea",
+        "step",
+        "streamgraph",
+        "stream",
+        "lollipop",
+        "likert",
+        "marimekko",
+        "mekko",
+        "mosaic",
+        "funnel",
+        "embudo",
+        "pareto",
+        "waterfallchart",
+        "cascada",
+        "ridge",
+        "joyplot",
+        "ridgeplot",
+        "hist2d",
+        "histogram2d",
+        "calendarheatmap",
+        "calendario",
         "scatterplot",
         "histplot",
         "histogram",
+        "histograma",
         "kdeplot",
         "density",
         "ecdfplot",
@@ -77,10 +107,28 @@
         "swarmplot",
         "beeswarm",
         "pointplot",
+        "forest",
+        "forestplot",
         "spider",
         "doughnut",
+        "areas",
+        "calor",
+        "mapadecalor",
+        "barrashorizontales",
+        "horizontalbar",
+        "barrasapiladas",
+        "serietemporal",
+        "timeseries",
+        "trend",
+        "barras",
+        "columnas",
+        "lineas",
+        "dispersion",
+        "torta",
+        "dona",
+        "burbujas",
+        "cajas",
         "dotmap",
-        "dot-map",
         "tilemap",
         "basemap",
         "mapa-puntos",
@@ -89,12 +137,10 @@
         "graph",
         "force",
         "red",
-        "chord-diagram",
         "cuerdas",
         "populationpyramid",
         "population",
         "piramide",
-        "pirámide",
         "diagram",
         "process",
         "diagrama",
@@ -105,10 +151,8 @@
         "bubblemap",
         "mapa-simbolos",
         "words",
-        "word-cloud",
         "wordclouds",
         "tagcloud",
-        "tag-cloud",
         "nube",
         "nube-de-palabras",
         "cloud",
@@ -117,13 +161,10 @@
         "schedule",
         "cronograma",
         "carta-gantt",
-        "ganttchart",
-        "gantt-chart",
         "planning",
         "tabla",
         "tables",
         "datatable",
-        "data-table",
         "grid",
         "tableau",
         "tabelle",
@@ -134,41 +175,30 @@
         "correlations",
         "corrplot",
         "corrmatrix",
-        "corr-matrix",
         "correlation-matrix",
         "correlogram",
         "correlograma",
         "correlacion",
-        "correlación",
         "matriz-correlacion",
         "matriz-de-correlacion",
-        "matriz-de-correlación",
         "clustermap",
-        "cluster-map",
         "pairs",
         "pairgrid",
         "splom",
         "scattermatrix",
-        "scatter-matrix",
         "scatterplot-matrix",
         "matriz-de-dispersion",
-        "matriz-de-dispersión",
         "sparkline",
         "sparklines",
         "microchart",
         "alluvium",
-        "alluvial-diagram",
         "bumpchart",
-        "bump-chart",
         "rank",
         "ranking",
         "slope",
         "slopegraph",
-        "slope-chart",
-        "waffle-chart",
         "squares",
         "unitchart",
-        "unit-chart",
         "cuadros",
         "dendrograma",
         "linkage",
@@ -185,10 +215,15 @@
         "cintas",
         "range-rail",
         "field-rail",
-        "dot-plot",
         "wilkinson",
         "dot-histogram",
         "puntos-apilados",
+        "subplot",
+        "multiplot",
+        "figure",
+        "subplot-mosaic",
+        "icicle",
+        "partition",
         "tree",
         "stat",
         "stats",
@@ -196,7 +231,7 @@
         "heat",
         "flow"
       ],
-      "description": "Compare: bar, count, dumbbell (two or more values per row joined by a line: men and women, before and after). Time: line, area. Schedules: gantt. Relationships: scatter, bubble, regplot, residplot, jointplot, radar, corr (correlation matrix; clustermap), pairplot (scatter-plot matrix). Distributions (seaborn): hist, kde, ecdf, box, violin, strip, swarm, point. Part-to-whole: treemap, sunburst, donut, pie. Other: heatmap, sankey, kpi, spark (a sparkline for a table cell), rail (one row of a distribution for a table cell: min–max, a band, the median, the value and reference ticks), network, chord, pyramid, flowchart, wordcloud. Maps: choropleth, symbolmap, pointmap (lat/lon dots over a tile basemap). seaborn names are accepted (barplot, countplot, histplot, kdeplot, boxplot, violinplot, lmplot…). \"auto\" (default) picks from the data."
+      "description": "Compare: bar, count, dumbbell (two or more values per row joined by a line: men and women, before and after). Time: line, area. Schedules: gantt. Relationships: scatter, bubble, regplot, residplot, jointplot, radar, corr (correlation matrix; clustermap), pairplot (scatter-plot matrix). Distributions (seaborn): hist, kde, ecdf, box, violin, strip, swarm, point, ridgeline (one density per group, stacked rows), hexbin (2-D density of many points). How a total builds up: waterfall. Daily values: calendar. Part-to-whole: treemap, sunburst, donut, pie. Other: heatmap, sankey, kpi, spark (a sparkline for a table cell), rail (one row of a distribution for a table cell: min–max, a band, the median, the value and reference ticks), network, chord, pyramid, flowchart, wordcloud. Maps: choropleth, symbolmap, pointmap (lat/lon dots over a tile basemap). seaborn names are accepted (barplot, countplot, histplot, kdeplot, boxplot, violinplot, lmplot…). \"auto\" (default) picks from the data."
     },
     "data": {
       "description": "The table. Rows [{ \"region\": \"Biobío\", \"sales\": 1240 }], or, shorter for many rows (field names once): header + rows [[\"region\", \"sales\"], [\"Biobío\", 1240], [\"Ñuble\", 830]], columns { \"region\": [\"Biobío\", \"Ñuble\"], \"sales\": [1240, 830] }, or CSV/TSV text \"region,sales\\nBiobío,1240\". For kpi it can be omitted in favor of `items`.",
@@ -224,7 +259,7 @@
     },
     "title": {
       "type": "string",
-      "description": "Optional title drawn above the chart. Leave it out unless asked: a title, subtitle or source adds a header line and shrinks the plot."
+      "description": "Optional title drawn above the chart. Leave it out unless asked: a title, subtitle or source adds height above or below the plot (with a fixed `height` or `aspect`, it takes it from the plot)."
     },
     "subtitle": {
       "type": "string",
@@ -322,7 +357,7 @@
     },
     "group": {
       "type": "string",
-      "description": "Level-1 group field for a two-level treemap (shortcut for path). gantt: phase/workstream field (one colored section per phase). table: rows grouped under a header per value."
+      "description": "treemap/sunburst/waffle: level-1 group field (shortcut for path). network/wordcloud/flowchart: field that colors the nodes or words. gantt: phase/workstream field (one colored section per phase). table: rows grouped under a header per value."
     },
     "path": {
       "type": "array",
@@ -341,11 +376,11 @@
     },
     "from": {
       "type": "string",
-      "description": "Sankey source field."
+      "description": "sankey/chord/network/flowchart: field with the origin of each link."
     },
     "to": {
       "type": "string",
-      "description": "Sankey target field."
+      "description": "sankey/chord/network/flowchart: field with the destination of each link."
     },
     "axis": {
       "type": "string",
@@ -453,8 +488,33 @@
       "description": "gantt: task name field (one row per task)."
     },
     "start": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "description": "gantt: start date field (\"2026-03-02\", \"2026-03\") or a number (e.g. week). waterfall: opening balance (a number) the first step starts from."
+    },
+    "startLabel": {
       "type": "string",
-      "description": "gantt: start date field (\"2026-03-02\", \"2026-03\") or a number (e.g. week)."
+      "description": "waterfall: name of the opening bar when `start` is given."
+    },
+    "overlap": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 0.85,
+      "description": "ridgeline: share of the tallest ridge that may cover the row above (default 0.6; 0.4 with `hue`; 0: no overlap)."
+    },
+    "shape": {
+      "type": "string",
+      "enum": [
+        "hex",
+        "square"
+      ],
+      "description": "hexbin: cell shape (default \"hex\")."
     },
     "end": {
       "type": "string",
@@ -549,9 +609,10 @@
         "none",
         "alpha",
         "start",
-        "gap"
+        "gap",
+        "median"
       ],
-      "description": "dumbbell: data order by default; \"desc\"/\"asc\" by the highest value of each row, \"gap\" by the distance between its ends. bar: category order (desc by default unless the categories are time). gantt: \"start\" orders tasks by start date. donut/chord: \"none\" keeps the data order."
+      "description": "ridgeline: data order by default; \"median\" puts the lowest median at the top, \"desc\" the highest. dumbbell: data order by default; \"desc\"/\"asc\" by the highest value of each row, \"gap\" by the distance between its ends. bar: category order (desc by default unless the categories are time). gantt: \"start\" orders tasks by start date. donut/chord: \"none\" keeps the data order."
     },
     "geo": {
       "description": "choropleth/symbolmap: \"chile\" (16 regions, default), \"usa\" (50 states + DC, Albers with Alaska/Hawaii insets; Puerto Rico when it has data), \"world\" (countries; matched by ISO-2, ISO-3 or name), a name registered with registerGeo(), or YOUR OWN geometry: a GeoJSON FeatureCollection, Feature, list of Features or bare geometry, a TopoJSON Topology, or geometry already projected at build time: { paths: { id: \"M…Z\" | { d, at: [x, y] } }, points?: { id: [x, y] }, names?: { id: name } } (SVG path strings in pixels, y down; no projection is applied, `orientation`/`rotate` still turn it). Polygons are filled, LineStrings stroked and Points drawn as dots. In the browser, render() also accepts a URL to a .geojson/.topojson file.",
@@ -683,7 +744,7 @@
         "horizontal",
         "vertical"
       ],
-      "description": "Maps: \"landscape\" lays a taller-than-wide territory on its side with north on the left (Chile, Norway, Vietnam, a river); \"portrait\" stands a wide one up. bar: \"horizontal\" / \"vertical\". dendrogram: \"horizontal\" (root left, leaves right, default) or \"vertical\" (root on top). alluvial: \"vertical\" runs the periods downward (for a phone)."
+      "description": "Maps: \"landscape\" lays a taller-than-wide territory on its side with north on the left (Chile, Norway, Vietnam, a river); \"portrait\" stands a wide one up. bar/waterfall: \"horizontal\" / \"vertical\". dendrogram: \"horizontal\" (root left, leaves right, default) or \"vertical\" (root on top). alluvial: \"vertical\" runs the periods downward (for a phone)."
     },
     "markers": {
       "description": "Map: points on top, from [{ lon, lat, label, value?, color? }] or { data, lon, lat, label, size, color (a color, or a field with one per row), key, legend, radius (4.5), maxRadius (14), minRadius (3: the smallest dot of a size field), labels, stroke (false, or a color; default the background), strokeWidth (1.5), opacity (fill opacity of every dot; default 0.8 on dots over 6 px), precision (decimals of cx/cy/r; default `pathPrecision`, else 2), inset (px kept at the map edge for a dot and its label, 12), tooltip (like the chart `tooltip`, over the marker row: fields, { title, text, fields, replace }, a function, or false), format (number format of the size in the tooltip; default the map's) }. With a size field, circles are area-proportional. Dots are lean: border and opacity on the group, one class per color with one CSS rule (one color: the group's fill), so a page restyles them without !important and skins change one rule. choropleth with `views`: a view may bring its own `markers` (or `markers: false`).",
@@ -773,7 +834,7 @@
         "tint",
         "gap"
       ],
-      "description": "Cells/regions without data. choropleth: \"hatch\" (default), \"plain\" (flat tint) or \"context\" (flat tint, no tooltip and no \"no data\" key: regions drawn only as surroundings). heatmap: \"tint\" (default), \"plain\" (outline only), \"hatch\" or \"gap\" (nothing drawn)."
+      "description": "Cells/regions without data. choropleth: \"hatch\" (default), \"plain\" (flat tint) or \"context\" (flat tint, no tooltip and no \"no data\" key: regions drawn only as surroundings). heatmap: \"hatch\" (default, with a \"no data\" key), \"tint\", \"plain\" (outline only) or \"gap\" (nothing drawn)."
     },
     "views": {
       "type": "array",
@@ -806,7 +867,7 @@
       ],
       "minimum": 0,
       "maximum": 3,
-      "description": "sankey: decimals of the link paths (default 2). Maps: decimals of the drawn path coordinates, in pixels (default 1): paths are compact, relative commands rounded to this grid, about 40% fewer bytes than absolute ones. `null` writes the old absolute paths."
+      "description": "spark: decimals of the line and area paths (default 2; 1 is enough in a table cell). sankey: decimals of the link paths (default 2). Maps: decimals of the drawn path coordinates, in pixels (default 1): paths are compact, relative commands rounded to this grid, about 40% fewer bytes than absolute ones. `null` writes the old absolute paths."
     },
     "simplify": {
       "type": "number",
@@ -983,7 +1044,7 @@
       "description": "choropleth: number of color classes (default 5)."
     },
     "scale": {
-      "description": "choropleth: \"quantile\" (default), \"equal\", \"continuous\", \"categorical\" (text values get one color each; automatic when `value` holds text) or a list of thresholds. ribbon/alluvial: \"share\" takes every row or column to 100 %.",
+      "description": "choropleth: \"quantile\" (default), \"equal\", \"continuous\", \"categorical\" (text values get one color each; automatic when `value` holds text) or a list of thresholds. ribbon/alluvial: \"share\" takes every row or column to 100 %. bump/slope: \"value\" puts the value on the y axis with \"name value\" at both ends (default for slope), \"rank\" the position (default for bump).",
       "anyOf": [
         {
           "type": "string",
@@ -992,7 +1053,9 @@
             "equal",
             "continuous",
             "categorical",
-            "share"
+            "share",
+            "value",
+            "rank"
           ]
         },
         {
@@ -1015,22 +1078,40 @@
       "items": {
         "type": "object"
       },
-      "description": "flowchart: connections (from, to, label). Same as `data`."
+      "description": "flowchart/network: connections (from, to, label). Same as `data`."
     },
     "layout": {
-      "type": "string",
-      "enum": [
-        "force",
-        "circular",
-        "radial",
-        "concentric",
-        "clusters",
-        "tree",
-        "grid",
-        "circle",
-        "preset"
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "force",
+            "circular",
+            "radial",
+            "concentric",
+            "clusters",
+            "tree",
+            "grid",
+            "circle",
+            "preset",
+            "sunburst",
+            "icicle",
+            "year",
+            "months"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z.]+([;/|\\n ]+[A-Za-z.]+)*$"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       ],
-      "description": "network layout: \"force\" (default) deterministic force-directed; \"circular\" around a circle by group with names rotated outward (\"circle\" = circular); \"radial\" tree rings from `focus` or the most connected node; \"concentric\" rings by weight; \"clusters\" one cluster per group; \"tree\" the radial tree laid flat; \"grid\" ordered by group; \"preset\" nodes bring their own x, y (MDS, UMAP, Gephi…), fitted with one scale for both axes; edges are then optional."
+      "description": "calendar: \"year\" (one strip per year) or \"months\" (one block per month; default when narrow or up to 3 months). subplots: a mosaic, one letter per panel in order (A = plots[0]), \".\" for an empty cell: [\"AAB\", \"CCB\"]. sunburst: \"icicle\" draws the levels as columns, left to right (long names, precise comparison). network layout: \"force\" (default) deterministic force-directed; \"circular\" around a circle by group with names rotated outward (\"circle\" = circular); \"radial\" tree rings from `focus` or the most connected node; \"concentric\" rings by weight; \"clusters\" one cluster per group; \"tree\" the radial tree laid flat; \"grid\" ordered by group; \"preset\" nodes bring their own x, y (MDS, UMAP, Gephi…), fitted with one scale for both axes; edges are then optional."
     },
     "nodeX": {
       "type": "string",
@@ -1051,7 +1132,7 @@
     },
     "maxRadius": {
       "type": "number",
-      "description": "network/symbolmap/pointmap/bubble: largest node or circle radius in px."
+      "description": "network/symbolmap/pointmap/bubble/radar: largest node or circle radius in px."
     },
     "minRadius": {
       "type": "number",
@@ -1227,11 +1308,59 @@
     },
     "compareLabel": {
       "type": "string",
-      "description": "pyramid: legend name of the `compareData` outline."
+      "description": "pyramid: legend name of the `compareData` outline. treemap: name of the period compared with."
     },
     "percent": {
       "type": "boolean",
       "description": "pyramid: show shares of the total population."
+    },
+    "plots": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 24,
+      "items": {
+        "type": "object"
+      },
+      "description": "subplots: different charts in one SVG, each a normal spec: [{ type: \"line\", y: \"sales\", title: \"Sales\" }, { type: \"bar\", x: \"region\", y: \"sales\", span: 2 }]. A panel inherits `data`, field names (x, y, series…), locale, theme, palette, highlight, exclude and time from the outer spec, and overrides what it names. The same series has the same color in every panel; one shared legend when panels show the same series. `plots` alone implies type \"subplots\"."
+    },
+    "widths": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "description": "subplots: relative column widths, e.g. [2, 1]."
+    },
+    "heights": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "description": "subplots: relative row heights, e.g. [3, 1]."
+    },
+    "letters": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": [
+            "a",
+            "A",
+            "(a)",
+            "(A)"
+          ]
+        }
+      ],
+      "description": "subplots: panel letters before each panel title: true or \"a\" → a) b) c); \"A\" → A) B); \"(a)\" → (a) (b)."
+    },
+    "span": {
+      "type": "number",
+      "description": "subplots, inside a panel: columns it takes. dashboard: 1–12."
+    },
+    "rowSpan": {
+      "type": "number",
+      "description": "subplots, inside a panel: rows it takes."
     },
     "facet": {
       "type": "string",
@@ -1240,6 +1369,13 @@
     "col": {
       "type": "string",
       "description": "Alias of facet (seaborn naming)."
+    },
+    "rowOrder": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "row × col grid: order of the rows (values of `row`; the rest follow)."
     },
     "facetOrder": {
       "type": "array",
@@ -1568,8 +1704,17 @@
       "description": "table: search box in the browser (default: on above 20 rows)."
     },
     "total": {
-      "description": "table: totals row. true sums numbers (and averages percents and progress); \"mean\"/\"sum\"; or { field: \"sum\" | \"mean\" | false, label }.",
+      "description": "waterfall: which rows are totals (bars from zero): a field that marks them, or a list of names; a final total is added unless the last row is one, false adds none. table: totals row. true sums numbers (and averages percents and progress); \"mean\"/\"sum\"; or { field: \"sum\" | \"mean\" | false, label }.",
       "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "string"
+        },
         {
           "type": "boolean"
         },
@@ -1589,7 +1734,7 @@
     },
     "totalLabel": {
       "type": "string",
-      "description": "table: label of the totals row (default \"Total\"/\"Gesamt\")."
+      "description": "waterfall: name of the final total it adds. table: label of the totals row (default \"Total\"/\"Gesamt\")."
     },
     "rank": {
       "anyOf": [
@@ -1685,7 +1830,7 @@
     },
     "row": {
       "type": "string",
-      "description": "ribbon: the field naming the row each part belongs to (default \"row\")."
+      "description": "Every type but ribbon: with `col`, a grid of panels, one row per value of this field and one column per value of `col` (seaborn row/col). ribbon: the field naming the row each part belongs to (default \"row\")."
     },
     "rows": {
       "type": "array",
@@ -1794,9 +1939,12 @@
         },
         {
           "type": "number"
+        },
+        {
+          "type": "boolean"
         }
       ],
-      "description": "rail: the median notch."
+      "description": "rail: the median notch. ridgeline: false drops the median tick."
     },
     "ref": {
       "anyOf": [
@@ -1885,8 +2033,20 @@
       "description": "rail: the scale, [from, to] as numbers or fields (e.g. [\"p5\", \"p95\"]). Anything past an end is drawn as a chevron at that end instead of stretching the scale; without min/max the rail spans the whole domain."
     },
     "clip": {
-      "type": "boolean",
-      "description": "rail: the scale is [min, max]; a value or reference past an end is a chevron at that end (it does not stretch the scale)."
+      "description": "rail/kde/ridgeline: rail: true makes the scale [min, max]; a value or reference past an end is a chevron at that end (it does not stretch the scale). kde/ridgeline: [min, max] cuts the density there (without it, a measure with no negatives already stops at 0 and a percentage at 100%).",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      ]
     },
     "railWidth": {
       "type": "number",
@@ -1918,7 +2078,7 @@
     },
     "unit": {
       "type": "number",
-      "description": "waffle: what one square is worth (default 1, or a round number when the total passes `maxSquares`)."
+      "description": "gantt: name of the unit of a numeric axis in tooltips (\"weeks\"). waffle: what one square is worth (default 1, or a round number when the total passes `maxSquares`)."
     },
     "maxSquares": {
       "type": "integer",
@@ -1962,22 +2122,14 @@
     },
     "bars": {
       "type": "boolean",
-      "description": "table: false turns off the automatic data bar on the main numeric column."
+      "description": "table: false turns off the automatic data bar on the main numeric column. choropleth: false drops the bars beside the ranked names."
     },
     "sortable": {
       "type": "boolean",
       "description": "table: false disables click-to-sort on headers in the browser."
     },
     "sharex": {
-      "type": "boolean",
-      "description": "facet: same x scale in every panel (default true)."
-    },
-    "panelHeight": {
-      "type": "number",
-      "description": "facet: height of each panel in px (a `panelNote` adds its own lines on top)."
-    },
-    "sharey": {
-      "description": "facet: same y scale in every panel (default true). \"span\": the same span in every panel, each with its own floor, and the same plot size in pixels, so a slope means the same change everywhere.",
+      "description": "facet: same x scale in every panel (default true); subplots: false by default. true, \"row\" or \"col\" (one scale per row or per column); false: each its own. Shared axes are labeled only on the outer panels.",
       "anyOf": [
         {
           "type": "boolean"
@@ -1985,6 +2137,27 @@
         {
           "type": "string",
           "enum": [
+            "row",
+            "col"
+          ]
+        }
+      ]
+    },
+    "panelHeight": {
+      "type": "number",
+      "description": "facet: height of each panel in px (a `panelNote` adds its own lines on top)."
+    },
+    "sharey": {
+      "description": "facet: same y scale in every panel (default true); subplots: false by default. \"row\" / \"col\": one per row / column; false: each its own. \"span\" (facet): the same span in every panel, each with its own floor, and the same plot size in pixels, so a slope means the same change everywhere.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": [
+            "row",
+            "col",
             "span"
           ]
         }
@@ -2147,14 +2320,16 @@
       "enum": [
         "linear",
         "log"
-      ]
+      ],
+      "description": "line/area/scatter/bubble/regplot/hist/kde/ecdf/hexbin/ridgeline: \"log\" for magnitudes that span several orders. Horizontal box/violin/strip/swarm/point: the same."
     },
     "yScale": {
       "type": "string",
       "enum": [
         "linear",
         "log"
-      ]
+      ],
+      "description": "line/area/scatter/bubble/regplot/hist/hexbin/bump/box/violin/strip/swarm/point: \"log\" shows growth rates. Bars stay linear: their length must start at 0."
     },
     "xDomain": {
       "type": "array",
@@ -2424,12 +2599,19 @@
     },
     "refLines": {
       "type": "array",
-      "description": "Reference lines (targets, averages). dotplot: vertical lines at `x` (a number, or a field whose rows all hold the same value), label on top; `showValue: false` writes the label without the value, on the line and in its tooltip; `dash: true` (3 3) or an SVG dash pattern (\"4 2\") dashes it.",
+      "description": "Reference lines (targets, averages): `y` and/or `x`, a number or \"mean\" / \"median\" (computed from that axis). Also in hist, kde, ecdf, regplot, dumbbell and slope (`y`). dotplot: vertical lines at `x` (a number, or a field whose rows all hold the same value), label on top; `showValue: false` writes the label without the value, on the line and in its tooltip; `dash: true` (3 3) or an SVG dash pattern (\"4 2\") dashes it.",
       "items": {
         "type": "object",
         "properties": {
           "y": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "x": {
             "anyOf": [
@@ -2468,11 +2650,12 @@
     },
     "annotations": {
       "type": "array",
-      "description": "line/area: events on the x axis. With `to`, a range (a war between two censuses): shaded from `x` to `to`, its label at the start and never truncated.",
+      "description": "bar: a note over a category (`x`), or a shaded span with `to`. line/area: events on the x axis. With `to`, a range (a war between two censuses): shaded from `x` to `to`, its label at the start and never truncated. scatter: { x, y, label } rings that point; only `x` or only `y` draws a line across.",
       "items": {
         "type": "object",
         "properties": {
           "x": {},
+          "y": {},
           "to": {},
           "label": {
             "type": "string"
@@ -2484,7 +2667,7 @@
       }
     },
     "stack": {
-      "description": "bar/area: true stacks; \"percent\" stacks to 100%.",
+      "description": "bar/area: true stacks; \"percent\" stacks to 100%. area: \"center\" stacks around a central axis (streamgraph: widths, no y axis). bar only: \"diverging\" for answers on a scale (Likert): one side to the left of zero, the other to the right, the neutral one split at zero; name the answers from one extreme to the other in `order`; shares of each row unless `normalize: false`. \"marimekko\": column width by category total, segments by share.",
       "anyOf": [
         {
           "type": "boolean"
@@ -2492,10 +2675,42 @@
         {
           "type": "string",
           "enum": [
-            "percent"
+            "percent",
+            "center",
+            "diverging",
+            "marimekko"
           ]
         }
       ]
+    },
+    "line": {
+      "description": "bar (vertical): a field, or a list of them, drawn as a line with points over the bars on the SAME axis (target vs actual). For another unit or scale use `subplots`; there is no second axis.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "pareto": {
+      "description": "bar: bars from largest to smallest plus the cumulative share, on one axis from 0 to 100% of the total. A number (80) also draws that reference and dims the categories past it.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number"
+        }
+      ]
+    },
+    "target": {
+      "type": "string",
+      "description": "bar: a field with the target of each bar, drawn as a tick across it (bullet chart)."
     },
     "horizontal": {
       "type": "boolean",
@@ -2503,7 +2718,7 @@
     },
     "top": {
       "type": "integer",
-      "description": "bar: keep the N largest and fold the rest into \"Other\". table: keep the first N rows after sorting. bump: keep series in the top N at some period (default 12); a rank below N is drawn on a \"below N\" row."
+      "description": "bar: keep the N largest and fold the rest into \"Other\". table: keep the first N rows after sorting. bump: keep series in the top N at some period (default 12; slope: 40); a rank below N is drawn on a \"below N\" row."
     },
     "endLabels": {
       "type": "boolean",
@@ -2526,23 +2741,63 @@
         "linear",
         "smooth",
         "step"
-      ]
+      ],
+      "description": "line/area: how the points are joined."
     },
     "connect": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "scatter: a field; joins the points in its order (one path per series), labeled at both ends; true joins them in data order. line: false draws each value as a loose mark at its true x, with no line between them (a line reads as interpolation: irregular censuses, nothing counted in between). No end labels by default; series go in the legend, and a `dashed` series is hollow."
+    },
+    "quadrants": {
+      "description": "scatter: two cut lines at `x` and `y` (default: the medians) and the name of each quadrant: [top left, top right, bottom left, bottom right]. true draws only the cuts.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "labels": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4
+            }
+          }
+        }
+      ]
+    },
+    "forest": {
       "type": "boolean",
-      "description": "line: false draws each value as a loose mark at its true x, with no line between them (a line reads as interpolation: irregular censuses, nothing counted in between). No end labels by default; series go in the legend, and a `dashed` series is hollow."
+      "description": "point: forest plot. One row per category: a square (sized by `size`, the weight), its interval (`band` or computed), a line at 0 (1 with `xScale: \"log\"`; `refLines` replaces it) and the figures at the right."
     },
     "mark": {
       "type": "string",
       "enum": [
         "dot",
-        "column"
+        "column",
+        "lollipop",
+        "funnel"
       ],
-      "description": "line with `connect: false`: each value is a dot (default) or a column of fixed width from zero (`\"column\"` implies `connect: false`; no log scale). Series that share an x stand side by side around it."
+      "description": "bar: \"lollipop\" draws a thin stem and a dot (either orientation); \"funnel\" draws centered horizontal bars in the given order, with the share of the first and of the previous step. line with `connect: false`: each value is a dot (default) or a column of fixed width from zero (`\"column\"` implies `connect: false`; no log scale). Series that share an x stand side by side around it."
     },
     "barWidth": {
       "type": "number",
-      "description": "line with `mark: \"column\"`: column width in px (default 18, 14 under 420 px); narrowed only when neighbours would touch."
+      "description": "line with `mark: \"column\"`: column width in px (default 18, 14 under 420 px); narrowed only when neighbours would touch. waterfall: widest a bar can be, px."
     },
     "spans": {
       "description": "line: a label for each span between consecutive marks, under the x axis, with a bracket from mark to mark (a span average, not a value at any year). true or \"rate\": the average change per x unit (\"+12.300 al año\" on years and dates); \"change\": the whole difference; \"growth\": the compound average annual growth rate between the two counts, (b / a)^(1 / years) − 1, written \"+1,8 % al año\" (use exact dates as x, e.g. \"1895-11-28\", so the years between censuses are exact; a span with a non-positive end gets no label); or your own [{ from, to, label }] (\"\\n\" breaks lines). Computed on the first non-dashed series in focus. Labels wrap to two lines when the span is narrow and take the first free row (at most 2 rows on a phone, 3 otherwise); one that still does not fit keeps its bracket and tooltip but no text.",
@@ -2578,16 +2833,17 @@
       "enum": [
         "sum",
         "mean",
+        "median",
         "max",
         "min",
         "count",
         "last",
         "first"
       ],
-      "description": "How to combine repeated rows. Default sum."
+      "description": "How to combine repeated rows. Default sum (radar, choropleth: mean)."
     },
     "ci": {
-      "description": "line/bar/regplot: confidence interval (true = 95, or a number). In line/bar it switches the estimator to the mean.",
+      "description": "line/bar/point/regplot: confidence interval (true = 95, or a number). In line/bar it switches the estimator to the mean.",
       "anyOf": [
         {
           "type": "boolean"
@@ -2606,7 +2862,7 @@
         "pi",
         "none"
       ],
-      "description": "Error bar or band type."
+      "description": "bar/line/area/point: the interval drawn around the mean or median: \"ci\" (confidence interval), \"sd\", \"se\", \"pi\" (percentiles) or \"none\". A sum has none."
     },
     "estimator": {
       "type": "string",
@@ -2616,15 +2872,15 @@
         "sum",
         "count"
       ],
-      "description": "How to summarize several observations per category."
+      "description": "Alias of aggregate (seaborn naming)."
     },
     "bins": {
       "type": "integer",
-      "description": "hist: number of bins."
+      "description": "hist/dotplot/jointplot/pairplot: number of bins. hexbin: cells across the x axis."
     },
     "binWidth": {
       "type": "number",
-      "description": "hist: bin width."
+      "description": "hist/dotplot: bin width."
     },
     "stat": {
       "type": "string",
@@ -2651,11 +2907,21 @@
       "description": "hist/kde with hue: how groups are combined."
     },
     "fill": {
-      "type": "boolean",
-      "description": "kde: fill the area. line: false removes the gradient under a single line."
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": [
+            "median"
+          ]
+        }
+      ],
+      "description": "ridgeline: \"median\" (default without `hue`) shades each row by its median, true uses one color, false draws only the outline. kde: fill the area. line: false removes the gradient under a single line."
     },
     "order": {
-      "description": "regplot: polynomial degree (number). box/violin/strip/swarm/point: category order (list). corr: variable order (list). sankey: \"given\" keeps the order of `nodes` in every column. waffle: series order (default: largest first). alluvial: stacking order of the series, the same in every column (default: largest mean share first).",
+      "description": "bar: category order, or series order when it names series (answers for `stack: \"diverging\"`). regplot: polynomial degree (number). box/violin/strip/swarm/point/ridgeline: category order (list). pointmap/symbolmap: order of the color classes. corr/pairplot: variable order (list). sankey: \"given\" keeps the order of `nodes` in every column. waffle: series order (default: largest first). dotplot: order of the bins when `x` holds text. alluvial: stacking order of the series, the same in every column (default: largest mean share first).",
       "anyOf": [
         {
           "type": "integer"
@@ -2693,13 +2959,17 @@
         }
       ]
     },
+    "swimlanes": {
+      "type": "boolean",
+      "description": "flowchart: lanes as columns or bands. By default, when the columns are too narrow for the words (a phone), each step carries the name of its lane instead; true always draws the lanes, false never."
+    },
     "midLabels": {
       "type": "string",
       "enum": [
         "side",
         "center"
       ],
-      "description": "sankey: where the labels of the middle stages go. \"side\" (default) writes them to the right of the node, in half the room up to the next stage. \"center\" centres them on the node with a halo, across the room between the two neighbouring stages, and wraps a long name to two lines (with `relax`): the narrow composition, where a middle stage has some 40 px beside it."
+      "description": "sankey: where the labels of the middle stages go. \"side\" writes them to the right of the node, up to the next stage; by default, only while they fit whole there (otherwise \"center\"). \"center\" centres them on the node with a halo, across the room between the two neighbouring stages, and wraps a long name to two lines (with `relax`): the narrow composition, where a middle stage has some 40 px beside it."
     },
     "linkColor": {
       "description": "sankey: flows take the color of their \"source\" or their \"target\"; a list sets it per stage ([\"source\", \"target\"]). `colors[\"from→to\"]` pins one flow.",
@@ -2811,11 +3081,11 @@
           "maxItems": 2
         }
       ],
-      "description": "line/area: an interval that comes already computed (a model's 80% interval, a published range), drawn as is with no estimator. `label` names it in the legend. Combines with `dashedFrom`. rail: [lo, hi] fields (or numbers) of the shaded band, e.g. the quartiles."
+      "description": "bar with { lower, upper }: error bars from two fields. line/area: an interval that comes already computed (a model's 80% interval, a published range), drawn as is with no estimator. `label` names it in the legend. Combines with `dashedFrom`. point: the interval of each estimate. rail: [lo, hi] fields (or numbers) of the shaded band, e.g. the quartiles."
     },
     "missingLabel": {
       "type": "string",
-      "description": "bar: what the tooltip says for a value that is missing (default \"sin dato\" / \"no data\"). A missing value is never drawn as 0. heatmap: what the tooltip of a cell without a value says (default \"—\"). table: what a cell (and its tooltip) prints for a missing value (default \"—\")."
+      "description": "bar: what the tooltip says for a value that is missing (default \"sin dato\" / \"no data\"). A missing value is never drawn as 0. heatmap: what the tooltip of a cell without a value says (default \"—\"). table: what a cell (and its tooltip) prints for a missing value (default \"—\"). waterfall/calendar: what a step or day without a value says."
     },
     "missingMark": {
       "type": "string",
@@ -2934,15 +3204,15 @@
     },
     "bandwidth": {
       "type": "number",
-      "description": "violin: KDE bandwidth (default Scott's rule)."
+      "description": "violin/ridgeline: KDE bandwidth (default Scott's rule)."
     },
     "bwAdjust": {
       "type": "number",
-      "description": "kde/violin/hist kde: multiply the bandwidth (seaborn bw_adjust)."
+      "description": "kde/violin/ridgeline/hist kde: multiply the bandwidth (seaborn bw_adjust)."
     },
     "cut": {
       "type": "number",
-      "description": "kde/violin: how far the density extends past the data, in bandwidths. dendrogram: the height to cut at; each subtree below it is a colored, named group."
+      "description": "kde/violin/ridgeline: how far the density extends past the data, in bandwidths. dendrogram: the height to cut at; each subtree below it is a colored, named group."
     },
     "jitter": {
       "description": "strip: spread of the points across the category (fraction of the band, default 0.6; 0 or false = none).",
@@ -2992,7 +3262,7 @@
     },
     "rowHeight": {
       "type": "number",
-      "description": "gantt: row height in px. Horizontal box/violin/strip/swarm/point: px per category row, the exact pitch between rows (default 46; with hue and dodge, 22 per group + 12). Sets the chart height when `height` is not given."
+      "description": "gantt/ridgeline/box/violin/strip/swarm/point: gantt: row height in px. ridgeline: px between rows. Horizontal box/violin/strip/swarm/point: px per category row, the exact pitch between rows (default 46; with hue and dodge, 22 per group + 12). Sets the chart height when `height` is not given."
     },
     "rowLine": {
       "description": "box/violin/strip/swarm/point: a guide line along each category, across the value axis, behind the marks. true: solid; \"dashed\": dashed (2 3). Theme grid color.",
@@ -3011,6 +3281,10 @@
     "split": {
       "type": "boolean",
       "description": "violin: with two hue levels, one half each."
+    },
+    "join": {
+      "type": "boolean",
+      "description": "point: the line between categories (default true, except in horizontal rows of one series whose names have no order)."
     },
     "points": {
       "description": "box: overlay the observations. line: markers on every point; a list of series names (or { series: true }) puts them only on those series.",
@@ -3048,7 +3322,7 @@
       "description": "treemap: \"auto\" (default) writes a name only when it fits whole with its share; \"wrap\" also writes it on two or three lines without the share, and as a last resort truncated with \"…\"."
     },
     "groupTitles": {
-      "description": "treemap: a title (name and share) on top of each group: true for the first visible level, a list of depths (1 = first level), or false. Default \"auto\": first-level titles only when color alone cannot tell the groups apart (colorBy \"change\", highlight, groups folded into gray, legend false, or inside a focused group). The band is added to the group's area, so tiles stay exact; a group too small for it gets its name inside.",
+      "description": "treemap: a title (name and share) on top of each group: true for the first visible level, a list of depths (1 = first level), or false. Default \"auto\": second-level titles when there are three or more levels, and first-level titles only when color alone cannot tell the groups apart (colorBy \"change\", highlight, groups folded into gray, legend false, or inside a focused group). The band is added to the group's area, so tiles stay exact; a group too small for it gets its name inside.",
       "anyOf": [
         {
           "type": "boolean"
@@ -3076,7 +3350,7 @@
     },
     "normalize": {
       "type": "boolean",
-      "description": "radar: scale each axis 0–1 by its own maximum."
+      "description": "radar: scale each axis 0–1 by its own maximum. bar with `stack: \"diverging\"`: false draws the raw values instead of the share of each row."
     },
     "half": {
       "type": "boolean",
@@ -3199,7 +3473,7 @@
     },
     "leanDots": {
       "type": "boolean",
-      "description": "strip/swarm: lean dot markup. The dot style (fill, fill-opacity, ring) goes once on a <g class=\"pa-dots\"> per run of same-styled dots, and each dot carries only cx/cy (1 decimal), r and its tooltip; with skins, the color variable also goes once on the group (~50% fewer bytes). Dots have no stroke of their own, so a page rule styles the hover ring (`.pa-dots .pa-m:hover { stroke: … }`; the chart ships one in currentColor). Above 1,500 dots the dense layer applies as always."
+      "description": "strip/swarm: lean dot markup. The dot style (fill, fill-opacity, ring) goes once on a <g class=\"pa-dots\"> per run of same-styled dots, and each dot carries only cx/cy (1 decimal), r and its tooltip; with skins, the color variable also goes once on the group (fewer bytes, mostly with skins). Dots have no stroke of their own, so a page rule styles the hover ring (`.pa-dots .pa-m:hover { stroke: … }`; the chart ships one in currentColor). Above 1,500 dots the dense layer applies as always."
     },
     "subWidth": {
       "type": "string",
@@ -3468,7 +3742,7 @@
     },
     "cellSize": {
       "type": "number",
-      "description": "corr: maximum cell size in px (cells are square)."
+      "description": "corr/waffle: maximum cell size in px (cells are square)."
     },
     "diag": {
       "type": "string",
@@ -3506,7 +3780,7 @@
     },
     "diverging": {
       "type": "boolean",
-      "description": "heatmap/choropleth: diverging color scale around 0 (or `midpoint`)."
+      "description": "heatmap/choropleth/pointmap: diverging color scale around 0 (or `midpoint`). heatmap: automatic when the values cross 0; false turns it off."
     },
     "colors": {
       "type": "object",
@@ -3514,6 +3788,36 @@
         "type": "string"
       },
       "description": "Pin colors to entities: { \"Biobío\": \"#2E5297\" }. Any color may be a CSS variable with a fallback, \"var(--accent, #2E5297)\": the page decides it, the fallback is used for contrast and tints."
+    },
+    "regionKeys": {
+      "type": "boolean",
+      "description": "choropleth: false leaves out the data-key of each region (the key the data names it by), for a map no script on the page reads: a block map of thousands of regions without tooltips."
+    },
+    "compact": {
+      "description": "For HTML pages with many inline charts (no runtime): the same drawing in fewer bytes. Skin colors as classes f<N>/s<N> instead of fill=\"#hex\" style=\"fill:var(--pa-sN)\"; the root without xmlns, font-family=\"inherit\", data-pa-mode/lang/top and its inline size style (moved to the .pa-chart rule), named by its <desc> when there is no title; tooltips as one line table on the root (data-tips) and indices on each mark (data-t, read with tipOf() from alpaca-chart/views); inheritable attributes every child of a <g> repeats moved to the <g>; line hover columns in one group. The rules go in the SVG's <style>, or once in the page with baseCSS({ compact: true }) and `baseCSS: false`. An object turns parts off: { skins, root, tips, hoist }. Not for standalone SVG files.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "skins": {
+              "type": "boolean"
+            },
+            "root": {
+              "type": "boolean"
+            },
+            "tips": {
+              "type": "boolean"
+            },
+            "hoist": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
     },
     "baseCSS": {
       "type": "boolean",
@@ -3577,7 +3881,7 @@
       ]
     },
     "palette": {
-      "description": "Categorical colors: a palette family that also brings matching ramps and a dark-mode variant (\"alpaca\" default: 5 navy-to-ice blues, the 6th series on goes gray; \"cdia\" with 8 colors; minimal 5-color families \"arcilla\", \"nordico\", \"tinta\"), a name (\"okabe-ito\", \"tableau10\", \"udec\"), a matplotlib qualitative palette (\"tab10\", \"tab20\", \"Set1\", \"Set2\", \"Set3\", \"Pastel1\", \"Pastel2\", \"Paired\", \"Accent\", \"Dark2\"), any colormap name (sampled, e.g. \"viridis\"), or a list of colors in fixed order.",
+      "description": "Categorical colors: a palette family that also brings matching ramps and a dark-mode variant of 8 colors, the 9th series on goes gray (\"alpaca\" default: navy, terracotta, lagoon, amber…; vivid \"fiesta\", \"joya\", \"cdia\"; warm \"tierra\", \"ocaso\", \"cobre\", \"arcilla\"; green \"bosque\", \"nordico\"; sea \"costa\", \"hielo\"; soft \"pastel\", \"tinta\"), a name (\"okabe-ito\", \"tableau10\", \"udec\"), a matplotlib qualitative palette (\"tab10\", \"tab20\", \"Set1\", \"Set2\", \"Set3\", \"Pastel1\", \"Pastel2\", \"Paired\", \"Accent\", \"Dark2\"), any colormap name (sampled, e.g. \"viridis\"), or a list of colors in fixed order.",
       "anyOf": [
         {
           "type": "string"
@@ -3591,7 +3895,7 @@
       ]
     },
     "ramp": {
-      "description": "Sequential ramp: a name (\"indigo\", \"magenta\", \"teal\", \"amber\"), any colormap name, or a list of colors from light to dark.",
+      "description": "Color ramp: a name (\"laguna\", \"verde\", \"teal\", \"ciruela\", \"terracota\", \"miel\", \"amber\", \"oliva\", \"indigo\", \"gris\", or a palette family), a diverging one (\"laguna-terracota\", \"verde-ciruela\", \"ciruela-miel\"), any colormap name, or a list of colors from light to dark.",
       "anyOf": [
         {
           "type": "string"
@@ -3939,7 +4243,7 @@
     },
     "height": {
       "type": "number",
-      "description": "Height in px. Automatic for horizontal bars, heatmaps, KPI tiles, and narrow treemaps, sunbursts and radars."
+      "description": "Total height in px, header and legend included. Without it the plot area has its own height (about 440 px at 720 wide) and title, subtitle, legend and source add to it. Automatic for horizontal bars, heatmaps, KPI tiles, and narrow treemaps, sunbursts and radars."
     },
     "padding": {
       "description": "Margin around the chart in px. Default: 8 top and bottom, 0 at the sides (the chart reaches the edges of its container). A number for every side, [vertical, horizontal], [top, right, bottom, left] or { top, right, bottom, left }.",

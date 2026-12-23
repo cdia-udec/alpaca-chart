@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { plot, lint, toHTML, configure, safePlot, schema, themes, palettes, ramps, paletteFamilies, familyColors, themeFor, validatePalette, loader, loaderSVG, FONT_CSS, baseCSS, getTheme } from '../src/index.js';
-import { floorRamp, contrast } from '../src/theme.js';
+import { floorRamp, contrast, textOn, scaleMap } from '../src/theme.js';
 import { toOklab } from '../src/rgb.js';
 import { baseCSS as fromCore } from '../src/types/bar.js';
 import { ALPACA, colorMap } from '../src/theme.js';
@@ -15,7 +15,8 @@ const lines = ['A', 'B', 'C'].flatMap((s, i) => [2022, 2023, 2024].map((x, j) =>
 const line = { type: 'line', data: lines, x: 'x', y: 'y', series: 's' };
 const heat = ['x', 'y', 'z'].flatMap((a, i) => ['p', 'q'].map((b, j) => ({ a, b, n: i * 2 + j })));
 const hm = { type: 'heatmap', data: heat, x: 'a', y: 'b', value: 'n' };
-const FAMILIES = ['arcilla', 'nordico', 'tinta'];
+const MUTED = ['arcilla', 'nordico', 'tinta'];
+const FAMILIES = [...MUTED, 'fiesta', 'tierra', 'bosque', 'joya', 'pastel', 'costa', 'ocaso', 'cobre', 'hielo'];
 
 test('alpaca: tema de fábrica (suelo, navy, Geist) y familias alpaca/cdia; el magenta no es color de serie', () => {
   assert.equal(themes.papel.surface, ALPACA.ground);
@@ -68,12 +69,12 @@ test('loader: el de la alpaca y el spinner, accesibles, con ids únicos y sin in
   assert.ok(!loader({ kind: 'spinner', color: 'red;background:url(x)' }).includes('url(x)'));
 });
 
-test('familias minimalistas: pasan el validador en claro y oscuro, en su orden', () => {
+test('familias: pasan el validador en claro y oscuro, en su orden', () => {
   for (const name of FAMILIES) {
     const f = paletteFamilies[name];
-    assert.equal(f.colors.length, 5, name);
-    assert.equal(f.dark.length, 5, name);
-    assert.equal(f.minChroma, 0.04);
+    assert.equal(f.colors.length, 8, name);
+    assert.equal(f.dark.length, f.colors.length, name);
+    if (MUTED.includes(name)) assert.equal(f.minChroma, 0.04);
     assert.equal(f.sequential.length, 8);
     assert.equal(f.diverging.length, 7);
     for (const [mode, colors] of [['light', f.colors], ['dark', f.dark]]) {
@@ -83,8 +84,9 @@ test('familias minimalistas: pasan el validador en claro y oscuro, en su orden',
       // Los tres primeros se distinguen todos entre sí (dispersión, mapas).
       const r3 = validatePalette(colors.slice(0, 3), { mode, pairs: 'all', minChroma: f.minChroma });
       assert.equal(r3.checks.find((c) => c.name === 'cvd').status, 'pass', `${name}/${mode} primeros 3`);
+      if (mode === 'dark') for (const c of colors) assert.ok(contrast(c, themes.noche.surface) >= 3, `${name} ${c}`);
       // Apagadas a propósito: con el piso de fábrica se leerían como gris.
-      assert.equal(validatePalette(colors, { mode }).checks.find((c) => c.name === 'chroma').status, 'fail');
+      if (MUTED.includes(name)) assert.equal(validatePalette(colors, { mode }).checks.find((c) => c.name === 'chroma').status, 'fail');
     }
   }
 });
@@ -107,13 +109,14 @@ test('palette: familia → categórica y rampas a juego, con variante oscura; lo
   assert.deepEqual(palettes['tinta-noche'], paletteFamilies.tinta.dark);
   assert.deepEqual(ramps['tinta-diverging'], paletteFamilies.tinta.diverging);
   assert.ok(plot({ ...byR, palette: 'arcilla' }).includes(paletteFamilies.arcilla.colors[0]));
-  // Desde la 6.ª serie, gris; lint lo dice (Alpaca y las familias traen 5, CDIA 8).
-  const six = ['A', 'B', 'C', 'D', 'E', 'F'].map((r, i) => ({ r, v: i + 1 }));
-  const s6 = { type: 'bar', data: six, x: 'r', y: 'v', series: 'r' };
-  assert.ok(plot({ ...s6, palette: 'tinta' }).includes(themeFor({ palette: 'tinta' }).other));
-  const max = lint({ ...s6, palette: 'tinta', locale: 'en' }).warnings.find((i) => i.code === 'series-max');
-  assert.ok(max && /only 5 distinguishable/.test(max.message), JSON.stringify(max));
-  assert.ok(lint(s6).warnings.some((i) => i.code === 'series-max'));
+  // Todas las familias traen 8 colores: desde la 9.ª serie, gris; lint lo dice.
+  const many = (n) => ({ type: 'bar', data: 'ABCDEFGHI'.slice(0, n).split('').map((r, i) => ({ r, v: i + 1 })), x: 'r', y: 'v', series: 'r' });
+  const s6 = many(8), s9 = many(9);
+  assert.ok(!plot({ ...s6, palette: 'tinta' }).includes(themeFor({ palette: 'tinta' }).other));
+  assert.ok(plot({ ...s9, palette: 'tinta' }).includes(themeFor({ palette: 'tinta' }).other));
+  const max = lint({ ...s9, palette: 'tinta', locale: 'en' }).warnings.find((i) => i.code === 'series-max');
+  assert.ok(max && /only 8 distinguishable/.test(max.message), JSON.stringify(max));
+  assert.ok(!lint(s6).warnings.some((i) => i.code === 'series-max'));
   assert.ok(!lint({ ...s6, palette: 'cdia' }).warnings.some((i) => i.code === 'series-max'));
 });
 
@@ -125,7 +128,7 @@ test('palettes: alternativas en un SVG que la página elige con data-palette (ta
   }
   assert.ok(!svg.includes('data-palette="cdia"'), 'la primera va en los atributos, sin regla');
   // `palette` decide la de por defecto; true = todas.
-  assert.match(plot({ ...byR, palette: 'tinta', palettes: ['nordico'] }), /fill="#3B538A"/i);
+  assert.match(plot({ ...byR, palette: 'tinta', palettes: ['nordico'] }), new RegExp(`fill="${paletteFamilies.tinta.colors[0]}"`));
   const all = plot({ ...byR, palettes: true });
   for (const n of FAMILIES) assert.match(all, new RegExp(`\\[data-palette="${n}"\\]`));
   // El degradado de la leyenda: un id, sin choques entre gráficos con otra alternativa.
@@ -206,13 +209,11 @@ test('tema JSON: fusión profunda y paletas con nombre', () => {
 });
 
 test('las paletas de fábrica pasan el validador', () => {
-  // Alpaca es sobria a propósito: se valida con el piso de croma de las familias (0,04).
-  const minChroma = paletteFamilies.alpaca.minChroma;
   for (const [t, mode] of [[themes.papel, 'light'], [themes.noche, 'dark']]) {
-    const r = validatePalette(t.categorical, { mode, surface: t.surface, minChroma });
+    const r = validatePalette(t.categorical, { mode, surface: t.surface });
     assert.ok(r.ok, JSON.stringify(r.checks));
     assert.equal(r.checks.find((c) => c.name === 'cvd').status, 'pass');
-    assert.equal(validatePalette(t.categorical.slice(0, 3), { mode, surface: t.surface, minChroma, pairs: 'all' }).checks.find((c) => c.name === 'cvd').status, 'pass');
+    assert.equal(validatePalette(t.categorical.slice(0, 4), { mode, surface: t.surface, pairs: 'all' }).checks.find((c) => c.name === 'cvd').status, 'pass');
   }
   assert.equal(validatePalette(['#2E5297', '#3B48B9']).ok, false);
 });
@@ -245,16 +246,76 @@ test('noche: series, atenuado y «Otros» llegan a 3:1; los rellenos de las ramp
   for (const r of [t.sequential, t.diverging]) for (let i = 1; i < r.length; i++) assert.ok(dE(r[i], r[i - 1]) >= 6, `${r[i - 1]} → ${r[i]}`);
 });
 
-test('desde la 6ª serie, grises que se turnan: dos vecinas nunca comparten gris', () => {
+test('más allá de la paleta, grises que se turnan: dos vecinas nunca comparten gris', () => {
   for (const t of [themes.papel, themes.noche]) {
-    const keys = 'ABCDEFGHIJ'.split('');
+    const keys = 'ABCDEFGHIJKLM'.split('');
     const cm = colorMap(keys, t);
-    const extra = keys.slice(5).map((k) => cm.get(k));
+    const extra = keys.slice(t.categorical.length).map((k) => cm.get(k));
     for (let i = 1; i < extra.length; i++) assert.notEqual(extra[i], extra[i - 1]);
     assert.equal(extra[0], t.other);
   }
   // Un tema que sólo cambia `other` sigue usando ese gris.
-  const one = colorMap('ABCDEFG'.split(''), getTheme({ other: '#999999' }));
-  assert.equal(one.get('F'), '#999999');
-  assert.equal(one.get('G'), '#999999');
+  const one = colorMap('ABCDEFGHIJ'.split(''), getTheme({ other: '#999999' }));
+  assert.equal(one.get('I'), '#999999');
+  assert.equal(one.get('J'), '#999999');
+});
+
+test('rampas propias: colorScale, _r, modo oscuro y divergentes; ids de degradado distintos por rampa', () => {
+  assert.deepEqual(themeFor({ colorScale: 'laguna' }).sequential.at(-1), ramps.laguna.at(-1));
+  assert.deepEqual(themeFor({ ramp: 'teal_r' }).sequential, [...ramps.teal].reverse());
+  assert.deepEqual(themeFor({ ramp: 'teal-rust' }).diverging, ramps['teal-rust']);
+  assert.deepEqual(themeFor({ palette: 'Nórdico' }).categorical, paletteFamilies.nordico.colors);
+  const d = themeFor({ ramp: 'teal', theme: 'noche' });
+  assert.ok(contrast(d.sequential.at(-1), d.surface) > contrast(d.sequential[0], d.surface));
+  for (const [k, r] of Object.entries(ramps)) assert.ok(r.length >= 7, k);
+  const id = (s) => s.match(/id="(pa-ramp-[^"]+)"/)[1];
+  const ids = [plot(hm), plot({ ...hm, ramp: 'teal' }), plot({ ...hm, palette: 'arcilla' })].map(id);
+  assert.equal(new Set(ids).size, 3);
+  assert.ok(plot(hm).includes(`url(#${ids[0]})`));
+});
+
+const dE = (a, b) => { const A = toOklab(a), B = toOklab(b); return 100 * Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
+
+test('textOn: todo rótulo sobre un relleno llega a 4,5:1, también en los tonos medios', () => {
+  for (const [t, m] of [[themes.papel, 'light'], [themes.noche, 'dark']]) {
+    for (let v = 0; v < 256; v += 5) for (const c of [`rgb(${v},${v},${v})`, `rgb(20,${v},120)`, `rgb(${v},90,40)`]) assert.ok(contrast(textOn(c, t), c) >= 4.5, `${m} ${c}`);
+    assert.equal(textOn(t.surface, t), m === 'dark' ? '#FFFFFF' : t.ink);
+  }
+});
+
+test('líneas y puntos: los colores claros de la casa llegan a 3:1; el relleno y los colores fijados no cambian', () => {
+  const amber = themes.papel.categorical[3];
+  const s4 = ['A', 'B', 'C', 'D'].flatMap((s, i) => [1, 2].map((x) => ({ s, x, y: x + i })));
+  const l4 = { type: 'line', data: s4, x: 'x', y: 'y', series: 's' };
+  for (const type of ['line', 'scatter']) assert.ok(!plot({ ...l4, type }).includes(amber), type);
+  assert.ok(plot({ ...l4, type: 'area' }).includes(amber));
+  assert.ok(plot({ ...l4, colors: { A: amber } }).includes(amber));
+  for (const f of Object.values(paletteFamilies)) {
+    const svg = plot({ ...l4, palette: f.colors === themes.papel.categorical ? 'alpaca' : Object.keys(paletteFamilies).find((k) => paletteFamilies[k] === f) });
+    for (const [, c] of svg.matchAll(/data-color="(#\w{6})"/g)) assert.ok(contrast(c, themes.papel.surface) >= 3, c);
+  }
+});
+
+test('familias: el magenta queda libre y la escala de respuestas no confunde el neutro con sus vecinos', () => {
+  for (const [k, f] of Object.entries(paletteFamilies)) {
+    // CDIA conserva el carmesí de su marca, cercano al magenta.
+    if (k !== 'cdia') for (const [cs, t] of [[f.colors, themes.papel], [f.dark, themes.noche]]) for (const c of cs) assert.ok(dE(c, t.accent) >= 14, `${k} ${c}`);
+    for (const theme of ['papel', 'noche']) {
+      const v = [...scaleMap(['a', 'b', 'c', 'd', 'e'], themeFor({ palette: k, theme })).values()];
+      for (let i = 1; i < v.length; i++) assert.ok(dE(v[i], v[i - 1]) >= 8, `${k}/${theme} ${v[i - 1]} ${v[i]}`);
+    }
+  }
+  // Rampas de un tono: pasos parejos (la índigo es la de CDIA, tal cual su marca).
+  for (const k of ['magenta', 'teal', 'amber', 'nordico', 'tierra']) {
+    const st = ramps[k].slice(1).map((c, i) => dE(c, ramps[k][i]));
+    assert.ok(Math.max(...st) < 1.3 * Math.min(...st), k);
+  }
+});
+
+test('paneles: el color repartido de la paleta también llega a 3:1 en líneas; el fijado por la persona no cambia', () => {
+  const data = ['a', 'b', 'c', 'd'].flatMap((s, i) => [1, 2, 3].map((x) => ({ s, x, v: x * (i + 1), g: 'AB'[x % 2] })));
+  const amber = paletteFamilies.alpaca.colors[3], kid = { type: 'line', x: 'x', y: 'v', series: 's' };
+  const drawn = (o) => plot({ data, plots: [kid, kid], legend: false, meta: false, ...o }).includes(`stroke="${amber}"`);
+  assert.equal(drawn({}), false);
+  assert.equal(drawn({ colors: { d: amber } }), true);
 });

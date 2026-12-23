@@ -133,8 +133,11 @@ export function band(domain, r0, r1, { inner = 0.3, outer = 0.15 } = {}) {
 // ---------------------------------------------------------------------------
 // Tiempo
 
-const MIN = 6e4, HOUR = 36e5, DAY = 864e5;
+const SEC = 1e3, MIN = 6e4, HOUR = 36e5, DAY = 864e5;
 const UNITS = [
+  ['second', 1, SEC],
+  ['second', 5, 5 * SEC],
+  ['second', 15, 15 * SEC],
   ['minute', 1, MIN],
   ['minute', 5, 5 * MIN],
   ['minute', 15, 15 * MIN],
@@ -161,11 +164,49 @@ const UNITS = [
   ['year', 500, 182625 * DAY],
 ];
 
-/** Marcas de tiempo legibles: elige la unidad que da ≤ `count` marcas. */
+/**
+ * Marcas de tiempo legibles: elige la unidad que da ≤ `count` marcas. Una sola
+ * marca no dice cuánto dura el eje: entonces se usa la unidad que sigue (seis
+ * semanas en días, no «ene»); quien dibuja ralea los rótulos si chocan.
+ */
 export function timeTicks(t0, t1, count = 6, locale = 'es') {
   if (!Number.isFinite(t0) || !Number.isFinite(t1)) return { ticks: [], unit: 'day', every: 1 };
   const span = Math.max(1, t1 - t0);
-  let [unit, every] = UNITS.find(([, , ms]) => span / ms <= count) || UNITS[UNITS.length - 1];
+  let at = UNITS.findIndex(([, , ms]) => span / ms <= count);
+  if (at < 0) at = UNITS.length - 1;
+  let out = unitTicks(t0, t1, at);
+  while (at > 0 && span > UNITS[0][2] && out.length < 3) {
+    const finer = unitTicks(t0, t1, at - 1);
+    if (out.length > 1 && finer.length > count + 1) break;
+    out = finer; at--;
+  }
+  const [unit, every] = UNITS[at];
+  const dayOf = (t) => Math.floor(t / DAY);
+  const label = (t, i) => {
+    const dt = new Date(t);
+    if (unit === 'year') return formatDate(t, 'year', locale);
+    // Hora "HH:mm"; la fecha solo cuando cambia el día (a medianoche, solo la fecha).
+    if (unit === 'hour' || unit === 'minute' || unit === 'second') {
+      const newDay = i === 0 || dayOf(out[i - 1]) !== dayOf(t);
+      if (!newDay) return formatDate(t, unit, locale, false);
+      const prevY = i > 0 ? new Date(out[i - 1]).getUTCFullYear() : null;
+      const date = formatDate(t, 'day', locale, i > 0 && prevY !== dt.getUTCFullYear());
+      return t % DAY === 0 && i > 0 ? date : `${date} ${formatDate(t, unit, locale, false)}`;
+    }
+    if (unit === 'month') {
+      const first = i === 0 || dt.getUTCMonth() < every;
+      if (every === 3) return formatDate(t, 'quarter', locale, first);
+      return formatDate(t, 'month', locale, first);
+    }
+    const prev = i > 0 ? new Date(out[i - 1]) : null;
+    return formatDate(t, 'day', locale, !prev || prev.getUTCFullYear() !== dt.getUTCFullYear());
+  };
+  return { ticks: out.map((t, i) => ({ value: t, label: label(t, i) })), unit, every };
+}
+
+/** Las marcas de UNITS[at] entre t0 y t1. */
+function unitTicks(t0, t1, at) {
+  const [unit, every] = UNITS[at];
   const out = [];
   const d = new Date(t0);
   let cur;
@@ -186,9 +227,9 @@ export function timeTicks(t0, t1, count = 6, locale = 'es') {
       const c = new Date(cur);
       cur = Date.UTC(c.getUTCFullYear(), c.getUTCMonth() + every, 1);
     }
-  } else if (unit === 'hour' || unit === 'minute') {
+  } else if (unit === 'hour' || unit === 'minute' || unit === 'second') {
     // Múltiplos exactos del paso en UTC (las horas 1/3/6/12 dividen el día).
-    const ms = every * (unit === 'hour' ? HOUR : MIN);
+    const ms = UNITS[at][2];
     cur = Math.ceil(t0 / ms - 1e-9) * ms;
     while (cur <= t1) {
       out.push(cur);
@@ -202,40 +243,32 @@ export function timeTicks(t0, t1, count = 6, locale = 'es') {
       cur += every * DAY;
     }
   }
-  const dayOf = (t) => Math.floor(t / DAY);
-  const label = (t, i) => {
-    const dt = new Date(t);
-    if (unit === 'year') return formatDate(t, 'year', locale);
-    // Hora "HH:mm"; la fecha solo cuando cambia el día (a medianoche, solo la fecha).
-    if (unit === 'hour' || unit === 'minute') {
-      const newDay = i === 0 || dayOf(out[i - 1]) !== dayOf(t);
-      if (!newDay) return formatDate(t, unit, locale, false);
-      const prevY = i > 0 ? new Date(out[i - 1]).getUTCFullYear() : null;
-      const date = formatDate(t, 'day', locale, i > 0 && prevY !== dt.getUTCFullYear());
-      return t % DAY === 0 && i > 0 ? date : `${date} ${formatDate(t, unit, locale, false)}`;
-    }
-    if (unit === 'month') {
-      const first = i === 0 || dt.getUTCMonth() < every;
-      if (every === 3) return formatDate(t, 'quarter', locale, first);
-      return formatDate(t, 'month', locale, first);
-    }
-    const prev = i > 0 ? new Date(out[i - 1]) : null;
-    return formatDate(t, 'day', locale, !prev || prev.getUTCFullYear() !== dt.getUTCFullYear());
-  };
-  return { ticks: out.map((t, i) => ({ value: t, label: label(t, i) })), unit, every };
+  return out;
 }
 
 /** Unidad natural de una serie de fechas (para tooltips). */
 export function dateUnit(times) {
-  const ds = times.map((t) => new Date(t));
-  if (ds.some((d) => d.getUTCSeconds() || d.getUTCMinutes())) return 'minute';
-  if (ds.some((d) => d.getUTCHours())) return 'hour';
-  if (ds.every((d) => d.getUTCMonth() === 0 && d.getUTCDate() === 1)) return 'year';
-  if (ds.every((d) => d.getUTCDate() === 1)) return 'month';
-  return 'day';
+  let sec = false, min = false, hour = false, day = false, jan = true, quarter = times.length > 2;
+  for (const t of new Set(times)) {
+    const d = new Date(t), m = d.getUTCMonth();
+    if (d.getUTCSeconds()) sec = true;
+    if (d.getUTCMinutes()) min = true;
+    if (d.getUTCHours()) hour = true;
+    if (d.getUTCDate() !== 1) day = true;
+    if (m) jan = false;
+    if (m % 3) quarter = false;
+  }
+  return sec ? 'second' : min ? 'minute' : hour ? 'hour' : day ? 'day' : jan ? 'year' : quarter ? 'quarter' : 'month';
+}
+
+/** Valor redondo hacia abajo (1, 2, 2,5 o 5 × 10ⁿ), para la leyenda de tamaños. */
+export function niceDown(v) {
+  if (!(v > 0)) return v;
+  const m = 10 ** Math.floor(Math.log10(v));
+  return [10, 5, 2.5, 2, 1].map((k) => k * m).find((x) => x <= v * 1.0001) || m;
 }
 
 /** Mitad de la unidad natural (para centrar una sola fecha en el eje). */
 export function halfUnit(unit) {
-  return { minute: MIN / 2, hour: HOUR / 2, day: DAY / 2, month: 15 * DAY, year: 182.6 * DAY }[unit] ?? DAY / 2;
+  return { second: SEC / 2, minute: MIN / 2, hour: HOUR / 2, day: DAY / 2, month: 15 * DAY, quarter: 45 * DAY, year: 182.6 * DAY }[unit] ?? DAY / 2;
 }

@@ -6,7 +6,7 @@ import { plot, toHTML, timeValues } from '../src/index.js';
 import { attach, releaseChart, attachSource } from '../src/interact.js';
 import { activeTip, currentView } from '../src/views-client.js';
 import { tips } from './helpers.js';
-import { controlMode } from '../src/runtime.js';
+import { controlMode, mergeView, withView } from '../src/runtime.js';
 
 // ── Un DOM mínimo: lo justo para que attach() corra y responda al puntero ──
 
@@ -260,4 +260,48 @@ test('controles de tiempo: apagados salvo que se pidan (slider true/buttons/slid
 
 test('attachSource es una función autocontenida (toHTML sin bundle)', () => {
   assert.equal(typeof new Function(`return ${attachSource}`)(), 'function');
+});
+
+test('attachSource trae releaseChart; la vista del lector se junta y se aplica por panel', () => {
+  assert.match(attachSource, /function releaseChart/);
+  assert.deepEqual(mergeView({ sort: 'a', plots: [{ page: 2 }, {}] }, { plots: [{ sort: 'b' }, { page: 3 }] }), { sort: 'a', plots: [{ page: 2, sort: 'b' }, { page: 3 }] });
+  assert.deepEqual(withView({ type: 'subplots', plots: [{ type: 'table' }, { type: 'bar' }] }, { plots: [{ page: 2 }, {}] }).plots, [{ type: 'table', page: 2 }, { type: 'bar' }]);
+});
+
+test('una marca chica se toma a unos px de distancia; una grande, no', () => {
+  const { svg, tipEl } = setup();
+  let size = 8;
+  const dot = mockNode('circle', { attrs: { 'data-tip': 'Talca\nx: 3', fill: '#123456' }, classes: ['pa-m'], parent: svg });
+  dot.getBoundingClientRect = () => ({ left: 100, top: 100, right: 100 + size, bottom: 100 + size, width: size, height: size });
+  dot.closest = (q) => (q.includes('[data-tip]') ? dot : null);
+  dot.querySelectorAll = () => [];
+  dot.ownerSVGElement = svg;
+  svg.contains = (n) => n === dot;
+  globalThis.document.elementFromPoint = (x, y) => (Math.hypot(x - 104, y - 104) <= size / 2 ? dot : svg);
+  const at = (x, y) => svg.handlers.pointermove({ target: svg, clientX: x, clientY: y });
+  at(113, 104);
+  assert.equal(tipEl.style.opacity, '1');
+  at(140, 104);
+  assert.equal(tipEl.style.opacity, '0');
+  size = 60;
+  at(136, 104);
+  assert.equal(tipEl.style.opacity, '0');
+});
+
+test('leyenda: una clave fija se anuncia, sobrevive a un redibujo y Esc la suelta', () => {
+  const key = () => mockNode('g', { attrs: { 'data-color': '#123456', 'data-value': 'A' }, classes: ['pa-key'] });
+  const k = key(), { root, svg } = setup({ keys: [k] });
+  assert.equal(k.getAttribute('aria-pressed'), 'false');
+  k.handlers.click({});
+  assert.equal(k.getAttribute('aria-pressed'), 'true');
+  // Un redibujo: claves nuevas en el mismo contenedor.
+  const k2 = key(), all = svg.querySelectorAll;
+  svg.querySelectorAll = (sel) => (all(sel).length ? [k2] : []);
+  root.__pa = false;
+  attach(root);
+  assert.equal(k2.getAttribute('aria-pressed'), 'true');
+  let stopped = false;
+  svg.handlers.keydown({ key: 'Escape', target: k2, stopPropagation() { stopped = true; } });
+  assert.equal(k2.getAttribute('aria-pressed'), 'false');
+  assert.ok(stopped);
 });

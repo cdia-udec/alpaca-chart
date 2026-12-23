@@ -18,14 +18,15 @@
 // medio tiene ~40 px a su derecha y «Productos minerales» quedaba en «Produ…».
 // Centrado sobre su nodo, el rótulo dispone del espacio entre las dos etapas
 // vecinas, parte un nombre largo en dos líneas y lleva halo sobre los flujos.
-import { el, g, text, tip, f1, rd } from '../svg.js';
+// Sin decirlo, se usa cuando al costado algún nombre o cifra saldría cortado.
+import { el, g, text, f1, rd, hitsAny } from '../svg.js';
 import { halo, othersOf } from '../theme.js';
 import { tipper } from '../tooltip.js';
 import { measure, truncate, wrap } from '../text.js';
 import { makeFormat } from '../format.js';
-import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError } from '../data.js';
+import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, highlightSet } from '../data.js';
 import { createFrame } from '../frame.js';
-import { esEn as T, isEn } from '../i18n.js';
+import { esEn as T, isEn, say } from '../i18n.js';
 import { spreadLabels } from '../labels.js';
 
 export function sankey(spec, theme) {
@@ -83,7 +84,7 @@ export function sankey(spec, theme) {
   for (const n of nodes.values()) if (!n.out.length) n.depth = maxDepth; // sumideros a la derecha
   // Etapa fijada a mano: manda sobre la calculada.
   if ([...nodes.values()].some((n) => Number.isInteger(n.column))) {
-    for (const n of nodes.values()) if (Number.isInteger(n.column)) n.depth = n.column;
+    for (const n of nodes.values()) if (Number.isInteger(n.column)) n.depth = Math.max(0, n.column);
     maxDepth = Math.max(...[...nodes.values()].map((n) => n.depth));
   }
   const cols = Array.from({ length: maxDepth + 1 }, () => []);
@@ -92,7 +93,7 @@ export function sankey(spec, theme) {
   cols.forEach((c) => c.sort(givenOrder ? (a, b) => a.rank - b.rank : (a, b) => b.value - a.value));
 
   const fmt = makeFormat(spec.format, locale, links.map((l) => l.v));
-  const frame = createFrame(spec, theme, { height: 440 });
+  const frame = createFrame(spec, theme, { plot: 460 });
   const area0 = frame.layout([]);
   // Encabezados de columna (`stages`): una línea sobre cada etapa.
   const stages = Array.isArray(spec.stages) ? spec.stages.map(String) : null;
@@ -111,7 +112,7 @@ export function sankey(spec, theme) {
     const v = spec.labelWidth;
     const raw = Array.isArray(v) ? v[side === 'left' ? 0 : 1] : v && typeof v === 'object' ? v[side] : v;
     const n = +raw;
-    return raw !== undefined && raw !== null && raw !== '' && Number.isFinite(n) && n > 0 ? (n <= 1 ? area.w * n : n) : area.w * 0.22;
+    return raw !== undefined && raw !== null && raw !== '' && Number.isFinite(n) && n > 0 ? (n <= 1 ? area.w * n : n) : area.w * (area.w < 480 ? 0.27 : 0.22);
   };
   const leftW = Math.min(lwOf('left'), Math.max(...cols[0].map((n) => Math.max(measure(label(n), 12.5, 500), measure(second(n), 12))))) + 10 + leadW;
   const last = cols[cols.length - 1];
@@ -120,8 +121,12 @@ export function sankey(spec, theme) {
   // `midLabels: "center"`: las etapas del medio llevan su rótulo centrado sobre
   // el nodo, hasta 6 px de las barras vecinas, en una o dos líneas.
   const isMid = (ci) => ci > 0 && ci < cols.length - 1;
-  const midCenter = spec.midLabels === 'center' && cols.length > 2;
-  const midW = Math.max(40, (2 * (area.w - leftW - rightW - NW)) / Math.max(1, cols.length - 1) - NW - 12);
+  const stepW = (area.w - leftW - rightW - NW) / Math.max(1, cols.length - 1);
+  const sideW = stepW - NW - 16; // hasta la barra de la etapa siguiente
+  const cutAside = (n) => measure(second(n), 12) > sideW || (relaxGap ? measure(label(n), 12.5, 500) > sideW
+    : wrap(label(n), sideW, 12.5, 500).length > 2 || String(label(n)).split(/\s+/).some((s) => measure(s, 12.5, 500) > sideW));
+  const midCenter = cols.length > 2 && (spec.midLabels === 'center' || (spec.midLabels === undefined && cols.some((c, ci) => isMid(ci) && c.some(cutAside))));
+  const midW = Math.max(40, 2 * stepW - NW - 12);
   const midLines = (n) => wrap(label(n), midW, 12, 500, 2);
   // Un nombre en dos líneas más su segunda línea pide 13 px más entre centros.
   const colGap = (ci, c) => relaxGap + (midCenter && isMid(ci) && c.some((n) => midLines(n).length > 1) ? 13 : 0);
@@ -165,12 +170,21 @@ export function sankey(spec, theme) {
     const big = [...n.in].sort((a, b) => b.v - a.v)[0];
     n.color = fixed(n) || (n.in.length ? big.sn.color : theme.categorical[0]);
   }
+  // `highlight`: los flujos que tocan lo destacado van en su color; lo demás se atenúa.
+  // Un vecino no hereda el acento: queda en tinta tenue.
+  const asked = highlightSet(spec);
+  const isHl = (n) => asked.has(n.id) || asked.has(n.name);
+  const hl = asked && [...nodes.values()].some(isHl) ? isHl : null;
+  const linkOn = (l) => !hl || hl(l.sn) || hl(l.tn);
+  const near = (n) => !hl || hl(n) || n.in.some(linkOn) || n.out.some(linkOn);
+  if (hl) for (const n of nodes.values()) if (!hl(n)) n.color = near(n) ? theme.muted : theme.dim;
   // `linkColor`: "source" | "target", o uno por etapa (["source", "target"]).
   // `colors["origen→destino"]` fija un flujo.
   const lcOf = (l) => (Array.isArray(spec.linkColor) ? spec.linkColor[l.sn.depth] : spec.linkColor);
   const linkColor = (l) => {
     const pin = spec.colors && spec.colors[`${l.s}→${l.t}`];
     if (pin) return pin;
+    if (hl) return !linkOn(l) ? theme.dim : hl(l.sn) ? l.sn.color : l.tn.color;
     const how = lcOf(l);
     if (how === 'target') return l.tn.color;
     if (how === 'source') return l.sn.color;
@@ -195,7 +209,7 @@ export function sankey(spec, theme) {
     body.push(text(x, area0.y + 12, stages[i], { fill: theme.muted, fontSize: 11.5, fontWeight: 600, textAnchor: anchor, letterSpacing: '0.04em' }));
   });
   const pp = Number.isInteger(spec.pathPrecision) ? Math.max(0, Math.min(3, spec.pathPrecision)) : 2;
-  for (const l of [...links].sort((a, b) => b.v - a.v)) {
+  for (const l of [...links].sort((a, b) => linkOn(a) - linkOn(b) || b.v - a.v)) {
     // Coordenadas redondeadas como en el resto de la biblioteca (2 decimales;
     // `pathPrecision` 0–3 para menos): sin esto, cada número lleva 15 cifras.
     const PR = (v) => rd(v, pp);
@@ -231,15 +245,17 @@ export function sankey(spec, theme) {
       c.forEach((n, i) => lab.set(n, { ...info[i], any }));
     }
   }
+  const placed = []; // rótulos centrados ya escritos: los de dos etapas vecinas pueden toparse
   for (const [ci, c] of cols.entries()) for (const n of c) {
     const parts = [el('rect', { x: n.x, y: n.y, width: NW, height: n.h, rx: 2, fill: n.color })];
     const isLeft = ci === 0 && cols.length > 1;
     const centered = midCenter && isMid(ci);
     const lx = centered ? n.x + NW / 2 : isLeft ? n.x - 8 : n.x + NW + 8;
     const anchor = centered ? 'middle' : isLeft ? 'end' : 'start';
-    const maxW = centered ? midW : isLeft ? leftW - 10 - leadW : ci === cols.length - 1 ? rightW - 10 - leadW : (inner.w / Math.max(1, cols.length - 1)) * 0.55;
+    const maxW = centered ? midW : isLeft ? leftW - 10 - leadW : ci === cols.length - 1 ? rightW - 10 - leadW : sideW;
+    const ink = near(n) ? theme.ink : theme.muted;
     // Columnas del medio: el rótulo cae sobre las cintas; un halo ancho lo despega.
-    const hl = ci > 0 && ci < cols.length - 1 ? { ...halo(theme), strokeWidth: 5 } : {};
+    const hs = ci > 0 && ci < cols.length - 1 ? { ...halo(theme), strokeWidth: 5 } : {};
     const cy = n.y + n.h / 2;
     const L = lab.get(n);
     if (L && centered) {
@@ -248,10 +264,10 @@ export function sankey(spec, theme) {
       if (L.two) {
         const lines = L.wrapped ? midLines(n) : [truncate(label(n), maxW, 12, 500)];
         const y0 = lines.length > 1 ? L.ly - 9 : L.ly - 2;
-        lines.forEach((s, i) => parts.push(text(lx, y0 + i * 13, s, { fill: theme.ink, fontSize: 12, fontWeight: 500, textAnchor: anchor, ...hl })));
-        parts.push(text(lx, y0 + lines.length * 13 + 1, truncate(second(n), maxW, 11.5), { fill: theme.lede, fontSize: 11.5, textAnchor: anchor, ...hl }));
+        lines.forEach((s, i) => parts.push(text(lx, y0 + i * 13, s, { fill: ink, fontSize: 12, fontWeight: 500, textAnchor: anchor, ...hs })));
+        parts.push(text(lx, y0 + lines.length * 13 + 1, truncate(second(n), maxW, 11.5), { fill: theme.lede, fontSize: 11.5, textAnchor: anchor, ...hs }));
       } else {
-        parts.push(text(lx, L.ly + 4, truncate(label(n), maxW, 12, 500), { fill: theme.ink, fontSize: 12, fontWeight: 500, textAnchor: anchor, ...hl }));
+        parts.push(text(lx, L.ly + 4, truncate(label(n), maxW, 12, 500), { fill: ink, fontSize: 12, fontWeight: 500, textAnchor: anchor, ...hs }));
       }
     } else if (L) {
       // Guía: del borde del nodo al centro del nombre, sólo si el rótulo se movió.
@@ -259,22 +275,53 @@ export function sankey(spec, theme) {
       const tx = edge + sgn * off;
       if (L.moved) parts.push(el('path', { class: 'pa-leader', d: `M${f1(edge + sgn * 2)},${f1(L.from)}L${f1(tx - sgn * 3)},${f1(L.ny)}`, fill: 'none', stroke: theme.muted, strokeWidth: 0.75 }));
       if (L.two) {
-        parts.push(text(tx, L.ly - 2, truncate(label(n), maxW, 12.5, 500), { fill: theme.ink, fontSize: 12.5, fontWeight: 500, textAnchor: anchor, ...hl }));
-        parts.push(text(tx, L.ly + 13, truncate(second(n), maxW, 12), { fill: theme.lede, fontSize: 12, textAnchor: anchor, ...hl }));
+        parts.push(text(tx, L.ly - 2, truncate(label(n), maxW, 12.5, 500), { fill: ink, fontSize: 12.5, fontWeight: 500, textAnchor: anchor, ...hs }));
+        parts.push(text(tx, L.ly + 13, truncate(second(n), maxW, 12), { fill: theme.lede, fontSize: 12, textAnchor: anchor, ...hs }));
       } else {
-        parts.push(text(tx, L.ly + 4, truncate(label(n), maxW, 12, 500), { fill: theme.ink, fontSize: 12, fontWeight: 500, textAnchor: anchor, ...hl }));
+        parts.push(text(tx, L.ly + 4, truncate(label(n), maxW, 12, 500), { fill: ink, fontSize: 12, fontWeight: 500, textAnchor: anchor, ...hs }));
       }
-    } else if (n.h >= 30) {
-      parts.push(text(lx, cy - 2, truncate(label(n), maxW, 12.5, 500), { fill: theme.ink, fontSize: 12.5, fontWeight: 500, textAnchor: anchor, ...hl }));
-      parts.push(text(lx, cy + 13, truncate(second(n), maxW, 12), { fill: theme.lede, fontSize: 12, textAnchor: anchor, ...hl }));
     } else if (n.h >= 8 || c.length < 12) {
-      parts.push(text(lx, cy + 4, truncate(label(n), maxW, 12, 500), { fill: theme.ink, fontSize: 12, fontWeight: 500, textAnchor: anchor, ...hl }));
+      // `slot`: el alto que le toca al rótulo sin tocar al del nodo vecino.
+      const slot = c.length > 1 ? n.h + pad : inner.h;
+      let b = nameBlock(label(n), second(n), maxW + 0.5, slot), y = cy;
+      if (centered) {
+        // Si topa con el de la etapa vecina, se corre a lo largo de su nodo; si no hay lugar, se angosta.
+        const box = (q, at) => [lx - q.w / 2 - 2, at - q.h / 2, lx + q.w / 2 + 2, at + q.h / 2];
+        const free = Math.max(0, (n.h - b.h) / 2);
+        const at = [0, -0.25, 0.25, -0.5, 0.5, -0.75, 0.75, -1, 1].map((k) => cy + k * free).find((v) => !hitsAny(box(b, v), placed));
+        if (at === undefined) b = nameBlock(label(n), second(n), Math.max(40, stepW - 6), slot); else y = at;
+        placed.push(box(b, y));
+      }
+      const y0 = y - b.h / 2 + 11;
+      b.lines.forEach((s, i) => parts.push(text(lx, y0 + i * 14, s, { fill: ink, fontSize: b.fs, fontWeight: 500, textAnchor: anchor, ...hs })));
+      if (b.val) parts.push(text(lx, y0 + b.lines.length * 14 + 1, b.val, { fill: theme.lede, fontSize: 12, textAnchor: anchor, ...hs }));
     }
     body.push(g({ 'data-key': n.id, 'data-tip': TT([], n.name, fmt(n.value), n.sub !== undefined && n.sub !== null && String(n.sub) !== fmt(n.value) ? String(n.sub) : '', n.tipText ? String(n.tipText) : '') }, parts));
   }
   const top = [...links].sort((a, b) => b.v - a.v).slice(0, 3).map((l) => `${l.sn.name} → ${l.tn.name} (${fmt(l.v)})`).join('; ');
-  const desc = T(locale, `Diagrama de Sankey con ${nodes.size} nodos y ${links.length} flujos. Mayores flujos: ${top}.`, `Sankey diagram with ${nodes.size} nodes and ${links.length} flows. Largest flows: ${top}.`);
+  const desc = say(locale, [
+    'Diagrama de Sankey con {0 nodo|nodos} y {1 flujo|flujos}. {1|Flujo|Mayores flujos}: {2}.',
+    'Sankey diagram with {0 node|nodes} and {1 flow|flows}. {1|Flow|Largest flows}: {2}.',
+    'Diagrama de Sankey com {0 nó|nós} e {1 fluxo|fluxos}. {1|Fluxo|Maiores fluxos}: {2}.',
+    'Diagramme de Sankey, {0 nœud|nœuds} et {1 flux|flux}. {1|Flux|Plus grands flux} : {2}.',
+    'Sankey-Diagramm mit {0 Knoten|Knoten} und {1 Fluss|Flüssen}. {1|Fluss|Größte Flüsse}: {2}.',
+  ], nodes.size, links.length, top);
   return frame.finish(body, { desc, type: 'sankey' });
+}
+
+/**
+ * Nombre y cifra de un nodo en `maxW` px de ancho y `slot` px de alto: el nombre
+ * entero manda (dos líneas, letra hasta 10,5); la cifra entra si queda alto y, si
+ * no, sigue en la tarjeta.
+ */
+function nameBlock(name, value, maxW, slot) {
+  const word = Math.max(...String(name).split(/\s+/).map((s) => measure(s, 12.5, 500)));
+  const fs = Math.floor(10 * Math.max(10.5, Math.min(slot >= 30 ? 12.5 : 12, (12.5 * maxW) / word))) / 10;
+  const two = slot >= 30 && measure(name, fs, 500) > maxW;
+  const lines = (two ? wrap(name, maxW, fs, 500, 2) : [name]).map((s) => truncate(s, maxW, fs, 500));
+  const val = slot >= (lines.length > 1 ? 44 : 30) ? truncate(value, maxW, 12) : '';
+  const w = Math.max(...lines.map((s) => measure(s, fs, 500)), val ? measure(val, 12) : 0);
+  return { lines, val, fs, w, h: lines.length * 14 + (val ? 15 : 0) };
 }
 
 const sum = (ls) => ls.reduce((a, l) => a + l.v, 0);

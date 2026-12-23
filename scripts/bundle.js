@@ -4,7 +4,7 @@
 // Cada módulo queda en su propio ámbito; los import/export se reescriben.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -27,6 +27,21 @@ async function minifyAll(mods) {
   }
 }
 
+// En el navegador el esquema va sin sus descripciones (unos 70 kB): lint sólo mira
+// los nombres de las opciones. El completo está en schema.json y en la entrada de Node.
+const SCHEMA = join(root, 'src/schema.js');
+const full = await import(pathToFileURL(SCHEMA).href);
+let slim = true; // la copia de las skills lo lleva entero: `--schema` lo imprime
+function slimSchema(code) {
+  if (!slim) return code;
+  for (const name of ['schema', 'dashboardSchema']) {
+    const re = new RegExp(`^export const ${name} = \\{\\n[\\s\\S]*?^\\};$`, 'm');
+    if (!re.test(code)) throw new Error(`bundle: no encontré ${name} en src/schema.js`);
+    code = code.replace(re, () => `export const ${name} = ${JSON.stringify(full.stripDocs(full[name]))};`);
+  }
+  return code;
+}
+
 function build(entries, { exclude = new Set(), external = {} } = {}) {
   const mods = new Map();
   const deps = new Map(); // id → ids que pide con __req (para armar páginas con solo lo que usan)
@@ -34,6 +49,7 @@ function build(entries, { exclude = new Set(), external = {} } = {}) {
     if (mods.has(file)) return;
     mods.set(file, null);
     let code = readFileSync(file, 'utf8');
+    if (file === SCHEMA) code = slimSchema(code);
     const id = modId(relative(root, file));
     const exportsList = [];
     const need = new Set();
@@ -83,7 +99,6 @@ function build(entries, { exclude = new Set(), external = {} } = {}) {
       return '';
     });
     code = code.replace(/import\.meta\.url/g, '"about:blank"');
-    // Quita comentarios de línea completa (más liviano, mismo código).
     for (const m of code.matchAll(/__req\("([^"]+)"\)/g)) need.add(m[1]);
     const ret = exportsList.map(([k, v]) => `${JSON.stringify(k)}: ${v}`).join(', ');
     const body = star ? `var __star = [];\n${code}\nreturn Object.assign({}, ...__star, { ${ret} });` : `${code}\nreturn { ${ret} };`;
@@ -108,7 +123,7 @@ ${tail}
 `;
 
 // Qué módulo registra cada tipo de gráfico y cada geometría con nombre (para las páginas).
-const TYPE_ENTRIES = [...readdirSync(join(root, 'src/types')).filter((f) => f.endsWith('.js')).map((f) => 'src/types/' + f), 'src/maps.js', 'src/table-entry.js'];
+const TYPE_ENTRIES = [...readdirSync(join(root, 'src/types')).filter((f) => f.endsWith('.js')).map((f) => 'src/types/' + f), 'src/table-entry.js'];
 const typeMap = {};
 for (const f of TYPE_ENTRIES) for (const m of readFileSync(join(root, f), 'utf8').matchAll(/registerRenderer\('([\w-]+)'/g)) typeMap[m[1]] = modId(f);
 const geoMap = {};
@@ -118,9 +133,14 @@ for (const f of GEO) {
 }
 
 mkdirSync(join(root, 'dist'), { recursive: true });
-const core = build(['src/index.js', 'src/page.js', 'src/page-dashboard.js', ...TYPE_ENTRIES], { exclude: new Set(GEO) });
-await minifyAll(core);
-const coreOut = wrap(core, `global.alpacaChart = __req("index");`, `//#pa-types ${JSON.stringify(typeMap)}\n`);
+async function buildCore() {
+  const mods = build(['src/index.js', 'src/page.js', 'src/page-dashboard.js', ...TYPE_ENTRIES], { exclude: new Set(GEO) });
+  await minifyAll(mods);
+  return [mods, wrap(mods, `global.alpacaChart = __req("index");`, `//#pa-types ${JSON.stringify(typeMap)}\n`)];
+}
+const [core, coreOut] = await buildCore();
+slim = false;
+const [, skillOut] = await buildCore();
 writeFileSync(join(root, 'dist/alpaca-chart.js'), coreOut);
 
 const geo = build(GEO, { external: { 'src/geo/registry.js': 'global.alpacaChart' } });
@@ -133,7 +153,7 @@ writeFileSync(join(root, 'dist/alpaca-chart-geo.js'), geoOut);
 // La skill alpaca-dashboard (tableros como Artifact) lleva la suya por la misma razón.
 for (const skill of ['alpaca-chart', 'alpaca-dashboard']) {
   mkdirSync(join(root, `skills/${skill}/scripts`), { recursive: true });
-  writeFileSync(join(root, `skills/${skill}/scripts/alpaca-chart.js`), coreOut);
+  writeFileSync(join(root, `skills/${skill}/scripts/alpaca-chart.js`), skillOut);
   writeFileSync(join(root, `skills/${skill}/scripts/alpaca-chart-geo.js`), geoOut);
 }
 

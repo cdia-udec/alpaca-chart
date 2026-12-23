@@ -13,6 +13,7 @@
 // "identity"`). Desde ahí el mapa es uno más: encuadre, giro (`orientation`),
 // datos, vistas, líneas y marcadores en las mismas coordenadas.
 import { PlotError } from '../data.js';
+import { esEn as T } from '../i18n.js';
 
 const TOKEN = /([MmLlHhVvZzCcSsQqTtAa])|([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/g;
 // Tramos con que se aproxima una curva (Bézier); un arco va recto a su punto final.
@@ -23,7 +24,7 @@ const ARITY = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
  * Un atributo `d` → sus subtrazos como listas de puntos absolutos:
  * [{ pts: [[x, y], …], closed }]. Lanza si el trazo no se puede leer.
  */
-export function parsePath(d, id = '') {
+export function parsePath(d, id = '', locale = 'es') {
   const toks = [];
   for (const m of String(d ?? '').matchAll(TOKEN)) toks.push(m[1] ?? +m[2]);
   const out = [];
@@ -42,10 +43,10 @@ export function parsePath(d, id = '') {
     x = P[P.length - 1][0]; y = P[P.length - 1][1];
   };
   // Un trazo empieza con M (o m).
-  if (toks.length && !(toks[0] === 'M' || toks[0] === 'm')) throw bad(id, d);
+  if (toks.length && !(toks[0] === 'M' || toks[0] === 'm')) throw bad(id, d, locale);
   while (i < toks.length) {
     if (typeof toks[i] === 'string') cmd = toks[i++];
-    else if (cmd === null) throw bad(id, d);
+    else if (cmd === null) throw bad(id, d, locale);
     else if (cmd === 'M') cmd = 'L';
     else if (cmd === 'm') cmd = 'l';
     const C = cmd.toUpperCase(), rel = cmd !== C;
@@ -55,7 +56,7 @@ export function parsePath(d, id = '') {
       continue;
     }
     const a = toks.slice(i, i + ARITY[C]);
-    if (a.length < ARITY[C] || a.some((v) => typeof v !== 'number')) throw bad(id, d);
+    if (a.length < ARITY[C] || a.some((v) => typeof v !== 'number')) throw bad(id, d, locale);
     i += ARITY[C];
     const ox = rel ? x : 0, oy = rel ? y : 0;
     if (C === 'M') { x = ox + a[0]; y = oy + a[1]; sx = x; sy = y; start(); qx = cx2 = null; continue; }
@@ -83,14 +84,14 @@ export function parsePath(d, id = '') {
   return out.filter((s) => s.pts.length > 1 || s.closed);
 }
 
-const bad = (id, d) => new PlotError(
-  `El trazo${id ? ` de "${id}"` : ''} no es un atributo d de SVG válido: ${String(d).slice(0, 40)}…`,
-  'Cada valor de `paths` es un d de SVG ("M10,10L20,10L20,20Z") o { d, at: [x, y] }.'
+const bad = (id, d, locale) => new PlotError(
+  T(locale, `El trazo${id ? ` de "${id}"` : ''} no es un atributo d de SVG válido: ${String(d).slice(0, 40)}…`, `The path${id ? ` of "${id}"` : ''} is not a valid SVG d attribute: ${String(d).slice(0, 40)}…`),
+  T(locale, 'Cada valor de `paths` es un d de SVG ("M10,10L20,10L20,20Z") o { d, at: [x, y] }.', 'Each value of `paths` is an SVG d ("M10,10L20,10L20,20Z") or { d, at: [x, y] }.')
 );
 
 /** Un trazo → geometría GeoJSON plana: polígonos si cierra, líneas si no. */
-export function pathGeometry(d, id) {
-  const subs = parsePath(d, id);
+export function pathGeometry(d, id, locale = 'es') {
+  const subs = parsePath(d, id, locale);
   const closed = subs.filter((s) => s.closed);
   if (closed.length) {
     // Cada subtrazo cerrado, un anillo: el orden y el sentido se conservan, así
@@ -109,13 +110,13 @@ const nameOf = (v) => (Array.isArray(v) ? v[0] : v);
 const pt = (v) => (Array.isArray(v) && v.length >= 2 && v.slice(0, 2).every((n) => Number.isFinite(+n)) ? [+v[0], +v[1]] : null);
 
 /** { paths, points?, names? } → FeatureCollection plana (projection: "identity"). */
-export function pathsToFeatures(geo) {
+export function pathsToFeatures(geo, locale = 'es') {
   const names = geo.names && typeof geo.names === 'object' ? geo.names : {};
   const features = [];
   for (const [id, v] of Object.entries(geo.paths)) {
     const d = typeof v === 'string' ? v : v && typeof v === 'object' ? v.d : null;
-    if (typeof d !== 'string') throw new PlotError(`\`paths.${id}\` debe ser un d de SVG o { d, at }.`, 'paths: { a: "M0,0L10,0L10,10Z" }');
-    const geometry = pathGeometry(d, id);
+    if (typeof d !== 'string') throw new PlotError(T(locale, `\`paths.${id}\` debe ser un d de SVG o { d, at }.`, `\`paths.${id}\` must be an SVG d or { d, at }.`), 'paths: { a: "M0,0L10,0L10,10Z" }');
+    const geometry = pathGeometry(d, id, locale);
     if (!geometry.coordinates.length) continue;
     const at = v && typeof v === 'object' ? pt(v.at ?? v.p) : null;
     const name = nameOf(names[id] ?? (v && typeof v === 'object' ? v.name : undefined));
@@ -123,7 +124,7 @@ export function pathsToFeatures(geo) {
   }
   for (const [id, v] of Object.entries(geo.points && typeof geo.points === 'object' ? geo.points : {})) {
     const p = pt(v);
-    if (!p) throw new PlotError(`\`points.${id}\` debe ser [x, y].`, 'points: { VA: [530.3, 92.2] }');
+    if (!p) throw new PlotError(T(locale, `\`points.${id}\` debe ser [x, y].`, `\`points.${id}\` must be [x, y].`), 'points: { VA: [530.3, 92.2] }');
     const name = nameOf(names[id]);
     features.push({ type: 'Feature', id, properties: { id, code: id, ...(name !== undefined && name !== null ? { name: String(name) } : {}), dot: true }, geometry: { type: 'Point', coordinates: p } });
   }

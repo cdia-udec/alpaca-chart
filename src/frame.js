@@ -20,6 +20,19 @@ export const SIZES = {
 };
 
 const MAX_SIDE = 10000;
+const MIN_AREA = 120; // px: trazado más su eje x
+
+/**
+ * Alto por defecto de un trazado libre (el que no mide sus filas), con sus
+ * ejes y sin título, leyenda ni fuente: `h` en un ancho corriente; en un
+ * teléfono, algo más alto que ancho; en una lámina ancha crece hasta 1,35 × `h`.
+ */
+export const plotHeight = (h, width) => (width < 400
+  ? Math.min(h, Math.max(360, Math.round(width * 1.12)))
+  : Math.max(h, Math.min(Math.round(h * 1.35), Math.round(width * 0.42))));
+
+/** Cuánto se achican los títulos en un ancho dado. */
+export const narrowScale = (width) => (width < 420 ? 0.86 : width < 560 ? 0.93 : 1);
 
 export function createFrame(spec, theme, defaults = {}) {
   // `chrome: false` (sparklines): sin título, bajada ni fuente dibujados (el
@@ -29,14 +42,19 @@ export function createFrame(spec, theme, defaults = {}) {
   const width = Math.min(MAX_SIDE, Math.max(defaults.minWidth ?? spec._minWidth ?? 240, +spec.width || defaults.width || 720));
   // Con textos más grandes (textScale), el alto por defecto crece para no aplastar los datos.
   const XS = ctx.textScale;
-  // En gráficos anchos el alto por defecto crece con el ancho (hasta ~2,8:1),
-  // para que una lámina de 1500 px no quede como una franja vacía.
-  const h0 = defaults.height || 420;
-  const hW = defaults.fixedHeight ? h0 : Math.max(h0, Math.min(Math.round(h0 * 1.35), Math.round(width * 0.36)));
-  let height = Math.min(MAX_SIDE * 2, Math.max(defaults.minHeight ?? 160, +spec.height || Math.round(hW * (1 + 0.55 * (XS - 1)))));
+  // Sin `height`, el alto por defecto es el del TRAZADO y lo demás se suma:
+  // título, bajada, leyenda, fuente y márgenes nunca le quitan lugar. Un tipo
+  // da `plot` (trazado libre, ver plotHeight) o `height` (lo que mide su
+  // contenido). Con `height` (o `aspect`) el total es el pedido.
+  const auto = chrome && !(+spec.height > 0);
+  // Un panel de una grilla (facet, subplots) no cambia el alto que le dieron.
+  const panel = spec._minHeight !== undefined;
+  const h0 = defaults.plot || !defaults.height ? plotHeight(defaults.plot || 440, width)
+    : defaults.fixedHeight ? defaults.height : Math.max(defaults.height, Math.min(Math.round(defaults.height * 1.35), Math.round(width * 0.36)));
+  let height = Math.min(MAX_SIDE * 2, Math.max(defaults.minHeight ?? spec._minHeight ?? 160, +spec.height || Math.round(h0 * (1 + 0.55 * (XS - 1)))));
   // Responsivo: en pantallas angostas, menos margen y títulos algo menores
   // (nunca bajo 11 px en ejes). El ancho útil es lo que más importa en móvil.
-  const k = width < 420 ? 0.86 : width < 560 ? 0.93 : 1;
+  const k = narrowScale(width);
   const T0 = { ...SIZES, ...(theme.type || {}) };
   const T = { ...T0, title: Math.round(T0.title * k * 2) / 2, subtitle: Math.max(12, Math.round(T0.subtitle * (k < 1 ? 0.95 : 1) * 2) / 2) };
   // Margen: sin margen a los lados (el gráfico llega al borde de su contenedor)
@@ -71,9 +89,11 @@ export function createFrame(spec, theme, defaults = {}) {
 
   const srcText = chrome && spec.source ? (/^(fuente|source|fonte|quelle)/i.test(spec.source) ? spec.source : words(spec.locale).source + spec.source) : '';
   // Una fuente larga salta a una segunda línea en vez de salirse por la izquierda.
-  const srcLines = srcText ? wrap(srcText, innerW, T.source, 400, 2) : [];
+  // (con holgura: en 11 px la letra del sistema es algo más ancha que Geist)
+  const srcLines = srcText ? wrap(srcText, innerW * 0.96, T.source, 400, 2) : [];
   const srcLH = Math.round(T.source * X * 1.35);
   const sourceH = srcText ? Math.round(18 * Math.max(1, X * 0.95)) + (srcLines.length - 1) * srcLH : 0;
+  if (auto) height += y + sourceH + padB;
   let legendPos = legendPosition(spec, width);
   let legendBottom = null; // leyenda inferior: se dibuja en finish(), cuando el alto es definitivo
 
@@ -94,9 +114,27 @@ export function createFrame(spec, theme, defaults = {}) {
      * y `legend: false` la quita (cada gráfico arma la suya sin preguntar).
      */
     layout(legend = [], opts0 = {}) {
+      const a = this._area(legend, opts0);
+      // `_inset` [arriba, derecha, abajo, izquierda]: lo que su grilla (facet, subplots) le pide ceder para alinear los trazados.
+      const I = spec._inset;
+      if (I) { a.x += I[3]; a.y += I[0]; a.w = Math.max(40, a.w - I[1] - I[3]); a.h = Math.max(40, a.h - I[0] - I[2]); }
+      if (spec._domains) spec._domains.box = [a.y, width - a.x - a.w, height - a.y - a.h, a.x];
+      return a;
+    },
+    /** Un panel le cuenta a su grilla dónde quedó su trazado (px a cada borde del SVG) y los títulos de sus ejes. */
+    plotArea(inner, titles) {
+      if (!spec._domains) return;
+      spec._domains.gaps = [inner.y, width - inner.x - inner.w, height - inner.y - inner.h, inner.x];
+      if (titles) spec._domains.titles = titles;
+    },
+    _area(legend, opts0) {
       let ly = y;
+      // Con un `height` tan bajo que título, leyenda y pie dejarían menos de esto al trazado, el SVG crece lo justo (con `aspect` manda la proporción).
+      const room = () => { const lack = MIN_AREA * XS - (frame.bottom - ly); if (chrome && !auto && !panel && !spec._aspect && lack > 0) height += Math.ceil(lack); };
       // El degradado de una rampa: un id del gráfico, no de sus colores (pieles).
       const opts = { rampId: chartId(spec, 'ramp'), ...opts0 };
+      // Un panel le cuenta a su grilla (facet, subplots) qué leyenda habría dibujado.
+      if (spec._domains) spec._domains.legend = legend;
       const items = spec.legend === false ? [] : withExcluded(legend, spec, theme);
       const extraBottom = Math.max(0, (XS - 1) * 22);
       // Una barra de color (continua o por clases) va abajo si nadie pidió otro
@@ -104,31 +142,42 @@ export function createFrame(spec, theme, defaults = {}) {
       if (items.some((it) => it.type === 'ramp' || it.type === 'steps') && !legendAsked(spec)) frame.legendPosition = legendPos = 'bottom';
       if (items.length && (legendPos === 'left' || legendPos === 'right')) {
         const colW = Math.min(innerW * 0.32, Math.max(90, legendWidth(items, T.legend)));
-        const { svg } = drawLegend(items, legendPos === 'left' ? pad : width - padR - colW, ly + 2, colW, theme, { ...opts, size: T.legend, vertical: true });
+        const { svg, h } = drawLegend(items, legendPos === 'left' ? pad : width - padR - colW, ly + 2, colW, theme, { ...opts, size: T.legend, vertical: true });
         header.push(svg);
         const gap = 16;
+        // Una columna de muchas entradas más alta que el trazado no se corta: crece el SVG.
+        if (!panel && ly + 2 + h > frame.bottom) height += Math.ceil(ly + 2 + h - frame.bottom);
         return { x: legendPos === 'left' ? pad + colW + gap : pad, y: ly, w: innerW - colW - gap, h: Math.max(40, frame.bottom - ly - extraBottom) };
       }
       if (items.length && legendPos === 'bottom') {
         const probe = drawLegend(items, pad, 0, innerW, theme, { ...opts, size: T.legend });
         legendBottom = { items, opts, h: probe.h };
+        if (auto) height += probe.h + 12;
+        room();
         return { x: pad, y: ly, w: innerW, h: Math.max(40, frame.bottom - ly - extraBottom) };
       }
       if (items.length) {
         const { svg, h } = drawLegend(items, pad, ly, innerW, theme, { ...opts, size: T.legend });
         header.push(svg);
         ly += h + 10; // la leyenda pegada al gráfico que explica
+        if (auto) height += h + 10;
       }
+      room();
       // Banda extra bajo el área para etiquetas y títulos de eje agrandados.
       return { x: pad, y: ly, w: innerW, h: Math.max(40, frame.bottom - ly - extraBottom) };
     },
+    /** Pasada de medición (`_measure`, de facet y subplots): el SVG sin dibujar, sólo con su tamaño. */
+    outline: () => `<svg width="${width}" height="${r2(height)}"></svg>`,
     /** Permite a gráficos de alto automático (kpi) fijar el alto final. */
     setHeight(h) { height = h; },
+    /** Contenido que no se comprime (filas de una tabla, tarjetas, cajas): si no cabe en el `height` pedido, el SVG crece en vez de cortarlo. */
+    contain(bottom) { if (!panel && bottom > frame.bottom) height = Math.ceil(bottom + frame.chrome); },
     /**
      * Sin `height` en el spec, el alto justo para que el contenido termine en
      * `bottom` (más el pie). Con `area`, la devuelve con el alto nuevo.
      */
     fit(bottom, area) {
+      if (spec._domains) spec._domains.fits = true; // se mide por su contenido: su grilla le pregunta el alto
       if (spec.height !== undefined) return area;
       height = bottom + frame.chrome;
       return area && { ...area, h: frame.bottom - area.y };
@@ -168,6 +217,8 @@ export function createFrame(spec, theme, defaults = {}) {
           'data-pa-mode': theme.mode,
           'data-pa-lang': String(spec.locale || 'es').slice(0, 2),
           'data-pa-top': r2(frame.top),
+          // Los colores que usa la capa del navegador (tooltip, crosshair, contornos).
+          'data-pa-ui': [theme.surface, theme.ink, theme.muted, theme.tint].join('|'),
           'data-pa-tip': theme.tooltip && (theme.tooltip.bg || theme.tooltip.ink) ? `${theme.tooltip.bg || ''},${theme.tooltip.ink || ''}` : null,
           style: 'max-width:100%;height:auto;font-variant-numeric:lining-nums',
           ...(root ? Object.fromEntries(Object.entries(root).filter(([k]) => k !== 'class')) : {}),
@@ -192,8 +243,8 @@ export function createFrame(spec, theme, defaults = {}) {
 const CSS_NET = '.pa-focus .pa-net .pa-m{opacity:.12}.pa-focus .pa-net .pa-m.pa-on{opacity:1}';
 const CSS_MAP = '.pa-zoom path,.pa-zoom circle,.pa-zoom rect{vector-effect:non-scaling-stroke}.pa-zoom-hide{transition:opacity .2s ease}.pa-zoomed .pa-zoom-hide{opacity:0}';
 const BASE_CSS = (accent, type) => `.pa-m{transition:opacity .15s ease}.pa-focus .pa-m{opacity:.28}.pa-focus .pa-m.pa-on{opacity:1}@media (prefers-reduced-motion:reduce){.pa-m{transition:none}}.pa-chart:focus-visible{outline:2px solid ${accent};outline-offset:2px}.pa-key,.pa-crumb,[data-drill],[data-node]{cursor:pointer}`
-  + (type === 'network' || type === '*' ? CSS_NET : '')
-  + (type === '*' || /^(choropleth|symbolmap|pointmap)$/.test(type) ? CSS_MAP : '');
+  + (type === 'network' || type === 'facet' || type === 'subplots' || type === '*' ? CSS_NET : '')
+  + (type === '*' || /^(choropleth|symbolmap|pointmap|facet|subplots)$/.test(type) ? CSS_MAP : '');
 
 /**
  * Las reglas que cada SVG lleva en su <style> y son iguales en todos, para
@@ -390,7 +441,7 @@ function drawLegend(items, x0, y0, maxW, theme, opts) {
     if (it.off) out.push(el('rect', { x: x + 0.75, y: cy - sw / 2 + 0.75, width: sw - 1.5, height: sw - 1.5, rx: 2, fill: 'none', stroke: it.color, strokeWidth: 1.5 }));
     else if (it.shape === 'line') out.push(el('line', { x1: x, x2: x + sw * 1.2, y1: cy, y2: cy, stroke: it.color, strokeWidth: 2.5, strokeLinecap: it.dashed ? 'butt' : 'round', strokeDasharray: it.dashed ? '4 2.5' : null }));
     else if (it.shape === 'square' && it.dashed) out.push(el('rect', { x: x + 0.6, y: cy - sw / 2 + 0.6, width: sw - 1.2, height: sw - 1.2, rx: 2, fill: it.fill || it.color, stroke: it.stroke || it.color, strokeWidth: 1.2, strokeDasharray: '3 2' }));
-    else if (it.shape === 'square') out.push(el('rect', { x, y: cy - sw / 2, width: sw, height: sw, rx: 2.5, fill: it.color }));
+    else if (it.shape === 'square') out.push(el('rect', { x, y: cy - sw / 2, width: sw, height: sw, rx: 2.5, fill: it.color, fillOpacity: it.opacity }));
     else if (it.shape === 'ring') out.push(el('circle', { cx: x + sw / 2, cy, r: sw / 2 - 1, fill: theme.surface, stroke: it.color, strokeWidth: 1.75 }));
     else if (it.shape === 'none') { /* una nota en la leyenda (p. ej. «1 cuadro = 10»): sin marca */ }
     else out.push(el('circle', { cx: x + sw / 2, cy, r: sw / 2, fill: it.color }));
@@ -425,6 +476,8 @@ function rampTicks(it, rw) {
   const lim = right ? rw - measure(right[1], fs) : Infinity;
   const keep = [];
   for (const tk of inner) {
+    // Sin rótulo, o repetido por redondeo («1, 2, 2»): no va.
+    if (!tk[1] || ends.concat(keep).some((e) => e[1] === tk[1])) continue;
     const w = measure(tk[1], fs), c = tk[0] * rw;
     if (c - w / 2 < last + GAP || c + w / 2 > lim - GAP) continue;
     keep.push(tk);

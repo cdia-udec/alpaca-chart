@@ -29,7 +29,7 @@ Reproduce it with `node scripts/bench.js` (needs Playwright with Chromium instal
 | Theming with CSS, dark mode, hover states | CSS classes | Manual redraw |
 | 50,000+ points | Fast with batching (above) | Fast |
 
-Canvas only wins when a chart needs hundreds of thousands of marks redrawn every frame, such as live streaming or animated particle fields. That is outside what a chart for decisions needs, and well past the point where a heatmap or a density plot (`kde`, `hist`) tells the story better than overplotted points.
+Canvas only wins when a chart needs hundreds of thousands of marks redrawn every frame, such as live streaming or animated particle fields. That is outside what a chart for decisions needs, and well past the point where a heatmap or a density plot (`hexbin`, `kde`, `hist`) tells the story better than overplotted points.
 
 ## How batching works
 
@@ -44,7 +44,7 @@ Scatter, bubble, regplot, residplot, jointplot, strip and swarm use it automatic
 
 - **Text measurement without a DOM.** Width tables calibrated for humanist sans faces let labels be fitted, wrapped and truncated identically in Node and in the browser.
 - **Numbers rounded to two decimals** in all coordinates keeps files small.
-- **One file for the browser.** `toHTML()` and `dashboard()` inline the library (no dependencies) so interactive pages work offline, from a file, or inside an artifact. They inline only the modules the page uses: its chart types and, for maps, only the geometry it draws. A page with a line chart carries about 190 kB and a dashboard page about 235 kB, instead of the whole library (830 kB, minified at build time; the published package still has no dependencies). Maps add their geometry, the geometry registry and the loader; dashboard pages carry only the code that mounts filters, KPIs and tables, since the layout comes already drawn. Data used by several charts is embedded once, with field names written once.
+- **One file for the browser.** `toHTML()` and `dashboard()` inline the library (no dependencies) so interactive pages work offline, from a file, or inside an artifact. They inline only the modules the page uses: its chart types and, for maps, only the geometry it draws. A page with a line chart carries about 260 kB and a dashboard page about 310 kB, instead of the whole library (1,050 kB, minified at build time; the published package still has no dependencies). Maps add their geometry, the geometry registry and the loader; dashboard pages carry only the code that mounts filters, KPIs and tables, since the layout comes already drawn. Data used by several charts is embedded once, with field names written once.
 
 ## Readable by LLMs and crawlers
 
@@ -63,7 +63,7 @@ Pages are where indexing happens. `toHTML()` and `dashboard()` put the summary i
 - **`<title>`**: the chart's name. The browser layer (`render()`, `toHTML`, dashboards) removes it when it adds its own tooltip, so the native one never shows on top. Spark lines and rails get none.
 - **`<metadata>`**: schema.org `Dataset` as JSON-LD, with the data as CSV in `distribution.text`: only the fields the chart uses, raw values (`1240.5`, not `1.240,5`; dates as ISO), at most 50 rows and 4,000 characters, with `contentSize` saying how many rows there are and how many are included. Link columns (`href`) and `javascript:` values are left out. In the JSON `<`, `>` and `&` are escaped, so no value can close the element, a `<script>` or a CDATA section.
 
-Cost of `meta: true` on the 97 gallery charts: a median of 885 bytes (7.7%) per SVG; on maps, under 1%. The default costs nothing.
+Cost of `meta: true` on the 114 gallery charts: a median of 881 bytes (8%) per SVG. The default costs nothing.
 
 | Option | Effect |
 |---|---|

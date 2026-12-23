@@ -4,16 +4,17 @@
 // dentro, canales finos. Título del grupo arriba del bloque cuando hay lugar,
 // etiquetas que sólo aparecen si caben. Drill-down: data-drill + spec.focus.
 import { tipper } from '../tooltip.js';
-import { el, g, text, linkWrap, json } from '../svg.js';
+import { el, g, text, linkWrap, json, r2 } from '../svg.js';
 import { measure, wrap, truncate } from '../text.js';
 import { makeFormat, formatNumber, signed, deltaPct } from '../format.js';
 import { textOn, ramp } from '../theme.js';
-import { humanize, ensureData, highlightSet } from '../data.js';
+import { ensureData, highlightSet, blank } from '../data.js';
 import { createFrame } from '../frame.js';
 import { binnedScale } from '../colorscales.js';
 import { ctx } from '../context.js';
-import { buildHierarchy, focusNode, assignColors, shareFmt, breadcrumb, height, SEP } from '../hierarchy.js';
-import { isEn } from '../i18n.js';
+import { buildHierarchy, focusNode, assignColors, shareFmt, breadcrumb, height, familyLegend, skippedNote, skippedText, SEP } from '../hierarchy.js';
+import { esEn as T, say } from '../i18n.js';
+import { fieldName } from '../meta.js';
 
 /** Algoritmo squarified (Bruls, Huizing & van Wijk, 2000). */
 export function squarify(items, x, y, w, h) {
@@ -24,11 +25,9 @@ export function squarify(items, x, y, w, h) {
   const nodes = items.map((it) => ({ it, area: it.value * scale })).filter((n) => n.area > 0);
   let rect = { x, y, w, h };
   let row = [];
-  const worst = (r, side) => {
-    const s = r.reduce((a, b) => a + b.area, 0);
-    const mx = Math.max(...r.map((n) => n.area)), mn = Math.min(...r.map((n) => n.area));
-    return Math.max((side * side * mx) / (s * s), (s * s) / (side * side * mn));
-  };
+  // La fila en curso, resumida: suma, mayor y menor (recorrerla entera por cada tesela era cuadrático).
+  let sm = 0, mx = 0, mn = Infinity;
+  const worst = (s, hi, lo, side) => Math.max((side * side * hi) / (s * s), (s * s) / (side * side * lo));
   const layoutRow = (r, last) => {
     const s = r.reduce((a, b) => a + b.area, 0);
     if (rect.w >= rect.h) {
@@ -45,8 +44,9 @@ export function squarify(items, x, y, w, h) {
   };
   nodes.forEach((n, idx) => {
     const side = Math.min(rect.w, rect.h);
-    if (!row.length || worst([...row, n], side) <= worst(row, side)) row.push(n);
-    else { layoutRow(row, false); row = [n]; }
+    const s2 = sm + n.area, hi = Math.max(mx, n.area), lo = Math.min(mn, n.area);
+    if (!row.length || worst(s2, hi, lo, side) <= worst(sm, mx, mn, side)) { row.push(n); sm = s2; mx = hi; mn = lo; }
+    else { layoutRow(row, false); row = [n]; sm = mx = mn = n.area; }
     if (idx === nodes.length - 1) layoutRow(row, true);
   });
   return out;
@@ -97,8 +97,7 @@ function squarifyBanded(items, x, y, w, h, bh, gap) {
 
 export function treemap(spec, theme) {
   const locale = spec.locale || 'es';
-  const en = isEn(locale);
-  const { root, fields, valueField } = buildHierarchy(spec);
+  const { root, fields, valueField, skipped } = buildHierarchy(spec, { rest: true });
   const focus = focusNode(root, spec.focus);
   // El color sigue a la entidad: se asigna sobre el árbol completo, así al
   // entrar a un grupo sus elementos conservan la familia de color del padre.
@@ -109,13 +108,14 @@ export function treemap(spec, theme) {
   const fmt = makeFormat(spec.format, locale, allValues);
   const share = shareFmt(locale);
   const hl = highlightSet(spec);
+  const dim = (n) => !!hl && !n.path.some((p) => hl.has(p));
 
   // Variación vs. el periodo anterior (con `time`) o vs. `compareData`.
   const prevRows = spec.compareData ?? spec._prev?.data;
   const prevLabel = spec.compareLabel ?? spec._prev?.label;
   const prevMap = new Map();
   if (prevRows && prevRows.length) {
-    const pr = buildHierarchy({ ...spec, data: prevRows, time: undefined }).root;
+    const pr = buildHierarchy({ ...spec, data: prevRows, time: undefined }, { rest: true, allowEmpty: true }).root;
     (function walk(n) { prevMap.set(n.path.join('\u0000'), n.value); n.children.forEach(walk); })(pr);
   }
   const changeOf = (n) => { const pv = prevMap.get(n.path.join('\u0000')); return pv > 0 ? n.value / pv - 1 : null; };
@@ -136,26 +136,26 @@ export function treemap(spec, theme) {
   let legend = [];
   if (byChange) {
     const lab = signed((v) => formatNumber(v * 100, 0, locale) + '%');
-    const ttl = (en ? 'Change' : 'Variación') + (prevLabel ? ' vs ' + prevLabel : '');
+    const ttl = T(locale, 'Variación', 'Change') + (prevLabel ? ' vs ' + prevLabel : '');
     legend = bins
       ? [{ type: 'steps', colors: bins.colors, labels: bins.breaks.map(lab), title: ttl }]
       : [{ type: 'ramp', stops: divRamp, min: lab(-cMax), max: lab(cMax), domain: [-cMax, cMax], format: lab, title: ttl }];
   } else if (height(root) > 1 && root.children.length > 1) {
     // Leyenda del primer nivel, también al entrar a un grupo: clic = ver solo
     // esa categoría en todo el plano; shift + clic = quitarla (en el navegador).
-    const tops = root.children;
-    const active = focus.path[0];
-    legend = tops.filter((c) => !c.folded).map((c) => ({ label: `${c.name} ${share(c.value, root.value)}`, value: c.name, color: c.color, shape: 'square', active: active === undefined ? undefined : active === c.name }));
-    if (tops.some((c) => c.folded)) legend.push({ label: en ? 'Other' : 'Otros', color: theme.other, shape: 'square' });
+    legend = familyLegend(root, theme, spec, { dim, active: focus.path[0], label: (c) => `${c.name} ${share(c.value, root.value)}` });
   }
 
   // En pantallas angostas el treemap crece hacia abajo: rectángulos legibles.
   const W = spec.width || 720;
-  const frame = createFrame(spec, theme, { height: W < 560 ? Math.round(Math.min(780, W * 1.15 + 170)) : Math.round(Math.max(440, Math.min(620, W * 0.62))) });
+  const frame = createFrame(spec, theme, { height: W < 560 ? Math.round(Math.min(560, W * 1.35)) : Math.round(Math.max(460, Math.min(640, W * 0.64))) });
   let area = frame.layout(legend);
   const body = [];
   const bc = breadcrumb(focus, area.x, area.y, area.w, theme, locale);
   if (bc.h) { body.push(bc.svg); area = { ...area, y: area.y + bc.h, h: area.h - bc.h }; }
+  const note = skippedNote(skipped, area, theme, locale);
+  body.push(note.svg);
+  area = note.area;
 
   const total = focus.value;
   const grand = root.value;
@@ -167,24 +167,25 @@ export function treemap(spec, theme) {
     const ch = showChange ? changeOf(n) : null;
     return TT(Object.fromEntries(n.path.map((v, i) => [fields[i], v])),
       n.path.join(SEP),
-      `${fmt(n.value)} · ${share(n.value, grand)} ${en ? 'of total' : 'del total'}`,
-      n.parent && n.parent.depth > 0 ? `${parentShare} ${en ? 'of' : 'de'} ${n.parent.name}` : '',
+      `${fmt(n.value)} · ${share(n.value, grand)} ${T(locale, 'del total', 'of total')}`,
+      n.parent && n.parent.depth > 0 ? `${parentShare} ${T(locale, 'de', 'of')} ${n.parent.name}` : '',
       ch !== null ? `${pctTxt(ch)} ${prevLabel ? 'vs ' + prevLabel : ''}`.trim() : ''
     );
   };
-  const dim = (n) => hl && !n.path.some((p) => hl.has(p));
   // `href: "campo"`: cada hoja enlaza a la URL de su fila.
-  const rowsAll = spec.href ? ensureData(spec) : null;
-  const hrefOf = (n) => {
-    if (!spec.href) return undefined;
-    const r = rowsAll.find((row) => n.path.every((v, i) => String(row[fields[i]]) === String(v)));
-    return r ? r[spec.href] : undefined;
-  };
+  const hrefs = new Map();
+  if (spec.href) for (const r of ensureData(spec)) {
+    let last = fields.length;
+    while (last > 1 && blank(r[fields[last - 1]])) last--; // una rama corta termina en su padre
+    const k = fields.slice(0, last).map((f) => String(r[f])).join('\u0000');
+    if (!hrefs.has(k)) hrefs.set(k, r[spec.href]);
+  }
+  const hrefOf = (n) => hrefs.get(n.path.join('\u0000'));
 
   // `shareOf`: dentro de un grupo (`focus`), la participación que escribe cada
   // tesela: la del grupo (por defecto), la del total, o las dos.
   const shareOf = spec.shareOf ?? 'group';
-  const ofTotal = en ? 'of total' : 'del total';
+  const ofTotal = T(locale, 'del total', 'of total');
   // Si la cifra larga no cabe, una más corta antes que ninguna: con "both", la
   // del grupo; con "total", la cifra sola (el tooltip dice de qué).
   const shareText = (n) => {
@@ -200,10 +201,12 @@ export function treemap(spec, theme) {
   // primer nivel lleva título cuando el color no basta para reconocer a los
   // grupos: color por variación, `highlight` (el resto va en gris), grupos que
   // caen en el gris de «Otros», sin leyenda, o dentro de un grupo (`focus`),
-  // donde todos sus subgrupos comparten el color del padre.
+  // donde todos sus subgrupos comparten el color del padre. Con tres niveles o
+  // más, el segundo siempre: ni el color ni la leyenda lo nombran, y sus hojas
+  // suelen repetirse de un grupo a otro («Asia» bajo cada producto).
   const gt = spec.groupTitles ?? 'auto';
   const colorBlind = byChange || !!hl || root.children.some((c) => c.folded) || spec.legend === false || focus.path.length > 0;
-  const bandDepths = new Set(gt === true || (gt === 'auto' && colorBlind) ? [1] : Array.isArray(gt) ? gt.map(Number) : []);
+  const bandDepths = new Set(gt === 'auto' ? [colorBlind && 1, height(focus) >= 3 && 2].filter(Boolean) : gt === true ? [1] : Array.isArray(gt) ? gt.map(Number) : []);
   const bandOf = (d) => (bandDepths.has(d) ? BAND(d) : 0);
   const narrow = area.w < 560;
   const leafFill = (n) => (dim(n) ? theme.dim : byChange ? changeColor(changeOf(n)) : n.color);
@@ -258,7 +261,8 @@ export function treemap(spec, theme) {
     // Grupo con título pedido pero sin lugar para la franja: si ninguna de sus
     // teselas lleva nombre, el del grupo va dentro, sobre ellas (sin capturar
     // el puntero, así cada tesela conserva su tooltip).
-    if (bh && !banded && !inner.some((s) => s.includes('<text'))) {
+    // En un segundo nivel titulado por omisión no: cruzaría los canales de sus teselas.
+    if (bh && !banded && (relDepth === 1 || gt !== 'auto') && !inner.some((s) => s.includes('<text'))) {
       const lab = tileLabel(n.name, titleText(n), x, y, w, h, textOn(leafFill(firstLeaf(n)), theme), null, relDepth);
       if (lab.length) parts.push(g({ class: 'pa-glabel', 'pointer-events': 'none' }, lab));
     }
@@ -277,12 +281,16 @@ export function treemap(spec, theme) {
   const leaves = [];
   (function walk(n) { if (!n.children.length) leaves.push(n); n.children.forEach(walk); })(focus);
   const top3 = leaves.sort((a, b) => b.value - a.value).slice(0, 3).map((l) => `${l.name} ${share(l.value, total)}`).join(', ');
-  const what = humanize(valueField);
+  const what = fieldName(null, valueField, locale) || T(locale, 'número de filas', 'number of rows');
   const where = focus.path.length ? ` (${focus.path.join(SEP)})` : '';
-  const desc = en
-    ? `Treemap of ${what}${where} across ${fields.length} level${fields.length > 1 ? 's' : ''}, total ${fmt(total)}. Largest: ${top3}.`
-    : `Treemap de ${what.toLowerCase()}${where} en ${fields.length} nivel${fields.length > 1 ? 'es' : ''}, total ${fmt(total)}. Mayores: ${top3}.`;
-  return frame.finish(body, { desc, type: 'treemap' });
+  const desc = say(locale, [
+    'Treemap de {0} en {1 nivel|niveles}, total {2}. Mayores: {3}.',
+    'Treemap of {0} across {1 level|levels}, total {2}. Largest: {3}.',
+    'Treemap de {0} em {1 nível|níveis}, total {2}. Maiores: {3}.',
+    'Treemap : {0}, {1 niveau|niveaux}, total {2}. Les plus grands : {3}.',
+    'Treemap: {0}, {1 Ebene|Ebenen}, Summe {2}. Größte: {3}.',
+  ], what + where, fields.length, fmt(total), top3);
+  return frame.finish(body, { desc: `${desc} ${skippedText(skipped, locale)}`.trim(), type: 'treemap' });
 }
 
 /**
@@ -290,9 +298,28 @@ export function treemap(spec, theme) {
  * la cifra o una lista de cifras de la más larga a la más corta: se escribe la
  * primera que cabe bajo el nombre. Con `wrapMode`, el nombre toma las líneas
  * que quepan a lo alto (más de tres si hay lugar) y la cifra va debajo siempre
- * que quepa a algún tamaño; sólo si no, el nombre solo.
+ * que quepa a algún tamaño; sólo si no, el nombre solo. Una tesela angosta y
+ * alta donde nada cabe a lo ancho lleva el nombre girado, de abajo hacia arriba.
  */
-function tileLabel(name, pct, x, y, w, h, fill, value, depth, wrapMode = false) {
+export function tileLabel(name, pct, x, y, w, h, fill, value, depth, wrapMode = false) {
+  // Ni el nombre más corto cabe: miles de teselas ínfimas no se miden.
+  if (w < 15 * Math.min(1, ctx.textScale) || h < 15 * Math.min(1, ctx.textScale)) return [];
+  const out = flatLabel(name, pct, x, y, w, h, fill, value, depth, wrapMode);
+  if (out.length || h < w * 1.3) return out;
+  const X = ctx.textScale;
+  const sub = [].concat(pct)[0] ?? '';
+  for (let size = Math.min(12, (w - 6) / X); size >= 9.5; size -= 0.5) {
+    const nw = measure(name, size, 600);
+    if (nw > h - 12) continue;
+    const at = (dy) => `translate(${r2(x + w / 2 + size * X * 0.35)},${r2(y + dy)}) rotate(-90)`;
+    out.push(text(0, 0, name, { transform: at(6), fill, fontSize: size, fontWeight: 600, textAnchor: 'end' }));
+    if (sub && nw + 8 + measure(sub, size * 0.85) <= h - 12) out.push(text(0, 0, sub, { transform: at(6 + nw + 8), fill, fontSize: size * 0.85, textAnchor: 'end' }));
+    return out;
+  }
+  return out;
+}
+
+function flatLabel(name, pct, x, y, w, h, fill, value, depth, wrapMode) {
   const out = [];
   const pad = w < 60 || h < 40 ? 5 : 8;
   const maxSize = depth <= 1 ? 24 : depth === 2 ? 18 : 15;
@@ -305,7 +332,7 @@ function tileLabel(name, pct, x, y, w, h, fill, value, depth, wrapMode = false) 
   const linesAt = (size, lh, below) => wrap(name, room, size, 600, wrapMode ? Math.max(3, Math.floor((h - pad * 1.5 - below) / lh)) : 3);
   const put = (lines, size, lh, sub, pctSize) => {
     lines.forEach((l, i) => out.push(text(x + pad, y + pad + size * X * 0.88 + i * lh, l, { fill, fontSize: size, fontWeight: 600 })));
-    if (sub !== undefined) out.push(text(x + pad, y + pad + size * X * 0.88 + (lines.length - 1) * lh + pctSize * X + 4, sub, { fill, fontSize: pctSize, opacity: 0.86 }));
+    if (sub !== undefined) out.push(text(x + pad, y + pad + size * X * 0.88 + (lines.length - 1) * lh + pctSize * X + 4, sub, { fill, fontSize: pctSize }));
     return out;
   };
   const fitsWidth = (lines, size) => lines.every((l) => measure(l, size, 600) <= room) && !/…$/.test(lines[lines.length - 1]);

@@ -27,6 +27,20 @@ test('200 mil filas en strip, violin y dotplot: sin desbordar la pila', () => {
   }
 });
 
+test('200 mil filas en table y residplot: sin desbordar la pila', () => {
+  const big = Array.from({ length: 200000 }, (_, i) => ({ a: i % 977, v: Math.sin(i) * 100 + (i % 977) / 10 }));
+  for (const spec of [{ type: 'table' }, { type: 'residplot', x: 'a', y: 'v' }]) assert.match(plot({ ...spec, data: big, locale: 'en' }), /^<svg/, spec.type);
+});
+
+test('strip con más de 1.500 puntos en total: capa densa en todas las categorías; con menos, círculos', () => {
+  const rows = (n) => Array.from({ length: n }, (_, i) => ({ g: 'ABCD'[i % 4], v: Math.sin(i) * 100 }));
+  const n = (s) => (s.match(/<circle/g) || []).length;
+  const big = plot({ type: 'strip', data: rows(2000), x: 'g', y: 'v' });
+  assert.equal(n(big), 0);
+  assert.match(big, /data-near=/);
+  assert.ok(n(plot({ type: 'strip', data: rows(400), x: 'g', y: 'v' })) >= 400);
+});
+
 test('dotLayer: el path relativo cae a ≤ 0.1 px de cada centro y data-near conserva el tooltip', () => {
   const cs = dots(2000);
   const out = dotLayer(cs.map((c) => ({ ...c })), { caps: false }); // el camino de arcos
@@ -63,12 +77,14 @@ test('dotLayer: más de `caps` puntos van como trazos de punta redonda; caps: fa
   const ids = [...capped.matchAll(/<path id="(pa-dd[a-z0-9]+)" d="M[\d.]+ [\d.]+h0m/g)].map((m) => m[1]);
   assert.equal(ids.length, 2);
   for (const id of ids) assert.equal(count(capped, new RegExp(`<use href="#${id}"`, 'g')), 2);
-  // Los centros caen a ≤ 0.1 px: se recorre el trazo relativo del primer estilo.
+  // Cada centro dibujado es el de un punto, a ≤ 0,1 px: se recorre el trazo relativo del primer estilo.
   const d = capped.match(/<path id="pa-dd[a-z0-9]+" d="([^"]+)"/)[1];
   const steps = d.split('h0').filter(Boolean).map((t) => t.slice(1).replace(/(\d)-/g, '$1 -').trim().split(/[ ,]+/).map(Number));
   let x = 0, y = 0;
-  const first = cs.filter((c, i) => i % 2 === 0);
-  steps.forEach(([dx, dy], i) => { x += dx; y += dy; assert.ok(Math.abs(x - first[i].cx) <= 0.06 && Math.abs(y - first[i].cy) <= 0.06, `punto ${i}`); });
+  const at = (px, py) => `${Math.round(px * 10)},${Math.round(py * 10)}`;
+  const first = new Set(cs.filter((c, i) => i % 2 === 0).map((c) => at(c.cx, c.cy)));
+  assert.ok(steps.length > 1000);
+  steps.forEach(([dx, dy], i) => { x += dx; y += dy; assert.ok(first.has(at(x, y)), `punto ${i}`); });
 });
 
 test('presupuestos: scatter 20 mil < 1700 kB, regplot 5 mil < 450 kB, pairplot 3 mil < 850 kB, con tooltip por punto', () => {
@@ -183,4 +199,12 @@ test('pointmap: 5 000 puntos densos dibujan a < 25 B por punto (sin el índice d
   const arcs = plot({ ...spec, denseDots: false }).replace(/data-near='[^']*'/, '');
   assert.doesNotMatch(arcs, /h0/);
   assert.ok(arcs.length > drawn.length * 3, `${arcs.length} vs ${drawn.length}`);
+});
+
+test('capa densa: el índice cubre todas las series y sólo arma los textos que guarda', () => {
+  let built = 0;
+  const circles = Array.from({ length: 40000 }, (_, i) => ({ cx: u() * 600, cy: u() * 300, r: 2, fill: i < 20000 ? '#111111' : '#222222', 'data-tip': () => { built++; return i < 20000 ? 'uno' : 'dos'; } }));
+  const out = String(dotLayer(circles));
+  assert.ok(out.includes('uno') && out.includes('dos'));
+  assert.ok(built <= 20000, `${built} textos`);
 });

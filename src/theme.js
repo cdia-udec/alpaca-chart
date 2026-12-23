@@ -4,16 +4,16 @@
 // fondos y rampas, y magenta #DC008D sólo para destacar (`highlight`): nunca
 // en ejes, texto ni controles. Tipografía Geist / Geist Mono.
 //
-// Las paletas categóricas están validadas (no a ojo) con el validador de
-// paletas OKLab, con el piso de croma de las familias sobrias (0,04): banda de
-// luminosidad, separación bajo daltonismo (protan/deutan) entre vecinos y piso
-// de visión normal.
-//   alpaca · adyacentes ΔE CVD 15,7 · visión normal 20,6 · primeros 3 todos-los-pares 12,5
-//   noche  · adyacentes ΔE CVD 11,3 · visión normal 15,6 · primeros 3 todos-los-pares 14,7,
+// Las paletas categóricas están validadas (no a ojo) con validatePalette():
+// banda de luminosidad, piso de croma 0,10, separación bajo daltonismo
+// (protan/deutan) entre vecinos y piso de visión normal.
+//   alpaca · adyacentes ΔE CVD 10,5 · visión normal 21,4 · primeros 4 distinguibles entre todos los pares
+//   noche  · adyacentes ΔE CVD 8,4 · visión normal 17,6 · primeros 4 distinguibles entre todos los pares,
 //            y cada color ≥ 3:1 contra el navy del fondo
-// Cinco colores: desde la 6ª serie, grises (`others`) que se turnan entre tres
-// luces, para que dos series vecinas nunca sean el mismo gris. El ORDEN de los
-// colores es parte de la seguridad: no lo cambies sin volver a validar.
+// Ocho colores, cálidos y fríos, con el navy primero: desde la 9ª serie, grises
+// (`others`) que se turnan entre tres luces, para que dos series vecinas nunca
+// sean el mismo gris. El ORDEN de los colores es parte de la seguridad: no lo
+// cambies sin volver a validar.
 
 export const FONT = "'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 export const MONO = "'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace";
@@ -27,9 +27,9 @@ export const ALPACA = {
   accent: '#DC008D',
 };
 
-import { resolveColorScale, interpolate, sample } from './colorscales.js';
-import { parseRgb, isColor, lin, gam, unit, rgbToHex, luminance, contrast, toOklab, fromOklab } from './rgb.js';
-import { FAMILIES, MUTED_CHROMA } from './families.js';
+import { resolveColorScale, interpolate, sample, registerScales, byName } from './colorscales.js';
+import { parseRgb, isColor, lin, gam, unit, rgbToHex, luminance, contrast, toOklab, fromOklab, isMixable, liftContrast } from './rgb.js';
+import { FAMILIES, RAMPS, DIVERGING_RAMPS } from './families.js';
 import { colorLiteral } from './data.js';
 export { parseRgb };
 
@@ -49,28 +49,23 @@ const papel = {
   surface: ALPACA.ground,
   ink: ALPACA.navy,
   lede: ALPACA.inkSoft,
-  muted: '#6B7A90',
+  muted: '#637186',
   grid: '#E1E8EC',
   axis: '#C2CDD8',
   tint: '#E6EFF4',
   tint2: '#D0E2EE',
   dim: '#D2DDE6', // marcas fuera de foco (highlight)
   other: '#A2AFBE', // "Otros"
-  others: ['#A2AFBE', '#737D89', '#8A95A1'], // grises de la 6ª serie en adelante
+  others: ['#A2AFBE', '#737D89', '#8A95A1'], // grises más allá de la paleta
   accent: ALPACA.accent, // lo destacado con `highlight`
   link: 0.32,
-  categorical: [
-    '#2E5297', // navy de datos
-    '#7BB7DA', // hielo
-    '#1D777B', // laguna
-    '#9D99C2', // lavanda pizarra
-    '#435A73', // pizarra
-  ],
-  // Secuencial: faceta iluminada → navy.
-  sequential: ['#EEF5F9', '#DFECF3', '#BAD3E7', '#97BAD9', '#6A93C0', '#3F6AA3', '#1C4380', '#082959'],
+  // navy de datos, terracota, laguna, ámbar, lavanda, oliva, cacao, cielo
+  categorical: ['#2E5297', '#C15625', '#008671', '#E0A137', '#9486D6', '#9A9E48', '#8C452E', '#5EB4DD'],
+  // Secuencial: arena → verde agua → laguna → navy, con pasos parejos.
+  sequential: ['#F6F3E3', '#C7DFB2', '#86C8A7', '#50AAA0', '#248A98', '#14688C', '#0E4773', '#082959'],
   // Divergente: navy ↔ niebla ↔ arcilla (el magenta queda para destacar).
   diverging: ['#082959', '#3F6AA3', '#97BAD9', '#ECEFEF', '#E3B9A0', '#B86E4B', '#7A3A1F'],
-  status: { good: '#178A68', warning: '#B87A00', critical: '#C9531A' },
+  status: { good: '#2F7D32', warning: '#A86A00', critical: '#B3192B' },
   ...STRUCT,
 };
 
@@ -91,19 +86,19 @@ const noche = {
   // se funde con el fondo.
   dim: '#677585', // 3,0:1
   other: '#7F8791', // 3,9:1
-  others: ['#7F8791', '#9BA2AB', '#6F777F'], // grises de la 6ª serie en adelante (3,9 · 5,5 · 3,1:1)
+  others: ['#7F8791', '#9BA2AB', '#6F777F'], // grises más allá de la paleta (3,9 · 5,5 · 3,1:1)
   accent: '#F03DA6',
   link: 0.4,
-  // 3,1 · 4,9 · 3,1 · 4,6 · 3,1 contra el fondo.
-  categorical: ['#416FD9', '#57A0BC', '#32825E', '#A184D0', '#55798C'],
+  // Cada uno ≥ 3:1 contra el fondo.
+  categorical: ['#4B70D7', '#CA4C27', '#069C82', '#B68E1E', '#9062B2', '#667C2A', '#C9796B', '#3C9FD1'],
   // Rellenos (celdas, regiones, teselas): del 2:1 al hielo con pasos parejos
   // (ΔE OKLab ≈ 7 entre clases vecinas). Un relleno no necesita 3:1: lo
   // separa el hueco del fondo; subirlo más aplasta la escala.
-  sequential: ['#1E5A96', '#306EAB', '#4684BF', '#5D99D0', '#78AFE0', '#94C5EE', '#B4DAFA', '#D5EFFF'],
+  sequential: ['#2B5C8C', '#1F7799', '#22929F', '#3DAAA1', '#69C19E', '#9AD49A', '#CCE3A7', '#F6F3C5'],
   // Centro gris neutro (2,4:1); a cada lado un tono propio (azul / arcilla)
   // con croma desde el primer paso, así ±poco ya se distinguen (ΔE ≥ 11).
   diverging: ['#9ECEFF', '#6FA7EE', '#5985BE', '#5C646D', '#B2714F', '#DF8E63', '#FEB894'],
-  status: { good: '#2BB38A', warning: '#E0A030', critical: '#E8743F' },
+  status: { good: '#5FD08A', warning: '#F2C14E', critical: '#FF8A7A' },
   ...STRUCT,
 };
 
@@ -137,7 +132,6 @@ export const palettes = {
 export const paletteFamilies = {
   alpaca: {
     label: { es: 'Alpaca', en: 'Alpaca' },
-    minChroma: MUTED_CHROMA,
     colors: papel.categorical, dark: noche.categorical,
     sequential: papel.sequential, sequentialDark: noche.sequential,
     diverging: papel.diverging, divergingDark: noche.diverging,
@@ -147,22 +141,36 @@ export const paletteFamilies = {
 };
 for (const [k, f] of Object.entries(FAMILIES)) { palettes[k] = f.colors; palettes[k + '-noche'] = f.dark; }
 
-// Rampas secuenciales (un tono, claro → oscuro) y divergentes.
-export const ramps = {
-  alpaca: papel.sequential,
-  hielo: papel.sequential,
-  indigo: CDIA.sequential,
-  magenta: ['#FBEAF0', '#F6CADA', '#EE9DBA', '#E46F98', '#D42A5E', '#A81F4A', '#7A1636', '#4D0E22'],
-  teal: ['#E6F5F2', '#C2E8E1', '#8CD3C6', '#52BBA8', '#1E9C89', '#167A6B', '#0F5A4F', '#093B34'],
-  amber: ['#FDF3E1', '#F9E0B5', '#F4C77E', '#EEAD4E', '#E8A33D', '#BF7F1F', '#8C5C14', '#5C3C0C'],
-  'alpaca-diverging': papel.diverging,
-  'indigo-magenta': CDIA.diverging,
-  'teal-rust': ['#0F5A4F', '#1E9C89', '#8CD3C6', '#ECEBE6', '#E8B49A', '#C46A3F', '#7F3A1B'],
+// Rampas secuenciales (claro → oscuro; en fondo oscuro, al revés: lo alto es
+// lo que más resalta) y divergentes, por nombre: { light, dark, kind }.
+const back = (a) => [...a].reverse();
+const RAMP_BOOK = {
+  alpaca: { light: papel.sequential, dark: noche.sequential },
+  indigo: { light: CDIA.sequential, dark: CDIA.sequentialDark },
+  ...Object.fromEntries(Object.entries({
+    magenta: ['#FBEAF0', '#F4BFD2', '#EC93B3', '#E2658E', '#D52D60', '#A61F49', '#781635', '#4D0E22'],
+    teal: ['#E6F5F2', '#AFE0D7', '#78CABB', '#43B09D', '#1C9381', '#157466', '#0E574C', '#093B34'],
+    amber: ['#FDF3E1', '#F7D7A2', '#F1B864', '#DD9935', '#BE7E1F', '#9C6717', '#7B5111', '#5C3C0C'],
+  }).map(([k, light]) => [k, { light, dark: back(light) }])),
+  ...RAMPS,
+  'alpaca-diverging': { light: papel.diverging, dark: noche.diverging, kind: 'diverging' },
+  'indigo-magenta': { light: CDIA.diverging, dark: CDIA.divergingDark, kind: 'diverging' },
+  'teal-rust': { light: ['#0F5A4F', '#1E9C89', '#8CD3C6', '#ECEBE6', '#E8B49A', '#C46A3F', '#7F3A1B'], dark: ['#8CD3C6', '#52BBA8', '#1E9C89', '#5C646D', '#C46A3F', '#E8946A', '#F5C3A8'], kind: 'diverging' },
 };
-for (const [k, f] of Object.entries(FAMILIES)) { ramps[k] = f.sequential; ramps[k + '-diverging'] = f.diverging; }
+for (const [k, r] of Object.entries(DIVERGING_RAMPS)) RAMP_BOOK[k] = { ...r, kind: 'diverging' };
+for (const [k, f] of Object.entries(FAMILIES)) {
+  RAMP_BOOK[k] = { light: f.sequential, dark: f.sequentialDark };
+  RAMP_BOOK[k + '-diverging'] = { light: f.diverging, dark: f.divergingDark, kind: 'diverging' };
+}
+export const ramps = Object.fromEntries(Object.entries(RAMP_BOOK).map(([k, r]) => [k, r.light]));
+// `colorScale: "laguna"` vale igual que `ramp: "laguna"`.
+registerScales(RAMP_BOOK);
 
-/** La familia de paletas con ese nombre (sólo las propias, nunca del prototipo), o null. */
-export const familyOf = (name) => (typeof name === 'string' && Object.prototype.hasOwnProperty.call(paletteFamilies, name) ? paletteFamilies[name] : null);
+// Colores claros de las familias propias (ver `thin` en seriesColors).
+const HOUSE = new Set(Object.values(paletteFamilies).flatMap((f) => f.colors));
+
+/** La familia de paletas con ese nombre (sin importar mayúsculas ni tildes), o null. */
+export const familyOf = (name) => byName(paletteFamilies, name) ?? null;
 
 /** Nombres de las familias de paletas (la de fábrica primero). */
 export const familyNames = () => Object.keys(paletteFamilies);
@@ -243,7 +251,8 @@ function sanitize(theme, base, trusted = false) {
 
 /** Paleta categórica por nombre: propias, matplotlib cualitativas o muestras de una colormap. */
 function namedPalette(name, n = 8) {
-  if (own(palettes, name)) return palettes[name]; // own(): "constructor" no es una paleta
+  const p = byName(palettes, name);
+  if (p) return p;
   const cs = resolveColorScale(name);
   if (!cs) return null;
   if (cs.kind === 'qualitative') return cs.stops;
@@ -251,11 +260,11 @@ function namedPalette(name, n = 8) {
   return Array.from({ length: n }, (_, i) => interpolate(cs.stops, (i + 1) / (n + 1)));
 }
 
-/** Rampa secuencial/divergente por nombre: propias o cualquier colormap. */
-function namedRamp(name) {
-  if (own(ramps, name)) return ramps[name];
-  const cs = resolveColorScale(name);
-  return cs && cs.kind !== 'qualitative' ? sample(cs.stops, 17) : null;
+/** Rampa por nombre, propia o colormap: { stops, kind } según el modo del tema, o null. */
+function namedRamp(name, mode) {
+  const cs = resolveColorScale(name, mode);
+  if (!cs || cs.kind === 'qualitative') return null;
+  return cs.own ? cs : { ...cs, stops: sample(cs.stops, 17) };
 }
 
 /**
@@ -286,8 +295,8 @@ export function getTheme(t, trusted = false) {
   const merged = deepMerge(base, over);
   delete merged.extends;
   if (typeof merged.categorical === 'string') merged.categorical = namedPalette(merged.categorical) || base.categorical;
-  if (typeof merged.sequential === 'string') merged.sequential = namedRamp(merged.sequential) || base.sequential;
-  if (typeof merged.diverging === 'string') merged.diverging = namedRamp(merged.diverging) || base.diverging;
+  if (typeof merged.sequential === 'string') merged.sequential = namedRamp(merged.sequential, merged.mode)?.stops || base.sequential;
+  if (typeof merged.diverging === 'string') merged.diverging = namedRamp(merged.diverging, merged.mode)?.stops || base.diverging;
   return sanitize(merged, base, trusted);
 }
 
@@ -307,10 +316,10 @@ export function themeFor(spec = {}) {
     if (p && p.length) t = { ...t, categorical: p };
   }
   if (spec.ramp) {
-    const r = Array.isArray(spec.ramp) ? spec.ramp.filter(isColor) : namedRamp(spec.ramp);
-    if (r && r.length >= 2) t = { ...t, sequential: r };
+    const r = Array.isArray(spec.ramp) ? { stops: spec.ramp.filter(isColor) } : namedRamp(spec.ramp, t.mode);
+    if (r && r.stops.length >= 2) t = { ...t, [r.kind === 'diverging' ? 'diverging' : 'sequential']: r.stops };
   }
-  const cs = resolveColorScale(spec.colorScale ?? spec.cmap ?? spec.colormap);
+  const cs = resolveColorScale(spec.colorScale ?? spec.cmap ?? spec.colormap, t.mode);
   if (cs && cs.kind !== 'qualitative') {
     const stops = sample(cs.stops, 17);
     // `cmap`: la escala se usa completa (sin recortar el extremo claro como la rampa de fábrica).
@@ -357,10 +366,16 @@ export function mix(a, b, t) {
 }
 
 
-/** Texto blanco o tinta según qué contraste mejor sobre el relleno. */
+/**
+ * Texto blanco o tinta según qué contraste mejor sobre el relleno. En los tonos
+ * medios ninguno llega a 4,5:1: ahí la tinta se oscurece lo justo para llegar.
+ */
 export function textOn(fill, theme) {
   const dark = theme.mode === 'dark' ? theme.surface : theme.ink;
-  return contrast('#FFFFFF', fill) >= contrast(dark, fill) ? '#FFFFFF' : dark;
+  const w = contrast('#FFFFFF', fill), d = contrast(dark, fill);
+  if (Math.max(w, d) >= 4.5 || !isMixable(fill)) return w >= d ? '#FFFFFF' : dark;
+  for (let t = 0.2; t < 1; t += 0.2) { const c = mix(dark, '#000000', t); if (contrast(c, fill) >= 4.5) return c; }
+  return '#000000';
 }
 
 /** Interpola en RGB lineal a lo largo de una rampa de colores. t ∈ [0,1]. */
@@ -407,11 +422,24 @@ export function colorMap(keys, theme, overrides = {}) {
   return map;
 }
 
-/** Los grises de la 6ª serie en adelante; un tema que sólo cambia `other` usa ese. */
-export const othersOf = (theme) => (Array.isArray(theme.others) && theme.others[0] === theme.other ? theme.others : [theme.other]);
+/**
+ * Colores de respuestas en escala (`stack: "diverging"`), de un extremo al otro:
+ * la rampa divergente, con los cálidos en el desacuerdo y la neutra (la del
+ * medio, si son impares) en gris. Una `colorScale` pedida va en su propio sentido.
+ */
+export function scaleMap(keys, theme, spec = {}) {
+  const mid = (keys.length - 1) / 2, n = Math.ceil(mid), asked = !!(spec.colorScale ?? spec.ramp);
+  return new Map(keys.map((s, i) => {
+    if (spec.colors?.[s]) return [s, spec.colors[s]];
+    if (i === mid) return [s, theme.dim];
+    const k = i < mid ? i : keys.length - 1 - i; // 0 = la más extrema
+    const t = n > 1 ? 0.04 + (k * 0.29) / (n - 1) : 0.17;
+    return [s, ramp(theme.diverging, (i < mid) === asked ? t : 1 - t)];
+  }));
+}
 
-/** ¿Es uno de los grises de "más allá de la paleta"? */
-export const isOther = (color, theme) => othersOf(theme).includes(color);
+/** Los grises más allá de la paleta; un tema que sólo cambia `other` usa ese. */
+export const othersOf = (theme) => (Array.isArray(theme.others) && theme.others[0] === theme.other ? theme.others : [theme.other]);
 
 /**
  * Versión legible de un color de serie para usarlo en TEXTO: lo oscurece
@@ -449,11 +477,21 @@ export function fontSpec(font) {
  * Color de cada serie: los `colors` fijados y luego la paleta en orden; con
  * `highlight` (`hl`, un Set) las demás van atenuadas. Una serie única (`single`,
  * por defecto si hay una sola clave) lleva `colors[clave]`, el `color` literal
- * del spec o el primer color. Devuelve { cmap, colorOf(clave) }.
+ * del spec o el primer color. Con `thin` (líneas y puntos), los colores claros de
+ * la casa se oscurecen hasta 3:1 contra el fondo: en un trazo fino el ámbar o el
+ * cielo de un relleno no se ven. Los que fija el usuario no se tocan.
+ * Devuelve { cmap, colorOf(clave) }.
  */
-export function seriesColors({ spec, theme, keys, hl = null, single = keys.length <= 1 }) {
-  const cmap = colorMap(keys, theme, spec.colors);
-  const one = (k) => (spec.colors && spec.colors[k]) || colorLiteral(spec) || theme.categorical[0];
+export function seriesColors({ spec, theme, keys, hl = null, single = keys.length <= 1, thin = false }) {
+  let pinned = spec.colors;
+  if (thin && theme.mode !== 'dark') {
+    const lift = (c) => (HOUSE.has(c) ? liftContrast(c, theme.surface) : c);
+    // Paneles y dashboards reparten la paleta por `colors`: ahí `_pinned` trae los que fijó la persona, que no cambian.
+    if (pinned && spec._pinned) pinned = Object.fromEntries(Object.entries(pinned).map(([k, c]) => [k, k in spec._pinned ? c : lift(c)]));
+    theme = { ...theme, categorical: theme.categorical.map(lift) };
+  }
+  const cmap = colorMap(keys, theme, pinned);
+  const one = (k) => (pinned && pinned[k]) || colorLiteral(spec) || theme.categorical[0];
   const colorOf = (k) => (hl && !hl.has(k) ? theme.dim : single ? one(k) : cmap.get(k));
   return { cmap, colorOf };
 }

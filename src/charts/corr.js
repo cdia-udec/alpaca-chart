@@ -5,18 +5,21 @@
 // La escala de color es divergente y SIEMPRE simétrica en [-1, 1]: el mismo
 // color significa la misma fuerza en cualquier gráfico.
 import { el, g, text, barPath, dotLayer, polyline, pd } from '../svg.js';
-import { measure, truncate } from '../text.js';
+import { measure, truncate, wrapBalanced } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
 import { ramp, textOn, readable, halo, seriesColors } from '../theme.js';
 import { parseRgb, rgbToHex, liftContrast } from '../rgb.js';
-import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError } from '../data.js';
+import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, yearFormat } from '../data.js';
 import { createFrame } from '../frame.js';
 import { leaves, elbows } from '../tree.js';
 import { ctx } from '../context.js';
 import { pearson, polyfit, histogram, kde as kdeEst, extent } from '../stats.js';
 import { hueField, axisDomain, tickFmt } from '../axes.js';
-import { esEn as T, isEn } from '../i18n.js';
+import { esEn as T, isEn, say } from '../i18n.js';
+import { fieldName } from '../meta.js';
 import { tipper } from '../tooltip.js';
+
+const AND = ['y', 'and', 'e', 'et', 'und'];
 
 
 // ── Estadística ────────────────────────────────────────────────────────────
@@ -196,7 +199,8 @@ export function corr(spec, theme) {
       ? new PlotError('A correlation matrix needs at least two numeric fields.', 'Pass rows with two or more measures, or list them in `vars: ["price", "area", "age"]`.')
       : new PlotError('La matriz de correlación necesita al menos dos campos numéricos.', 'Entrega filas con dos o más medidas, o indícalas en `vars: ["precio", "superficie", "antiguedad"]`.');
   }
-  const name = (i) => (spec.labelsFor && spec.labelsFor[vars[i]]) || (long ? vars[i] : humanize(vars[i]));
+  const nameList = vars.map((v) => (spec.labelsFor && spec.labelsFor[v]) || (long ? v : humanize(v)));
+  const name = (i) => nameList[i];
 
   // Orden: agrupamiento jerárquico, lista explícita o el de los datos.
   const k = vars.length;
@@ -259,7 +263,11 @@ export function corr(spec, theme) {
   const colLabH = labH(angle);
   const gx = area.x + rowW, gy = area.y + dendroH;
   const gh = cell * rows.length;
+  // Más variables que ancho: la columna se angosta (la fila no, su nombre se lee) y la matriz cabe entera.
+  const cw = Math.min(cell, (area.w - rowW) / cols.length);
+  const gapX = cw > 7 ? 2 : cw > 3 ? 1 : 0;
   frame.fit(gy + gh + colLabH + 8);
+  frame.contain(gy + gh + colLabH + 8);
 
   // Con aire a cada lado (el signo menos es ancho): una cifra que toca el borde
   // de la celda no se lee. En celdas chicas la cifra baja a 9,5 antes de ocultarse.
@@ -270,7 +278,7 @@ export function corr(spec, theme) {
 
   // Dendrograma arriba (columnas = hojas en orden).
   if (showDendro) {
-    const cx = new Map(cols.map((i, c) => [i, gx + c * cell + cell / 2]));
+    const cx = new Map(cols.map((i, c) => [i, gx + c * cw + cw / 2]));
     const maxH = tree.h || 1;
     const yOf = (h) => gy - 6 - (h / maxH) * (dendroH - 12);
     const [{ d }] = elbows(tree, (leaf) => cx.get(leaf), yOf);
@@ -278,10 +286,10 @@ export function corr(spec, theme) {
   }
 
   rows.forEach((i, ri) => {
-    const on = !anyHL || isHL(i);
+    const on = !anyHL || isHL(i), at = order.indexOf(i);
     body.push(text(gx - 10, gy + ri * cell + cell / 2 + 4, truncate(name(i), rowW - 12, fs), { fill: anyHL && on ? theme.ink : theme.lede, fontSize: fs, textAnchor: 'end', fontWeight: anyHL && on ? 600 : null }));
     cols.forEach((j, ci) => {
-      if (!full && order.indexOf(i) <= order.indexOf(j)) return;
+      if (!full && at <= ci) return; // las columnas van en el orden de `order`
       const v = R[i][j];
       const ns = insignificant(i, j);
       // Sobre fondo oscuro el tinte se funde: la celda apagada lleva un borde, así la matriz conserva su forma.
@@ -289,11 +297,11 @@ export function corr(spec, theme) {
       // claro de la rampa encendería ocho celdas que no dicen nada.
       const fill = ns ? theme.tint : i === j && theme.mode === 'dark' ? theme.tint2 : colorOf(v);
       const nsLine = ns && theme.mode === 'dark' ? { stroke: theme.axis, strokeWidth: 1 } : {};
-      const x = gx + ci * cell + 1, y = gy + ri * cell + 1, w = Math.max(0, cell - 2);
+      const x = gx + ci * cw + gapX / 2, y = gy + ri * cell + 1, w = cw - gapX, h = Math.max(0, cell - 2);
       const dim = anyHL && !isHL(i) && !isHL(j);
-      const parts = [el('rect', { x, y, width: w, height: w, rx: Math.min(4, cell / 8), fill, opacity: dim ? 0.22 : null, ...nsLine })];
+      const parts = [el('rect', { x, y, width: w, height: h, rx: Math.min(4, cw / 8), fill, opacity: dim ? 0.22 : null, ...nsLine })];
       if (showLabels && Number.isFinite(v) && i !== j) {
-        parts.push(text(x + w / 2, y + w / 2 + lab * 0.36, fmt(v), { fill: ns || dim ? theme.muted : textOn(fill, theme), fontSize: lab, textAnchor: 'middle', fontWeight: 500, opacity: dim ? 0.7 : null }));
+        parts.push(text(x + w / 2, y + h / 2 + lab * 0.36, fmt(v), { fill: ns || dim ? theme.muted : textOn(fill, theme), fontSize: lab, textAnchor: 'middle', fontWeight: 500, opacity: dim ? 0.7 : null }));
       }
       const lines = Number.isFinite(v)
         ? [`${long ? humanize(spec.value) : sym} = ${fmt(v)}`, i !== j && Number.isFinite(N[i][j]) ? `n = ${formatNumber(N[i][j], 0, locale)}${Number.isFinite(P[i][j]) ? ' · ' + pText(P[i][j]) : ''}` : '']
@@ -303,9 +311,11 @@ export function corr(spec, theme) {
   });
 
   // Etiquetas de columna abajo; en diagonal (−45°) si no caben derechas.
+  const every = Math.ceil((fs * X + 1) / cw);
   cols.forEach((j, ci) => {
+    if (angle === 90 && ci % every && !(anyHL && isHL(j))) return;
     const on = !anyHL || isHL(j);
-    const cx = gx + ci * cell + cell / 2;
+    const cx = gx + ci * cw + cw / 2;
     const attrs = { fill: anyHL && on ? theme.ink : theme.lede, fontSize: fs, fontWeight: anyHL && on ? 600 : null };
     if (angle) {
       const y = gy + gh + (angle === 90 ? 8 : 12);
@@ -320,10 +330,12 @@ export function corr(spec, theme) {
   pairs.sort((p, q) => q[2] - p[2]);
   const pos = pairs.find((p) => p[2] > 0), neg = pairs.findLast((p) => p[2] < 0);
   const kind = long ? '' : method === 'spearman' ? ' (Spearman)' : ' (Pearson)';
-  const say = (p) => `${name(p[0])} ${T(spec.locale, 'y', 'and')} ${name(p[1])} (${fmt(p[2])})`;
-  const desc = en
-    ? `Correlation matrix${kind} of ${k} variables${tree ? ', ordered by hierarchical clustering' : ''}.` + (pos ? ` Strongest positive: ${say(pos)}.` : '') + (neg ? ` Strongest negative: ${say(neg)}.` : '') + (!pairs.length ? ' No pair has enough data.' : '')
-    : `Matriz de correlación${kind} de ${k} variables${tree ? ', ordenadas por agrupamiento jerárquico' : ''}.` + (pos ? ` Más fuerte positiva: ${say(pos)}.` : '') + (neg ? ` Más fuerte negativa: ${say(neg)}.` : '') + (!pairs.length ? ' Ningún par tiene datos suficientes.' : '');
+  const both = (p) => `${name(p[0])} ${say(locale, AND)} ${name(p[1])} (${fmt(p[2])})`;
+  const desc = say(locale, ['Matriz de correlación{0} de {1 variable|variables}{2}.', 'Correlation matrix{0} of {1 variable|variables}{2}.', 'Matriz de correlação{0} de {1 variável|variáveis}{2}.', 'Matrice de corrélation{0}, {1 variable|variables}{2}.', 'Korrelationsmatrix{0} mit {1 Variablen|Variablen}{2}.'], kind, k,
+    tree ? say(locale, [', ordenadas por agrupamiento jerárquico', ', ordered by hierarchical clustering', ', ordenadas por agrupamento hierárquico', ', ordonnées par classification hiérarchique', ', geordnet nach hierarchischem Clustering']) : '')
+    + (pos ? say(locale, [' Más fuerte positiva: {0}.', ' Strongest positive: {0}.', ' Mais forte positiva: {0}.', ' Plus forte positive : {0}.', ' Stärkste positive: {0}.'], both(pos)) : '')
+    + (neg ? say(locale, [' Más fuerte negativa: {0}.', ' Strongest negative: {0}.', ' Mais forte negativa: {0}.', ' Plus forte négative : {0}.', ' Stärkste negative: {0}.'], both(neg)) : '')
+    + (!pairs.length ? say(locale, [' Ningún par tiene datos suficientes.', ' No pair has enough data.', ' Nenhum par tem dados suficientes.', ' Aucune paire n’a assez de données.', ' Kein Paar hat genug Daten.']) : '');
   return frame.finish(body, { desc, type: 'corr' });
 }
 
@@ -351,19 +363,20 @@ export function pairplot(spec, theme) {
   const hue = hueField(spec);
   if (hue) requireField(data, hue, 'hue');
   const k = vars.length;
-  const name = (i) => (spec.labelsFor && spec.labelsFor[vars[i]]) || humanize(vars[i]);
+  const nameList = vars.map((v) => (spec.labelsFor && spec.labelsFor[v]) || humanize(v));
+  const name = (i) => nameList[i];
   const cols = vars.map((f) => data.map((row) => num(row[f])));
   const hk = data.map((row) => (hue ? String(row[hue] ?? '') : ''));
   const keys = hue ? uniq(hk) : [''];
   const K = keys.length;
-  const { colorOf } = seriesColors({ spec, theme, keys });
+  const { colorOf } = seriesColors({ spec, theme, keys, thin: true });
   const legend = K > 1 ? keys.map((key) => ({ label: key, color: colorOf(key) })) : [];
 
   const frame = createFrame(spec, theme, { height: 640 });
   const area = frame.layout(legend);
   const X = ctx.textScale;
-  const fmts = vars.map((_, i) => makeFormat(spec.format, locale, cols[i].filter(Number.isFinite)));
-  const axes = vars.map((_, i) => axisDomain(cols[i], { nice: 'tight', count: 3 }));
+  const fmts = vars.map((f, i) => makeFormat(spec.format ?? yearFormat(data, f), locale, cols[i].filter(Number.isFinite)));
+  const axes = vars.map((_, i) => axisDomain(cols[i], { nice: 'tight', count: 3, minTicks: 2 }));
   const tfs = vars.map((_, i) => tickFmt(fmts[i], axes[i]));
   const ticksIn = (ax) => ax.ticks.filter((t) => t >= ax.min && t <= ax.max);
   const fs = 11;
@@ -376,6 +389,7 @@ export function pairplot(spec, theme) {
   const px = (j) => area.x + leftM + j * (s + gap);
   const py = (i) => area.y + i * (s + gap);
   frame.fit(py(k - 1) + s + bottom + 6);
+  frame.contain(py(k - 1) + s + bottom + 6);
 
   const { r: R, n: N } = correlations(data, vars, 'pearson');
   const upper = spec.corner ? 'none' : spec.upper === false ? 'none' : (spec.upper ?? 'corr');
@@ -383,6 +397,11 @@ export function pairplot(spec, theme) {
   const diag = spec.diag === 'kde' || spec.diag === 'hist' ? spec.diag : hue ? 'kde' : 'hist';
   const n = data.length;
   const rad = spec.radius ?? (n > 600 ? 1.5 : n > 200 ? 2 : n > 60 ? 2.6 : 3.2);
+  // El índice de tooltips se reparte entre los paneles: 15 de 20 mil puntos pesaban 14 MB.
+  const maxTips = Math.ceil(20000 / ((k * (k - 1)) / (upper === 'scatter' ? 1 : 2)));
+  // El nombre de cada variable sólo está en la diagonal: en dos o tres líneas si no cabe en una.
+  const NS = s < 80 ? 10 : 12;
+  const names = vars.map((_, i) => wrapBalanced(name(i), s - 12, NS, 600, s < 120 ? 2 : 3));
   const M = theme.marks || {};
   const body = [];
   const frameRect = (x, y) => el('rect', { x, y, width: s, height: s, fill: 'none', stroke: theme.grid, strokeWidth: 1 });
@@ -405,8 +424,8 @@ export function pairplot(spec, theme) {
     out.push(g({}, dotLayer(pts.map((p) => ({
       class: 'pa-m', cx: xs(p.x), cy: ys(p.y), r: rad, fill: colorOf(p.key), fillOpacity: M.dotOpacity ?? 0.72,
       stroke: pts.length > 300 ? 'none' : theme.surface, strokeWidth: 0.75,
-      'data-tip': TT([p.row], p.label || p.key || `${name(i)} · ${name(j)}`, `${name(j)}: ${fmts[j](p.x)}`, `${name(i)}: ${fmts[i](p.y)}`, p.label && p.key ? p.key : ''),
-    })))));
+      'data-tip': () => TT([p.row], p.label || p.key || `${name(i)} · ${name(j)}`, `${name(j)}: ${fmts[j](p.x)}`, `${name(i)}: ${fmts[i](p.y)}`, p.label && p.key ? p.key : ''),
+    })), { maxTips })));
     if (spec.kind === 'reg') {
       for (const key of keys) {
         const gp = pts.filter((p) => p.key === key);
@@ -423,7 +442,7 @@ export function pairplot(spec, theme) {
   const diagPanel = (i) => {
     const ax = axes[i];
     const xs = ax.scale(px(i) + 4, px(i) + s - 4);
-    const base = py(i) + s, top = py(i) + 22 * X;
+    const base = py(i) + s, top = py(i) + (8 + names[i].length * (NS + 2)) * X;
     const out = [];
     const groups = keys.map((key) => cols[i].filter((v, t) => Number.isFinite(v) && hk[t] === key));
     const allV = cols[i].filter(Number.isFinite);
@@ -451,7 +470,8 @@ export function pairplot(spec, theme) {
       }));
     }
     out.push(el('line', { x1: px(i), x2: px(i) + s, y1: base - 0.5, y2: base - 0.5, stroke: theme.axis }));
-    out.push(text(px(i) + 6, py(i) + 14 * X, truncate(name(i), s - 12, 12, 600), { fill: theme.ink, fontSize: 12, fontWeight: 600, ...halo(theme) }));
+    const label = names[i].map((l, q) => text(px(i) + 6, py(i) + (NS + 2) * (q + 1) * X, truncate(l, s - 10, NS, 600), { fill: theme.ink, fontSize: NS, fontWeight: 600, ...halo(theme) }));
+    out.push(names[i].join(' ') === name(i) && names[i].every((l) => measure(l, NS, 600) <= s - 10) ? g({}, label) : g({ 'data-tip': name(i) }, label));
     return out;
   };
 
@@ -490,7 +510,14 @@ export function pairplot(spec, theme) {
     const xs = axes[j].scale(px(j) + 4, px(j) + s - 4);
     let ts = ticksIn(axes[j]);
     if (ts.length > 2 && ts.some((t, ti) => ti && xs(t) - xs(ts[ti - 1]) < Math.max(...ts.map((u) => measure(tfs[j](u), fs))) + 6)) ts = ts.filter((_, ti) => ti % 2 === 0);
-    for (const t of ts) body.push(text(xs(t), py(k - 1) + s + 14 * X, tfs[j](t), { fill: theme.muted, fontSize: fs, textAnchor: 'middle' }));
+    // Cada rótulo queda bajo su panel: el del borde se corre lo justo y, si aun así toca al vecino, no se escribe.
+    let end = -Infinity;
+    for (const t of ts) {
+      const w = measure(tfs[j](t), fs), cx = Math.max(px(j) + w / 2, Math.min(px(j) + s - w / 2, xs(t)));
+      if (cx - w / 2 < end + 6) continue;
+      end = cx + w / 2;
+      body.push(text(cx, py(k - 1) + s + 14 * X, tfs[j](t), { fill: theme.muted, fontSize: fs, textAnchor: 'middle' }));
+    }
   }
   for (let i = 1; i < k; i++) {
     const ys = axes[i].scale(py(i) + s - 4, py(i) + 4);
@@ -501,8 +528,11 @@ export function pairplot(spec, theme) {
   for (let a = 0; a < k; a++) for (let b = a + 1; b < k; b++) if (Number.isFinite(R[a][b])) pairs.push([a, b, R[a][b]]);
   pairs.sort((p, q) => Math.abs(q[2]) - Math.abs(p[2]));
   const top = pairs[0];
-  const desc = en
-    ? `Pair plot of ${k} variables (${formatNumber(n, 0, locale)} rows)${hue ? ` colored by ${humanize(hue)}` : ''}: scatter plots below the diagonal, distributions on it.` + (top ? ` Strongest correlation: ${name(top[0])} and ${name(top[1])} (r = ${formatNumber(top[2], 2, locale)}).` : '')
-    : `Matriz de dispersión de ${k} variables (${formatNumber(n, 0, locale)} filas)${hue ? ` por ${humanize(hue).toLowerCase()}` : ''}: dispersión bajo la diagonal y distribuciones en ella.` + (top ? ` Correlación más fuerte: ${name(top[0])} y ${name(top[1])} (r = ${formatNumber(top[2], 2, locale)}).` : '');
+  const desc = say(locale, [
+    'Matriz de dispersión de {0 variable|variables} ({1 fila|filas}){2}: dispersión bajo la diagonal y distribuciones en ella.', 'Pair plot of {0 variable|variables} ({1 row|rows}){2}: scatter plots below the diagonal, distributions on it.',
+    'Matriz de dispersão de {0 variável|variáveis} ({1 linha|linhas}){2}: dispersão abaixo da diagonal e distribuições nela.', 'Matrice de nuages de points, {0 variable|variables} ({1 ligne|lignes}){2} : nuages sous la diagonale, distributions dessus.',
+    'Streudiagramm-Matrix mit {0 Variablen|Variablen} ({1 Zeile|Zeilen}){2}: Streudiagramme unter der Diagonale, Verteilungen darauf.',
+  ], k, n, hue ? say(locale, [' por {0}', ' colored by {0}', ' por {0}', ' par {0}', ' nach {0}'], fieldName(null, hue, locale)) : '')
+    + (top ? say(locale, [' Correlación más fuerte: {0} y {1} (r = {2}).', ' Strongest correlation: {0} and {1} (r = {2}).', ' Correlação mais forte: {0} e {1} (r = {2}).', ' Plus forte corrélation : {0} et {1} (r = {2}).', ' Stärkste Korrelation: {0} und {1} (r = {2}).'], name(top[0]), name(top[1]), formatNumber(top[2], 2, locale)) : '');
   return frame.finish(body, { desc, type: 'pairplot' });
 }

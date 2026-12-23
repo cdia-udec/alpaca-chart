@@ -96,6 +96,17 @@ export function fromOklab([L, a, b]) {
  * Un color que ya cumple vuelve tal cual.
  */
 export function liftContrast(color, surface, min = 3) {
+  // Los paneles de una figura preguntan lo mismo una y otra vez.
+  const key = `${color}|${surface}|${min}`;
+  let c = LIFTED.get(key);
+  if (c === undefined) {
+    if (LIFTED.size >= 500) LIFTED.clear();
+    LIFTED.set(key, (c = lifted(color, surface, min)));
+  }
+  return c;
+}
+const LIFTED = new Map();
+function lifted(color, surface, min) {
   if (contrast(color, surface) >= min) return color;
   const [L, a, b] = toOklab(color);
   const up = luminance(surface) < 0.18;
