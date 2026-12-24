@@ -104,11 +104,17 @@ export const MICROSTATES = [
   ['YT', 'MYT', 'Mayotte', 'Mayotte', 45.15, -12.8],
 ];
 
+// Otros nombres con que vienen (Banco Mundial, ONU).
+const MICRO_ALIASES = {
+  BHR: ['Bahréin', 'Bahrein'], CPV: ['Cape Verde'], FSM: ['Micronesia (Estados Federados de)', 'Micronesia (Federated States of)', 'Micronesia, Fed. Sts.'], HKG: ['Hong Kong SAR, China', 'China, Hong Kong SAR'], KNA: ['St. Kitts and Nevis'], LCA: ['St. Lucia'],
+  MAC: ['Macao SAR, China', 'China, Macao SAR'], MAF: ['St. Martin (French part)'], SXM: ['Sint Maarten (Dutch part)'], VCT: ['St. Vincent and the Grenadines'], VIR: ['Virgin Islands (U.S.)', 'United States Virgin Islands'],
+};
+
 /** Puntos (Features) de los microestados que no están ya entre `features` (por alfa-3 o alfa-2). */
 export function microstateFeatures(features, radius) {
   const have = new Set();
   for (const f of features) { const p = f.properties || {}; for (const k of [p.iso3, p.iso_a3, p.iso2, p.iso_a2, p.code, f.id]) if (k !== undefined && k !== null) have.add(String(k).toUpperCase()); }
   return MICROSTATES.filter(([a2, a3]) => !have.has(a2) && !have.has(a3)).map(([a2, a3, name, nameEn, lon, lat]) => ({
-    type: 'Feature', id: a3, properties: { iso3: a3, iso2: a2, name, nameEn, dot: true, microstate: true, r: radius }, geometry: { type: 'Point', coordinates: [lon, lat] },
+    type: 'Feature', id: a3, properties: { iso3: a3, iso2: a2, name, nameEn, aliases: MICRO_ALIASES[a3] || [], dot: true, microstate: true, r: radius }, geometry: { type: 'Point', coordinates: [lon, lat] },
   }));
 }

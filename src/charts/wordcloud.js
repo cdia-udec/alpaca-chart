@@ -47,14 +47,14 @@ const STOP_PLAIN = new Set([...STOP].map(plain));
 
 /** Texto crudo → [{ text, value }] por frecuencia. */
 export function countWords(input, { locale, minLength = 3, stopwords = [] } = {}) {
-  const extra = new Set([].concat(stopwords).map((w) => String(w).toLowerCase()));
-  for (const w of (STOP_BY[String(locale || '').slice(0, 2)] || '').split(' ')) if (w) extra.add(w);
+  const extra = new Set([].concat(stopwords).map((w) => plain(String(w).toLowerCase())));
+  for (const w of (STOP_BY[String(locale || '').slice(0, 2)] || '').split(' ')) if (w) extra.add(plain(w));
   const counts = new Map(), shown = new Map();
   const docs = [].concat(input).filter((d) => typeof d === 'string');
-  for (const d of docs) for (const m of d.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)) {
+  for (const d of docs) for (const m of d.normalize('NFC').matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)) {
     const raw = m[0].replace(/['’-]+$/, '');
     const k = raw.toLowerCase();
-    if (k.length < minLength || STOP.has(k) || STOP_PLAIN.has(plain(k)) || extra.has(k) || /^\d+$/.test(k)) continue;
+    if (k.length < minLength || STOP.has(k) || STOP_PLAIN.has(plain(k)) || extra.has(plain(k)) || /^\d+$/.test(k)) continue;
     counts.set(k, (counts.get(k) || 0) + 1);
     // Se muestra la forma más común (respeta "Biobío", "IA", "ChatGPT").
     const f = shown.get(k) || new Map();
@@ -114,7 +114,9 @@ export function wordcloud(spec, theme) {
   const frame = createFrame(spec, theme, { plot: 440 });
   const area = frame.layout(legend);
   const vmax = words[0].value, vmin = words[words.length - 1].value;
-  const hl = spec.highlight === undefined ? null : new Set([].concat(spec.highlight).map((s) => String(s).toLowerCase()));
+  const asked = spec.highlight == null ? null : new Set([].concat(spec.highlight).map((s) => String(s).toLowerCase()));
+  const lit = (w) => asked.has(w.text.toLowerCase()) || (w.group != null && asked.has(w.group.toLowerCase()));
+  const hl = asked && words.some(lit) ? lit : null;
   const colorOf = (w, t) => {
     if (cmap) return cmap.get(w.group);
     if (spec.colors && spec.colors[w.text]) return spec.colors[w.text];
@@ -145,7 +147,8 @@ export function wordcloud(spec, theme) {
       const u = Math.max(...lines.map((l) => measure(l, 100, weight))) / 100;
       if (!two || u < two.u) two = { lines, u };
     }
-    return { t, weight, one, two };
+    // El lado de la letra ∝ √valor (desde 0, no desde el menor): así el área de la palabra es su cuenta.
+    return { t, weight, one, two, side: vmax === vmin ? 0.6 : Math.sqrt(w.value / vmax) };
   });
   // Grilla densa de celdas de 40 px sobre el panel (las cajas siempre caen dentro).
   const cell = 40;
@@ -173,8 +176,8 @@ export function wordcloud(spec, theme) {
         for (let j = Math.floor(b[1] / cell) - cj0; j <= Math.floor(b[3] / cell) - cj0; j++) (grid[i * nj + j] ||= []).push(b);
     };
     for (let idx = 0; idx < words.length; idx++) {
-      const w = words[idx], { t, weight, one, two } = prep[idx];
-      let size = Math.max(minF, minF + (maxF - minF) * t);
+      const w = words[idx], { t, weight, one, two, side } = prep[idx];
+      let size = Math.max(minF, maxF * side);
       const room = area.w - 2 * pad - 1;
       const { lines, u } = two && one.u * size > room ? two : one;
       // Más ancha que el panel: el mayor tamaño que cabe (nunca bajo 8 px).
@@ -215,7 +218,7 @@ export function wordcloud(spec, theme) {
   const faint = hl ? readable(theme.dim, theme, 2.8) : null;
   const body = L.placed.map((w) => {
     const color = colorOf(w, w.t);
-    const dim = hl && !hl.has(w.text.toLowerCase());
+    const dim = hl && !hl(w);
     const share = total ? ` · ${pct((100 * w.value) / total, locale, { decimals: (100 * w.value) / total < 10 ? 1 : 0 })}` : '';
     const attrs = {
       class: 'pa-m', fill: dim ? faint : color, fontSize: w.size, fontWeight: w.weight, textAnchor: 'middle',

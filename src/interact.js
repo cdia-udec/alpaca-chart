@@ -94,7 +94,7 @@ export function attach(root) {
   // Lo que se ve de la página alrededor del gráfico, en sus coordenadas.
   const visibleBox = (r) => {
     const de = document.documentElement;
-    let l = 0, t = 0, R = de.clientWidth, B = de.clientHeight;
+    let l = 0, t = 0, R = de?.clientWidth ?? Infinity, B = de?.clientHeight ?? Infinity;
     for (let n = root; n && n !== document.body && n !== de; n = n.parentElement) {
       if (getComputedStyle(n).overflow === 'visible') continue;
       const b = n.getBoundingClientRect();
@@ -133,11 +133,12 @@ export function attach(root) {
       return sd ? [sd, ...C[sd]] : null;
     };
     const sides = order || (a.r - a.l > a.b - a.t && a.r - a.l > 40 ? ['right', 'top', 'left', 'bottom'] : ['top', 'right', 'left', 'bottom']);
-    let pick = fit([lastSide, ...sides], M, minY, r.width - w - M, r.height - h - M);
+    const [vl, vt, vR, vB] = visibleBox(r);
+    let pick = fit([lastSide, ...sides], Math.max(M, vl + M), Math.max(minY, vt + M), Math.min(r.width, vR) - w - M, Math.min(r.height, vB) - h - M);
     if (!pick) {
       // Un gráfico chico (minilínea, riel, barras en una fila): el tooltip sale
       // de su cuadro, sin tapar la marca, hasta donde llega la página visible.
-      const [l, t, R, B] = visibleBox(r);
+      const [l, t, R, B] = [vl, vt, vR, vB];
       pick = fit(['bottom'], l + M, t + M, R - w - M, B - h - M) || fit(['top', 'right', 'left'], l + M, Math.max(t, head) + M, R - w - M, B - h - M);
     }
     let x, y;
@@ -168,7 +169,7 @@ export function attach(root) {
     if (!net) return;
     const near = new Set([id]);
     for (const e of net.querySelectorAll('.pa-links [data-s]')) {
-      const a = e.getAttribute('data-s'), b = e.getAttribute('data-t');
+      const a = e.getAttribute('data-s'), b = e.getAttribute('data-to');
       if (a === id || b === id) { near.add(a); near.add(b); e.classList.add('pa-on'); extraOn.push(e); }
     }
     for (const c of net.querySelectorAll('.pa-nodes [data-node]')) if (near.has(c.getAttribute('data-node')) && c !== node) { c.classList.add('pa-on'); extraOn.push(c); }
@@ -415,7 +416,16 @@ export function attach(root) {
   // Sobre un crosshair, arrastrar a los lados lo recorre (arriba y abajo desplaza la página).
   let touchTip = false;
   if (!zoomG && svg.querySelector('.pa-cross')) svg.style.touchAction = 'pan-y pinch-zoom';
-  svg.addEventListener('pointerdown', (ev) => { if (ev.pointerType === 'touch') touchTip = hover(ev, 24); });
+  const away = (ev) => {
+    if (svg.isConnected && svg.contains(ev.target)) return;
+    document.removeEventListener('pointerdown', away, true);
+    if (svg.isConnected) { touchTip = false; hide(); }
+  };
+  svg.addEventListener('pointerdown', (ev) => {
+    if (ev.pointerType !== 'touch') return;
+    touchTip = hover(ev, 24);
+    if (touchTip) document.addEventListener('pointerdown', away, true);
+  });
   svg.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'touch' && touchTip) return; hide(); });
 
   // Teclado: Tab entra al gráfico; las flechas recorren las marcas con datos (y

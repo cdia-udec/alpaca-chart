@@ -24,6 +24,7 @@ function pyramidFields(s, data, skip = []) {
   const ageF = s.age ?? s.y ?? cats.find((f) => /edad|age|tramo|grupo/i.test(f)) ?? cats[0];
   const sideF = s.sex ?? seriesField(s) ?? cats.find((f) => f !== ageF && /sexo|sex|gender|género|genero/i.test(f)) ?? cats.find((f) => f !== ageF);
   const valF = s.value ?? s.x ?? nums.find((f) => f !== ageF && f !== sideF && !skip.includes(f));
+  if (!sideF) throw new PlotError(T(s.locale, 'La pirámide necesita un campo con el sexo (`sex`).', 'The pyramid needs a field with the sex (`sex`).'), T(s.locale, 'Una fila por tramo de edad y sexo: [{ edad: "0–4", sexo: "Hombres", poblacion: 510 }, …].', 'One row per age band and sex: [{ age: "0–4", sex: "Men", population: 510 }, …].'));
   requireField(data, ageF, 'age');
   requireField(data, sideF, 'series');
   requireField(data, valF, 'value');
@@ -55,8 +56,13 @@ export function pyramid(spec, theme) {
 
   const sides = spec.sides ?? uniq(rows.map((r) => String(r[sideF])));
   twoSides(sides, sideF, locale);
+  if (spec.sides) { const on = new Set(sides.map(String)), keep = (r) => on.has(String(r[sideF])); rows = rows.filter(keep); if (cmpRows) cmpRows = cmpRows.filter(keep); }
   let ages = uniq([...rows, ...(cmpRows || [])].map((r) => String(r[ageF])));
-  if (ages.every((a) => Number.isFinite(lead(a)))) ages.sort((a, b) => lead(a) - lead(b));
+  // Lint pregunta (`_ageGap`) qué tramos están en un solo periodo: su barra y su contorno quedan en filas distintas.
+  if (spec._ageGap && cmpRows) { const [a, b] = [rows, cmpRows].map((rs) => new Set(rs.map((r) => String(r[ageF])))); spec._ageGap.push(...ages.filter((k) => a.has(k) !== b.has(k) && !parseAge(k)?.unknown)); }
+  // «Menos de 5», «80 y más»: el comienzo del tramo; la edad ignorada, al final.
+  const from = new Map(ages.map((a) => { const p = parseAge(a); return [a, !p ? lead(a) : p.unknown ? Infinity : p.lo]; }));
+  if (ages.every((a) => !Number.isNaN(from.get(a)))) ages.sort((a, b) => (from.get(a) === from.get(b) ? 0 : from.get(a) - from.get(b)));
   if (spec.ageOrder) ages = spec.ageOrder.map(String);
   const top = [...ages].reverse(); // los mayores arriba
 
@@ -75,7 +81,8 @@ export function pyramid(spec, theme) {
   const pct = spec.percent === true || spec.format === 'percent' || spec.format?.type === 'percent';
   const val = (m, a, s, tot) => { const v = m.get(a + '\u0000' + s) || 0; return pct ? v / tot : v; };
   const V = (a, s) => val(cur, a, s, total);
-  const C = (a, s) => (cmp ? val(cmp, a, s, cmpTotal) : NaN);
+  const has = (m, a, s) => m.has(a + '\u0000' + s); // un tramo sin dato no es un 0
+  const C = (a, s) => (cmp && has(cmp, a, s) ? val(cmp, a, s, cmpTotal) : NaN);
 
   const allV = ages.flatMap((a) => sides.flatMap((s) => [V(a, s), C(a, s)])).filter(Number.isFinite);
   const vmax = Math.max(...allV, 1e-9);
@@ -141,7 +148,7 @@ export function pyramid(spec, theme) {
       const x = k === 0 ? cx0 - w : cx1;
       const d = barPath(x, y, w, bh, k === 0 ? 'left' : 'right', Math.min(3.5, bh / 2));
       const cv = C(a, s);
-      const lines = [`${a} · ${s}`, fmt(v) + (pct ? '' : ` · ${share(v)}`)];
+      const lines = [`${a} · ${s}`, !has(cur, a, s) ? T(locale, 'sin dato', 'no data') : fmt(v) + (pct ? '' : ` · ${share(v)}`)];
       if (Number.isFinite(cv)) lines.push(`${cmpLabel}: ${fmt(cv)}`);
       const parts = [el('rect', { x: k === 0 ? area.x : cx1, y: plotTop + i * st, width: halfW, height: st, fill: 'transparent' })];
       if (d) parts.push(el('path', { d, fill: c }));
@@ -156,16 +163,20 @@ export function pyramid(spec, theme) {
   // Comparación: contorno escalonado por lado.
   if (cmp) {
     sides.forEach((s, k) => {
-      let d = '';
+      let d = '', last = null;
+      const c0 = (k === 0 ? cx0 : cx1).toFixed(1);
       top.forEach((a, i) => {
         const cv = C(a, s);
         if (!Number.isFinite(cv)) return;
         const x = k === 0 ? cx0 - len(Math.min(cv, dmax)) : cx1 + len(Math.min(cv, dmax));
         const y0 = plotTop + i * st, y1 = y0 + st;
-        d += (d ? `L${x.toFixed(1)},${y0.toFixed(1)}` : `M${(k === 0 ? cx0 : cx1).toFixed(1)},${y0.toFixed(1)}L${x.toFixed(1)},${y0.toFixed(1)}`) + `L${x.toFixed(1)},${y1.toFixed(1)}`;
+        if (last === null) d = `M${c0},${y0.toFixed(1)}`;
+        else if (y0 - last > 0.5) d += `L${c0},${last.toFixed(1)}M${c0},${y0.toFixed(1)}`;
+        d += `L${x.toFixed(1)},${y0.toFixed(1)}L${x.toFixed(1)},${y1.toFixed(1)}`;
+        last = y1;
       });
       if (d) {
-        d += `L${(k === 0 ? cx0 : cx1).toFixed(1)},${(plotTop + n * st).toFixed(1)}`;
+        d += `L${c0},${last.toFixed(1)}`;
         body.push(el('path', { d, fill: 'none', stroke: theme.ink, strokeWidth: 1.5, strokeLinejoin: 'round', opacity: 0.85, class: 'pa-compare' }));
       }
     });

@@ -110,6 +110,7 @@ function topoFeatures(topo, objectName, locale) {
       case 'MultiLineString': return { type: 'MultiLineString', coordinates: o.arcs.map(line) };
       case 'Polygon': return { type: 'Polygon', coordinates: o.arcs.map(ring) };
       case 'MultiPolygon': return { type: 'MultiPolygon', coordinates: o.arcs.map((p) => p.map(ring)) };
+      case 'GeometryCollection': return { type: 'GeometryCollection', geometries: (o.geometries || []).map(geom).filter(Boolean) };
       default: return null;
     }
   };

@@ -22,7 +22,7 @@
 import { tipper } from '../tooltip.js';
 import { el, g, text, linkWrap, esc } from '../svg.js';
 import { measure, truncate } from '../text.js';
-import { makeFormat, pct } from '../format.js';
+import { makeFormat, pct, shareFmt } from '../format.js';
 import { niceDomain } from '../scale.js';
 import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, PlotError, highlightSet, push } from '../data.js';
 import { createFrame } from '../frame.js';
@@ -69,8 +69,10 @@ export function ribbon(spec, theme) {
     return { id, parts, total, label: m.label ?? id, note: m.note ?? '', href: m.href };
   }).filter((r) => r.total > 0); // un todo de 0 no se puede partir
   if (!rows.length) throw noRows();
-  const fmt = makeFormat(spec.format ?? 'integer', locale, rows.map((r) => r.total));
-  const pctOf = (v, t) => pct((100 * v) / t, locale, { decimals: 1, trim: true });
+  const fmt = makeFormat(spec.format ?? 'number', locale, rows.map((r) => r.total));
+  const least = shareFmt(locale);
+  // Una parte que no es cero no se escribe «0%».
+  const pctOf = (v, t) => (v / t < 0.0005 ? least(v, t) : pct((100 * v) / t, locale, { decimals: 1, trim: true }));
 
   const frame = createFrame(spec, theme, { height: 200 });
   const W = frame.width;

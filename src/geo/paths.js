@@ -16,6 +16,9 @@ import { PlotError } from '../data.js';
 import { esEn as T } from '../i18n.js';
 
 const TOKEN = /([MmLlHhVvZzCcSsQqTtAa])|([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/g;
+// Las dos banderas de un arco pueden venir pegadas a lo que sigue ("a5 5 0 0110 0" = 5 5 0 0 1 10 0).
+const N1 = '([+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?)', SEP = '[\\s,]*';
+const ARCS = /[Aa][^MmLlHhVvZzCcSsQqTtAa]*/g, ARC = new RegExp(`${[N1, N1, N1, '([01])', '([01])', N1, N1].join(SEP)}`, 'g');
 // Tramos con que se aproxima una curva (Bézier); un arco va recto a su punto final.
 const STEPS = 6;
 const ARITY = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
@@ -26,7 +29,7 @@ const ARITY = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
  */
 export function parsePath(d, id = '', locale = 'es') {
   const toks = [];
-  for (const m of String(d ?? '').matchAll(TOKEN)) toks.push(m[1] ?? +m[2]);
+  for (const m of String(d ?? '').replace(ARCS, (s) => s.replace(ARC, '$1 $2 $3 $4 $5 $6 $7 ')).matchAll(TOKEN)) toks.push(m[1] ?? +m[2]);
   const out = [];
   let cur = null, x = 0, y = 0, sx = 0, sy = 0, cmd = null, i = 0;
   let qx = null, qy = null, cx2 = null, cy2 = null; // último control (S, T)

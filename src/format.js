@@ -144,7 +144,7 @@ export function makeFormat(fmt, locale = 'es', values = []) {
       else {
         const dec = max >= 100 || nums.every(Number.isInteger) ? 0 : 2;
         // Bajo diez centavos (precio por token, por kWh) dos decimales dirían «$0,00».
-        core = (v) => (d === undefined && dec && v && Math.abs(v) < 0.1 ? formatNumber(v, smartDecimals(v), l, true) : formatNumber(v, d ?? dec, l));
+        core = (v) => (d === undefined && v && Math.abs(v) < (dec ? 0.1 : 0.5) ? formatNumber(v, smartDecimals(v), l, true) : formatNumber(v, d ?? dec, l));
       }
       break;
     default:
@@ -229,7 +229,7 @@ function tickFormat(step, o, type, l, pre, suf, max, dFixed, ticks) {
 // ---------------------------------------------------------------------------
 // Fechas
 
-const ISO = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?\s*(Z|[+-]\d{2}(?::?\d{2})?)?)?/i;
+const ISO = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?!\d)(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?\s*(Z|[+-]\d{2}(?::?\d{2})?)?)?/i;
 
 // Memo texto → ms de parseDate (con tope: un proceso largo no lo hace crecer sin fin).
 const DATE_MEMO = new Map();
@@ -309,14 +309,16 @@ const utc = (y, mo, d = 1, h = 0, mi = 0, s = 0) => (mo >= 1 && mo <= 12 && d >=
 function looseDate(s) {
   if (s.length > 32 || !/\d\d/.test(s)) return NaN;
   let m;
-  if ((m = /^(\d{4})([/.])(\d{1,2})\2(\d{1,2})$/.exec(s))) return utc(+m[1], +m[3], +m[4]);
+  if ((m = /^(\d{4})([/.-])(\d{1,2})\2(\d{1,2})$/.exec(s))) return utc(+m[1], +m[3], +m[4]);
+  if ((m = /^(\d{1,2})[/-]((?:1[89]|2[01])\d\d)$/.exec(s))) return utc(+m[2], +m[1]);
   if ((m = dmyParts(s))) return m[1] > 12 ? utc(m[2], m[0], m[1], m[3], m[4], m[5]) : utc(m[2], m[1], m[0], m[3], m[4], m[5]);
   if ((m = /^(?:[QT]([1-4])|([1-4])T)[ \-/]?['’]?(\d{4})$/i.exec(s))) return utc(+m[3], (m[1] ?? m[2]) * 3 - 2);
   if ((m = /^(\d{4})[ \-/]?(?:[QT]([1-4])|([1-4])T)$/i.exec(s))) return utc(+m[1], (m[2] ?? m[3]) * 3 - 2);
   if ((m = /^(\d{4})[ -]?W(\d{1,2})$/i.exec(s))) {
     // Semana ISO: el lunes de la semana 1 es el de la semana del 4 de enero.
     const jan4 = Date.UTC(+m[1], 0, 4), t = jan4 + ((+m[2] - 1) * 7 - ((new Date(jan4).getUTCDay() + 6) % 7)) * 864e5;
-    return +m[2] >= 1 && +m[2] <= 53 ? t : NaN;
+    // La semana 53 solo existe si su jueves cae en ese año.
+    return +m[2] >= 1 && new Date(t + 3 * 864e5).getUTCFullYear() === +m[1] ? t : NaN;
   }
   // Con el nombre del mes: "ene 2024", "Jan-24", "2024 mars", "15 de marzo de 2024", "Mar 5, 2024".
   const w = s.replace(/['’]/g, ' ').split(/[\s,/-]+/).filter((t) => t && !/^(de|del|of)$/i.test(t));
@@ -330,7 +332,7 @@ function looseDate(s) {
   return yi < 0 ? NaN : utc(+nums[yi], mo, parseInt(nums[1 - yi], 10));
 }
 
-export const isDateLike = (v) => v instanceof Date || (typeof v === 'string' && Number.isFinite(parseDate(v)));
+export const isDateLike = (v) => (v instanceof Date && !Number.isNaN(+v)) || (typeof v === 'string' && Number.isFinite(parseDate(v)));
 
 /**
  * Fecha legible. `unit`: 'year' | 'quarter' | 'month' | 'day' | 'hour' | 'minute' | 'second'.

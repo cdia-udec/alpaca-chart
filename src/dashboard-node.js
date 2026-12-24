@@ -4,9 +4,9 @@
 // de dashboard() (src/page-dashboard.js) lleve solo lo que corre en ella:
 // montar filtros, KPIs y tablas sobre el marcado que ya trae.
 import { isFacet } from './facet.js';
-import { hasField, kpiMarkup, measureKey, mountDashboard, storyWords } from './dashboard.js';
+import { filterSpec, hasField, kpiMarkup, measureKey, mountDashboard, rowsOf, storyWords } from './dashboard.js';
 import { STORY_CSS, cardMarkup, insightsMarkup, insightFor, paragraphs, uidOf, periodLabel } from './dashboard-story.js';
-import { ensureData, num, uniq, fieldKind, humanize, aggregate, push, PlotError, toRows, packTable, entityField, isRateName, isPctName } from './data.js';
+import { ensureData, num, uniq, fieldKind, humanize, aggregate, push, PlotError, toRows, packTable, entityField, isRateName, isPctName, aggregateName, blank, dayOf } from './data.js';
 import { parseDate, makeFormat, formatNumber } from './format.js';
 import { esc } from './svg.js';
 import { esEn as T } from './i18n.js';
@@ -23,13 +23,17 @@ const core = () => bound;
 // ── Plan ────────────────────────────────────────────────────────────────────
 /** Spec tolerante: charts/kpis/filters siempre listas de objetos (los nulos y valores sueltos se descartan). */
 export function tidy(spec) {
+  // Lo global de configure() vale también para la página, no sólo para sus gráficos.
+  const base = core()?.configure?.() ?? {};
+  for (const k of ['locale', 'theme', 'font', 'palette', 'palettes', 'ramp', 'textScale']) if (spec[k] === undefined && base[k] !== undefined) spec = { ...spec, [k]: base[k] };
   const list = (v) => (v == null || v === false ? [] : [].concat(v)).filter((x) => x != null);
   // Datos en columnas, encabezado + filas o CSV → filas (los compartidos y los de cada gráfico).
   const rows = (o) => (o.data === undefined ? o : { ...o, data: toRows(o.data) });
+  const kpis = (v) => list(v).map((k) => (k && typeof k === 'object' && k.compare && typeof k.compare === 'object' ? { ...k, compare: { ...k.compare, current: dayOf(k.compare.current), previous: dayOf(k.compare.previous) } } : k));
   const charts = (v) => list(v).filter((c) => c && typeof c === 'object' && !Array.isArray(c)).map(rows);
   // Secciones (modo artículo): titular, texto, KPIs y gráficos propios.
-  const sections = list(spec.sections).filter((s) => s && typeof s === 'object' && !Array.isArray(s)).map((s) => ({ ...s, charts: charts(s.charts), kpis: list(s.kpis).filter((k) => k && typeof k === 'object') }));
-  return autoFill({ ...rows(spec), charts: charts(spec.charts), sections, kpis: list(spec.kpis), filters: list(spec.filters).filter((f) => typeof f === 'string' || (typeof f === 'object' && typeof f.field === 'string')) });
+  const sections = list(spec.sections).filter((s) => s && typeof s === 'object' && !Array.isArray(s)).map((s) => ({ ...s, charts: charts(s.charts), kpis: kpis(s.kpis).filter((k) => k && typeof k === 'object') }));
+  return autoFill({ ...rows(spec), charts: charts(spec.charts), sections, kpis: kpis(spec.kpis), filters: list(spec.filters).filter((f) => typeof f === 'string' || (typeof f === 'object' && typeof f.field === 'string')) });
 }
 // ── Tablero automático ──────────────────────────────────────────────────────
 // Con sólo `data` (y un título), el tablero se arma solo: los KPIs, la serie de
@@ -638,16 +642,17 @@ const FACETS = '<svg class="pa-facets" viewBox="0 0 640 320" preserveAspectRatio
 export function dashboardMarkup(plan, svgs = {}) {
   const { locale } = plan;
   const w = storyWords(locale);
+  const on = plan.filters.map((f) => f.value);
   const filters = plan.filters.map((f, i) => {
     const opts = f.control === 'buttons'
       ? [`<button type="button" data-f="${i}" data-v="" aria-pressed="${f.value === null}">${esc(f.all)}</button>`, ...f.values.map((v) => `<button type="button" data-f="${i}" data-v="${esc(v)}" aria-pressed="${String(f.value) === v}">${esc(v)}</button>`)].join('')
-      : `<select data-f="${i}" aria-label="${esc(f.label)}"><option value="">${esc(f.all)}</option>${f.values.map((v) => `<option${String(f.value) === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
+      : `<select data-f="${i}" aria-label="${esc(f.label)}"><option value="">${esc(f.all)}</option>${f.values.map((v) => `<option value="${esc(v)}"${String(f.value) === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
     return `<div class="pa-dfilter" role="group" aria-label="${esc(f.label)}"><span>${esc(f.label)}</span>${opts}</div>`;
   }).join('');
   const nav = filters ? `<nav class="pa-dfilters" aria-label="${T(locale, 'Filtros', 'Filters')}">${filters}</nav>` : '';
   const panelHtml = (p) => `<section class="pa-panel${p.solo ? ' pa-solo' : ''}" style="--s:${p.span}${p.medium && p.medium !== p.span ? `;--m:${p.medium}` : ''}" aria-label="${esc((p.head && p.head.title) || p.spec.title || p.spec.ariaLabel || p.spec.type)}">${plan.cards ? cardMarkup(p, plan, svgs[p.id]) : p.error ? `<p class="pa-err">${esc(p.error)}</p>` : `<figure class="pa" data-panel="${p.id}">${svgs[p.id] || ''}</figure>`}</section>`;
   const grid = (ps) => (ps.length ? `<div class="pa-grid">${ps.map(panelHtml).join('')}</div>` : '');
-  const slot = (key, kpis) => (kpis && kpis.length ? `<div class="pa-kslot" data-k="${key}">${kpiMarkup(plan, plan.data, kpis)}</div>` : '');
+  const slot = (key, kpis) => (kpis && kpis.length ? `<div class="pa-kslot" data-k="${key}">${kpiMarkup(plan, plan.data && rowsOf(plan, on), kpis, (skip) => rowsOf(plan, on, skip))}</div>` : '');
   const prose = (ps, cls = '') => (ps && ps.length ? `<div class="pa-prose${cls}">${ps.map((t) => `<p>${esc(t)}</p>`).join('')}</div>` : '');
   const nCharts = `${plan.panels.length} ${T(locale, plan.panels.length === 1 ? 'gráfico' : 'gráficos', plan.panels.length === 1 ? 'chart' : 'charts')}`;
   const story = !!plan.story;
@@ -726,10 +731,22 @@ export function lintDashboard(spec = {}) {
   if (pies > 1) suggestions.push({ code: 'dash-pies', message: L(`${pies} donas o tortas: compararlas entre sí es difícil.`, `${pies} donuts or pies: comparing them with each other is hard.`), fix: L('Usa una sola, o barras apiladas al 100% (`stack: "percent"`).', 'Keep one, or use 100% stacked bars (`stack: "percent"`).') });
   const themes = new Set(charts.map((c) => (typeof c.theme === 'string' ? c.theme : c.theme ? 'custom' : null)).filter(Boolean));
   if (themes.size > 1) warnings.push({ code: 'dash-themes', message: L('Los gráficos usan temas distintos.', 'Charts use different themes.'), fix: L('Fija `theme` en el dashboard y quítalo de los gráficos.', 'Set `theme` on the dashboard and remove it from the charts.') });
+  // KPIs calculados: lo que dejaría la tarjeta en «—» o con otra cifra.
+  const kRows = Array.isArray(spec.data) ? ensureData(spec) : null;
+  for (const k of [...(spec.kpis || []), ...spec.sections.flatMap((s) => s.kpis)]) {
+    if (!k || typeof k !== 'object' || k.value !== undefined || k.display !== undefined) continue;
+    const tag = `KPI${k.label ? ` «${String(k.label).slice(0, 40)}»` : ''}: `, agg = k.agg ?? k.aggregate;
+    const warnK = (code, message, fix) => warnings.push({ code, message: tag + message, fix });
+    if (agg !== undefined && agg !== 'distinct' && agg !== 'ratio') try { aggregateName(agg, locale); } catch (e) { warnK('kpi-agg', L(`\`agg: "${agg}"\` no es un resumen conocido.`, `\`agg: "${agg}"\` is not a known summary.`), e.hint); }
+    if (agg === 'ratio' && !k.over) warnK('kpi-ratio', L('`agg: "ratio"` necesita `over`, el campo que divide.', '`agg: "ratio"` needs `over`, the field to divide by.'), 'over: "…"');
+    if (kRows) for (const f of [k.field, k.over, k.compare?.field, k.trendBy]) if (typeof f === 'string' && !kRows.some((r) => hasField(r, f))) warnK('kpi-field', L(`el campo "${f}" no existe en los datos.`, `the field "${f}" is not in the data.`), L('Usa un campo de `data`.', 'Use a field of `data`.'));
+    if (k.compare && (blank(k.compare.current) || blank(k.compare.previous))) warnK('kpi-compare', L('`compare` necesita `field`, `current` y `previous`.', '`compare` needs `field`, `current` and `previous`.'), 'compare: { field: "year", current: 2025, previous: 2024 }');
+  }
   for (const f of [].concat(spec.filters || [])) {
     const field = typeof f === 'string' ? f : f.field;
     const has = [spec.data, ...charts.map((c) => c.data)].some((d) => Array.isArray(d) && d.some((r) => hasField(r, field)));
     if (!has) warnings.push({ code: 'dash-filter-field', message: L(`El filtro "${field}" no existe en los datos de ningún gráfico.`, `The filter "${field}" is not in any chart's data.`), fix: L('Usa un campo de `data`.', 'Use a field of `data`.') });
+    else if (typeof f === 'object' && !blank(f.value) && ![spec.data, ...charts.map((c) => c.data)].some((d) => Array.isArray(d) && d.some((r) => String(r?.[field]) === String(f.value)))) warnings.push({ code: 'dash-filter-value', message: L(`El filtro "${field}" parte en "${f.value}", que no está en los datos: el tablero sale vacío.`, `The filter "${field}" starts at "${f.value}", which is not in the data: the dashboard comes out empty.`), fix: L('Usa un valor de ese campo, o quita `value`.', 'Use a value of that field, or drop `value`.') });
   }
   // Revisión de cada gráfico, con su número y título.
   charts.forEach((c, i) => {
@@ -751,7 +768,8 @@ export function packPlan(plan) {
   return {
     ...plan,
     data: packTable(shared),
-    panels: plan.panels.map((p) => {
+    panels: plan.panels.map((q) => {
+      const p = q.spec && !q.error ? { ...q, spec: core().portable(q.spec) } : q;
       if (shared && p.spec.data === shared) { const { data: _d, ...spec } = p.spec; return { ...p, spec, sharedData: true }; }
       return Array.isArray(p.spec.data) ? { ...p, spec: { ...p.spec, data: packTable(p.spec.data) } } : p;
     }),
@@ -773,7 +791,8 @@ function pageOf(plan) {
     // Un mapa por URL se descarga en el navegador: hasta entonces, el loader.
     if (canLoad && isGeoUrl(p.spec.geo)) { svgs[p.id] = loader({ locale: plan.locale }); continue; }
     try {
-      const svg = core().plot({ ...p.spec, width: p.solo ? 800 : p.span >= 12 ? 1200 : p.span >= 8 ? 800 : p.span >= 6 ? 600 : 400 });
+      const seen = filterSpec(p.spec, plan, plan.filters.map((f) => f.value), plan.locale);
+      const svg = core().plot({ ...seen, subtitle: plan.cards ? p.spec.subtitle : seen.subtitle, width: p.solo ? 800 : p.span >= 12 ? 1200 : p.span >= 8 ? 800 : p.span >= 6 ? 600 : 400 });
       // El JSON-LD de cada gráfico va al <head>; las filas compartidas, una sola vez.
       const ld = metaOf(svg, p.spec);
       if (ld && p.spec.data === plan.data) { delete ld.distribution; delete ld['@context']; }

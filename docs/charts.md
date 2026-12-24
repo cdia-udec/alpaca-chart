@@ -11,7 +11,7 @@ Every chart takes a spec with `data` (rows) plus field names for each role. The 
 | `title` | Optional. Drawn above the chart; wraps, never truncated. Title, subtitle, source and legend add height: the plot keeps its size, unless you fix `height` or `aspect`. |
 | `subtitle` | Optional. How to read the chart: measure, unit, period. |
 | `source` | Optional. Data source, shown small at the bottom right. |
-| `ariaLabel` | The accessible name (the `aria-label` a screen reader reads) without drawing a title. Default: `title`, or the chart type when there is none. |
+| `ariaLabel` | The accessible name (the `aria-label` a screen reader reads) without drawing a title. Default: `title`, or a sentence written from the data ("Bar chart of sales by region…") when there is none. |
 | `idPrefix` | Base of the SVG's internal ids: aria description, clip paths, gradients, hatch patterns, arrow markers (on maps also the clip path and the no-data pattern); each becomes `<idPrefix>-<kind>`. Without it, every id carries a hash of what the chart draws, colors left out (skins and `var(--x)` colors keep the same ids): two charts that draw differently never share an id, and the same chart gives the same ids in every build. Set it when the same chart appears twice on a page, or when ids must not change with the data; facet panels get `-0`, `-1`… |
 | `series` / `hue` | Field that splits the data into colored groups. |
 | `highlight` | One name or a list: emphasize these, mute the rest. |
@@ -77,7 +77,7 @@ plot({
 | `columns` | Panels per row. Inside a panel, `span` and `rowSpan` say how many columns and rows it takes. |
 | `layout` | A mosaic instead of `columns`: one letter per panel, in order (A is `plots[0]`), `"."` for an empty cell: `["AAB", "CCB"]`. |
 | `widths`, `heights` | Relative sizes of the columns and rows: `[2, 1]`. |
-| `sharex`, `sharey` | `false` by default. `true`, `"row"` or `"col"` give panels one scale, labeled only on the outer ones. |
+| `sharex`, `sharey` | `false` by default. `true`, `"row"` or `"col"` give panels one scale, labeled only on the outer ones. With `sharex`, a line over columns by year, month or date passes through the center of each column, and two panels of columns keep the same places. |
 | `letters` | A letter before each panel title: `true` or `"a"` → a), `"A"` → A), `"(a)"` → (a). |
 | `panelGap`, `panelHeight` | Px between panels (20) and height of each one. |
 
@@ -263,7 +263,7 @@ plot({ type: 'dumbbell', data, x: 'year', y: 'years', series: 'sex',
 
 ### `gantt` (`timeline`, `roadmap`, `schedule`, `cronograma`)
 
-One row per task: `task`, `start` and `end` (or `duration`). Dates like `"2026-03-02"` or `"2026-03"`, with hours (`"2026-03-02T08:00"`), or plain numbers for weeks, sprints or years. Day dates are **inclusive**: a task from March 3 to March 5 lasts 3 days. A row without `end`, or with `end` equal to `start`, is a milestone, drawn as a diamond with its date.
+One row per task: `task`, `start` and `end` (or `duration`). Dates like `"2026-03-02"` or `"2026-03"`, with hours (`"2026-03-02T08:00"`), or plain numbers for weeks, sprints or years. Day dates are **inclusive**: a task from March 3 to March 5 lasts 3 days. A row without `end` (or with `duration: 0`, or a true `milestone` field) is a milestone, drawn as a diamond with its date; with day dates, an `end` equal to `start` is a one-day bar.
 
 The time axis sits on top, like a calendar. With `group`, each phase opens with its name and a thin summary bar in its color, so no legend is needed. The filled part of each bar is the progress; the rest stays in a light tint of the same color. Dependencies are thin right-angle arrows behind the bars.
 
@@ -362,7 +362,7 @@ plot({ type: 'corr', data, vars: ['income', 'schooling', 'poverty', 'density'], 
 | `method` | `"pearson"` (default) or `"spearman"` (ranks: monotonic relations, robust to outliers). |
 | `triangle` | `"lower"` (default) or `"full"`. |
 | `cluster` | Reorder by hierarchical clustering (average linkage on 1 − r) and draw the dendrogram on top. `type: "clustermap"` sets it and shows the full matrix; `dendrogram: false` keeps the order without the tree. |
-| `alpha` | Grey out pairs with p ≥ alpha (Fisher's z) and add a legend key. |
+| `alpha` | Grey out pairs with p ≥ alpha (Student's t) and add a legend key. |
 | `order` | Variable order (list). |
 | `highlight` | One variable: its row and column stay, the rest fade. |
 | `labelsFor` | Display names, e.g. `{ areas_verdes: "Green space" }`. |
@@ -517,7 +517,7 @@ Areas are exact: a group title's band is added to the group's area rather than t
 
 ### `pyramid` (`populationpyramid`)
 
-Age groups (`age` or `y`), two sides (`sex`, `series` or `hue`) and a value. Back-to-back bars with the ages in the center column; `percent: true` for shares of the population; `compareData`, or `time` + `compare`, draws an earlier year as a stepped outline.
+Age groups (`age` or `y`), two sides (`sex`, `series` or `hue`) and a value. Back-to-back bars with the ages in the center column; `percent: true` for shares of the population; `compareData`, or `time` + `compare`, draws an earlier year as a stepped outline (both periods need the same brackets; if not, `safePlot` warns and `perYear: true` compares them).
 
 **Census by census, with irregular brackets.** Old censuses group ages differently (quinquennial, decennial, 0-6 and 7-14…). `perYear: true` turns the age axis into years: each bar is as tall as its bracket is wide and as long as its value divided by the years it covers (people per year of age, or with `percent` the share of the population per year of age), so brackets of different widths compare and another census overlays as an outline. Brackets are read from the labels (`"0-4"`, `"0 a 4"`, `"80 y más"`, `"80+"`, `"menos de 1"`, a single age) or from `ageFrom` / `ageTo` fields (empty `ageTo` = open). Labels may be in months (`"hasta 1 mes"`, `"de 1 a 3 meses"`, `"de 6 meses a 1 año"`). An open bracket is hatched up to `ageMax` (default 100) and named; an unknown-age row (`"Ignorada"`, `"sin dato"`, `"unknown"`, or your own `ageUnknown`) is written apart under the pyramid, never spread over the brackets. A label it cannot read stops with an error rather than being dropped.
 
@@ -916,7 +916,7 @@ plot({
 |---|---|---|
 | `bar` | Value + data bar on a shared scale (diverging around 0) | The main numeric column (`value`/`y`, or the first number); `bars: false` turns it off |
 | `delta` | ▲ / ▼ + signed change, green or red by `good` (`"down"` for costs) | Field named var, change, delta, growth, yoy, cambio, variación… |
-| `heat` | Cell tinted by a sequential scale (diverging when it crosses 0); `colorScale` per column | — |
+| `heat` | Cell tinted by a sequential scale (diverging when it crosses 0); `colorScale` per column, also by classes: `{ colors, breaks }` | — |
 | `sparkline` | Mini line, last point in the accent | The field holds lists of numbers |
 | `progress` | Percent + meter; against `target` (field or number) or as 0–1 / 0–100 | Field named progress, avance, completion…, or meta/target/goal with fractions |
 | `badge` | Status pill | Values are status words (done, at risk, late, in progress… in es/en/pt/fr/de): good, warning, critical, info colors |

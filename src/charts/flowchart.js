@@ -77,7 +77,8 @@ export function flowchart(spec, theme) {
   const L = Math.max(...layer.values()) + 1;
 
   // ── Carriles y orden dentro de cada capa (baricentros) ───────────────────
-  const laneKeys = spec.lanes ?? uniq(N.map((n) => n.lane).filter((v) => v !== null && v !== undefined && v !== '').map(String));
+  // `lanes` da el orden; un carril que sólo está en los nodos va después (no en el primero de la lista).
+  const laneKeys = uniq([...(spec.lanes ?? []), ...N.map((n) => n.lane).filter((v) => v !== null && v !== undefined && v !== '')].map(String));
   const hasLanes = laneKeys.length > 0 && spec.swimlanes !== false;
   const laned = hasLanes || !!spec._laneTag;
   // Índice de carril con un Map (indexOf por nodo era cuadrático con miles de carriles).
@@ -282,8 +283,14 @@ export function flowchart(spec, theme) {
     if (e.back || e.s === e.t) {
       // Sale por el hueco tras su capa, rodea por el margen y entra por arriba del destino.
       const vb = e.side < 0 ? minV - 10 - 9 * kL++ : maxV + 10 + 9 * kR++;
-      // Entra por el costado del destino que mira al margen.
-      pts = [...(sideExit(e) ? [[s.uc, e.side < 0 ? s.v0 : s.v1], [s.uc, vb]] : [[s.u1, s.vc], [ugS, s.vc], [ugS, vb]]), [t.uc, vb], [t.uc, e.side < 0 ? t.v0 : t.v1]];
+      // Entra por el costado del destino que mira al margen; si ahí hay un vecino,
+      // por el hueco sobre su capa (o bajo ella, en la primera): nunca a través de él.
+      const beside = layers[lt].some((n) => n !== t && (n.vc - t.vc) * e.side > 0);
+      // Corrida del renglón y del centro que usan las aristas de ida: montada en ellas se leería como otra rama.
+      const ug = (lt > 0 ? ugT : rowStart[lt] + rowSize[lt] + gapU / 2) - Math.min(8, gapU * 0.2);
+      const ve = t.vc + e.side * Math.min(16, (t.v1 - t.v0) / 5);
+      const enter = beside ? [[ug, vb], [ug, ve], [lt > 0 ? t.u0 : t.u1, ve]] : [[t.uc, vb], [t.uc, e.side < 0 ? t.v0 : t.v1]];
+      pts = [...(sideExit(e) ? [[s.uc, e.side < 0 ? s.v0 : s.v1], [s.uc, vb]] : [[s.u1, s.vc], [ugS, s.vc], [ugS, vb]]), ...enter];
       routes.push({ e, pts: simplify(pts), back: true });
       continue;
     }

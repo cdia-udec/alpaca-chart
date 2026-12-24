@@ -209,8 +209,12 @@ function describeFits(keys, fits, P, locale, spec) {
     const f = fits[i], pre = k ? k + ': ' : '';
     if (!f.line.length) return pre + W('faltan puntos para un ajuste', 'too few points for a fit', 'faltam pontos para um ajuste', 'trop peu de points pour un ajustement', 'zu wenige Punkte für eine Anpassung');
     const first = f.line[0][1], last = f.line[f.line.length - 1][1];
-    const flat = Math.abs(last - first) <= 1e-9 * Math.max(Math.abs(first), Math.abs(last), 1);
-    return pre + (flat ? W('el ajuste se mantiene plano', 'the fit stays flat', 'o ajuste fica estável', 'l’ajustement reste plat', 'die Anpassung bleibt flach')
+    // Una curva puede dar la vuelta: se mira su recorrido, no sólo las puntas.
+    const [lo, hi] = extent(f.line.map((q) => q[1])), top = hi - Math.max(first, last) > 0.1 * (hi - lo), dip = Math.min(first, last) - lo > 0.1 * (hi - lo);
+    const flat = hi - lo <= 1e-9 * Math.max(Math.abs(lo), Math.abs(hi), 1);
+    return pre + (!flat && top && !dip ? W('el ajuste sube y luego baja', 'the fit rises, then falls', 'o ajuste sobe e depois desce', 'l’ajustement monte puis descend', 'die Anpassung steigt und fällt dann')
+      : !flat && dip && !top ? W('el ajuste baja y luego sube', 'the fit falls, then rises', 'o ajuste desce e depois sobe', 'l’ajustement descend puis monte', 'die Anpassung fällt und steigt dann')
+      : flat ? W('el ajuste se mantiene plano', 'the fit stays flat', 'o ajuste fica estável', 'l’ajustement reste plat', 'die Anpassung bleibt flach')
       : last > first ? W('el ajuste sube', 'the fit rises', 'o ajuste sobe', 'l’ajustement monte', 'die Anpassung steigt') : W('el ajuste baja', 'the fit falls', 'o ajuste desce', 'l’ajustement descend', 'die Anpassung fällt')) + (f.r2 !== null ? `, R² ${dec(f.r2, locale)}` : '');
   }).join('; ');
   const kind = spec.lowess ? 'LOWESS' : (spec.order ?? 1) > 1 ? W('polinomial', 'polynomial', 'polinomial', 'polynomial', 'polynomial') : W('lineal', 'linear', 'linear', 'linéaire', 'linear');
@@ -246,11 +250,12 @@ export function residplot(spec, theme) {
   const fit = polyfit(P.pts.map((p) => fxv(p.x)), P.pts.map((p) => p.y), { order: spec.order ?? 1 });
   const res = P.pts.map((p) => ({ ...p, r: p.y - fit.predict(fxv(p.x)) }));
   const frame = createFrame(spec, theme, { plot: 360 });
-  const colorOf = liftDark(seriesColors({ spec, theme, keys: P.keys, hl: highlightSet(spec) }).colorOf, theme);
+  const colorOf = liftDark(seriesColors({ spec, theme, keys: P.keys, hl: highlightSet(spec), thin: true }).colorOf, theme);
   const area = frame.layout(P.keys.length > 1 ? P.keys.map((k) => ({ label: k, color: colorOf(k) })) : []);
   const M = theme.marks || {};
   const fx = makeFormat(spec.xFormat, locale, res.map((p) => p.x));
   const fy = makeFormat(spec.yFormat ?? spec.format, locale, res.map((p) => p.r));
+  const clipId = chartId(spec, 'clip-res');
   const lim = extent(res.map((p) => Math.abs(p.r)))[1] || 1;
   const yAx = axisDomain([-lim, lim], { domain: spec.yDomain, count: Math.max(3, Math.round(area.h / 60)) });
   const yt = tickFmt(fy, yAx);
@@ -268,15 +273,16 @@ export function residplot(spec, theme) {
   const body = [yGrid(yAx.ticks, yS, inner, theme, { baseline: NaN })];
   const y0 = Math.round(yS(0)) + 0.5;
   body.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: y0, y2: y0, stroke: theme.ink, strokeWidth: 1.25, opacity: 0.6 }));
-  body.push(g({}, dotLayer(res.map((p) => ({ class: 'pa-m', cx: xS(p.x), cy: yS(p.r), r, fill: colorOf(p.k), fillOpacity: (M.dotOpacity ?? (theme.mode === 'dark' ? 0.95 : 0.85)) * 0.8, stroke: theme.surface, strokeWidth: 1.25, 'data-tip': () => P.tipRow(p, p.name || p.k, `${P.hx}: ${fx(p.x)}`, `${T(spec.locale, 'Residuo', 'Residual')}: ${fy(p.r)}`) })))));
+  body.push(g({}, dotLayer(res.filter((p) => inPlot(xS(p.x), yS(p.r), inner)).map((p) => ({ class: 'pa-m', cx: xS(p.x), cy: yS(p.r), r, fill: colorOf(p.k), fillOpacity: (M.dotOpacity ?? (theme.mode === 'dark' ? 0.95 : 0.85)) * 0.8, stroke: theme.surface, strokeWidth: 1.25, 'data-tip': () => P.tipRow(p, p.name || p.k, `${P.hx}: ${fx(p.x)}`, `${T(spec.locale, 'Residuo', 'Residual')}: ${fy(p.r)}`) })))));
   if (spec.lowess) {
     const lw = lowess(res.map((p) => p.x), res.map((p) => p.r), { anchorsOnly: true });
-    body.push(el('path', { d: polyline(lw.map(([a, b]) => [xS(a), yS(b)])), fill: 'none', stroke: P.keys.length > 1 ? theme.ink : theme.categorical[1], strokeWidth: M.lineWidth ?? 2 }));
+    body.push(el('clipPath', { id: clipId }, el('rect', { x: inner.x, y: inner.y, width: inner.w, height: inner.h })));
+    body.push(el('path', { clipPath: `url(#${clipId})`, d: polyline(lw.map(([a, b]) => [xS(a), yS(b)])), fill: 'none', stroke: P.keys.length > 1 ? theme.ink : theme.categorical[1], strokeWidth: M.lineWidth ?? 2 }));
   }
   body.push(gridX(xAx.ticks, xS, inner, theme, tickFmt(fx, xAx), { lines: false }));
   body.push(yTickLabels(yAx.ticks, yS, inner, theme, yt));
   axisTitles(body, theme, area, inner, titles);
-  const sdv = Math.sqrt(res.reduce((a, p) => a + p.r * p.r, 0) / Math.max(1, res.length - 2));
+  const sdv = Math.sqrt(res.reduce((a, p) => a + p.r * p.r, 0) / Math.max(1, res.length - (spec.order ?? 1) - 1));
   const desc = say(locale, [
     'Residuos de {0} sobre {1} ({2 punto|puntos}). Error estándar residual {3}.',
     'Residuals of {0} on {1} ({2 point|points}). Residual standard error {3}.',
@@ -299,7 +305,7 @@ export function jointplot(spec, theme) {
   const { pts, keys, xLog, yLog } = P;
   const locale = spec.locale || 'es';
   const K = keys.length;
-  const colorOf = liftDark(seriesColors({ spec, theme, keys, thin: true }).colorOf, theme);
+  const colorOf = liftDark(seriesColors({ spec, theme, keys, hl: highlightSet(spec), thin: true }).colorOf, theme);
   const legend = K > 1 ? keys.map((k) => ({ label: k, color: colorOf(k) })) : [];
   const frame = createFrame(spec, theme, { plot: 540 });
   const area = frame.layout(legend);
@@ -381,11 +387,13 @@ export function jointplot(spec, theme) {
 
   // Ajuste opcional (kind: 'reg').
   if (spec.kind === 'reg') {
+    const clipId = chartId(spec, 'clip-joint'), clipPath = `url(#${clipId})`;
+    body.push(el('clipPath', { id: clipId }, el('rect', { x: inner.x, y: inner.y, width: inner.w, height: inner.h })));
     keys.forEach((k, i) => {
       const f = fitGroup(groups[i], spec, { xLog, xMin: xAx.min, xMax: xAx.max });
-      const L = (arr) => polyline(arr.map(([a, b]) => [xS(a), yS(b)]));
-      if (f.band) body.push(el('path', { d: bandD(L, f.band), fill: colorOf(k), fillOpacity: M.bandOpacity ?? 0.16 }));
-      body.push(el('path', { d: L(f.line), fill: 'none', stroke: K === 1 ? theme.ink : colorOf(k), strokeWidth: M.lineWidth ?? 2, opacity: 0.9 }));
+      const L = (arr) => polyline(arr.map(([a, b]) => [xS(a), yS(Math.max(yLog ? 1e-12 : -Infinity, b))]));
+      if (f.band) body.push(el('path', { d: bandD(L, f.band), fill: colorOf(k), fillOpacity: M.bandOpacity ?? 0.16, clipPath }));
+      body.push(el('path', { clipPath, d: L(f.line), fill: 'none', stroke: K === 1 ? theme.ink : colorOf(k), strokeWidth: M.lineWidth ?? 2, opacity: 0.9 }));
     });
   }
   body.push(g({}, dotLayer(pts.filter((p) => inPlot(xS(p.x), yS(p.y), inner)).map((p) => ({ class: 'pa-m', cx: xS(p.x), cy: yS(p.y), r, fill: colorOf(p.k), fillOpacity: M.dotOpacity ?? (theme.mode === 'dark' ? 0.95 : 0.85), stroke: pts.length > 400 ? 'none' : theme.surface, strokeWidth: 1.25, 'data-tip': () => P.tipRow(p, p.name || p.k, `${P.hx}: ${fx(p.x)}`, `${P.hy}: ${fy(p.y)}`, p.name && p.k ? p.k : '') })))));
@@ -395,7 +403,7 @@ export function jointplot(spec, theme) {
   body.push(gridX(xAx.ticks, xS, inner, theme, tickFmt(fx, xAx), { lines: false }));
   body.push(yTickLabels(yAx.ticks, yS, inner, theme, yt));
   axisTitles(body, theme, { ...area, y: inner.y - yAxisTop(theme) - titleH - 2 }, inner, { x: ctx.noX ? null : spec.xLabel ?? P.hx, y: yTitle });
-  const fit = polyfit(pts.map((p) => tx(p.x)), pts.map((p) => p.y));
+  const fit = polyfit(pts.map((p) => (spec.logx ? tx(p.x) : p.x)), pts.map((p) => p.y), { order: spec.order ?? 1 });
   const desc = say(locale, [
     'Gráfico conjunto de {0} según {1}, con distribuciones marginales ({2 punto|puntos}, R² {3}).',
     'Joint plot of {0} vs {1} with marginal distributions ({2 point|points}, R² {3}).',

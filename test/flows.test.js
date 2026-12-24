@@ -371,7 +371,7 @@ test('dendrograma labelWidth / treeWidth: la columna de nombres pasa el 30 % o e
   const svg = plot({ ...d, treeWidth: 250 });
   assert.equal(leaf(svg), full);
   const xs = [...svg.matchAll(/<path[^>]* d="M([\d.]+)[, ][\d.]+[HV]/g)].map((m) => +m[1]);
-  assert.ok(xs.length === 0 || Math.max(...xs) <= 252, 'el árbol mide treeWidth');
+  assert.ok(xs.length > 0 && Math.max(...xs) <= 252, 'el árbol mide treeWidth');
 });
 
 const tree2 = [
@@ -481,4 +481,73 @@ test('flowchart: narrow lanes go inside each step; a return leaves by the side o
   const back = plot({ type: 'flowchart', width: 720, data: [{ from: 'A', to: 'B' }, { from: 'B', to: 'C' }, { from: 'C', to: 'D' }, { from: 'C', to: 'B', label: 'falla' }] });
   const starts = [...back.matchAll(/<path d="M([\d.]+),([\d.]+)[^>]*marker-end/g)].map((m) => m[1] + ',' + m[2]);
   assert.equal(new Set(starts).size, starts.length);
+});
+
+// ── Auditoría de 0.18: áreas, etapas y rótulos que no correspondían a los datos ──
+
+test('wordcloud: el área de la palabra es su cuenta, también con valores parecidos; tildes sueltas y grupo destacado', () => {
+  const data = [['datos', 100], ['redes', 99], ['mapas', 98], ['tablas', 97], ['grafos', 24]].map(([w, v]) => ({ w, v }));
+  const svg = plot({ type: 'wordcloud', data, text: 'w', value: 'v' });
+  const size = Object.fromEntries([...svg.matchAll(/<text([^>]*)>([^<]*)</g)].map((m) => [m[2], +/font-size="([\d.]+)"/.exec(m[1])[1]]));
+  assert.ok(Math.abs(size.tablas / size.datos - Math.sqrt(0.97)) < 0.02, JSON.stringify(size));
+  assert.ok(Math.abs(size.grafos / size.datos - Math.sqrt(0.24)) < 0.03, JSON.stringify(size));
+  const nfd = texts(plot({ type: 'wordcloud', text: 'educación pública educación pública'.normalize('NFD') }));
+  assert.ok(nfd.includes('educación') && nfd.includes('pública'), nfd.join());
+  assert.ok(!texts(plot({ type: 'wordcloud', text: 'educación pública educación pública', stopwords: ['educacion'] })).includes('educación'));
+});
+
+test('sankey: 80 nodos en una etapa caben y conservan su alto; `column` desde 1 y a medias', () => {
+  const svg = plot({ type: 'sankey', data: Array.from({ length: 80 }, (_, i) => ({ from: `o${i}`, to: 'Z', value: i + 1 })) });
+  const H = +/viewBox="0 0 \d+ ([\d.]+)"/.exec(svg)[1];
+  const rects = (s) => [...s.matchAll(/<rect[^>]*\srx="2"[^>]*>/g)];
+  const nodes = rects(svg).map(([t]) => ['y', 'height'].map((k) => +new RegExp(`\\s${k}="([-\\d.]+)"`).exec(t)[1]));
+  assert.ok(nodes.length >= 81 && nodes.every(([y, h]) => y >= 0 && h > 0 && y + h <= H), `alto ${H}`);
+  const chain = [{ from: 'A', to: 'B', value: 5 }, { from: 'B', to: 'C', value: 5 }];
+  const xs = (nodes) => { const s = plot({ type: 'sankey', data: chain, nodes }); assert.ok(clean(s)); return rects(s).map(([t]) => +/\sx="([-\d.]+)"/.exec(t)[1]).sort((a, b) => a - b); };
+  for (const cols of [[1, 2, 3], [0, 1, 2]]) assert.equal(new Set(xs(['A', 'B', 'C'].map((id, i) => ({ id, column: cols[i] })))).size, 3);
+  assert.equal(new Set(xs([{ id: 'B', column: 2 }])).size, 3, 'C va después de B');
+});
+
+test('waffle y ribbon: las fracciones no se redondean a enteros', () => {
+  const waffle = plot({ type: 'waffle', data: [{ k: 'a', v: 0.6 }, { k: 'b', v: 0.4 }], label: 'k', value: 'v' });
+  assert.ok(texts(waffle).some((t) => /0,6/.test(t)) && texts(waffle).some((t) => /0,01/.test(t)), texts(waffle).join('|'));
+  const ribbon = tips(plot({ type: 'ribbon', data: [{ r: 'X', k: 'a', v: 0.2 }, { r: 'X', k: 'b', v: 0.3 }], row: 'r', label: 'k', value: 'v' })).join(' | ');
+  assert.ok(/0,2\b/.test(ribbon) && /0,3\b/.test(ribbon), ribbon);
+});
+
+test('flowchart: un carril que sólo está en los nodos es suyo; el retorno no cruza al vecino', () => {
+  const lanes = texts(plot({ type: 'flowchart', lanes: ['Ventas', 'Bodega'], nodes: [{ id: 'a', lane: 'Ventas' }, { id: 'b', lane: 'Bodega' }, { id: 'c', lane: 'Finanzas' }], edges: [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }] }));
+  assert.ok(lanes.includes('Finanzas'), lanes.join('|'));
+  const svg = plot({ type: 'flowchart', direction: 'TB', edges: [['Inicio', 'A'], ['Inicio', 'B'], ['Inicio', 'C'], ['B', 'D'], ['D', 'B']].map(([from, to]) => ({ from, to })) });
+  assert.ok(clean(svg));
+});
+
+test('radar: `domain` acota el dibujo; filas repetidas de una serie se promedian', () => {
+  const long = [50, 120, 200].map((v, i) => ({ e: 'xyz'[i], v }));
+  const pts = [...plot({ type: 'radar', data: long, axis: 'e', value: 'v', domain: [0, 50] }).matchAll(/<circle[^>]*\scx="([-\d.]+)" cy="([-\d.]+)"/g)].map((m) => [+m[1], +m[2]]);
+  assert.ok(pts.length && pts.every(([x, y]) => x > 0 && x < 720 && y > 0), JSON.stringify(pts));
+  const wide = plot({ type: 'radar', data: [{ s: 'X', a: 1, b: 2, c: 3 }, { s: 'X', a: 5, b: 6, c: 7 }], axes: ['a', 'b', 'c'], label: 's' });
+  assert.ok(tips(wide).some((t) => /\b3\b/.test(t)) && !tips(wide).some((t) => /\b7\b/.test(t)), tips(wide).join(' / '));
+});
+
+test('donut: lo destacado no se pliega en «Otros»', () => {
+  const data = Array.from({ length: 9 }, (_, i) => ({ k: `p${i}`, v: 20 - 2 * i }));
+  assert.match(plot({ type: 'donut', data, label: 'k', value: 'v', highlight: 'p8' }), /#DC008D/i);
+});
+
+test('alluvial: fechas con nombre, rótulos dentro del lienzo y un error claro sin valores', () => {
+  const month = ['2024-01', '2024-02'].flatMap((m, i) => ['A', 'B'].map((s, j) => ({ m, s, v: 3 + i + j })));
+  assert.ok(texts(plot({ type: 'alluvial', data: month, x: 'm', y: 'v', series: 's' })).some((t) => /ene/.test(t)));
+  const many = [2000, 2001].flatMap((y) => Array.from({ length: 40 }, (_, i) => ({ y, s: `s${i}`, v: 1 + i })));
+  const ys = [...plot({ type: 'alluvial', data: many, x: 'y', y: 'v', series: 's' }).matchAll(/<text[^>]*\sy="([-\d.]+)"/g)].map((m) => +m[1]);
+  assert.ok(Math.min(...ys) >= 0);
+  assert.throws(() => plot({ type: 'alluvial', data: month.map((r) => ({ ...r, v: 0 })), x: 'm', y: 'v', series: 's' }), /positivos/);
+});
+
+test('lint: chord con `matrix` y flowchart con solo `nodes` son válidos; un autoenlace avisa y el nodo queda en la red', () => {
+  assert.ok(safePlot({ type: 'chord', names: ['A', 'B'], matrix: [[0, 5], [3, 0]] }).ok);
+  assert.ok(safePlot({ type: 'flowchart', nodes: [{ id: 'a' }, { id: 'b' }] }).ok);
+  assert.ok(!safePlot({ type: 'bar', data: [], x: 'a', y: 'b' }).ok);
+  const r = safePlot({ type: 'network', data: [{ from: 'A', to: 'B', value: 3 }, { from: 'C', to: 'C', value: 100 }], from: 'from', to: 'to', value: 'value' });
+  assert.ok(r.warnings.some((w) => w.code === 'self-loop') && /data-node="C"/.test(r.svg));
 });

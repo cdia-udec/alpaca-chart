@@ -13,6 +13,13 @@ const ALIASES = {
   SYR: ['Syrian Arab Republic', 'República Árabe Siria'], TLS: ['East Timor'], TUR: ['Türkiye'], TWN: ['Taiwan, China', 'Chinese Taipei'],
   TZA: ['Tanzania, United Republic of', 'United Republic of Tanzania', 'República Unida de Tanzanía'], VEN: ['Venezuela, RB', 'Venezuela (Bolivarian Republic of)'], YEM: ['Yemen, Rep.'],
 };
+const MORE = {
+  BIH: ['Bosnia', 'Bosnia & Herzegovina'], BOL: ['Bolivia (Estado Plurinacional de)'], COD: ['Congo (Kinshasa)', 'Congo-Kinshasa'], COG: ['República del Congo', 'Congo (Brazzaville)', 'Congo-Brazzaville'],
+  FLK: ['Islas Malvinas (Falkland Islands)', 'Falkland Islands (Malvinas)'], GBR: ['Reino Unido de Gran Bretaña e Irlanda del Norte', 'United Kingdom of Great Britain and Northern Ireland'], IRN: ['Irán (República Islámica del)'],
+  KAZ: ['Kazajstán'], KOR: ['Korea, South'], LAO: ['República Democrática Popular Lao'], PRI: ['Puerto Rico (US)'], PRK: ['Korea, North', 'República Popular Democrática de Corea'], RUS: ['Federación de Rusia'],
+  SAU: ['Arabia Saudí'], SWZ: ['Swazilandia'], TTO: ['Trinidad y Tabago', 'Trinidad & Tobago'], VEN: ['Venezuela (República Bolivariana de)'],
+};
+for (const [k, v] of Object.entries(MORE)) ALIASES[k] = [...(ALIASES[k] || []), ...v];
 for (const { properties: p } of world.features) if (ALIASES[p.iso3]) p.aliases = [...(p.aliases || []), ...ALIASES[p.iso3]];
 registerGeo('world', world, ['mundo', 'countries', 'paises', 'países']);
 export { world, attribution };

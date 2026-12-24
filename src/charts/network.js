@@ -51,11 +51,12 @@ export function prepareNetwork(spec) {
 
   // Aristas: pares no dirigidos agregados (A–B y B–A se suman). `src`/`dst`
   // guardan el sentido de la primera fila (el color sale del origen).
-  const emap = new Map();
+  const emap = new Map(), loose = new Set();
   for (const r of data) {
     const a = r[from], b = r[to];
     if (a === null || a === undefined || b === null || b === undefined) continue;
     const s = String(a), t = String(b);
+    loose.add(s).add(t); // un autoenlace o un valor vacío no dibuja conexión, pero el nodo existe
     if (s === t) continue;
     const w = vf ? num(r[vf]) : 1;
     if (!(w > 0) || !Number.isFinite(w)) continue;
@@ -91,6 +92,7 @@ export function prepareNetwork(spec) {
     const a = add(e.s), b = add(e.t);
     a.deg++; b.deg++; a.wdeg += e.v; b.wdeg += e.v;
   }
+  for (const id of loose) add(id);
   const list = [...nodes.values()];
   // Sin aristas ni tamaño, todos pesan lo mismo.
   for (const n of list) n.w = n.size ?? (edges.length ? n.wdeg : 1);
@@ -801,7 +803,7 @@ export function network(spec, theme) {
     linkG.push(el('path', {
       class: 'pa-m', d, stroke: hl && !active ? theme.muted : pinE(e) || edgeInk || colorOf(a),
       strokeOpacity: op === baseOp ? undefined : op, strokeWidth: sw === 1 ? undefined : sw,
-      'data-s': e.src, 'data-t': e.dst,
+      'data-s': e.src, 'data-to': e.dst,
       'data-tip': edgeTips ? tip(`${fullName(a)} — ${fullName(b)}`, fmtE(e.v)) : undefined,
     }));
   }
@@ -898,8 +900,9 @@ export function network(spec, theme) {
     // Grilla: el nombre bajo el nodo, centrado en su celda.
     if (layout === 'grid') cands.unshift(cands[3]);
     let done = false, fallback = null;
-    // Los tres mayores (y el foco) pueden, en segunda vuelta, pisar nodos chicos: el halo los mantiene legibles.
-    const tries = isF || topIds.has(n.id) ? [0, 0.35 * rTop] : [0];
+    // Los tres mayores (y el foco) pueden, en las vueltas siguientes, pisar nodos cada vez más grandes: el
+    // halo los mantiene legibles, y el nodo del que habla el título nunca queda sin nombre.
+    const tries = isF || topIds.has(n.id) ? [0, 0.35 * rTop, 0.6 * rTop, 0.85 * rTop, Infinity] : [0];
     const texts = full && full !== short ? [full, short] : [short];
     for (const minR of tries) {
       for (const label of texts) {

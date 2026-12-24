@@ -267,3 +267,27 @@ test('kpi: tres cifras en la compacta y puntos en una tasa', () => {
   assert.match(s, />18,5\sM</);
   assert.match(s, /\+0,4 pts/);
 });
+
+test('minigráficos: un hueco conserva su lugar en la serie', () => {
+  const cx = (t) => +/<circle[^>]*cx="([\d.]+)"/.exec(plot({ type: 'table', data: [{ k: 'a', t }] }))[1];
+  assert.ok(cx([1, 2, null, null]) < cx([1, 2, 3, 4]) - 20);
+  const end = (trend) => +/<circle[^>]*cx="([\d.]+)"/.exec(plot({ type: 'kpi', items: [{ label: 'x', value: 2, trend }] }))[1];
+  assert.ok(end([1, 2, null, null]) < end([1, 2, 3, 4]) - 20);
+});
+
+test('kpi: un texto con «%» conserva su unidad y no se multiplica por 100', () => {
+  const t = texts(plot({ type: 'kpi', items: [{ label: 'a', value: '0,5%', format: 'percent' }, { label: 'b', value: '45,3%' }, { label: 'c', value: 0.453, format: 'percent' }] }));
+  assert.deepEqual(t.filter((s) => s.includes('%')), ['0,5%', '45,3%', '45,3%']);
+});
+
+test('heat: `colorScale: { colors, breaks }` pinta por clases, en la columna o en la tabla', () => {
+  const data = [1, 5, 9, 12].map((v, i) => ({ n: 'r' + i, v })), cs = { colors: ['#ffffff', '#ff0000', '#00ff00'], breaks: [5, 10] };
+  const fills = (o, c) => [...plot({ type: 'table', data, columns: ['n', { field: 'v', type: 'heat', ...c }], ...o }).matchAll(/<rect[^>]*rx="5"[^>]*fill="([^"]+)"/g)].map((m) => m[1].toLowerCase());
+  const want = ['#ffffff', '#ff0000', '#ff0000', '#00ff00'];
+  assert.deepEqual(fills({}, { colorScale: cs }), want);
+  assert.deepEqual(fills({ colorScale: cs }, {}), want);
+  assert.deepEqual(fills({}, { colorScale: { ...cs, closed: 'right' } }), ['#ffffff', '#ffffff', '#ff0000', '#00ff00']);
+  const bad = safePlot({ type: 'table', data, columns: ['n', { field: 'v', type: 'heat', colorScale: { colors: ['red'], breaks: [1, 2] } }] });
+  assert.equal(bad.ok, false);
+  assert.match(bad.errors[0].message, /2 cortes van 3 colores/);
+});

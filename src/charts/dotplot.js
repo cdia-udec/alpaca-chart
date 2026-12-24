@@ -35,7 +35,9 @@ export function dotplot(spec, theme) {
   const cmap = colorMap(keys, theme, spec.colors);
   const colorOf = (r) => (series ? cmap.get(String(r[series])) : spec.colors?.[String(r[labelF])] ?? theme.categorical[0]);
   const hl = highlightSet(spec);
-  const isHL = (r) => !!hl && labelF && hl.has(String(r[labelF]));
+  const isHL = (r) => !!hl && !!labelF && hl.has(String(r[labelF]));
+  // Una serie o una categoría destacada: sus puntos quedan como son; los demás se aclaran.
+  const lit = (r) => !hl || isHL(r) || (!!series && hl.has(String(r[series]))) || (categorical && hl.has(String(r[x])));
 
   // Tramos.
   let rows = data.filter((r) => (categorical ? r[x] !== null && r[x] !== undefined && r[x] !== '' : Number.isFinite(num(r[x]))));
@@ -163,8 +165,8 @@ export function dotplot(spec, theme) {
       labelF ? `${spec.xLabel ?? x}: ${categorical ? String(row[x]) : fmt(num(row[x]))}` : '',
       series ? `${series}: ${row[series]}` : '',
     ];
-    if (dense && !on) { dense.push({ class: 'pa-m', cx, cy, r, fill: c, fillOpacity: hl ? 0.3 : theme.marks?.dotOpacity ?? 0.9, 'data-tip': TT([row], ...lines) }); return; }
-    const dot = el('circle', { cx, cy, r: on ? r + 1 : r, fill: c, fillOpacity: hl && !on ? 0.3 : theme.marks?.dotOpacity ?? 0.9, stroke: on ? theme.ink : null, strokeWidth: on ? 1.75 : null });
+    if (dense && !on) { dense.push({ class: 'pa-m', cx, cy, r, fill: c, fillOpacity: !lit(row) ? 0.3 : theme.marks?.dotOpacity ?? 0.9, 'data-tip': TT([row], ...lines) }); return; }
+    const dot = el('circle', { cx, cy, r: on ? r + 1 : r, fill: c, fillOpacity: !lit(row) ? 0.3 : theme.marks?.dotOpacity ?? 0.9, stroke: on ? theme.ink : null, strokeWidth: on ? 1.75 : null });
     (on ? top : marks).push(g({ class: 'pa-m', 'data-tip': TT([row], ...lines), 'data-color': c }, [dot]));
     if (on && labelF) {
       const t = String(row[labelF]);
@@ -206,7 +208,8 @@ export function dotplot(spec, theme) {
   }
 
   const big = stacks.reduce((b, s, i) => (s.length > stacks[b].length ? i : b), 0);
-  const where = categorical ? bins[big] : unit ? fmt(lo + big + 0.5) : `${fmt(lo + big * w)}–${fmt(lo + (big + 1) * w)}`;
+  const ints = !categorical && Number.isInteger(w) && Math.abs(lo % 1) === 0.5 && vals.every(Number.isInteger);
+  const where = categorical ? bins[big] : unit ? fmt(lo + big + 0.5) : ints ? `${fmt(lo + big * w + 0.5)}–${fmt(lo + (big + 1) * w - 0.5)}` : `${fmt(lo + big * w)}–${fmt(lo + (big + 1) * w)}`;
   const desc = say(locale, [
     'Gráfico de puntos de {0 observación|observaciones} de {1}. La mayor concentración: {2} ({3}).',
     'Dot plot of {0 observation|observations} of {1}. Most in {2} ({3}).',

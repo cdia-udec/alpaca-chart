@@ -172,3 +172,12 @@ test('choropleth con vistas: data-vtip sólo donde difiere de data-tip; regionKe
   assert.match(svg, /data-key=/);
   assert.doesNotMatch(plot({ type: 'choropleth', geo: 'chile', key: 'region', value: 'a', data, regionKeys: false }), /data-key=/);
 });
+
+test('compact en una red: la arista guarda su destino (data-to) y su tooltip (data-t) sin repetir atributos', () => {
+  const spec = { type: 'network', data: [{ from: 'a', to: 'b', value: 2 }, { from: 'b', to: 'c', value: 3 }, { from: 'a', to: 'c', value: 1 }], from: 'from', to: 'to', value: 'value' };
+  for (const compact of [false, true]) for (const [tag] of plot({ ...spec, compact }).matchAll(/<path class="pa-m[^>]*>/g)) {
+    const names = [...tag.matchAll(/\s([\w-]+)="/g)].map((m) => m[1]);
+    assert.equal(new Set(names).size, names.length, tag);
+    assert.match(tag, /data-s="\w" data-to="\w"/);
+  }
+});

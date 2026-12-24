@@ -63,14 +63,58 @@ function zQuantile(p) {
   return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
 }
 
-/** Cuantil de la t de Student (expansión de Cornish-Fisher; exacta a ~1e-3 para df ≥ 3). */
+/** ln Γ(x) (Lanczos, g = 7). */
+function lnGamma(x) {
+  const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  x -= 1;
+  let a = c[0];
+  const t = x + 7.5;
+  for (let i = 1; i < 9; i++) a += c[i] / (x + i);
+  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+}
+
+/** Beta incompleta regularizada I_x(a, b) (fracción continua de Lentz). */
+export function betaInc(x, a, b) {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  const front = Math.exp(lnGamma(a + b) - lnGamma(a) - lnGamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  const cf = (xx, aa, bb) => {
+    const tiny = 1e-300;
+    let c = 1, d = 1 - ((aa + bb) * xx) / (aa + 1);
+    d = 1 / (Math.abs(d) < tiny ? tiny : d);
+    let h = d;
+    for (let m = 1; m <= 200; m++) {
+      const m2 = 2 * m;
+      let k = (m * (bb - m) * xx) / ((aa + m2 - 1) * (aa + m2));
+      d = 1 + k * d; d = 1 / (Math.abs(d) < tiny ? tiny : d);
+      c = 1 + k / c; if (Math.abs(c) < tiny) c = tiny;
+      h *= d * c;
+      k = (-(aa + m) * (aa + bb + m) * xx) / ((aa + m2) * (aa + m2 + 1));
+      d = 1 + k * d; d = 1 / (Math.abs(d) < tiny ? tiny : d);
+      c = 1 + k / c; if (Math.abs(c) < tiny) c = tiny;
+      const del = d * c;
+      h *= del;
+      if (Math.abs(del - 1) < 1e-14) break;
+    }
+    return h;
+  };
+  return x < (a + 1) / (a + b + 2) ? (front * cf(x, a, b)) / a : 1 - (front * cf(1 - x, b, a)) / b;
+}
+
+/** Cuantil de la t de Student (p > 0,5): expansión de Cornish-Fisher, ajustada con la distribución exacta si hay pocos grados de libertad. */
 function tQuantile(df, p = 0.975) {
   if (df <= 0) return NaN;
   if (df === 1) return Math.tan(Math.PI * (p - 0.5));
   if (df === 2) { const a = 4 * p * (1 - p); return (2 * p - 1) * Math.sqrt(2 / a); }
   const z = zQuantile(p);
   const z3 = z ** 3, z5 = z ** 5, z7 = z ** 7, z9 = z ** 9;
-  return z + (z3 + z) / (4 * df) + (5 * z5 + 16 * z3 + 3 * z) / (96 * df ** 2) + (3 * z7 + 19 * z5 + 17 * z3 - 15 * z) / (384 * df ** 3) + (79 * z9 + 776 * z7 + 1482 * z5 - 1920 * z3 - 945 * z) / (92160 * df ** 4);
+  let t = z + (z3 + z) / (4 * df) + (5 * z5 + 16 * z3 + 3 * z) / (96 * df ** 2) + (3 * z7 + 19 * z5 + 17 * z3 - 15 * z) / (384 * df ** 3) + (79 * z9 + 776 * z7 + 1482 * z5 - 1920 * z3 - 945 * z) / (92160 * df ** 4);
+  if (df < 30 && t > 0) {
+    // Newton sobre la cola: P(|T| > t) = I_{df/(df+t²)}(df/2, ½), cuya derivada es −2·f(t).
+    const k = Math.exp(lnGamma((df + 1) / 2) - lnGamma(df / 2)) / Math.sqrt(df * Math.PI);
+    for (let i = 0; i < 4; i++) t += (betaInc(df / (df + t * t), df / 2, 0.5) - 2 * (1 - p)) / (2 * k * (1 + (t * t) / df) ** (-(df + 1) / 2));
+  }
+  return t;
 }
 
 /** Intervalo de confianza de la media (t de Student). */
@@ -353,7 +397,8 @@ export function lowess(xs, ys, { frac = 2 / 3, iters = 2, delta, anchorsOnly = f
   const pts = xs.map((x, i) => [x, ys[i]]).filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y)).sort((a, b) => a[0] - b[0]);
   const n = pts.length;
   if (n < 3) return pts;
-  const X = pts.map((p) => p[0]), Y = pts.map((p) => p[1]);
+  // Desde el primer x: con x grandes y juntos (marcas de tiempo) las sumas de cuadrados pierden todos los decimales.
+  const x00 = pts[0][0], X = pts.map((p) => p[0] - x00), Y = pts.map((p) => p[1]);
   const r = Math.min(n, Math.max(2, Math.ceil(frac * n)));
   const dl = delta ?? (n > 400 ? (X[n - 1] - X[0]) / 200 : 0);
   // Anclas: el primero, luego el primer punto a más de `dl` del ancla anterior, y el último.
@@ -393,5 +438,5 @@ export function lowess(xs, ys, { frac = 2 / 3, iters = 2, delta, anchorsOnly = f
     const m = median(res) || 1e-12;
     robust = res.map((e) => { const u = e / (6 * m); return u < 1 ? (1 - u * u) ** 2 : 0; });
   }
-  return (anchorsOnly ? anchors : [...pts.keys()]).map((i) => [X[i], fit[i]]);
+  return (anchorsOnly ? anchors : [...pts.keys()]).map((i) => [pts[i][0], fit[i]]);
 }

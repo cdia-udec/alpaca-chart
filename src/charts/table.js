@@ -8,14 +8,14 @@
 import { el, g, text, linkWrap, polyline, pd } from '../svg.js';
 import { tipper } from '../tooltip.js';
 import { measure, truncate, wrap } from '../text.js';
-import { makeFormat, formatDate, parseDate, currencyPrefix, signed, formatNumber } from '../format.js';
-import { ensureData, fieldsOf, fieldKind, num, uniq, humanize, PlotError, aggregate, isRateName } from '../data.js';
+import { makeFormat, formatDate, parseDate, currencyPrefix, signed, formatNumber, percentScale, smartDecimals } from '../format.js';
+import { ensureData, fieldsOf, fieldKind, num, uniq, humanize, PlotError, aggregate, aggregateName, isRateName } from '../data.js';
 import { createFrame } from '../frame.js';
 import { ctx } from '../context.js';
 import { ramp, textOn, readable, contrast, mix } from '../theme.js';
 import { extent } from '../stats.js';
 import { dateUnit } from '../scale.js';
-import { resolveColorScale, sample } from '../colorscales.js';
+import { resolveColorScale, sample, binnedScale } from '../colorscales.js';
 import { words, langOf, isEn, esEn as T } from '../i18n.js';
 import { railAccessors, railValues, railExtent, railMarks, railTip } from '../rail.js';
 
@@ -43,7 +43,7 @@ const PCT_NAME_RE = /(%|pct|percent|porc|porcentaje|tasa|rate|share|participaci|
 const PROGRESS_RE = /(progress|avance|progreso|complet|cumplim|ejecuci[oó]n|achiev|logro|fortschritt|avancement|andamento)/i;
 // Nombres que solo indican avance si los valores son fracciones (0,96 = 96% de la meta).
 const GOAL_RE = /^(meta|metas|target|goal|objetivo|objective|ziel|objectif|cumplimiento|attainment|ratio)$|(^|[\s_.-])(meta|target|goal|objetivo)([\s_.-]|$)/i;
-const ID_RE = /^(id|_id|code|c[oó]d(igo)?|cod_.*|n[°º.]?|no\.?|nro|num(ero|ber)?|#|rut|dni|zip|cp|phone|tel[eé]fono|tel)$/i;
+const ID_RE = /^(id|_id|code|c[oó]d(igo)?|cod_.*|n[°º.]|no\.?|nro|num(ero|ber)?|#|rut|dni|zip|cp|phone|tel[eé]fono|tel)$/i;
 
 // Estados reconocidos en varios idiomas: el color dice algo, no decora.
 const STATUS = [
@@ -57,11 +57,12 @@ export const statusOf = (v) => { const s = String(v ?? '').trim(); for (const [k
 const YES = /^(true|yes|y|s[ií]|sim|oui|ja|x|✓|✔|☑)$/i;
 const NO = /^(false|no|n|não|nao|non|nein|✗|✘|☐|-|–|—)$/i;
 const SAFE_URL = /^(https?:\/\/|mailto:)[^\s"'<>]+$/i;
+const isYes = (v) => v === true || num(v) > 0 || YES.test(String(v).trim());
 const NUMERIC_CELL = new Set(['bar', 'heat', 'delta', 'progress', 'range']);
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const isNil = (v) => v === null || v === undefined || v === '' || (typeof v === 'number' && Number.isNaN(v));
-const decimalsOf = (v) => { if (!Number.isFinite(v) || Number.isInteger(v)) return 0; const s = String(+v.toPrecision(12)); const m = /\.(\d+)$/.exec(s) || /e-(\d+)/.exec(s); return m ? Math.min(6, m[1].length) : 0; };
+const decimalsOf = (v) => { if (!Number.isFinite(v) || Number.isInteger(v)) return 0; const [m, e] = String(+v.toPrecision(12)).split('e-'); return Math.min(20, (m.split('.')[1] ?? '').length + (+e || 0)); };
 
 /** Los decimales que piden los valores, hasta `cap` (al llegar, no sigue leyendo). */
 const maxDecimals = (vs, cap) => { let d = 0; for (const v of vs) if ((d = Math.max(d, decimalsOf(v))) >= cap) return cap; return d; };
@@ -125,17 +126,17 @@ function columnFormat(fmt, values, locale, hint) {
   if (!o.type) o.type = 'number';
   const nums = values.filter(Number.isFinite);
   const maxAbs = nums.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-  if (o.type === 'currency') { o = { ...o, type: 'number', prefix: o.prefix ?? currencyPrefix(o.currency, langOf(locale)) }; if (o.decimals === undefined) o.decimals = maxAbs >= 100 || nums.every(Number.isInteger) ? 0 : 2; }
+  if (o.type === 'currency') { o = { ...o, type: 'number', prefix: o.prefix ?? currencyPrefix(o.currency, langOf(locale)) }; if (o.decimals === undefined) o.decimals = maxAbs >= 100 || nums.every(Number.isInteger) ? 0 : maxAbs < 0.1 ? maxDecimals(nums, smartDecimals(maxAbs)) : 2; }
   if (o.type === 'number' && o.decimals === undefined) {
-    const cap = maxAbs >= 1000 ? 0 : maxAbs >= 100 ? 1 : maxAbs >= 1 ? 2 : 3;
+    const cap = maxAbs >= 1000 ? 0 : maxAbs >= 100 ? 1 : maxAbs >= 1 ? 2 : smartDecimals(maxAbs);
     o.decimals = maxDecimals(nums, cap);
   }
   if (o.type === 'percent' && o.decimals === undefined) {
-    const scale = o.scale ?? (maxAbs > 1.5 ? 1 : 100);
+    const scale = o.scale ?? percentScale(nums);
     o.scale = scale;
     const sc = nums.map((v) => v * scale);
     const m = sc.reduce((a, v) => Math.max(a, Math.abs(v)), 0);
-    o.decimals = maxDecimals(sc.map((v) => +v.toPrecision(10)), m >= 10 ? 1 : 2);
+    o.decimals = maxDecimals(sc.map((v) => +v.toPrecision(10)), m >= 10 ? 1 : Math.max(2, m < 0.1 ? smartDecimals(m) : 2));
   }
   return makeFormat(o, locale, nums);
 }
@@ -150,7 +151,7 @@ function prepareColumns(spec, data, theme, locale) {
       throw new PlotError(T(locale, `La columna "${c.field}" no existe en los datos.`, `Column "${c.field}" is not in the data.`), `${T(locale, 'Campos disponibles', 'Available fields')}: ${fields.map((f) => `"${f}"`).join(', ') || T(locale, '(ninguno)', '(none)')}`);
     }
   }
-  const labelF = spec.label ?? spec.x ?? (list.find((c) => c.field !== undefined && fieldKind(data, c.field) === 'category') || list[0] || {}).field;
+  const labelF = spec.label ?? spec.x ?? (list.find((c) => c.field !== undefined && fieldKind(data, c.field) === 'category' && !data.some((r) => Array.isArray(r[c.field]))) || list[0] || {}).field;
   const mainF = spec.bars === false ? null : spec.value ?? (typeof spec.y === 'string' ? spec.y : undefined);
   let barGiven = false;
   const cols = list.map((c0, i) => {
@@ -201,7 +202,7 @@ function prepareColumns(spec, data, theme, locale) {
       c.targetOf = (r) => { const t = typeof target === 'string' ? num(r[target]) : Number.isFinite(+target) && target !== null && target !== undefined ? +target : NaN; return t; };
       c.hasTarget = target !== undefined && target !== null;
       const hi = Math.max(0, extent(finite)[1]);
-      c.scale100 = !c.hasTarget && hi > 1.5;
+      c.scale100 = !c.hasTarget && (hint?.type === 'percent' || (hi > 0 && percentScale(finite) === 1));
       c.fmt = c.hasTarget ? columnFormat(c.format ?? spec.format ?? hint, finite, locale, null) : makeFormat({ type: 'percent', scale: c.scale100 ? 1 : 100, decimals: 0 }, locale, finite);
       c.pctFmt = makeFormat({ type: 'percent', scale: 100, decimals: 0 }, locale, []);
     } else if (type === 'range') {
@@ -210,13 +211,15 @@ function prepareColumns(spec, data, theme, locale) {
       // `refs`: varias referencias, cada una con su rótulo. `clip` / `domain`:
       // una escala recortada; lo de fuera es un chevrón (ver src/rail.js).
       c.rg = railAccessors(c);
-      const ends = data.flatMap((r) => railExtent(num(r[c.field]), railValues(c.rg, r)));
-      [c.rlo, c.rhi] = extent(ends);
+      c.ranged = c.min !== undefined && c.min !== null && c.max !== undefined && c.max !== null;
+      // Una fila sin riel no estira la escala de las demás.
+      const F = Number.isFinite, all = data.map((r) => [num(r[c.field]), railValues(c.rg, r)]);
+      const ends = all.flatMap(([n, v]) => railExtent(n, v));
+      [c.rlo, c.rhi] = extent(all.flatMap(([n, v]) => (c.ranged && !(F(v.min) && F(v.max)) ? [] : railExtent(n, v))));
       // Con `clip`, la escala de la columna va del menor mínimo al mayor máximo.
       const mins = data.map((r) => c.rg.min(r)).filter(Number.isFinite), maxs = data.map((r) => c.rg.max(r)).filter(Number.isFinite);
       c.clo = mins.length ? extent(mins)[0] : c.rlo; c.chi = maxs.length ? extent(maxs)[1] : c.rhi;
       // Una columna con mínimo y máximo: la fila que no los trae va sin riel.
-      c.ranged = c.min !== undefined && c.min !== null && c.max !== undefined && c.max !== null;
       c.fmt = columnFormat(c.format ?? spec.format ?? hint, ends, locale, null);
     } else if (numeric || (type === 'number' && kind === 'year')) {
       c.fmt = kind === 'year' && !c.format ? (v) => String(Math.round(v)) : columnFormat(c.format ?? spec.format ?? hint, finite, locale, null);
@@ -261,7 +264,8 @@ function prepareColumns(spec, data, theme, locale) {
       c.hi = Math.max(0, extent(finite)[1]);
       if (type === 'heat') {
         [c.hlo, c.hhi] = extent(finite);
-        const cs = resolveColorScale(c.colorScale ?? c.cmap);
+        c.bins = binnedScale({ colorScale: c.colorScale ?? c.cmap ?? spec.colorScale ?? spec.cmap, locale: spec.locale });
+        const cs = c.bins ? null : resolveColorScale(c.colorScale ?? c.cmap);
         c.mid = c.midpoint ?? spec.midpoint ?? (cs && typeof c.colorScale === 'object' && c.colorScale.mid !== undefined ? +c.colorScale.mid : undefined) ?? ((!cs || cs.kind === 'diverging') && c.hlo < 0 && c.hhi > 0 ? 0 : undefined);
         c.stops = cs && cs.kind !== 'qualitative' ? sample(cs.stops, 17) : null;
         if (c.stops && cs.kind === 'diverging' && c.mid === undefined) c.mid = (c.hlo + c.hhi) / 2;
@@ -305,7 +309,7 @@ function cellText(c, r, locale, W) {
     case 'delta': { const n = num(v); if (!Number.isFinite(n)) return String(v); const s = fmtOf(c, r)(Math.abs(n)); return n > 0 ? '+' + s : n < 0 ? '−' + s : s; }
     case 'progress': { const n = num(v); return Number.isFinite(n) ? c.fmt(n) : String(v); }
     case 'date': { const t = parseDate(v); return Number.isFinite(t) ? formatDate(t, c.unit, locale, c.withYear) : String(v); }
-    case 'check': return v === true || YES.test(String(v).trim()) ? W.yes : W.no;
+    case 'check': return isYes(v) ? W.yes : W.no;
     case 'sparkline': { const a = Array.isArray(v) ? v.map(num).filter(Number.isFinite) : []; return a.length ? c.fmt(a[a.length - 1]) : ''; }
     case 'link': { const s = String(v).trim(); if (c.text && r[c.text] !== undefined) return String(r[c.text]); return s.replace(/^mailto:/i, '').replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''); }
     default:
@@ -322,7 +326,7 @@ function sortKey(c, r) {
   switch (c.type) {
     case 'number': case 'bar': case 'heat': case 'delta': case 'progress': case 'range': { const n = num(v); return Number.isFinite(n) ? n : null; }
     case 'date': { const t = parseDate(v); return Number.isFinite(t) ? t : String(v); }
-    case 'check': return v === true || YES.test(String(v).trim()) ? 1 : 0;
+    case 'check': return isYes(v) ? 1 : 0;
     case 'sparkline': { const a = Array.isArray(v) ? v.map(num).filter(Number.isFinite) : []; return a.length ? a[a.length - 1] : null; }
     default: return String(v);
   }
@@ -352,7 +356,7 @@ function sortState(spec, cols) {
   if (by === undefined || spec.sort === 'none') return null;
   const col = cols.find((c) => c.field === by) || cols.find((c) => String(c.label) === String(by)) || (by === '#' || by === 'rank' ? cols.find((c) => c.type === 'rank') : null);
   if (!col) return null;
-  const numericish = ['number', 'bar', 'heat', 'delta', 'progress', 'sparkline', 'check'].includes(col.type);
+  const numericish = ['number', 'bar', 'heat', 'delta', 'progress', 'range', 'sparkline', 'check'].includes(col.type);
   return { col, dir: dir === 'asc' || dir === 'desc' ? dir : numericish ? 'desc' : 'asc' };
 }
 
@@ -372,7 +376,7 @@ export function table(spec, theme) {
   const padY = Math.round(9 * density);
   const FS = BASE.cell, HS = BASE.head;
   const LH = Math.round(FS * X * 1.38);
-  const groupF = typeof spec.group === 'string' && all.length && spec.group in all[0] ? spec.group : null;
+  const groupF = typeof spec.group === 'string' && fieldsOf(all).includes(spec.group) ? spec.group : null;
   const hl = spec.highlight === undefined || spec.highlight === null || spec.highlight === false ? null : new Set([].concat(spec.highlight).map(String));
   const isHL = (r) => hl && labelF !== undefined && hl.has(String(r[labelF]));
 
@@ -400,11 +404,11 @@ export function table(spec, theme) {
       return d * sgn || a.__i - b.__i;
     });
   } else if (st && st.col.type === 'rank' && st.dir === 'desc') rows = [...rows].reverse();
+  if (Number.isFinite(+spec.top) && +spec.top > 0) rows = rows.slice(0, +spec.top); // antes de agrupar: los N del orden pedido
   if (groupF) {
     const order = new Map(uniq(all.map((r) => String(r[groupF] ?? ''))).map((k, i) => [k, i]));
     rows = [...rows].sort((a, b) => order.get(String(a[groupF] ?? '')) - order.get(String(b[groupF] ?? '')));
   }
-  if (Number.isFinite(+spec.top) && +spec.top > 0) rows = rows.slice(0, +spec.top);
   rows = rows.map((r, i) => ({ ...r, __rank: i + 1 }));
 
   // 3. Páginas: todas las filas hasta 15; desde ahí, de a 10 (o `pageSize`).
@@ -421,7 +425,7 @@ export function table(spec, theme) {
     if (pick === undefined || pick === false || c.isLabel || c.type === 'rank' || c.rowFmt) return null;
     if (!['number', 'bar', 'heat', 'progress', 'delta'].includes(c.type) || c.kind === 'year') return null;
     // Una tasa, un precio o una edad se promedian; un margen en plata (sobre 100) se suma.
-    const how = pick === true || pick === 'auto' ? (c.type === 'delta' ? null : (c.type === 'progress' && !c.hasTarget) || c.fmt?.type === 'percent' || (isRateName(c.field) && !(/marg/i.test(c.field) && c.finite.some((v) => Math.abs(v) > 100))) ? 'mean' : 'sum') : pick; // con meta (gasto vs presupuesto) se suma
+    const how = pick === true || pick === 'auto' ? (c.type === 'delta' ? null : (c.type === 'progress' && !c.hasTarget) || c.fmt?.type === 'percent' || (isRateName(c.field) && !(/marg/i.test(c.field) && c.finite.some((v) => Math.abs(v) > 100))) ? 'mean' : 'sum') : aggregateName(pick, locale); // con meta (gasto vs presupuesto) se suma
     if (!how) return null;
     const v = aggregate(rows.map((r) => num(r[c.field])), how);
     return Number.isFinite(v) ? v : null;
@@ -546,6 +550,7 @@ export function table(spec, theme) {
   // Color de celda: rampa del tema (o `colorScale` de la columna), sin llegar
   // al extremo más oscuro para que la tabla no se vuelva un tablero de bloques.
   const heatColor = (c, v) => {
+    if (c.bins) return c.bins.color(v);
     if (c.mid !== undefined) { const span = Math.max(c.hhi - c.mid, c.mid - c.hlo) || 1; return ramp(c.stops || theme.diverging, 0.5 + 0.85 * ((v - c.mid) / span / 2)); }
     const t = (v - c.hlo) / (c.hhi - c.hlo || 1);
     return c.stops ? ramp(c.stops, 0.05 + 0.75 * t) : ramp(theme.sequential.slice(0, -1), 0.04 + 0.72 * t);
@@ -555,10 +560,12 @@ export function table(spec, theme) {
   const check = (cx, cy, yes) => yes
     ? el('path', { d: `M${cx - 4.5},${cy + 0.2}L${cx - 1.4},${cy + 3.3}L${cx + 4.8},${cy - 3.6}`, fill: 'none', stroke: goodC, strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round' })
     : el('path', { d: `M${cx - 3.5},${cy}H${cx + 3.5}`, stroke: theme.muted, strokeWidth: 1.6, strokeLinecap: 'round' });
-  const spark = (x, cy, w, h, vals, muted) => {
+  // `raw`: la serie con sus huecos (NaN), que conservan su lugar.
+  const spark = (x, cy, w, h, raw, muted) => {
+    const vals = raw.filter(Number.isFinite);
     if (vals.length < 2) return '';
     const mn = Math.min(...vals), mx = Math.max(...vals);
-    const pts = vals.map((v, k) => [x + (k / (vals.length - 1)) * (w - 4) + 1, cy + h / 2 - ((v - mn) / (mx - mn || 1)) * h]);
+    const pts = raw.map((v, k) => [x + (k / (raw.length - 1)) * (w - 4) + 1, cy + h / 2 - ((v - mn) / (mx - mn || 1)) * h]).filter((p) => Number.isFinite(p[1]));
     const d = polyline(pts, 1);
     const [lx, ly] = pts[pts.length - 1];
     return [
@@ -642,6 +649,8 @@ export function table(spec, theme) {
       case 'progress': {
         const t = c.hasTarget ? c.targetOf(r) : c.scale100 ? 100 : 1;
         const ratio = Number.isFinite(t) && t ? n / t : NaN;
+        // Sin meta no hay porcentaje: una raya, y la cifra en el tooltip.
+        if (c.hasTarget && !Number.isFinite(ratio)) { put('—', { fill: theme.muted, fontWeight: 400, x: ix + c.valueW, textAnchor: 'end' }); return { out, tip: `${c.label}: ${c.fmt(n)}` }; }
         const vw = c.valueW;
         const shown = c.hasTarget && Number.isFinite(ratio) ? c.pctFmt(ratio) : s;
         out.push(text(ix + vw, by, shown, { fill: ink, fontSize: FS, fontWeight: weight, textAnchor: 'end' }));
@@ -683,11 +692,11 @@ export function table(spec, theme) {
         return { out, tip: tipText };
       }
       case 'sparkline': {
-        const vals = Array.isArray(v) ? v.map(num).filter(Number.isFinite) : [];
+        const raw = Array.isArray(v) ? v.map(num) : [], vals = raw.filter(Number.isFinite);
         if (vals.length < 2) { put(vals.length ? c.fmt(vals[0]) : missingLabel ?? '—', { fill: theme.muted }); break; }
         const sw = Math.min(iw, 120), sh = Math.max(10, Math.min(18, h - 2 * padY - 2));
         const sx = c.align === 'right' ? x + w - P - sw : c.align === 'center' ? x + (w - sw) / 2 : ix;
-        out.push(spark(sx, my, sw, sh, vals, muted));
+        out.push(spark(sx, my, sw, sh, raw, muted));
         return { out, tip: `${c.label}: ${sparkTip(c, vals)}` };
       }
       case 'badge': {
@@ -696,7 +705,7 @@ export function table(spec, theme) {
         return { out, tip: measure(s, 12, 500) + 18 > iw ? s : null };
       }
       case 'check': {
-        const yes = v === true || YES.test(String(v).trim());
+        const yes = isYes(v);
         const cx = c.align === 'right' ? x + w - P - 5 : c.align === 'center' ? x + w / 2 : ix + 5;
         out.push(g({ role: 'img', 'aria-label': s }, [check(cx, my, yes)]));
         break;
@@ -804,7 +813,7 @@ export function table(spec, theme) {
       if (isHL(r)) parts.push(el('rect', { x: tableX, y: y + 5, width: 3, height: h - 10, rx: 1.5, fill: accent }));
       made2.forEach((m, k) => {
         const c = cols[k];
-        parts.push(g({ role: c.isLabel ? 'rowheader' : 'cell', 'data-tip': m.tip ? TT([r], label ? String(r[labelF] ?? '') : '', m.tip) : null }, m.out));
+        parts.push(g({ role: c.isLabel ? 'rowheader' : 'cell', 'data-tip': m.tip ? TT([r], label ? cellText(label, r, locale, W) : '', m.tip) : null }, m.out));
       });
       tableRows.push(g(rowAttrs(r, i), parts));
       y += h;
@@ -837,7 +846,7 @@ export function table(spec, theme) {
       let cy = top + CP;
       // Título: nombre de la fila (y el número de rango); a la derecha, la medida principal.
       const rankW = rankCol && !total ? measure(String(r.__rank), 12) + 8 : 0;
-      const mainS = mainCol ? (total ? (totalOf(mainCol) !== null ? mainCol.fmt(totalOf(mainCol)) : '') : cellText(mainCol, r, locale, W)) : '';
+      const mainS = mainCol ? (total ? (totalOf(mainCol) !== null ? mainCol.fmt(totalOf(mainCol)) : '') : cellText(mainCol, r, locale, W) || (missingLabel ?? '—')) : '';
       // La medida principal dice su nombre, en chico, a la izquierda de la cifra.
       const mainK = mainS ? truncate(mainCol.label, area.w * 0.35, 11) : '';
       const numW = mainS ? measure(mainS, 14, 600) : 0;
@@ -846,7 +855,9 @@ export function table(spec, theme) {
       const tl = wrap(titleS, area.w - rankW - mainW, 14, 600, 2);
       const TLH = Math.round(14 * X * 1.3);
       if (rankW) parts.push(text(area.x, cy + 14 * X * 0.92, String(r.__rank), { fill: theme.muted, fontSize: 12 }));
-      tl.forEach((l, k) => parts.push(text(area.x + rankW, cy + 14 * X * 0.92 + k * TLH, l, { fill: ink, fontSize: 14, fontWeight: 600, role: k ? null : 'rowheader' })));
+      const titleT = tl.map((l, k) => text(area.x + rankW, cy + 14 * X * 0.92 + k * TLH, l, { fill: labelCol?.type === 'link' && !total && !isNil(r[labelCol.field]) ? readable(accent, theme) : ink, fontSize: 14, fontWeight: 600, role: k ? null : 'rowheader' })).join('');
+      const href = labelCol?.type === 'link' && !total && !isNil(r[labelCol.field]) ? String(r[labelCol.field]).trim() : null;
+      parts.push(!href ? titleT : SAFE_URL.test(href) ? el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, titleT) : linkWrap(href, titleT));
       if (mainS) parts.push(text(area.x + area.w, cy + 14 * X * 0.92, mainS, { fill: ink, fontSize: 14, fontWeight: 600, textAnchor: 'end' }), text(area.x + area.w - numW - 6, cy + 14 * X * 0.92, mainK, { fill: theme.muted, fontSize: 11, textAnchor: 'end' }));
       cy += tl.length * TLH;
       if (mainCol && !total) {
@@ -953,7 +964,7 @@ export function table(spec, theme) {
   frame.contain(y + 12);
 
   // ── Texto alternativo ────────────────────────────────────────────────────
-  const desc = describeTable({ lang, cols, rows, nRows, page, pages, st, label, query });
+  const desc = describeTable({ lang, cols, rows, nRows, page, pages, st, label, query, nameOf: (r) => cellText(label, r, locale, W) });
   const css = `.pa-live .pa-th[data-sort]{cursor:pointer}.pa-sorthint{opacity:0;transition:opacity .15s}.pa-live .pa-th[data-sort]:hover .pa-sorthint,.pa-live .pa-th[data-sort]:focus-visible .pa-sorthint{opacity:.7}`
     + `.pa-live .pa-th[data-sort]:hover .pa-thbg{fill:${theme.tint};fill-opacity:.6}.pa-tr .pa-trbg{transition:fill .12s}.pa-live .pa-tr:hover .pa-trbg{fill:${theme.tint}}`
     + `.pa-live .pa-pg{cursor:pointer}.pa-live .pa-pg:hover .pa-pgbg{fill:${theme.tint}}.pa-live .pa-pg-on:hover .pa-pgbg{fill:${theme.tint2}}`
@@ -969,7 +980,7 @@ export function pagerItems(page, pages) {
   return [1, '…', page - 1, page, page + 1, '…', pages];
 }
 
-function describeTable({ lang, cols, rows, nRows, page, pages, st, label, query }) {
+function describeTable({ lang, cols, rows, nRows, page, pages, st, label, query, nameOf }) {
   const T = {
     es: { t: 'Tabla de', and: 'y', r: ['fila', 'filas'], c: ['columna', 'columnas'], p: 'Página', of: 'de', s: 'Ordenada por', desc: 'de mayor a menor', asc: 'de menor a mayor', hi: 'Mayor', lo: 'menor', q: 'Filtrada por' },
     en: { t: 'Table with', and: 'and', r: ['row', 'rows'], c: ['column', 'columns'], p: 'Page', of: 'of', s: 'Sorted by', desc: 'high to low', asc: 'low to high', hi: 'Highest', lo: 'lowest', q: 'Filtered by' },
@@ -987,7 +998,7 @@ function describeTable({ lang, cols, rows, nRows, page, pages, st, label, query 
   if (m && label && rows.length > 1) {
     let best = null, worst = null;
     for (const r of rows) { const v = num(r[m.field]); if (!Number.isFinite(v)) continue; if (!best || v > best[1]) best = [r, v]; if (!worst || v < worst[1]) worst = [r, v]; }
-    if (best && worst && best[0] !== worst[0]) s += ` ${T.hi} ${m.label}: ${best[0][label.field]} (${m.fmt(best[1])}); ${T.lo}: ${worst[0][label.field]} (${m.fmt(worst[1])}).`;
+    if (best && worst && best[0] !== worst[0]) s += ` ${T.hi} ${m.label}: ${nameOf(best[0])} (${m.fmt(best[1])}); ${T.lo}: ${nameOf(worst[0])} (${m.fmt(worst[1])}).`;
   }
   return s;
 }

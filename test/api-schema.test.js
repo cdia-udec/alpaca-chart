@@ -348,3 +348,23 @@ test('sugerencias: sin ruido, y con la que falta', () => {
   assert.ok(codes(lint({ type: 'bar', data: crowd, x: 'group', y: 'height' })).includes('rows-summed'));
   assert.ok(!codes(lint({ type: 'bar', data: crowd, x: 'group', y: 'height', aggregate: 'mean' })).includes('rows-summed'));
 });
+
+test('lint: opciones con un valor que no existe, o que en ese caso no hacen nada', () => {
+  const data = [{ c: 'a', v: 1 }, { c: 'b', v: 2 }], codes = (s) => lint(s).warnings.map((w) => w.code);
+  assert.ok(codes({ type: 'choropleth', geo: 'chile', data: [{ r: 'Maule', v: 1 }], key: 'r', value: 'v', projection: 'robinson' }).includes('option-value'));
+  assert.ok(codes({ type: 'hist', data, x: 'v', xScale: 'log', binWidth: 2 }).includes('option-ignored'));
+  assert.ok(codes({ type: 'subplots', data, x: 'c', y: 'v', refLines: [{ y: 1 }], plots: [{ type: 'bar' }, { type: 'line' }] }).includes('option-ignored'));
+  assert.ok(codes({ type: 'flowchart', nodes: [{ id: 'a', lane: 'V' }, { id: 'b' }], edges: [{ from: 'a', to: 'b' }] }).includes('lane-missing'));
+  assert.ok(codes({ type: 'bar', data: [{ c: 'a', v: '9,581' }, { c: 'b', v: '3,223' }], x: 'c', y: 'v' }).includes('number-ambiguous'));
+  assert.ok(!codes({ type: 'bar', data: [{ c: 'a', v: '9.581' }, { c: 'b', v: '3.223' }], x: 'c', y: 'v' }).includes('number-ambiguous'));
+});
+
+test('cli: BOM, lista vacía, --describe y varios gráficos en un .svg', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pa-')), bin = join(dirname(fileURLToPath(import.meta.url)), '../bin/alpaca-chart.js');
+  const run = (text, ...args) => { const f = join(dir, 's.json'); writeFileSync(f, text); return spawnSync(process.execPath, [bin, f, ...args], { encoding: 'utf8' }); };
+  const bar = JSON.stringify({ type: 'bar', data: [{ c: 'a', v: 1 }, { c: 'b', v: 2 }], x: 'c', y: 'v' });
+  assert.match(run('\uFEFF' + bar).stdout, /<svg/);
+  assert.notEqual(run('[]').status, 0);
+  assert.match(run(bar, '--describe').stdout, /Mayor: b/);
+  assert.notEqual(run(`[${bar},${bar}]`, '-o', join(dir, 'x.svg')).status, 0);
+});

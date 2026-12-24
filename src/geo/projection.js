@@ -31,10 +31,11 @@ export function equalEarth() {
  */
 function conic(rot, center, [p0, p1], k = 1, [tx, ty] = [0, 0]) {
   const sy0 = Math.sin(p0 * RAD), n = (sy0 + Math.sin(p1 * RAD)) / 2;
-  const c = 1 + sy0 * (2 * n - sy0), r0 = Math.sqrt(c) / n;
+  const c = 1 + sy0 * (2 * n - sy0), r0 = Math.sqrt(c) / n, cos0 = Math.cos(p0 * RAD);
   const raw = (lon, lat) => {
     let l = lon + rot;
     l = ((((l + 180) % 360) + 360) % 360) - 180;
+    if (Math.abs(n) < 1e-6) return [l * RAD * cos0, Math.sin(lat * RAD) / cos0]; // paralelos simétricos: el cono es un cilindro
     const r = Math.sqrt(Math.max(0, c - 2 * n * Math.sin(lat * RAD))) / n;
     const a = l * RAD * n;
     return [r * Math.sin(a), r0 - r * Math.cos(a)];
@@ -58,6 +59,8 @@ export function albersUsa() {
   const f = (p) => (P[which(p)] || lower48)(p[0], p[1]);
   f.continuous = true; // sin corte en el antimeridiano: los recuadros ya son continuos
   f.inset = which;
+  // Guam, Samoa y las Marianas (vienen en los archivos del Censo) no tienen recuadro: no se dibujan.
+  f.covers = ([lon, lat]) => (lat > 17 && (lon < -60 || lon > 170));
   return f;
 }
 
@@ -119,12 +122,13 @@ export function makeProjection(p) {
  * Todas las secuencias de puntos de una geometría (anillos de polígonos,
  * líneas y puntos): sirve para encuadrar y para saber si la forma existe.
  */
+const full = (r) => Array.isArray(r) && r.length > 0;
 export function rings(geom) {
   if (!geom || !geom.type) return [];
   const c = geom.coordinates;
   switch (geom.type) {
-    case 'Polygon': case 'MultiLineString': return c || [];
-    case 'MultiPolygon': return (c || []).flat();
+    case 'Polygon': case 'MultiLineString': return (c || []).filter(full);
+    case 'MultiPolygon': return (c || []).flat().filter(full);
     case 'LineString': case 'MultiPoint': return c && c.length ? [c] : [];
     case 'Point': return c && c.length >= 2 ? [[c]] : [];
     case 'GeometryCollection': return (geom.geometries || []).flatMap(rings);
@@ -136,8 +140,7 @@ export const isPointGeom = (geom) => !!geom && (geom.type === 'Point' || geom.ty
 export const isLineGeom = (geom) => !!geom && (geom.type === 'LineString' || geom.type === 'MultiLineString');
 export function polygonsOf(geom) {
   if (!geom) return [];
-  if (geom.type === 'Polygon') return [geom.coordinates];
-  if (geom.type === 'MultiPolygon') return geom.coordinates;
+  if (geom.type === 'Polygon' || geom.type === 'MultiPolygon') return (geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates || []).filter((p) => p && full(p[0]));
   if (geom.type === 'GeometryCollection') return (geom.geometries || []).flatMap(polygonsOf);
   return [];
 }
@@ -184,6 +187,38 @@ export function aspectOf(features, raw) {
 
 const r1 = (v) => Math.round(v * 10) / 10;
 
+const signed = (r) => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1]; return a; };
+/** Los anillos para dibujar: un hueco escrito en el mismo sentido que su borde se da vuelta (con nonzero quedaría relleno). */
+const drawRings = (geom) => (geom.type !== 'Polygon' && geom.type !== 'MultiPolygon' ? rings(geom)
+  : polygonsOf(geom).flatMap((poly) => { const o = poly.length > 1 ? signed(poly[0]) : 0; return poly.filter(full).map((r, i) => (i && signed(r) * o > 0 ? [...r].reverse() : r)); }));
+
+/** Un anillo que cruza el borde del mapa → sus partes cerradas a cada lado (rodea un polo: tal cual). */
+function splitRing(ring, wrap) {
+  const W = wrap ? -168.4 : -180;
+  let off = 0, last = null, a = Infinity, b = -Infinity;
+  const u = ring.map((p) => {
+    const l = wrap ? wrap(p[0]) : p[0];
+    if (last !== null && Math.abs(l - last) > 180) off += l < last ? 360 : -360;
+    last = l;
+    if (l + off < a) a = l + off;
+    if (l + off > b) b = l + off;
+    return [l + off, p[1]];
+  });
+  if (off || (a >= W && b <= W + 360)) return [ring];
+  const half = (pts, x, s) => pts.flatMap((p, i) => {
+    const q = pts[(i + pts.length - 1) % pts.length], inP = s * (p[0] - x) >= 0, inQ = s * (q[0] - x) >= 0;
+    const at = inP !== inQ ? [[x, q[1] + ((p[1] - q[1]) * (x - q[0])) / (p[0] - q[0])]] : [];
+    return inP ? [...at, p] : at;
+  });
+  const out = [];
+  for (let k = Math.floor((a - W) / 360); W + 360 * k < b; k++) {
+    const part = half(half(u, W + 360 * k, 1), W + 360 * (k + 1), -1);
+    if (part.length > 2) out.push([...part, part[0]].map(([x, y]) => [x - 360 * k, y]));
+  }
+  return out;
+}
+const closedRings = (geom, proj) => (proj.continuous || isLineGeom(geom) ? drawRings(geom) : drawRings(geom).flatMap((r) => splitRing(r, proj.wrap)));
+
 /**
  * Geometría → atributo d de SVG. Los anillos que saltan más de 180° de
  * longitud (antimeridiano) se cortan para no cruzar el mapa entero. Las
@@ -200,7 +235,7 @@ export function pathD(geom, proj, { r = 4.5, compact = null } = {}) {
   const open = isLineGeom(geom);
   let d = '';
   const cut = !proj.continuous;
-  for (const ring of rings(geom)) {
+  for (const ring of closedRings(geom, proj)) {
     let started = false, lastLon = null, lx = null, ly = null, n = 0;
     for (const p of ring) {
       const lon = proj.wrap ? proj.wrap(p[0]) : p[0];
@@ -332,7 +367,7 @@ function compactD(geom, proj, r, { precision = 1, simplify = 0 } = {}) {
   const open = isLineGeom(geom);
   const cut = !proj.continuous;
   const runs = [];
-  for (const ring of rings(geom)) {
+  for (const ring of closedRings(geom, proj)) {
     // Como en pathD: un anillo que cruza el antimeridiano se corta en tramos y sólo el último cierra.
     let run = [], lastLon = null;
     for (const pt of ring) {

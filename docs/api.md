@@ -32,8 +32,8 @@ const { ok, svg, type, description, errors, warnings, suggestions } = safePlot(s
 
 | Field | Meaning |
 |---|---|
-| `ok` | `true` when the chart was drawn. |
-| `svg` | The SVG string, or `null`. |
+| `ok` | `true` when the chart was drawn and `errors` is empty. |
+| `svg` | The SVG string, or `null`. With `ok: false` there may still be a drawing: fix the errors before using it. |
 | `type` | The resolved chart type (useful when `type` was inferred). |
 | `description` | Alt text for the chart. |
 | `errors` | Problems that stop the chart: `{ code, message, fix }`. |

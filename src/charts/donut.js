@@ -38,13 +38,15 @@ export function donut(spec, theme) {
     sums.set(k, (sums.get(k) || 0) + v);
   }
   // Sin ningún valor positivo no hay nada que repartir: error claro en vez de un anillo vacío con "0".
-  if (!sums.size) throw new PlotError(T(locale, `No hay valores positivos en \`${valueF}\`.`, `No positive values in \`${valueF}\`.`), T(locale, 'La dona o torta necesita al menos un valor mayor que 0 (se omiten ceros, negativos y vacíos).', 'A donut or pie needs at least one value greater than 0 (zero, negative and empty values are skipped).'));
+  if (!sums.size) throw new PlotError(valueF ? T(locale, `No hay valores positivos en \`${valueF}\`.`, `No positive values in \`${valueF}\`.`) : T(locale, 'La tabla no tiene ninguna columna de números (`value`).', 'The table has no column of numbers (`value`).'), T(locale, 'La dona o torta necesita al menos un valor mayor que 0 (se omiten ceros, negativos y vacíos).', 'A donut or pie needs at least one value greater than 0 (zero, negative and empty values are skipped).'));
   let slices = [...sums.entries()].map(([k, v]) => ({ k, v }));
   if ((spec.sort ?? 'desc') === 'desc') slices.sort((a, b) => b.v - a.v);
   if ((spec.sort ?? 'desc') === 'desc') slices = [...slices.filter((s) => !REST.test(s.k)), ...slices.filter((s) => REST.test(s.k))];
   const max = spec.maxSlices ?? 6;
   if (slices.length > max) {
-    const sorted = slices.filter((s) => !REST.test(s.k)).sort((a, b) => b.v - a.v);
+    // Lo destacado no se pliega: quedaría todo en gris.
+    const asked = highlightSet(spec), up = (s) => (asked && asked.has(s.k) ? 1 : 0);
+    const sorted = slices.filter((s) => !REST.test(s.k)).sort((a, b) => up(b) - up(a) || b.v - a.v);
     const keep = new Set(sorted.slice(0, max - 1).map((s) => s.k));
     const rest = slices.filter((s) => !keep.has(s.k));
     slices = slices.filter((s) => keep.has(s.k));

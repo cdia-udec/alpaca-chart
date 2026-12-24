@@ -292,7 +292,9 @@ test('líneas y puntos: los colores claros de la casa llegan a 3:1; el relleno y
   assert.ok(plot({ ...l4, colors: { A: amber } }).includes(amber));
   for (const f of Object.values(paletteFamilies)) {
     const svg = plot({ ...l4, palette: f.colors === themes.papel.categorical ? 'alpaca' : Object.keys(paletteFamilies).find((k) => paletteFamilies[k] === f) });
-    for (const [, c] of svg.matchAll(/data-color="(#\w{6})"/g)) assert.ok(contrast(c, themes.papel.surface) >= 3, c);
+    const lines = [...svg.matchAll(/<path[^>]*fill="none"[^>]*stroke="(#\w{6})"/g)].map((m) => m[1]);
+    assert.ok(new Set(lines).size >= 4, lines.join());
+    for (const c of lines) assert.ok(contrast(c, themes.papel.surface) >= 3, c);
   }
 });
 
@@ -318,4 +320,10 @@ test('paneles: el color repartido de la paleta también llega a 3:1 en líneas; 
   const drawn = (o) => plot({ data, plots: [kid, kid], legend: false, meta: false, ...o }).includes(`stroke="${amber}"`);
   assert.equal(drawn({}), false);
   assert.equal(drawn({ colors: { d: amber } }), true);
+});
+
+test('los colores del tema aceptan nombres de CSS y el texto encima contrasta', () => {
+  const svg = plot({ type: 'treemap', data: [{ k: 'a', v: 5 }, { k: 'b', v: 3 }], label: 'k', value: 'v', colors: { a: 'yellow', b: 'navy' } });
+  const inks = [...svg.matchAll(/<text[^>]*fill="([^"]*)"/g)].map((m) => m[1]);
+  assert.ok(new Set(inks).size > 1, inks.join());
 });

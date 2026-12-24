@@ -61,7 +61,7 @@ export function buildHierarchy(spec, { rest = false, allowEmpty = false } = {}) 
       node.value += v;
     }
   }
-  if (!root.children.length && !allowEmpty) throw new PlotError(T(spec.locale, `No hay valores positivos en \`${value}\`.`, `No positive values in \`${value}\`.`), T(spec.locale, 'Una jerarquía parte un total: necesita al menos un valor mayor que 0 (se omiten ceros, negativos y vacíos).', 'A hierarchy splits a total: it needs at least one value greater than 0 (zero, negative and empty values are skipped).'));
+  if (!root.children.length && !allowEmpty) throw new PlotError(value ? T(spec.locale, `No hay valores positivos en \`${value}\`.`, `No positive values in \`${value}\`.`) : T(spec.locale, 'La tabla no tiene ninguna columna de números (`value`).', 'The table has no column of numbers (`value`).'), T(spec.locale, 'Una jerarquía parte un total: necesita al menos un valor mayor que 0 (se omiten ceros, negativos y vacíos).', 'A hierarchy splits a total: it needs at least one value greater than 0 (zero, negative and empty values are skipped).'));
   if (rest) (function fill(n) {
     if (!n.children.length) return;
     n.children.forEach(fill);

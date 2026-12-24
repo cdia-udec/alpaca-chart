@@ -66,7 +66,7 @@ Ambos comparten los mismos ocho tonos, escalonados por separado para cada superf
 | `grid` | color o `{ color, dash, width }` | Líneas de cuadrícula (por defecto 1 px, continuas). `dash: '2 3'` dibuja líneas de cuadrícula punteadas. |
 | `axis` | color o `{ color, width }` | Líneas base. |
 | `tooltip` | `{ bg, ink }` | Colores de la tarjeta del tooltip en el navegador (por defecto: tarjeta blanca en temas claros, azul marino en oscuros). |
-| `radius`, `barRadius` | número | Radio de las esquinas de las barras (por defecto 4). `radius` lo fija para todas las marcas que tienen esquinas. |
+| `radius`, `barRadius` | número | Radio de las esquinas de las barras (por defecto 3). `radius` lo fija para todas las marcas que tienen esquinas. |
 | `tint`, `tint2` | color | Rellenos discretos: tarjetas KPI, rieles de deslizadores, medidores. |
 | `dim` | color | Marcas atenuadas cuando se usa `highlight`. |
 | `other` | color | El grupo "Otros" y las series desde la novena. |

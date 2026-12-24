@@ -7,9 +7,9 @@ import { measure, truncate, wrapBalanced } from '../text.js';
 import { makeFormat, formatNumber, parseDate } from '../format.js';
 import { niceDomain, niceStep, linear, log, logDomain, band } from '../scale.js';
 import { colorMap, readable, seriesColors } from '../theme.js';
-import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet, push, seriesField, ordinalOrder } from '../data.js';
+import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet, push, seriesField, ordinalOrder, yearFormat, howName } from '../data.js';
 import { axisDomain, tickFmt, gridX, xLabels, yAxisMargin, yAxisTop, yGrid, yTickLabels, refLinesY, refLinesX, groupRuns, groupBandX, groupBandY, groupBandWidth, GROUP_BAND } from '../axes.js';
-import { createFrame } from '../frame.js';
+import { createFrame, chartId } from '../frame.js';
 import { ctx } from '../context.js';
 import { tipper } from '../tooltip.js';
 import { tickBoxes, tickPad, statRefs, rowName, evenFormat } from '../labels.js';
@@ -49,7 +49,7 @@ function prepare(spec, { marks = false } = {}) {
   let cat, val, swapped = false;
   const { x, y } = spec;
   if (x && y) {
-    if (isNum(x) && !isNum(y)) { cat = y; val = x; swapped = true; }
+    if ((isNum(x) && !isNum(y)) || (kinds[x] === 'year' && kinds[y] === 'category')) { cat = y; val = x; swapped = true; }
     else { cat = x; val = y; }
   } else if (y && !x) { val = y; cat = isNum(y) ? null : null; }
   else if (x && !y) { if (isNum(x)) { val = x; swapped = true; } else { cat = x; val = fields.find((f) => isNum(f) && f !== hue); } }
@@ -76,7 +76,8 @@ function prepare(spec, { marks = false } = {}) {
   const get = (c, h) => groups.get(c + '\u0000' + h) || [];
   // Las filas detrás de cada valor, en el mismo orden (para el tooltip de cada punto).
   const rowsOf = (c, h) => groupRows.get(c + '\u0000' + h) || [];
-  const all = [...groups.values()].flat();
+  // Sólo lo que se dibuja: con `order`, una categoría que no está en la lista no cuenta ni estira el eje.
+  const all = cats.flatMap((c) => hues.flatMap((h) => get(c, h)));
   // Sin un solo número no hay eje de valores que dibujar.
   if (!all.length) {
     const en = isEn(spec.locale);
@@ -97,7 +98,7 @@ function prepare(spec, { marks = false } = {}) {
 function setup(spec, theme, m, extent, { type, zero = false, dodge = true, rowStep, tight = false, endW = 0, named = false } = {}) {
   const locale = spec.locale || 'es';
   const vertical = !(spec.horizontal ?? (spec.orient === 'h' ? true : spec.orient === 'v' ? false : undefined) ?? autoHorizontal(spec, m));
-  const valueScale = (vertical ? spec.yScale : spec.xScale) ?? spec.valueScale ?? spec.scale;
+  const valueScale = (vertical ? spec.yScale : spec.xScale ?? (m.swapped ? undefined : spec.yScale)) ?? spec.valueScale ?? spec.scale;
   // Dominio del eje de valores: `yDomain` manda siempre (también en horizontal, para facetas).
   const dom = spec.yDomain ?? (vertical ? undefined : spec.xDomain) ?? spec.valueDomain;
   // `clamp` (con un dominio): lo que cae fuera se dibuja en el borde, y la
@@ -105,9 +106,9 @@ function setup(spec, theme, m, extent, { type, zero = false, dodge = true, rowSt
   const clamp = !!spec.clamp && Array.isArray(dom) && dom.length === 2 && dom.every(Number.isFinite) && dom[0] < dom[1];
   if (spec._domains) spec._domains.share = { horizontal: !vertical, order: m.cats };
   const isLog = valueScale === 'log' && (extent[0] > 0 || (clamp && dom[0] > 0));
-  const fmt = makeFormat(spec.format, locale, m.all);
+  const fmt = makeFormat(spec.format ?? yearFormat(m.data, m.val), locale, m.all);
   const multiHue = m.hues.length > 1;
-  const cmap = colorMap(m.hues, theme, spec.colors);
+  const { cmap } = seriesColors({ spec, theme, keys: m.hues, thin: type === 'strip' || type === 'swarm' || type === 'point' });
   const hl = highlightSet(spec);
   const colorOf = (c, h) => {
     if (hl && !hl.has(c) && !hl.has(h)) return theme.dim;
@@ -266,7 +267,9 @@ function setup(spec, theme, m, extent, { type, zero = false, dodge = true, rowSt
   // `tip(c, h, título, ...líneas)`: el tooltip de un grupo, con sus filas (opciones `tooltip`).
   const TT = tipper(spec, m.data, locale);
   const tip = (c, h, ...lines) => TT(m.rowsOf(c, h), ...lines);
-  const s = { catX0, frame, vertical, valS, catS, slot, center, P, fmt, colorOf, body, inner, locale, hl, multiHue, step, placeLabels, tip, TT, occ };
+  // Un dominio más angosto que los datos, sin `clamp`: lo de fuera se corta en el borde del trazado, no invade nombres ni título.
+  const cut = dom && !clamp && (extent[0] < nd.min || extent[1] > nd.max) ? chartId(spec, 'clip-cat') : null;
+  const s = { cut, catX0, frame, vertical, valS, catS, slot, center, P, fmt, colorOf, body, inner, locale, hl, multiHue, step, placeLabels, tip, TT, occ };
   return s;
 }
 
@@ -323,7 +326,8 @@ function autoHorizontal(spec, m) {
   return m.cats.length > 10 || longest > slot - 10;
 }
 
-const finish = (s, desc, type, css = '') => s.frame.finish([...s.body.pre, ...s.body.marks, ...s.body.post].map((x) => (typeof x === 'function' ? x() : x)), { desc, type, css });
+const clipped = ({ cut, inner: r, body }) => (cut ? [el('clipPath', { id: cut }, el('rect', { x: r.x, y: r.y, width: r.w, height: r.h })), g({ clipPath: `url(#${cut})` }, body.marks)] : body.marks);
+const finish = (s, desc, type, css = '') => s.frame.finish([...s.body.pre, ...clipped(s), ...s.body.post].map((x) => (typeof x === 'function' ? x() : x)), { desc, type, css });
 
 /** Segmento (línea) en coordenadas de categoría/valor. */
 function seg(s, cpos0, v0, cpos1, v1, attrs) {
@@ -659,9 +663,8 @@ export function point(spec, theme) {
   // `band: { lower, upper }`: el intervalo ya viene en los datos (un metaanálisis, un modelo publicado).
   const given = spec.band && typeof spec.band === 'object' && spec.band.lower && spec.band.upper ? spec.band : null;
   if (given) for (const k of ['lower', 'upper']) requireField(m.data, given[k], `band.${k}`);
-  const eb = given ? 'band' : spec.errorbar === undefined ? (est === 'sum' ? null : 'ci') : spec.errorbar === 'none' || (est === 'sum' && spec.errorbar === 'ci') ? null : spec.errorbar;
+  const eb = given ? 'band' : spec.errorbar === undefined ? (est === 'sum' || spec.ci === false ? null : 'ci') : spec.errorbar === 'none' || (est === 'sum' && spec.errorbar === 'ci') ? null : spec.errorbar;
   const level = spec.level ?? (typeof spec.ci === 'number' ? (spec.ci > 1 ? spec.ci / 100 : spec.ci) : 0.95);
-  const pctL = Math.round(level * 100);
   const res = new Map();
   const ext = [];
   for (const c of m.cats) for (const h of m.hues) {
@@ -672,7 +675,9 @@ export function point(spec, theme) {
     res.set(c + '\u0000' + h, r);
     ext.push(r.value, r.lo ?? r.value, r.hi ?? r.value);
   }
-  if (spec.forest) return forest(spec, theme, m, res, { eb, intervalName: given?.label ?? (eb === 'band' ? T(spec.locale, 'Intervalo', 'Interval') : T(spec.locale, `IC ${pctL}%`, `${pctL}% CI`)) });
+  // En log, un intervalo que baja de cero llega al borde: no obliga a volver a la escala lineal.
+  const floor = [spec.yScale, spec.xScale, spec.valueScale, spec.scale].includes('log') && [...res.values()].every((r) => r.value > 0) ? Math.min(...ext.filter((v) => v > 0)) : -Infinity;
+  if (spec.forest) return forest(spec, theme, m, res, { eb, intervalName: given?.label ?? T(spec.locale, 'Intervalo', 'Interval') });
   const multi = m.hues.length > 1;
   const showEnd = multi && (spec.labels ?? true) && m.hues.length <= 4;
   // Reserva espacio a la derecha para las etiquetas al final.
@@ -680,9 +685,11 @@ export function point(spec, theme) {
   const endW = showEnd ? Math.min(140, nameW) + 16 : 0;
   // Sólo se nombra al final la serie que llega al final; la que termina antes queda en la leyenda.
   const lastC = m.cats[m.cats.length - 1], reaches = (h) => res.has(lastC + '\u0000' + h);
-  const s = setup(spec, theme, m, extent(ext), { type: 'point', dodge: false, zero: est === 'sum', endW, named: showEnd && nameW <= 124 && m.hues.every(reaches) });
+  const s = setup(spec, theme, m, extent(ext.map((v) => Math.max(v, floor))), { type: 'point', dodge: false, zero: est === 'sum', endW, named: showEnd && nameW <= 124 && m.hues.every(reaches) });
   if (spec._measure) return s.frame.outline();
   const vertical = s.vertical;
+  const edge = floor < 0 ? 0 : s.valS.invert(vertical ? s.inner.y + s.inner.h : s.inner.x);
+  const estW = howName(est, s.locale), cap = (t) => t.replace(/^./u, (c) => c.toUpperCase());
   // Con muchas series, más separación (6 px entre vecinas) para que las barras de error no se apilen.
   const nH = m.hues.length;
   const dodgeW = multi && (spec.dodge ?? true) ? Math.min(s.catS.bandwidth * (nH > 5 ? 0.7 : 0.36), Math.max(26, 6 * (nH - 1))) : 0;
@@ -702,11 +709,10 @@ export function point(spec, theme) {
     for (const [c, r] of pts) {
       const cp = cposOf(c, hi2), color = s.colorOf(c, h);
       const bits = [];
-      if (r.lo !== null) bits.push(seg(s, cp, r.lo, cp, r.hi, { stroke: color, strokeWidth: 2, strokeLinecap: 'round' }));
+      if (r.lo !== null) bits.push(seg(s, cp, r.lo > 0 || floor < 0 ? r.lo : edge, cp, r.hi, { stroke: color, strokeWidth: 2, strokeLinecap: 'round' }));
       const [x, y] = s.P(cp, r.value);
       bits.push(el('circle', { cx: x, cy: y, r: (theme.marks?.pointRadius ?? 4) + 0.5, fill: color, stroke: theme.surface, strokeWidth: theme.marks?.ring ?? 2 }));
-      const estName = est === 'median' ? T(s.locale, 'Mediana', 'Median') : est === 'sum' ? T(s.locale, 'Suma', 'Sum') : T(s.locale, 'Promedio', 'Mean');
-      parts.push(g({ class: 'pa-m', 'data-tip': s.tip(c, h, fmtTipLabel(c, h), `${estName}: ${s.fmt(r.value)}`, r.lo !== null ? `${r.label}: ${s.fmt(r.lo)} – ${s.fmt(r.hi)}` : '', nOf(r.n, s.locale)) }, bits));
+      parts.push(g({ class: 'pa-m', 'data-tip': s.tip(c, h, fmtTipLabel(c, h), `${cap(estW)}: ${s.fmt(r.value)}`, r.lo !== null ? `${r.label}: ${s.fmt(r.lo)} – ${s.fmt(r.hi)}` : '', nOf(r.n, s.locale)) }, bits));
     }
     if (showEnd && vertical && reaches(h)) {
       const [c, r] = pts[pts.length - 1];
@@ -723,7 +729,6 @@ export function point(spec, theme) {
       s.body.post.push(text(e.x, e.y + 4, truncate(e.label, endW - 12, 12, 500), { fill: readable(e.color, theme), fontSize: 12, fontWeight: 600 }));
     }
   }
-  const estW = est === 'median' ? T(s.locale, 'mediana', 'median') : est === 'sum' ? T(s.locale, 'suma', 'sum') : T(s.locale, 'promedio', 'mean');
   return finish(s, describeGroups(m, (vs) => estimate(vs, { estimator: est, errorbar: null }).value, s.fmt, s.locale, say(s.locale, ['Gráfico de estimación con intervalo', 'Point plot', 'Estimativas com intervalo', 'Estimations avec intervalle', 'Schätzungen mit Intervall']), estW), 'point');
 }
 
@@ -740,7 +745,7 @@ function forest(spec, theme, m, res, { eb, intervalName }) {
   const isLog = (spec.xScale ?? spec.valueScale) === 'log' && vals.every((v) => v > 0);
   const fmt = evenFormat(spec.format, locale, vals);
   const hl = highlightSet(spec);
-  const { colorOf } = seriesColors({ spec, theme, keys: m.hues, single: m.hues.length <= 1 });
+  const { colorOf } = seriesColors({ spec, theme, keys: m.hues, single: m.hues.length <= 1, thin: true });
   const K = m.hues.length;
   const legend = K > 1 ? m.hues.map((h) => ({ label: h, color: colorOf(h) })) : [];
   const weight = (c, h) => (spec.size ? sum(m.rowsOf(c, h).map((r) => num(r[spec.size])).filter((v) => v > 0)) : NaN);
@@ -773,7 +778,7 @@ function forest(spec, theme, m, res, { eb, intervalName }) {
   const x0 = inner.x, x1 = inner.x + inner.w;
   const TT = tipper(spec, m.data, locale);
   const body = [gridX(ax.ticks, xS, inner, theme, tickFmt(ax.isLog ? fmt : makeFormat(spec.format, locale, vals), ax), {})];
-  if (spec.refLines === undefined) { const p = Math.round(xS(none)) + 0.5; body.push(el('line', { class: 'pa-ref', x1: p, x2: p, y1: inner.y, y2: inner.y + inner.h, stroke: theme.muted, strokeWidth: 1.25 })); }
+  if (spec.refLines === undefined && none >= ax.min && none <= ax.max) { const p = Math.round(xS(none)) + 0.5; body.push(el('line', { class: 'pa-ref', x1: p, x2: p, y1: inner.y, y2: inner.y + inner.h, stroke: theme.muted, strokeWidth: 1.25 })); }
   m.cats.forEach((c, i) => {
     const mid = inner.y + rowH * (i + 0.5), lit = !hl || hl.has(c);
     if (m.cat) body.push(rowName(inner.x - 10, mid, c, labW - 14, { size: fs, rowH, fill: lit ? theme.ink : theme.muted, textAnchor: 'end' }));
@@ -794,7 +799,7 @@ function forest(spec, theme, m, res, { eb, intervalName }) {
       }
       const px = xS(r.value);
       if (px >= x0 - 1 && px <= x1 + 1) parts.push(el('rect', { x: px - side / 2, y: cy - side / 2, width: side, height: side, fill: color, stroke: theme.surface, strokeWidth: 1 }));
-      body.push(g({ class: 'pa-m', 'data-tip': TT(m.rowsOf(c, h), fmtTipLabel(c, h), `${humanize(m.val)}: ${fmt(r.value)}`, eb && r.lo !== null ? `${intervalName}: ${fmt(r.lo)}${sep}${fmt(r.hi)}` : '', spec.size && Number.isFinite(w) ? `${humanize(spec.size)}: ${makeFormat(undefined, locale, [w])(w)}` : '') }, parts));
+      body.push(g({ class: 'pa-m', 'data-tip': TT(m.rowsOf(c, h), fmtTipLabel(c, h), `${humanize(m.val)}: ${fmt(r.value)}`, eb && r.lo !== null ? `${r.label || intervalName}: ${fmt(r.lo)}${sep}${fmt(r.hi)}` : '', spec.size && Number.isFinite(w) ? `${humanize(spec.size)}: ${makeFormat(undefined, locale, [w])(w)}` : '') }, parts));
       if (spec.labels !== false) body.push(text(area.x + area.w, cy + 4, show(r), { fill: on ? theme.ink : theme.muted, fontSize: fs, fontWeight: 500, textAnchor: 'end' }));
     });
   });
@@ -802,7 +807,7 @@ function forest(spec, theme, m, res, { eb, intervalName }) {
   const title = spec.xLabel ?? humanize(m.val);
   if (title) body.push(text(x1, inner.y + inner.h + 22 + 16 * X, title, { fill: theme.lede, fontSize: theme.type?.axis ?? 11.5, fontWeight: 500, textAnchor: 'end' }));
   // Cuántos intervalos no tocan la referencia: eso es lo que se lee.
-  const clear = [...res.values()].filter((r) => r.lo > none || r.hi < none).length;
+  const clear = [...res.values()].filter((r) => r.lo !== null && r.hi !== null && (r.lo > none || r.hi < none)).length;
   const desc = say(locale, [
     'Estimaciones con su intervalo en {0 fila|filas}; {1 excluye|excluyen} el {2}.', 'Estimates with intervals in {0 row|rows}; {1 excludes|exclude} {2}.', 'Estimativas com intervalo em {0 linha|linhas}; {1 exclui|excluem} o {2}.',
     'Estimations avec intervalle, {0 ligne|lignes} ; {1 exclut|excluent} {2}.', 'Schätzungen mit Intervall in {0 Zeile|Zeilen}; {1 schließt|schließen} {2} aus.',

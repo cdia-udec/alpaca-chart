@@ -374,3 +374,33 @@ test('column: un «sin dato» que no cabe a lo ancho va de pie, y no apaga las c
   assert.match(svg, /rotate\(-90 [^>]*>sin dato</);
   assert.match(svg, />31<\/text>/);
 });
+
+test('exclude quita una categoría aunque no haya serie; top deja las N mayores en cualquier orden', () => {
+  const data = [['r', 'v'], ['Maule', 60], ['Ñuble', 40], ['Biobío', 90]];
+  assert.ok(!texts(plot({ type: 'bar', data, x: 'r', y: 'v', exclude: ['Maule'] })).includes('Maule'));
+  const six = [['c', 'v'], ['f', 60], ['a', 10], ['d', 40], ['b', 20], ['e', 50], ['c', 30]];
+  const t = texts(plot({ type: 'bar', data: six, x: 'c', y: 'v', top: 3, sort: 'asc' }));
+  assert.ok(['d', 'e', 'f'].every((c) => t.includes(c)) && !t.includes('a'), t.join('|'));
+});
+
+test('dashedFrom con categorías: desde esa en adelante; count no cuenta celdas vacías', () => {
+  const data = ['Q1', 'Q2', 'Q3', 'Q4'].map((q, i) => ({ q, v: i + 1 }));
+  assert.match(safePlot({ type: 'bar', data, x: 'q', y: 'v', dashedFrom: 'Q3' }).description, /Q3, Q4/);
+  const t = tips(plot({ type: 'bar', data: [{ c: 'a', v: 1 }, { c: 'a', v: null }, { c: 'b', v: 2 }], x: 'c', y: 'v', aggregate: 'count' }));
+  assert.ok(t.every((s) => !/2/.test(s)), t.join(' / '));
+});
+
+test('waterfall: una meta alta entra en el eje; un paso repetido tras un subtotal es otro paso', () => {
+  const t = texts(plot({ type: 'waterfall', data: [['p', 'v'], ['Inicio', 60], ['Sube', 40], ['Baja', -20]], x: 'p', y: 'v', refLines: [{ y: 500, label: 'Meta' }] }));
+  assert.ok(t.some((s) => /^\d+$/.test(s) && +s >= 400), t.join('|'));
+  const twice = [['p', 'v'], ['Ventas', 100], ['Costos', -30], ['Margen', 70], ['Costos', -20], ['Final', 50]];
+  assert.equal(texts(plot({ type: 'waterfall', data: twice, x: 'p', y: 'v', total: ['Margen', 'Final'] })).filter((s) => s === 'Costos').length, 2);
+});
+
+test('lint: barras que no parten de cero o se cortan, y una fecha en refLines', () => {
+  const codes = (o) => lint({ type: 'bar', data: [['c', 'v'], ['a', 10], ['b', 40]], x: 'c', y: 'v', ...o }).warnings.map((w) => w.code);
+  assert.ok(codes({ yDomain: [20, 50] }).includes('bar-domain'));
+  assert.ok(codes({ yDomain: [0, 30] }).includes('bar-domain'));
+  assert.ok(!codes({ yDomain: [0, 50] }).includes('bar-domain'));
+  assert.ok(codes({ data: [['c', 'v'], [2019, 1], [2020, 2]], refLines: [{ x: 2020, label: 'Ley' }] }).includes('refline-x'));
+});

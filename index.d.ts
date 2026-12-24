@@ -80,7 +80,7 @@ export interface TableColumn {
   sortable?: boolean;
 }
 
-export type Row = Record<string, string | number | Date | null | undefined>;
+export type Row = Record<string, string | number | boolean | Date | unknown[] | null | undefined>;
 /**
  * A table, in any of these shapes (all become rows):
  * rows `[{ region: "Biobío", sales: 1240 }]`; columns `{ region: ["Biobío"], sales: [1240] }`;
@@ -94,8 +94,8 @@ export type Padding = number | [number, number] | [number, number, number, numbe
 export type Format =
   /** JS only: your own formatter, used for value labels, tooltips and axis ticks. */
   | ((value: number) => string)
-  | 'number' | 'compact' | 'percent' | 'currency' | 'integer'
-  | { type?: 'number' | 'compact' | 'percent' | 'currency' | 'integer'; prefix?: string; suffix?: string; /** 0–20. */ decimals?: number; currency?: string; scale?: number };
+  | 'number' | 'compact' | 'percent' | 'currency' | 'integer' | 'year'
+  | { type?: 'number' | 'compact' | 'percent' | 'currency' | 'integer' | 'year'; prefix?: string; suffix?: string; /** 0–20. */ decimals?: number; currency?: string; scale?: number };
 
 export interface KpiItem {
   label: string;
@@ -152,11 +152,12 @@ export interface ThemeTokens {
   background?: string;
   /** Alias of ink. */
   text?: string;
-  /** First series color. */
+  /** Color of what `highlight` marks. */
   accent?: string;
   /** Grid color, or { color, dash, width }. */
   grid?: string | { color?: string; dash?: string; width?: number };
-  axis?: string;
+  /** Axis color, or { color, width }. */
+  axis?: string | { color?: string; width?: number };
   tooltip?: { bg?: string; ink?: string };
   /** Corner radius of bars and tiles. */
   radius?: number;
@@ -164,7 +165,7 @@ export interface ThemeTokens {
   font?: string | { family?: string; mono?: string; import?: string };
 }
 /** JSON theme: deep-merged over `extends` (default "papel"). Strings: built-in or registerTheme() names. */
-export type ThemeInput = 'papel' | 'noche' | 'light' | 'dark' | (string & {}) | (Omit<DeepPartial<Theme>, 'grid' | 'font'> & ThemeTokens & { extends?: 'papel' | 'noche' | (string & {}) })
+export type ThemeInput = 'papel' | 'noche' | 'light' | 'dark' | (string & {}) | (Omit<DeepPartial<Theme>, 'grid' | 'axis' | 'font'> & ThemeTokens & { extends?: 'papel' | 'noche' | (string & {}) })
 
 /** matplotlib colormap name (case-insensitive, `_r` reverses), a list of hex colors, or { name | colors, reverse, mid }. */
 /**
@@ -399,7 +400,8 @@ export interface Spec {
   dashedFrom?: string | number;
   /** Meaning of the dashed shapes: legend, band label and tooltip. */
   dashedLabel?: string | false;
-  labels?: boolean | 'auto' | number | string[];
+  /** Elsewhere a list names what to label; donut: where the names go. */
+  labels?: boolean | 'auto' | number | string[] | 'outside' | 'inside' | 'legend';
   labelsFor?: Record<string, string>;
   refLines?: RefLine[] | RefLine;
   annotations?: Annotation[];
@@ -530,7 +532,8 @@ export interface Spec {
   change?: boolean;
   playInterval?: number;
   xRange?: [string | number, string | number];
-  xDomain?: [number, number];
+  /** Two dates (or years) on a time axis. */
+  xDomain?: [number | string | Date, number | string | Date];
   yDomain?: [number, number];
   ci?: boolean | number;
   errorbar?: 'ci' | 'sd' | 'se' | 'pi' | 'none' | false;
@@ -555,9 +558,22 @@ export interface Spec {
   shape?: 'hex' | 'square';
   /** waterfall: name of the opening bar when `start` is a number. */
   startLabel?: string;
-  order?: number | string[];
+  /** regplot: degree of the polynomial. Categories or series: their order. sankey: "given" keeps the nodes as they come. */
+  order?: number | string[] | 'given';
   lowess?: boolean;
   logx?: boolean;
+  /** regplot with `lowess`: share of the points used in each local fit (default 2/3). */
+  frac?: number;
+  /** regplot: false draws only the fit. */
+  scatter?: boolean;
+  /** regplot: false carries the fit to the ends of the axis. */
+  truncate?: boolean;
+  /** hist: outlines instead of bars. */
+  element?: 'bars' | 'step';
+  /** pointmap: false hides the values next to the names. */
+  labelValues?: boolean;
+  /** wordcloud: shortest word counted from raw text (default 3). */
+  minLength?: number;
   annotate?: boolean;
   /** jointplot: center plot. pairplot: "reg" adds a fit line to every scatter panel. */
   kind?: 'scatter' | 'reg';
@@ -757,7 +773,7 @@ export interface Spec {
   /** [lon, lat] */
   center?: [number, number];
   /** choropleth */
-  /** choropleth: 'hatch' (default) | 'plain'. heatmap: 'tint' (default) | 'plain' | 'hatch' | 'gap'. */
+  /** choropleth: 'hatch' (default) | 'plain'. heatmap: 'hatch' (default) | 'plain' | 'tint' | 'gap'. */
   /** Regions/cells without data. choropleth "context": flat tint, no tooltip, no "no data" key. */
   missing?: 'hatch' | 'plain' | 'context' | 'tint' | 'gap';
   thresholds?: number[];

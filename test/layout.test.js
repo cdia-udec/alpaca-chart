@@ -318,3 +318,28 @@ test('facet: panelColor escribe el nombre de cada panel en el color de su serie 
   assert.match(Object.fromEntries(titleFill(plot({ ...fl, panelColor: { Participation: 'var(--rojo, #c0463c)' } }))).Participation, /#c0463c|var\(--rojo/);
   assert.ok(!lint({ ...fl, panelColor: true }).warnings.some((w) => w.code === 'unknown-option'));
 });
+
+test('lienzos muy bajos: el dibujo crece y ningún texto se sale ni se pisa', () => {
+  const inside = (svg, id) => {
+    const [x0, y0, w, h] = /viewBox="([^"]+)"/.exec(svg)[1].split(' ').map(Number);
+    const ys = [...svg.matchAll(/<text x="[-\d.]+" y="([-\d.]+)"/g)].map((m) => +m[1]);
+    assert.ok(ys.length > 3 && ys.every((y) => y > y0 && y < y0 + h), `${id}: ${Math.max(...ys)} de ${y0 + h}`);
+    return ys;
+  };
+  const E = [['Norte', 'Centro', 50], ['Centro', 'Sur', 40], ['Sur', 'Austral', 20], ['Norte', 'Sur', 15]].map(([from, to, value]) => ({ from, to, value }));
+  for (const width of [720, 360]) inside(plot({ type: 'chord', data: E, title: 'Traslados', height: 120, width }), `chord ${width}`);
+  const bar = plot({ ...SPECS.barLong, subtitle: 'Reclamos recibidos por motivo', source: 'datos ilustrativos', aspect: '16:9', width: 200 });
+  inside(bar, 'bar 16:9');
+  const { w, h } = sizeOf(bar);
+  assert.deepEqual([w, h], [200, 113], 'la proporción pedida se mantiene');
+  const names = [...bar.matchAll(/<text x="[-\d.]+" y="([\d.]+)"[^>]*text-anchor="end"[^>]*>/g)].map((m) => +m[1]).slice(0, 7);
+  assert.ok(names.every((y, i) => !i || y - names[i - 1] >= 10.5), `filas: ${names}`);
+});
+
+test('barras horizontales: el nombre destacado, en negrita, cabe entero o se corta a tiempo', () => {
+  for (const o of [{ width: 400, height: 150 }, { width: 720, highlight: 'Problemas para acceder a la cuenta' }]) {
+    const svg = plot({ ...SPECS.barLong, ...o });
+    const m = /<text x="([\d.]+)"[^>]*font-size="([\d.]+)" font-weight="600" text-anchor="end"[^>]*>([^<]+)</.exec(svg.slice(svg.indexOf('pa-body')));
+    assert.ok(+m[1] - measure(m[3], +m[2], 600) >= -0.6, `${m[3]}: parte en ${+m[1] - measure(m[3], +m[2], 600)}`);
+  }
+});

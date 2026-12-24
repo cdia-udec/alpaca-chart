@@ -141,6 +141,10 @@ export function chord(spec, theme) {
   const linesOf = (i) => (listed ? [] : wrap(names[i], maxLabel, labelSize, 600, radial ? (arcOf(i) >= 2 * LH ? 2 : 1) : nLines).map((s) => truncate(s, maxLabel, labelSize, 600)));
   const lw = Math.max(...order.map((i) => Math.max(0, ...linesOf(i).map((l) => measure(l, labelSize, 600)), radial ? 0 : measure(valueOf(i), labelSize - 1.5))));
   const R = Math.max(60, radiusFor(lw, Math.max(...order.map((i) => linesOf(i).length))));
+  // Un `height` más bajo que el círculo mínimo con sus nombres: el SVG crece, no los deja afuera.
+  const nl = Math.max(...order.map((i) => linesOf(i).length));
+  const need = Math.ceil(2 * (radial ? R + thick + gapL + lw + 4 : R + thick + gapL + LH * (nl + 1) + 2));
+  if (need > area.h + 1) { frame.setHeight(frame.height + need - area.h); area.h = need; }
   const cx = area.x + area.w / 2, cy = area.y + area.h / 2;
   const r0 = R, r1 = R + thick;
   const P = (ang, r) => [cx + Math.cos(ang) * r, cy + Math.sin(ang) * r];

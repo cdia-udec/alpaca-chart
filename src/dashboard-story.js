@@ -7,7 +7,8 @@
 // hallazgos. dashboard-node.js lo usa para el plan y el marcado; la tabla de
 // cada gráfico y su CSV van en dashboard.js, que es lo que lleva la página.
 import { num, uniq, aggregate, humanize, fieldKind, isRateName } from './data.js';
-import { makeFormat, formatNumber, parseDate, formatDate } from './format.js';
+import { makeFormat, formatNumber, parseDate, formatDate, percentScale } from './format.js';
+import { aggregateOf, shownSpec, timeValues } from './base.js';
 import { esc } from './svg.js';
 import { langOf } from './i18n.js';
 import { storyWords, tablesOf, tableMarkup, AGGS } from './dashboard.js';
@@ -29,7 +30,7 @@ const S = {
     funnel: (a, b, p, vb, va) => `${p} make it from ${a} to ${b} (${vb} of ${va}).`,
     rise: (w, a, t0, b, t1, c) => `${w} rose from ${a} ${t0} to ${b} ${t1} (${c}).`,
     fall: (w, a, t0, b, t1, c) => `${w} fell from ${a} ${t0} to ${b} ${t1} (${c}).`,
-    flat: (w, a, t0, t1) => `${w} held around ${a} betwe${t0} and ${t1}.`,
+    flat: (w, a, t0, t1) => `${w} held around ${a} between ${t0} and ${t1}.`,
     most: (n) => `, the largest change of ${n} series`,
     lead: (a, va, share, b, vb) => `${a} leads with ${va}${share ? ` (${share} of the total)` : ''}${b ? `, ahead of ${b} (${vb})` : ''}.`,
     range: (a, va, b, vb) => `${a} has the highest value (${va}) and ${b} the lowest (${vb}).`,
@@ -62,7 +63,7 @@ const S = {
     funnel: (a, b, p, vb, va) => `Von ${a} bis ${b} bleiben ${p} (${vb} von ${va}).`,
     rise: (w, a, t0, b, t1, c) => `${w} stieg von ${a} (${t0}) auf ${b} (${t1}) (${c}).`,
     fall: (w, a, t0, b, t1, c) => `${w} sank von ${a} (${t0}) auf ${b} (${t1}) (${c}).`,
-    flat: (w, a, t0, t1) => `${w} blieb zwisch${t0} und ${t1} bei etwa ${a}.`,
+    flat: (w, a, t0, t1) => `${w} blieb zwischen ${t0} und ${t1} bei etwa ${a}.`,
     most: (n) => `, die größte Veränderung von ${n} Reihen`,
     lead: (a, va, share, b, vb) => `${a} liegt mit ${va}${share ? ` (${share} des Gesamtwerts)` : ''} vorn${b ? `, vor ${b} (${vb})` : ''}.`,
     range: (a, va, b, vb) => `${a} hat den höchsten Wert (${va}), ${b} den niedrigsten (${vb}).`,
@@ -108,12 +109,14 @@ export function insightFor(spec, locale = 'es') {
   try { const r = insight(spec, locale); return r && typeof r === 'object' ? r : r ? { text: r, key: null } : null; } catch { return null; }
 }
 function insight(spec, locale) {
+  const all = spec;
+  if (spec.time && Array.isArray(spec.data) && spec.data.length) spec = shownSpec(spec);
   // Lo que el gráfico deja fuera (`exclude`) tampoco cuenta aquí.
   const out = new Set([].concat(spec.exclude ?? []).map(String));
   const data = Array.isArray(spec.data) ? spec.data.filter((r) => r && typeof r === 'object' && !(out.size && [spec.series, spec.hue, spec.x, spec.label, spec.key].some((k) => typeof k === 'string' && out.has(String(r[k]))))) : null;
   if (!data || data.length < 2 || spec.facet) return null;
   const s = S[langOf(locale)], w = storyWords(locale);
-  const how = AGGS.has(spec.aggregate) ? (spec.aggregate === 'avg' ? 'mean' : spec.aggregate) : 'sum';
+  const agg = aggregateOf(spec), how = AGGS.has(agg) ? (agg === 'avg' ? 'mean' : agg) : 'sum';
   const additive = how === 'sum' && !isRate(spec.format) && ![].concat(spec.y ?? [], spec.value ?? []).some(isRateName); // una nota o un precio no tiene "parte del total"
   const fmtOf = (vals) => { const f = makeFormat(spec.format, locale, vals); return (v) => f(v); };
   const ser = spec.series ?? spec.hue;
@@ -148,7 +151,7 @@ function insight(spec, locale) {
     let chg;
     if (isRate(spec.format)) {
       const pct = spec.format === 'percent' || (spec.format && spec.format.type === 'percent');
-      const scale = pct && Math.max(...lines.map((l) => Math.abs(l.b))) <= 1.5 ? 100 : 1;
+      const scale = pct ? percentScale(lines.flatMap((l) => [l.a, l.b])) : 1;
       const d = (top.b - top.a) * scale;
       chg = `${d >= 0 ? '+' : '−'}${formatNumber(Math.abs(d), 1, locale)} ${w.pts}`;
     } else if (top.rel !== null) chg = `${top.rel >= 0 ? '+' : '−'}${formatNumber(Math.abs(top.rel) * 100, Math.abs(top.rel) < 0.1 ? 1 : 0, locale, true)}%`;
@@ -165,13 +168,14 @@ function insight(spec, locale) {
     if (sers.length < 2) return null;
     const first = String(sers[0]), last = String(sers[sers.length - 1]);
     const by = new Map();
-    for (const r of data) { const v = num(r[spec.y]); if (!Number.isFinite(v)) continue; const k = String(r[spec.x]); if (!by.has(k)) by.set(k, {}); by.get(k)[String(r[ser])] = v; }
+    for (const r of data) { const v = num(r[spec.y]); if (!Number.isFinite(v)) continue; const k = String(r[spec.x]); if (!by.has(k)) by.set(k, {}); (by.get(k)[String(r[ser])] ??= []).push(v); }
+    for (const o of by.values()) for (const n in o) o[n] = aggregate(o[n], how);
     const gaps = [...by].filter(([, o]) => Number.isFinite(o[first]) && Number.isFinite(o[last])).map(([k, o]) => ({ k, a: o[first], b: o[last], d: o[last] - o[first] }));
     if (gaps.length < 2) return null;
     const top = gaps.reduce((m, g) => (Math.abs(g.d) > Math.abs(m.d) ? g : m));
     const f = fmtOf(gaps.flatMap((g) => [g.a, g.b]));
     let d;
-    if (isRate(spec.format)) { const pct = spec.format === 'percent' || (spec.format && spec.format.type === 'percent'); const sc = pct && Math.max(...gaps.map((g) => Math.abs(g.b))) <= 1.5 ? 100 : 1; d = `${top.d >= 0 ? '+' : '−'}${formatNumber(Math.abs(top.d * sc), 1, locale)} ${w.pts}`; }
+    if (isRate(spec.format)) { const pct = spec.format === 'percent' || (spec.format && spec.format.type === 'percent'); const sc = pct ? percentScale(gaps.flatMap((g) => [g.a, g.b])) : 1; d = `${top.d >= 0 ? '+' : '−'}${formatNumber(Math.abs(top.d * sc), 1, locale)} ${w.pts}`; }
     else d = `${top.d >= 0 ? '+' : '−'}${f(Math.abs(top.d))}`;
     return { text: s.gap(top.k, f(top.a), first, f(top.b), last, d), key: top.k };
   }
@@ -192,7 +196,7 @@ function insight(spec, locale) {
     // Series que son periodos (años, meses): se habla del último, no de la suma de todos.
     // Apiladas al 100% o divergentes, todas las filas suman lo mismo: nadie encabeza.
     if (['percent', 'normalize', 'diverging'].includes(spec.stack)) return null;
-    let rows = data, when = null;
+    let rows = data, when = spec === all ? null : spec.timeValue ?? timeValues(all).at(-1);
     const sk = typeof ser === 'string' && ser !== cat ? fieldKind(data, ser) : null;
     if (sk === 'year' || sk === 'date') {
       const ps = uniq(data.map((r) => r[ser]).filter((v) => v != null && v !== '')).sort((a, b) => (sk === 'date' ? parseDate(a) - parseDate(b) : num(a) - num(b)));

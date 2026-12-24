@@ -94,7 +94,7 @@ export function hist(spec, theme) {
     const c = new Array(bins.length).fill(0);
     for (const v of gr.values) {
       let i = Math.floor((tr.f(v) - start) / step + 1e-9);
-      if (i === bins.length) i = bins.length - 1;
+      if (i === bins.length && tr.f(v) <= bins[i - 1].t1 + 1e-9 * step) i--; // sólo el borde derecho: lo de más allá de `xDomain` no se cuenta
       if (i >= 0 && i < bins.length) c[i]++;
     }
     return c;
@@ -107,7 +107,9 @@ export function hist(spec, theme) {
     if (stat === 'density') return n / (norm(gi) * step);
     return n;
   }));
-  if (spec.cumulative) H = H.map((h) => { let acc = 0; return h.map((v) => (acc += stat === 'density' ? v * step : v)); });
+  // Acumulado: lo que queda a la izquierda de `xDomain` ya está sumado en la primera barra.
+  const before = (gi) => { const n = groups[gi].values.reduce((a, v) => a + (tr.f(v) < start - 1e-9 * step ? 1 : 0), 0); return stat === 'count' ? n : (n / norm(gi)) * (stat === 'percent' ? 100 : 1); };
+  if (spec.cumulative) H = H.map((h, gi) => { let acc = before(gi); return h.map((v) => (acc += stat === 'density' ? v * step : v)); });
 
   // Apilado / relleno
   const K = groups.length;
@@ -185,7 +187,7 @@ export function hist(spec, theme) {
     body.push(el('clipPath', { id: clipId }, el('rect', { x: inner.x, y: inner.y - 2, width: inner.w, height: inner.h + 2 })));
     body.push(yGrid(vAx.ticks, yS, inner, theme));
     body.push(g({ clipPath: `url(#${clipId})` }, drawBins({ binName, bins, H, base, K, multiple, element: spec.element ?? (multiple === 'layer' && K > 4 ? 'step' : undefined), xS, yS, theme, M, colorOf, single, inner, groups, fy, fx, stat, horizontal: false, statLabel, tip, locale })));
-    if (kdes) kdes.forEach((k, gi) => body.push(el('path', { d: polyline(k.map(([t, d]) => [xS(tr.inv(t)), yS(d)])), fill: 'none', stroke: single ? theme.ink : colorOf(gi), strokeWidth: M.lineWidth ?? 2, strokeLinejoin: 'round', strokeLinecap: 'round', opacity: single ? 0.8 : 1 })));
+    if (kdes) kdes.forEach((k, gi) => body.push(el('path', { d: polyline(k.map(([t, d]) => [xS(tr.inv(t)), yS(d)])), fill: 'none', stroke: single ? theme.ink : colorOf(gi), strokeWidth: M.lineWidth ?? 2, strokeLinejoin: 'round', strokeLinecap: 'round', opacity: single ? 0.8 : 1, clipPath: `url(#${clipId})` })));
     body.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: Math.round(yS(0)) + 0.5, y2: Math.round(yS(0)) + 0.5, stroke: theme.axis, strokeWidth: 1 }));
     if (refs.length) {
       const o = { avoid: bins.map((b, i) => [xS(b.x0), yS(Math.max(...H.map((h) => h[i]))), xS(b.x1), inner.y + inner.h]), placed: [] };
@@ -207,7 +209,7 @@ export function hist(spec, theme) {
     body.push(el('clipPath', { id: clipId }, el('rect', { x: inner.x, y: inner.y, width: inner.w + 2, height: inner.h })));
     body.push(gridX(vAx.ticks, xS, inner, theme, tickFmt(fy, vAx), { lines: true }));
     body.push(drawBins({ binName, bins, H, base, K, multiple, element: spec.element ?? (multiple === 'layer' && K > 4 ? 'step' : undefined), xS, yS, theme, M, colorOf, single, inner, groups, fy, fx, stat, horizontal: true, statLabel, tip, locale }));
-    if (kdes) kdes.forEach((k, gi) => body.push(el('path', { d: polyline(k.map(([t, d]) => [xS(d), yS(tr.inv(t))])), fill: 'none', stroke: single ? theme.ink : colorOf(gi), strokeWidth: M.lineWidth ?? 2, strokeLinejoin: 'round', opacity: single ? 0.8 : 1 })));
+    if (kdes) kdes.forEach((k, gi) => body.push(el('path', { d: polyline(k.map(([t, d]) => [xS(d), yS(tr.inv(t))])), fill: 'none', stroke: single ? theme.ink : colorOf(gi), strokeWidth: M.lineWidth ?? 2, strokeLinejoin: 'round', opacity: single ? 0.8 : 1, clipPath: `url(#${clipId})` })));
     body.push(el('line', { x1: Math.round(xS(0)) + 0.5, x2: Math.round(xS(0)) + 0.5, y1: inner.y, y2: inner.y + inner.h, stroke: theme.axis, strokeWidth: 1 }));
     if (refs.length) {
       const o = { avoid: bins.map((b, i) => [inner.x, yS(b.x1), xS(Math.max(...H.map((h) => h[i]))), yS(b.x0)]), placed: [] };
@@ -314,7 +316,7 @@ export function kde(spec, theme) {
   const K = groups.length;
   const multiple = K > 1 ? spec.multiple || 'layer' : 'layer';
   // Acumulada: cada grupo llega a 100% (salvo que se pida normalización común).
-  const commonNorm = spec.commonNorm ?? spec.common_norm ?? !spec.cumulative;
+  const commonNorm = spec.commonNorm ?? spec.common_norm ?? (!spec.cumulative || multiple !== 'layer');
   const cut = spec.cut ?? 3;
   const adjust = spec.bwAdjust ?? spec.bw_adjust ?? 1;
   // Grilla común
@@ -337,7 +339,10 @@ export function kde(spec, theme) {
     return kdeEst(gr.values.map(tr.f), { bandwidth: bws[i], extent: [lo, hi], gridSize: G, bounds }).map(([t, d]) => [t, d * share]);
   });
   if (spec.cumulative) {
-    curves = curves.map((c) => { let acc = 0; return c.map(([t, d], i) => { if (i) acc += ((d + c[i - 1][1]) / 2) * (t - c[i - 1][0]); return [t, acc]; }); });
+    // Con `xDomain`, la masa que queda a la izquierda del eje también cuenta.
+    const area = (c) => c.reduce((a, [t, d], i) => (i ? a + ((d + c[i - 1][1]) / 2) * (t - c[i - 1][0]) : 0), 0);
+    const before = (gr, i) => { const from = ext[i][0] - 5 * bws[i]; return spec.xDomain && from < lo ? area(kdeEst(gr.values.map(tr.f), { bandwidth: bws[i], extent: [from, lo], gridSize: G, bounds })) * (commonNorm ? gr.values.length / N : 1) : 0; };
+    curves = curves.map((c, k) => { let acc = before(groups[k], k); return c.map(([t, d], i) => { if (i) acc += ((d + c[i - 1][1]) / 2) * (t - c[i - 1][0]); return [t, acc]; }); });
   }
   const base = curves.map((c) => c.map(() => 0));
   if (multiple === 'stack' || multiple === 'fill') {
@@ -352,7 +357,7 @@ export function kde(spec, theme) {
   }
   const yMax = extent(curves.flatMap((c) => c.map((p) => p[1])))[1];
   const hl = highlightSet(spec);
-  const sc = seriesColors({ spec, theme, keys: groups.map((gr) => gr.key), hl });
+  const sc = seriesColors({ spec, theme, keys: groups.map((gr) => gr.key), hl, thin: true });
   const colorOf = (k) => sc.colorOf(groups[k].key);
   const legend = K > 1 ? groups.map((gr, k) => ({ label: gr.key, color: colorOf(k), shape: spec.fill === false ? 'line' : 'square' })) : [];
 
@@ -392,6 +397,9 @@ export function kde(spec, theme) {
   body.push(yGrid(vAx.ticks, yS, inner, theme));
   const stacked = multiple === 'stack' || multiple === 'fill';
   const order = stacked ? [...groups.keys()].reverse() : [...groups.keys()].sort((a, b) => (hl ? (hl.has(groups[a].key) ? 1 : 0) - (hl.has(groups[b].key) ? 1 : 0) : 0));
+  // Con un `yDomain` más bajo que el pico, la curva se corta en el borde.
+  const clipId = vAx.max < yMax ? chartId(spec, 'clip-kde') : null, clipPath = clipId ? `url(#${clipId})` : undefined;
+  if (clipId) body.push(el('clipPath', { id: clipId }, el('rect', { x: inner.x, y: inner.y, width: inner.w, height: inner.h })));
   for (const k of order) {
     const c = curves[k];
     const color = colorOf(k);
@@ -403,7 +411,7 @@ export function kde(spec, theme) {
     }
     if (!stacked) parts.push(el('path', { d: top, fill: 'none', stroke: color, strokeWidth: M.lineWidth ?? 2, strokeLinejoin: 'round', strokeLinecap: 'round' }));
     const vs = sortedNums(groups[k].values);
-    body.push(g({ class: 'pa-m', 'data-tip': tip(groups[k].key, groups[k].key || humanize(field), `n = ${formatNumber(vs.length, 0, locale)}`, `${T(locale, 'Mediana', 'Median')}: ${fx(quantile(vs, 0.5))}`, `P25–P75: ${fx(quantile(vs, 0.25))} – ${fx(quantile(vs, 0.75))}`) }, parts));
+    body.push(g({ class: 'pa-m', clipPath, 'data-tip': tip(groups[k].key, groups[k].key || humanize(field), `n = ${formatNumber(vs.length, 0, locale)}`, `${T(locale, 'Mediana', 'Median')}: ${fx(quantile(vs, 0.5))}`, `P25–P75: ${fx(quantile(vs, 0.25))} – ${fx(quantile(vs, 0.75))}`) }, parts));
   }
   body.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: Math.round(yS(0)) + 0.5, y2: Math.round(yS(0)) + 0.5, stroke: theme.axis, strokeWidth: 1 }));
   if (spec.rug) {
@@ -483,7 +491,7 @@ export function ecdf(spec, theme) {
   const K = groups.length;
   const hl = highlightSet(spec);
   // Con un solo grupo, `colors` también vale (antes el ecdf lo ignoraba).
-  const sc = seriesColors({ spec, theme, keys: groups.map((gr) => gr.key), hl });
+  const sc = seriesColors({ spec, theme, keys: groups.map((gr) => gr.key), hl, thin: true });
   const colorOf = (k) => sc.colorOf(groups[k].key);
   const legend = K > 1 ? groups.map((gr, k) => ({ label: gr.key, color: colorOf(k), shape: 'line' })) : [];
   const frame = createFrame(spec, theme, { plot: 440 });
@@ -511,7 +519,10 @@ export function ecdf(spec, theme) {
   body.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: py50, y2: py50, stroke: theme.axis, strokeWidth: 1 }));
   const order = [...groups.keys()].sort((a, b) => (hl ? (hl.has(groups[a].key) ? 1 : 0) - (hl.has(groups[b].key) ? 1 : 0) : 0));
   for (const k of order) {
-    const pts = ecdfEst(groups[k].values);
+    const all01 = ecdfEst(groups[k].values);
+    // Con `xDomain`, la curva entra y sale del eje a la altura que tiene ahí.
+    const pts = all01.filter(([x]) => x >= xAx.min && x <= xAx.max);
+    const pIn = all01.reduce((p, [x, q]) => (x < xAx.min ? q : p), 0), pOut = pts.length ? pts[pts.length - 1][1] : pIn;
     const comp = !!spec.complementary;
     const Y = (p) => (comp ? 1 - p : p);
     // Escalones a menos de `px` píxeles se funden en uno (50 mil valores → ~1 por columna).
@@ -519,10 +530,10 @@ export function ecdf(spec, theme) {
     // y cada escalón cuesta ~10 bytes en vez de ~30.
     const q10 = (v) => Math.round(v * 10);
     const stepPath = (px) => {
-      let cx = q10(xS(Math.max(xAx.min, pts[0][0]))), cy = q10(yS(Y(0)));
+      let cx = q10(xS(pIn || !pts.length ? xAx.min : pts[0][0])), cy = q10(yS(Y(pIn)));
       let d = `M${cx / 10},${cy / 10}`;
       const go = (nx, ny) => { if (nx !== cx) d += `h${(nx - cx) / 10}`; if (ny !== cy) d += `v${(ny - cy) / 10}`; cx = nx; cy = ny; };
-      let prev = 0, colX = NaN, colP0 = 0, colP1 = 0;
+      let prev = pIn, colX = NaN, colP0 = 0, colP1 = 0;
       const flush = () => { if (Number.isFinite(colX)) { go(q10(colX), q10(yS(Y(colP0)))); go(cx, q10(yS(Y(colP1)))); } };
       for (const [x, p] of pts) {
         const fx0 = xS(Math.min(xAx.max, Math.max(xAx.min, x)));
@@ -531,7 +542,7 @@ export function ecdf(spec, theme) {
         prev = p;
       }
       flush();
-      go(q10(xS(xAx.max)), cy); go(cx, q10(yS(Y(1))));
+      go(q10(xS(xAx.max)), cy); go(cx, q10(yS(Y(pOut))));
       return d;
     };
     const d = stepPath(0.5);

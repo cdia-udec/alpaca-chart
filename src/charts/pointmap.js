@@ -14,7 +14,7 @@ import { measure } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
 import { colorMap, ramp, mix } from '../theme.js';
 import { isHex, parseRgb } from '../rgb.js';
-import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, PlotError, highlightSet, findField, LON_NAMES, LAT_NAMES } from '../data.js';
+import { ensureData, requireField, num, coord, fieldsOf, fieldKind, humanize, PlotError, highlightSet, findField, LON_NAMES, LAT_NAMES, blank } from '../data.js';
 import { createFrame, chartId } from '../frame.js';
 import { niceDown } from '../scale.js';
 import { getGeo, registeredGeo } from '../geo/registry.js';
@@ -201,9 +201,9 @@ export function pointmap(spec, theme) {
   // Puntos válidos; longitudes llevadas a [-180, 180) y "desenvueltas" si cruzan el antimeridiano.
   const pts = [];
   for (const r of data) {
-    const lon = num(r[lonF]), lat = num(r[latF]);
+    const lon = coord(r[lonF]), lat = coord(r[latF]);
     if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lat) > 90) continue;
-    pts.push({ r, lon: ((((lon + 180) % 360) + 360) % 360) - 180, lat, s: sizeF ? num(r[sizeF]) : NaN, v: valueF ? num(r[valueF]) : NaN, k: hueF ? String(r[hueF] ?? '') : '', name: labelF && r[labelF] !== undefined && r[labelF] !== null ? String(r[labelF]) : '' });
+    pts.push({ r, lon: ((((lon + 180) % 360) + 360) % 360) - 180, lat, s: sizeF ? num(r[sizeF]) : NaN, v: valueF ? num(r[valueF]) : NaN, k: !hueF ? '' : blank(r[hueF]) ? T(locale, '(sin dato)', '(no data)') : String(r[hueF]), name: labelF && r[labelF] !== undefined && r[labelF] !== null ? String(r[labelF]) : '' });
   }
   if (!pts.length) {
     throw new PlotError(
@@ -221,6 +221,9 @@ export function pointmap(spec, theme) {
       if (hi(alt) - lo(alt) < span) { for (const p of pts) if (p.lon < 0) p.lon += 360; unwrapped = true; }
     }
   }
+  // Con `center`, cada punto en la vuelta del mundo más cercana a él.
+  const c0 = Array.isArray(spec.center) && Number.isFinite(+spec.center[0]) && !spec._all ? +spec.center[0] : null;
+  if (c0 !== null) for (const p of pts) { p.lon += 360 * Math.round((c0 - p.lon) / 360); if (p.lon > 180) unwrapped = true; }
   for (const p of pts) { p.mx = mercX(p.lon); p.my = mercY(p.lat); }
   // En una grilla (facet), todos los paneles miran el mismo lugar con las mismas escalas (`_all`).
   const n = spec._all?.n ?? pts.length;
@@ -316,7 +319,6 @@ export function pointmap(spec, theme) {
   let mcx, mcy;
   if (Array.isArray(spec.center) && spec.center.length >= 2 && spec.center.every((v) => Number.isFinite(+v))) {
     let lon = +spec.center[0];
-    if (unwrapped && lon < 0) lon += 360;
     mcx = mercX(lon); mcy = mercY(+spec.center[1]);
   } else { mcx = (x0 + x1) / 2; mcy = (y0 + y1) / 2; }
   const cxp = box.x + box.w / 2;
@@ -509,11 +511,11 @@ export function pointmap(spec, theme) {
 
 function describePointmap({ pts, n, provider, world, hueF, keys, sizeF, valueF, fs, fv, locale }) {
   const W = T(locale, 'O', 'W');
-  const lats = pts.map((p) => p.lat), lons = pts.map((p) => (p.lon > 180 ? p.lon - 360 : p.lon));
+  const lats = pts.map((p) => p.lat), lons = pts.map((p) => p.lon);
   const la0 = lo(lats), la1 = hi(lats);
   const lo0 = lo(lons), lo1 = hi(lons);
   const base = provider ? provider.name || provider.attribution : world ? T(locale, 'un contorno del mundo', 'a world outline') : '';
-  const N = (v) => deg(v, 'N', 'S', locale), E = (v) => deg(v, 'E', W, locale);
+  const N = (v) => deg(v, 'N', 'S', locale), E = (v) => deg(v > 180 ? v - 360 : v < -180 ? v + 360 : v, 'E', W, locale);
   const where = n === 1 || (la1 - la0 < 0.05 && lo1 - lo0 < 0.05)
     ? say(locale, [' en {0}, {1}', ' at {0}, {1}', ' em {0}, {1}', ' à {0}, {1}', ' bei {0}, {1}'], N(la0), E(lo0))
     : say(locale, [' entre las latitudes {0} y {1} y las longitudes {2} y {3}', ' between latitudes {0} and {1} and longitudes {2} and {3}', ' entre as latitudes {0} e {1} e as longitudes {2} e {3}', ' entre les latitudes {0} et {1} et les longitudes {2} et {3}', ' zwischen den Breiten {0} und {1} und den Längen {2} und {3}'], N(la0), N(la1), E(lo0), E(lo1));

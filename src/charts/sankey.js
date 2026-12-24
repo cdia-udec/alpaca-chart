@@ -23,7 +23,7 @@ import { el, g, text, f1, rd, hitsAny } from '../svg.js';
 import { halo, othersOf } from '../theme.js';
 import { tipper } from '../tooltip.js';
 import { measure, truncate, wrap } from '../text.js';
-import { makeFormat } from '../format.js';
+import { makeFormat, shareFmt } from '../format.js';
 import { ensureData, requireField, num, fieldsOf, fieldKind, PlotError, highlightSet } from '../data.js';
 import { createFrame } from '../frame.js';
 import { esEn as T, isEn, say } from '../i18n.js';
@@ -75,18 +75,19 @@ export function sankey(spec, theme) {
   }
 
   // Profundidad = camino más largo desde un origen.
+  // Una etapa fijada a mano manda sobre la calculada, y empuja a las que siguen.
+  const pinned = (n) => Number.isInteger(n.column);
+  for (const n of nodes.values()) if (pinned(n)) n.depth = Math.max(0, n.column);
   for (let it = 0; it < names.length; it++) {
     let changed = false;
-    for (const l of links) if (l.tn.depth < l.sn.depth + 1) { l.tn.depth = l.sn.depth + 1; changed = true; }
+    for (const l of links) if (!pinned(l.tn) && l.tn.depth < l.sn.depth + 1) { l.tn.depth = l.sn.depth + 1; changed = true; }
     if (!changed) break;
   }
   let maxDepth = Math.max(...[...nodes.values()].map((n) => n.depth));
-  for (const n of nodes.values()) if (!n.out.length) n.depth = maxDepth; // sumideros a la derecha
-  // Etapa fijada a mano: manda sobre la calculada.
-  if ([...nodes.values()].some((n) => Number.isInteger(n.column))) {
-    for (const n of nodes.values()) if (Number.isInteger(n.column)) n.depth = Math.max(0, n.column);
-    maxDepth = Math.max(...[...nodes.values()].map((n) => n.depth));
-  }
+  for (const n of nodes.values()) if (!n.out.length && !pinned(n)) n.depth = maxDepth; // sumideros a la derecha
+  // Columnas contadas desde 1: la primera ocupada es la primera.
+  const first = Math.min(...[...nodes.values()].map((n) => n.depth));
+  if (first) { for (const n of nodes.values()) n.depth -= first; maxDepth -= first; }
   const cols = Array.from({ length: maxDepth + 1 }, () => []);
   for (const n of nodes.values()) cols[n.depth].push(n);
   const givenOrder = spec.order === 'given';
@@ -134,8 +135,12 @@ export function sankey(spec, theme) {
     const need = Math.max(...cols.map((c, ci) => (c.length - 1) * colGap(ci, c))) + LAB_TOP + LAB_BOTTOM;
     if (need > area.h) { frame.setHeight(frame.height + (need - area.h)); area.h = need; }
   }
+  // Muchos nodos en una etapa: 8 px cada uno, si nadie fijó el alto.
+  const most = Math.max(...cols.map((c) => c.length));
+  if (!spec.height && most * 8 > area.h) { frame.setHeight(frame.height + (most * 8 - area.h)); area.h = most * 8; }
   const inner = { x: area.x + leftW, y: area.y + 4, w: area.w - leftW - rightW, h: area.h - 8 };
-  const pad = Math.max(6, Math.min(18, inner.h / Math.max(...cols.map((c) => c.length)) / 4));
+  // El aire entre nodos nunca se lleva más de la mitad del alto (con 80 nodos la escala salía negativa).
+  const pad = Math.min(Math.max(6, Math.min(18, inner.h / most / 4)), inner.h / 2 / Math.max(1, most - 1));
   const ky = Math.min(...cols.map((c) => (inner.h - (c.length - 1) * pad) / (sum(c.map((n) => ({ v: n.value }))) || 1)));
   const colX = (i) => inner.x + (cols.length === 1 ? 0 : (i * (inner.w - NW)) / (cols.length - 1));
 
@@ -208,6 +213,7 @@ export function sankey(spec, theme) {
     const anchor = i === 0 ? 'end' : i === cols.length - 1 ? 'start' : 'middle';
     body.push(text(x, area0.y + 12, stages[i], { fill: theme.muted, fontSize: 11.5, fontWeight: 600, textAnchor: anchor, letterSpacing: '0.04em' }));
   });
+  const shareOf = shareFmt(locale);
   const pp = Number.isInteger(spec.pathPrecision) ? Math.max(0, Math.min(3, spec.pathPrecision)) : 2;
   for (const l of [...links].sort((a, b) => linkOn(a) - linkOn(b) || b.v - a.v)) {
     // Coordenadas redondeadas como en el resto de la biblioteca (2 decimales;
@@ -216,8 +222,7 @@ export function sankey(spec, theme) {
     const x0 = PR(l.sn.x + NW), x1 = PR(l.tn.x), xm = PR((l.sn.x + NW + l.tn.x) / 2), w = l.v * ky;
     const ya = PR(l.y0), yb = PR(l.y1), yc = PR(l.y1 + w), yd = PR(l.y0 + w);
     const d = `M${x0},${ya}C${xm},${ya} ${xm},${yb} ${x1},${yb}L${x1},${yc}C${xm},${yc} ${xm},${yd} ${x0},${yd}Z`;
-    const share = l.sn.value ? Math.round((l.v / l.sn.value) * 100) : 0;
-    linkG.push(el('path', { class: 'pa-m', d, fill: linkColor(l), fillOpacity: theme.link, 'data-key': `${l.s}→${l.t}`, 'data-tip': TT({ [from]: l.s, [to]: l.t }, `${l.sn.name} → ${l.tn.name}`, `${fmt(l.v)} · ${share}% ${T(locale, 'de', 'of')} ${l.sn.name}`) }));
+    linkG.push(el('path', { class: 'pa-m', d, fill: linkColor(l), fillOpacity: theme.link, 'data-key': `${l.s}→${l.t}`, 'data-tip': TT({ [from]: l.s, [to]: l.t }, `${l.sn.name} → ${l.tn.name}`, `${fmt(l.v)} · ${shareOf(l.v, l.sn.value)} ${T(locale, 'de', 'of')} ${l.sn.name}`) }));
   }
   body.push(g({ class: 'pa-links' }, linkG));
   // Rótulos separados (`relax`): una posición por nodo, columna por columna.

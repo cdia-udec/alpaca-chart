@@ -21,6 +21,7 @@ export const SIZES = {
 
 const MAX_SIDE = 10000;
 const MIN_AREA = 120; // px: trazado más su eje x
+const MIN_ASPECT = 80; // con `aspect` manda la proporción, hasta que el trazado no cabe
 
 /**
  * Alto por defecto de un trazado libre (el que no mide sus filas), con sus
@@ -129,8 +130,8 @@ export function createFrame(spec, theme, defaults = {}) {
     },
     _area(legend, opts0) {
       let ly = y;
-      // Con un `height` tan bajo que título, leyenda y pie dejarían menos de esto al trazado, el SVG crece lo justo (con `aspect` manda la proporción).
-      const room = () => { const lack = MIN_AREA * XS - (frame.bottom - ly); if (chrome && !auto && !panel && !spec._aspect && lack > 0) height += Math.ceil(lack); };
+      // Con un `height` tan bajo que título, leyenda y pie dejarían menos de esto al trazado, el SVG crece lo justo.
+      const room = () => { const lack = (spec._aspect ? MIN_ASPECT : MIN_AREA) * XS - (frame.bottom - ly); if (chrome && !auto && !panel && lack > 0) height += Math.ceil(lack); };
       // El degradado de una rampa: un id del gráfico, no de sus colores (pieles).
       const opts = { rampId: chartId(spec, 'ramp'), ...opts0 };
       // Un panel le cuenta a su grilla (facet, subplots) qué leyenda habría dibujado.
@@ -331,7 +332,10 @@ export function legendPosition(spec, width = 720) {
 /** Entradas excluidas con shift + clic (spec.exclude): siguen en la leyenda, apagadas, para volver a sumarlas. */
 function withExcluded(items, spec, theme) {
   const ex = spec._excluded;
-  if (!ex || !ex.length || !items.length) return items;
+  if (!ex || !ex.length) return items;
+  // Quedó una sola serie (sin leyenda propia): su clave vuelve, para poder sumar de nuevo a las apagadas.
+  if (!items.length && spec._alone != null) items = [{ label: spec._alone, value: spec._alone, color: (spec.colors && spec.colors[spec._alone]) || theme.categorical[0], shape: 'square' }];
+  if (!items.length) return items;
   const have = new Set(items.map((it) => String(it.value ?? it.label)));
   const extra = ex.filter((v) => !have.has(String(v))).map((v) => ({ label: String(v), value: v, color: (spec.colors && spec.colors[v]) || theme.dim, shape: items[0]?.shape === 'line' ? 'line' : items[0]?.shape || 'square', off: true }));
   return [...items, ...extra];
@@ -526,6 +530,6 @@ export function chartId(spec, kind) {
 /** Cambia cada ID_MARK de un SVG terminado por la huella de su contenido sin colores. */
 export function resolveIds(svg) {
   if (typeof svg !== 'string' || svg.indexOf(ID_MARK) < 0) return svg;
-  // Sin colores (ni variables con su respaldo, como los separa skins.js).
-  return svg.split(ID_MARK).join(fnv(svg.replace(COLOR_OR_VAR, '')));
+  // Sin colores ni modo claro/oscuro (ni variables con su respaldo, como los separa skins.js).
+  return svg.split(ID_MARK).join(fnv(svg.replace(COLOR_OR_VAR, '').replace(/ data-pa-mode="\w+"/, '')));
 }

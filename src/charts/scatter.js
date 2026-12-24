@@ -115,12 +115,14 @@ export function scatter(spec, theme) {
   const inner = { x: area.x + leftM, y: top, w: area.w - leftM - 8, h: area.y + area.h - top - padB };
   const titles = { x: spec.xLabel ?? humanize(x), y: spec.yLabel ?? humanize(y) };
   frame.plotArea(inner, titles);
-  const maxS = extent(pts.map((p) => p.s))[1];
-  const rMax = spec.maxRadius ?? Math.min(30, Math.max(12, Math.sqrt((inner.w * inner.h) / Math.max(1, pts.length)) / 3));
+  // Un panel de un facet mide con el máximo de todos: la misma cifra, la misma área.
+  const [maxS, crowd] = spec._sMax ?? [extent(pts.map((p) => p.s))[1], pts.length];
+  if (size && spec._domains) spec._domains.share = { _sMax: [maxS, crowd] };
+  const rMax = spec.maxRadius ?? Math.min(30, Math.max(12, Math.sqrt((inner.w * inner.h) / Math.max(1, crowd)) / 3));
   // Las burbujas no se salen del área: margen interno del radio máximo.
   const bp = size ? rMax + 2 : 6;
   let yS = (yLog ? log : linear)(dy.min, dy.max, inner.y + inner.h - bp, inner.y + bp);
-  const rOf = (p) => (size ? Math.max(2.5, Math.sqrt(Math.max(0, p.s) / (maxS || 1)) * rMax) : spec.radius ?? (linked ? 4 : pts.length > 2000 ? 2 : pts.length > 300 ? 3 : 5));
+  const rOf = (p) => (size ? Math.max(2.5, Math.sqrt(Math.max(0, p.s || 0) / (maxS || 1)) * rMax) : spec.radius ?? (linked ? 4 : pts.length > 2000 ? 2 : pts.length > 300 ? 3 : 5));
   // Eje y por dentro: si un punto pegado a la izquierda choca con una etiqueta
   // de marca, el rango x arranca pasado la etiqueta más ancha.
   let xPad = 0;
@@ -225,7 +227,7 @@ export function scatter(spec, theme) {
   const seen = new Map(), total = new Map();
   if (many) { for (const p of pts) total.set(p.k, (total.get(p.k) || 0) + 1); for (const p of pts) { const i = seen.get(p.k) || 0; seen.set(p.k, i + 1); p.t = (i + 0.5) / total.get(p.k); } }
   const alpha = many ? Math.max(0.35, 0.9 - 0.4 * Math.log10(pts.length / 400)) : 0.9;
-  const sorted = [...pts].sort((a, b) => (focus(a) - focus(b)) || (many ? a.t - b.t : b.s - a.s));
+  const sorted = [...pts].sort((a, b) => (focus(a) - focus(b)) || (many ? a.t - b.t : (b.s || 0) - (a.s || 0)));
   const hx = humanize(x), hy = humanize(y);
   const vis = (p) => inPlot(xS(p.x), yS(p.y), inner);
   const TT = tipper(spec, null, locale);
@@ -233,7 +235,7 @@ export function scatter(spec, theme) {
     // Con miles de puntos, dotLayer escribe sólo los textos que su índice guarda.
     const t = () => {
       const lines = [p.name || '', `${hx}: ${fx(p.x)}`, `${hy}: ${fy(p.y)}`];
-      if (size) lines.push(`${hs}: ${fs(p.s)}`);
+      if (size) lines.push(`${hs}: ${Number.isFinite(p.s) ? fs(p.s) : '—'}`);
       if (series) lines.splice(1, 0, p.k);
       if (hueNum) lines.push(`${humanize(hueF)}: ${Number.isFinite(num(p.r[hueF])) ? fh(num(p.r[hueF])) : '—'}`);
       return TT([p.r], ...lines);
@@ -245,7 +247,10 @@ export function scatter(spec, theme) {
     return { class: 'pa-m', cx: xS(p.x), cy: yS(p.y), r: rOf(p), fill: colorOf(p), fillOpacity: size ? 0.78 : hl && focus(p) ? 0.9 : alpha, stroke: many ? 'none' : theme.surface, strokeWidth: size ? 1.5 : 2, ...(many && pts.length > 1500 ? { z: Math.floor(p.t * 12) } : {}), 'data-tip': t, 'data-href': spec.href ? p.r[spec.href] : undefined };
   });
   const paths = linked ? linkPaths(pts, linkF ?? spec.label, linkF ? kindOf(linkF) : 'category', locale) : [];
-  for (const [k, ps] of paths) body.push(el('path', { class: 'pa-link', d: polyline(ps.map((p) => [xS(p.x), yS(p.y)])), fill: 'none', stroke: !hl || ps.some(focus) ? seriesColor(k) : theme.dim, strokeWidth: theme.marks?.lineWidth ?? 2, strokeLinejoin: 'round', strokeLinecap: 'round', opacity: 0.75 }));
+  // Con un dominio fijo, la línea se corta donde se cortan los puntos.
+  const linkClip = paths.length && !pts.every(vis) ? chartId(spec, 'clip-link') : null;
+  if (linkClip) body.push(el('clipPath', { id: linkClip }, el('rect', { x: inner.x, y: inner.y, width: inner.w, height: inner.h })));
+  for (const [k, ps] of paths) body.push(el('path', { class: 'pa-link', clipPath: linkClip ? `url(#${linkClip})` : undefined, d: polyline(ps.map((p) => [xS(p.x), yS(p.y)])), fill: 'none', stroke: !hl || ps.some(focus) ? seriesColor(k) : theme.dim, strokeWidth: theme.marks?.lineWidth ?? 2, strokeLinejoin: 'round', strokeLinecap: 'round', opacity: 0.75 }));
   body.push(dotLayer(circles, { caps: spec.denseDots === false ? false : undefined, maxTips: spec._maxTips }));
 
   // Clave de tamaños (burbujas): 2–3 círculos de referencia anidados en una esquina libre.
@@ -296,7 +301,7 @@ export function scatter(spec, theme) {
       // Sin `label`, sólo si el campo de texto nombra a cada punto y son pocos: «Norte», «Norte», «Sur» no dice nada.
       const names = spec.label || (pts.length <= 40 && new Set(pts.map((p) => p.name)).size >= pts.length * 0.95);
       const n = typeof spec.labels === 'number' ? spec.labels : hl || !names ? 0 : Math.min(6, pts.length);
-      chosen = [...pts].sort((a, b) => (size ? b.s - a.s : b.y - a.y)).slice(0, n);
+      chosen = [...pts].sort((a, b) => (size ? (b.s || 0) - (a.s || 0) : b.y - a.y)).slice(0, n);
       if (hl) chosen = chosen.concat(pts.filter((p) => hl.has(p.name)));
     }
     const asked = Array.isArray(spec.labels) || hl;
@@ -338,8 +343,8 @@ function drawQuadrants({ x, y, labels }, xS, yS, inner, theme, placed) {
   const px = Math.round(xS(x)) + 0.5, py = Math.round(yS(y)) + 0.5;
   const R = inner.x + inner.w, B = inner.y + inner.h, X = ctx.textScale;
   const out = [
-    el('line', { x1: px, x2: px, y1: inner.y, y2: B, stroke: theme.muted, strokeWidth: 1, opacity: 0.8 }),
-    el('line', { x1: inner.x, x2: R, y1: py, y2: py, stroke: theme.muted, strokeWidth: 1, opacity: 0.8 }),
+    px >= inner.x && px <= R ? el('line', { x1: px, x2: px, y1: inner.y, y2: B, stroke: theme.muted, strokeWidth: 1, opacity: 0.8 }) : '',
+    py >= inner.y && py <= B ? el('line', { x1: inner.x, x2: R, y1: py, y2: py, stroke: theme.muted, strokeWidth: 1, opacity: 0.8 }) : '',
   ];
   labels.slice(0, 4).forEach((l, i) => {
     if (blank(l)) return;

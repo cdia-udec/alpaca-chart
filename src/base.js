@@ -8,8 +8,9 @@
 import { themeFor, colorMap, deepMerge, isColor, fontSpec, allowFontHosts, familyNames } from './theme.js';
 import { withContext } from './context.js';
 import { autoLocale, isEn, esEn } from './i18n.js';
-import { ensureData, PlotError, fieldKind, fieldsOf, uniq, num, toRows, blank, colorField, entityField, resetKinds, yearRole, yearFormat, inferXY, aggregateName } from './data.js';
+import { ensureData, PlotError, fieldKind, fieldsOf, uniq, num, toRows, blank, colorField, entityField, resetKinds, yearRole, yearFormat, inferXY, aggregateName, asColumn, humanize } from './data.js';
 import { facet, isFacet } from './facet.js';
+import { rampHue } from './axes.js';
 import { resolveIds } from './frame.js';
 import { withMeta } from './meta.js';
 import { parseDate, isDateLike } from './format.js';
@@ -40,19 +41,31 @@ function guardCells(s) {
 }
 
 // Campos que nombran categorías (no medidas): una celda vacía no es una categoría "null".
-const CAT_ROLES = ['x', 'y', 'series', 'hue', 'label', 'axis', 'from', 'to', 'group', 'sex', 'age'];
-const KEEP_BLANKS = new Set(['table', 'gantt', 'choropleth', 'symbolmap', 'pointmap', 'flowchart', 'kpi', 'dendrogram', 'network', 'scatter', 'bubble', 'regplot', 'residplot', 'jointplot', 'pairplot', 'corr', 'wordcloud', 'hexbin']);
+const CAT_ROLES = ['x', 'y', 'series', 'hue', 'label', 'axis', 'from', 'to', 'group', 'sex', 'age', 'row'];
+const KEEP_BLANKS = new Set(['table', 'gantt', 'choropleth', 'symbolmap', 'pointmap', 'flowchart', 'kpi', 'dendrogram', 'network', 'corr', 'hexbin']);
+// Puntos y palabras: `x` e `y` son medidas y una `label` vacía es un punto sin rótulo; sólo la serie nombra categorías.
+const SERIES_ONLY = new Set(['scatter', 'bubble', 'regplot', 'residplot', 'jointplot', 'pairplot', 'wordcloud']);
+// Roles que sólo nombran grupos: un año o un código numérico vacío tampoco es un grupo "null".
+const NAME_ROLES = ['series', 'hue', 'group', 'sex', 'axis', 'row', 'from', 'to'];
+// Lo mismo con los ejes de una grilla y las partes de un total.
+const NAME_ALSO = { heatmap: ['x', 'y'], donut: ['label'], waffle: ['label'], ribbon: ['label'] };
+// Tipos con una fila o columna por valor de `x`: ahí un año vacío va en la suya.
+const NAME_XY = { dumbbell: ['x'], box: ['x'], violin: ['x'], strip: ['x'], swarm: ['x'], point: ['x'] };
 
 /** Filas con null/undefined/'' en un campo de categoría van juntas en "(sin dato)" (como en `facet`). De `path`, sólo el primer nivel: más abajo un vacío corta la rama (hierarchy.js). */
 function blankCategories(s) {
   if (KEEP_BLANKS.has(s.type) || s.data == null) return;
   // Flujos: `from`/`to` (o source/target) se infieren por nombre aunque el spec no los diga.
   const flow = s.type === 'sankey' || s.type === 'chord' ? ['from', 'to', 'source', 'target'] : [];
-  const fields = new Set([...CAT_ROLES.map((k) => s[k]), ...flow, ...(Array.isArray(s.path) ? s.path.slice(0, 1) : [])].filter((f) => typeof f === 'string'));
+  const roles = SERIES_ONLY.has(s.type) ? ['series', 'hue'] : CAT_ROLES;
+  const names = new Set([...roles.filter((k) => NAME_ROLES.includes(k)).map((k) => s[k]), ...(NAME_ALSO[s.type] ?? []).map((k) => s[k]), ...flow]);
+  const years = new Set((NAME_XY[s.type] ?? []).map((k) => s[k]));
+  const fields = new Set([...roles.map((k) => s[k]), ...flow, ...(Array.isArray(s.path) ? s.path.slice(0, 1) : [])].filter((f) => typeof f === 'string'));
   if (!fields.size) return;
   let rows;
   try { rows = ensureData(s); } catch { return; } // el renderer dará el error con su pista
-  const hit = [...fields].filter((f) => rows.some((r) => blank(r[f])) && rows.some((r) => f in r) && fieldKind(rows, f) === 'category');
+  if (rampHue(s, rows)) return; // color continuo: sin valor, sin color
+  const hit = [...fields].filter((f) => rows.some((r) => blank(r[f])) && rows.some((r) => f in r) && (names.has(f) || fieldKind(rows, f) === 'category' || (years.has(f) && fieldKind(rows, f) === 'year')));
   if (!hit.length) return;
   const label = esEn(s.locale, '(sin dato)', '(no data)');
   s.data = rows.map((r) => (hit.some((f) => blank(r[f])) ? { ...r, ...Object.fromEntries(hit.filter((f) => blank(r[f])).map((f) => [f, label])) } : r));
@@ -71,7 +84,7 @@ function dropUndated(s) {
 }
 
 /** Donde `x` o `y` son medidas, un campo de años se escribe sin separador de miles (el formato no lo adivina por el valor). */
-const YEAR_AXES = { scatter: 'xy', bubble: 'xy', regplot: 'xy', jointplot: 'xy', residplot: 'x', hexbin: 'xy', hist: 'x', kde: 'x', ecdf: 'x' };
+const YEAR_AXES = { scatter: 'xy', bubble: 'xy', regplot: 'xy', jointplot: 'xy', residplot: 'x', hexbin: 'xy', hist: 'x', kde: 'x', ecdf: 'x', ridgeline: 'x' };
 function yearAxes(s) {
   for (const k of YEAR_AXES[s.type] ?? '') s[k + 'Format'] ??= yearFormat(s.data, s[k]);
   if (s.type === 'gantt' || s.type === 'dotplot') s.format ??= yearFormat(s.data, s.start ?? s.x);
@@ -82,10 +95,21 @@ const OPTION_ALIASES = [['textScale', ['fontScale', 'labelScale']], ['colorScale
 const NUMERIC = ['rowHeight', 'maxRadius', 'radius', 'midpoint'];
 const DOMAINS = ['xDomain', 'yDomain', 'valueDomain'];
 
+/** Tabla ancha (`y: ["revenue", "costs"]`): las series se leen «Revenue», «Costs»; las opciones que nombran una valen también con el campo. */
+function wideNames(s) {
+  if (!Array.isArray(s.y) || s.y.length < 2 || !['line', 'area', 'bar'].includes(s.type)) return;
+  const nm = new Map(s.y.map((f) => [String(f), s.labelsFor?.[f] || humanize(f)])), one = (v) => (typeof v === 'string' ? nm.get(v) ?? v : v);
+  for (const k of ['highlight', 'dashed', 'order', 'points', 'markers']) if (typeof s[k] === 'string' || Array.isArray(s[k])) s[k] = Array.isArray(s[k]) ? s[k].map(one) : one(s[k]);
+  for (const k of ['colors', 'lineWidths', 'points']) if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) s[k] = Object.fromEntries(Object.entries(s[k]).map(([a, b]) => [one(a), b]));
+}
+
 /** Un dominio a medias (`[0, null]`) dejaba el gráfico en blanco: son dos números o dos fechas, o se dice qué falta. */
 function checkDomain(k, s) {
   const d = s[k];
-  if (Array.isArray(d) && d.length === 2 && d.every((v) => !blank(v) && (Number.isFinite(num(v)) || isDateLike(v)))) return;
+  if (Array.isArray(d) && d.length === 2 && d.every((v) => !blank(v) && (Number.isFinite(num(v)) || isDateLike(v)))) {
+    s[k] = d.map((v) => (typeof v === 'string' && !isDateLike(v) ? num(v) : v)); // "8.000" vale 8000
+    return;
+  }
   throw new PlotError(esEn(s.locale, `\`${k}\` necesita sus dos extremos, [mín, máx]: llegó ${JSON.stringify(d)}.`, `\`${k}\` needs both ends, [min, max]: got ${JSON.stringify(d)}.`), esEn(s.locale, `Escribe \`${k}: [0, 100]\` con los valores que quieras, o quítalo: el eje se ajusta solo a los datos.`, `Write \`${k}: [0, 100]\` with your own values, or remove it: the axis fits the data by itself.`));
 }
 
@@ -100,6 +124,7 @@ export function resolve(spec = {}) {
   for (const k of DOMAINS) if (s[k] != null) checkDomain(k, s);
   // refLines / annotations: un objeto suelto vale como lista de uno.
   for (const k of ['refLines', 'annotations']) if (s[k] != null && !Array.isArray(s[k]) && typeof s[k] === 'object') s[k] = [s[k]];
+  if (Array.isArray(s.refLines)) s.refLines = s.refLines.map((r) => (typeof r?.y === 'string' && Number.isFinite(num(r.y)) ? { ...r, y: num(r.y) } : r));
   // Sinónimos de opciones: se resuelven aquí y cada renderer lee el nombre canónico.
   for (const [k, alts] of OPTION_ALIASES) if (s[k] === undefined) { const a = alts.find((n) => s[n] !== undefined); if (a) s[k] = s[a]; }
   if (typeof s.aggregate === 'string') s.aggregate = aggregateName(s.aggregate, s.locale);
@@ -115,8 +140,20 @@ export function resolve(spec = {}) {
   // `plots` manda: otro `type` al lado es el de los paneles que no dicen el suyo.
   if (Array.isArray(s.plots) && type !== 'subplots') { if (type) s._childType = type; type = 'subplots'; }
   if (s.locale === 'auto') s.locale = autoLocale(s, Array.isArray(s.data) ? s.data : []);
+  // "0,5%" ya viene en puntos: con format "percent" no se multiplica por 100.
+  for (const [k, f] of [['format', s.y ?? s.value], ['yFormat', s.y], ['xFormat', s.x]]) {
+    const o = typeof s[k] === 'string' ? { type: s[k] } : s[k];
+    if (o?.type === 'percent' && o.scale === undefined && Array.isArray(s.data) && [].concat(f ?? (k === 'format' ? Object.keys(s.data[0] ?? {}) : [])).some((c) => s.data.some((r) => typeof r?.[c] === 'string' && /\d\s*%\s*$/.test(r[c])))) s[k] = { ...o, scale: 1 };
+  }
   // Filas ya leídas por columna (decimales, orden de día y mes): todo lo que sigue ve lo mismo.
   if (Array.isArray(s.data) && s.data.some((r) => r && typeof r === 'object')) s.data = ensureData(s);
+  if (typeof s.x === 'string' && Array.isArray(s.data)) {
+    const as = (v) => asColumn(s.data, s.x, v);
+    for (const k of ['annotations', 'refLines', 'xBands', 'spans']) if (Array.isArray(s[k])) s[k] = s[k].map((o) => (o && typeof o === 'object' ? { ...o, ...Object.fromEntries(['x', 'from', 'to'].filter((q) => q in o).map((q) => [q, as(o[q])])) } : o));
+    if (Array.isArray(s.xDomain)) s.xDomain = s.xDomain.map(as);
+    if (s.dashedFrom != null) s.dashedFrom = as(s.dashedFrom);
+    for (const k of ['highlight', 'exclude']) if (Array.isArray(s[k])) s[k] = s[k].map(as); else if (typeof s[k] === 'string' || s[k] instanceof Date) s[k] = as(s[k]);
+  }
   yearRole(s.time, s.facet ?? s.col, TIME_X.has(type) ? s.x : null);
   if (!type) {
     const data = s.items || (!s.data && (Array.isArray(s.linkage) || typeof s.text === 'string' || Array.isArray(s.text))) ? [] : ensureData(s);
@@ -139,6 +176,7 @@ export function resolve(spec = {}) {
   }
   s.type = type;
   if (type === 'subplots') return s; // cada panel se resuelve solo
+  wideNames(s);
   guardCells(s);
   blankCategories(s);
   dropUndated(s);
@@ -311,6 +349,7 @@ export function configure(options) {
 
 function withDefaults(spec) {
   const s = { ...DEFAULTS, ...spec };
+  for (const k in DEFAULTS) if (s[k] === undefined) s[k] = DEFAULTS[k]; // `theme: undefined` (props sin valor) no borra el de configure()
   // Datos en columnas, encabezado + filas o CSV → filas (una vez por objeto).
   if (s.data !== undefined) s.data = toRows(s.data);
   // Colores fijados por entidad: solo colores CSS válidos (viajan a atributos y al tooltip).
@@ -350,16 +389,23 @@ function applyTime(s) {
   if (!s.time || s.type === 'subplots' || TIME_AXIS.has(s.type) || s.x === s.time) return s;
   const vals = timeValues(s);
   if (!vals.length) return s;
-  const cur = s.timeValue ?? vals[vals.length - 1];
+  const as = (v) => asColumn(s.data, s.time, v);
+  const cur = s.timeValue != null ? as(s.timeValue) : vals[vals.length - 1];
   const all = ensureData(s);
   const data = all.filter((r) => String(r[s.time]) === String(cur));
   const label = String(cur);
   // Periodo de comparación para variaciones (treemap y otros): el anterior, o el primero con compare: "first".
   const idx = vals.findIndex((v) => String(v) === String(cur));
-  const pv = s.compare === 'first' ? vals[0] : s.compare !== undefined && s.compare !== 'previous' && s.compare !== false ? s.compare : vals[idx - 1];
+  const pv = s.compare === 'first' ? vals[0] : s.compare !== undefined && s.compare !== 'previous' && s.compare !== false ? as(s.compare) : vals[idx - 1];
   const _prev = s.compare !== false && pv !== undefined && String(pv) !== String(cur) ? { data: all.filter((r) => String(r[s.time]) === String(pv)), label: String(pv) } : undefined;
   return { ...s, data, colors: stableColors(s, all), subtitle: s.subtitle ? `${s.subtitle} · ${label}` : label, _prev };
 }
+
+/** El spec con las filas que el gráfico dibuja: su periodo (`time`) y sin lo excluido. */
+export const shownSpec = (s) => applyExclude(applyTime(s));
+
+/** Resumen de las filas repetidas cuando el spec no lo dice: media en mapas, radar y con intervalo; suma en el resto. */
+export const aggregateOf = (s) => s.aggregate ?? (['choropleth', 'symbolmap', 'radar'].includes(s.type) || (['bar', 'line', 'area'].includes(s.type) && ((s.errorbar && s.errorbar !== 'none') || s.ci === true || typeof s.ci === 'number' || (s.band && s.band.lower && s.band.upper))) ? 'mean' : 'sum');
 
 /**
  * `exclude: ["Maule"]` (o shift + clic en la leyenda): quita esas entradas y
@@ -371,14 +417,16 @@ function applyExclude(s) {
   if (!ex.length || s.type === 'subplots') return s;
   // Tabla ancha: y: ["ingresos", "costos"] → se excluyen columnas.
   if (Array.isArray(s.y) && !s.series) {
-    const keep = s.y.filter((k) => !ex.includes(String(k)));
+    // Por el nombre del campo o por el que se lee en la leyenda («costs» o «Costs»).
+    const name = (k) => s.labelsFor?.[k] || humanize(k), gone = (k) => ex.includes(String(k)) || ex.includes(name(k));
+    const keep = s.y.filter((k) => !gone(k));
     if (!keep.length || keep.length === s.y.length) return s;
-    const cmap = colorMap(s.y, themeFor(s), s.colors);
-    return { ...s, y: keep, colors: { ...Object.fromEntries(cmap), ...(s.colors || {}) }, _excluded: s.y.filter((k) => ex.includes(String(k))) };
+    const cmap = colorMap(s.y.map(name), themeFor(s), s.colors);
+    return { ...s, y: keep, colors: { ...Object.fromEntries(cmap), ...(s.colors || {}) }, _excluded: s.y.filter(gone).map(name) };
   }
   const f = entityField(s);
   // Sin serie, estos tipos excluyen por su eje de nombres (pasos, grupos, días); no hay leyenda que apagar.
-  const axis = { waterfall: s.x, ridgeline: s.y, calendar: s.x }[s.type];
+  const axis = { waterfall: s.x, ridgeline: s.y, calendar: s.x, bar: s.x, dumbbell: s.x, choropleth: s.key, symbolmap: s.key }[s.type];
   if ((!f && !axis) || s.items) return s;
   const all = ensureData(s);
   if (typeof axis === 'string' && !(f && all.some((r) => ex.includes(String(r[f]))))) {
@@ -390,7 +438,7 @@ function applyExclude(s) {
   const keep = all.filter((r) => !ex.includes(String(r[f])));
   if (!keep.length || keep.length === all.length) return s;
   const present = new Set(all.map((r) => String(r[f])));
-  return { ...s, data: keep, colors: { ...stableColors(s, all), ...(s.colors || {}) }, _excluded: ex.filter((v) => present.has(v)) };
+  return { ...s, data: keep, colors: { ...stableColors(s, all), ...(s.colors || {}) }, _excluded: ex.filter((v) => present.has(v)), _alone: present.size - ex.filter((v) => present.has(v)).length === 1 ? String(keep[0][f]) : null };
 }
 
 /**

@@ -10,6 +10,7 @@ import { normalizeType, inferType } from '../src/infer.js';
 import { estimate, polyfit, histogram } from '../src/stats.js';
 import { gallery } from '../examples/gallery.js';
 import { unpackPlan } from '../src/dashboard.js';
+import { texts } from './helpers.js';
 import { packPlan } from '../src/dashboard-node.js';
 
 const rows = [{ region: 'Biobío', sales: 1240 }, { region: 'Ñuble', sales: 830 }, { region: 'Maule', sales: 610 }];
@@ -236,4 +237,50 @@ test('data como texto JSON, { values: filas } y { labels, datasets }', () => {
   assert.equal(toRows({ labels: ['x', 'y'], datasets: [{ label: 'S', data: [1, 2] }, { label: 'T', data: [3, 4] }] })[2].series, 'T');
   assert.equal(resolve({ type: 'bar', data: { labels: ['x', 'y'], datasets: [{ label: '2023', data: [1, 2] }, { label: '2024', data: [3, 4] }] } }).series, 'series');
   assert.equal(toRows('[roto'), '[roto');
+});
+
+test('vacíos en un grupo de años o códigos: "(sin dato)" al final y los años en orden, nunca "null"', () => {
+  const rows = ['A', 'B'].flatMap((c, i) => [null, 2003, 2001, 2002].map((y, j) => ({ c, y, n: y && y - 2000, v: 5 + 3 * i + 7 * j, w: 2 + i * j + j })));
+  const specs = [
+    { type: 'bar', x: 'c', y: 'v', series: '@' }, { type: 'scatter', x: 'v', y: 'w', hue: '@' }, { type: 'regplot', x: 'v', y: 'w', hue: '@' },
+    { type: 'heatmap', x: '@', y: 'c', value: 'v' }, { type: 'dumbbell', x: 'c', y: 'v', series: '@' }, { type: 'ribbon', row: '@', label: 'c', value: 'v' },
+    { type: 'donut', label: '@', value: 'v' }, { type: 'hist', x: 'v', hue: '@' }, { type: 'radar', axis: 'c', value: 'v', series: '@' }, { type: 'wordcloud', text: 'c', value: 'v', series: '@' },
+  ];
+  for (const f of ['y', 'n']) for (const s of specs) {
+    const svg = plot({ data: rows, ...JSON.parse(JSON.stringify(s).replaceAll('@', f)) });
+    assert.doesNotMatch(svg, />null<|="null"|undefined/, `${s.type} por ${f}`);
+  }
+  const heat = texts(plot({ type: 'heatmap', data: rows, x: 'y', y: 'c', value: 'v' }));
+  assert.deepEqual(heat.slice(-4), ['2001', '2002', '2003', '(sin dato)']);
+  // Los rótulos de vacío de los cinco idiomas van al final de un orden natural.
+  for (const none of ['(sem dados)', '(sans données)', '(keine Daten)']) assert.deepEqual(ordinalOrder([none, 'Feb', 'Jan']), ['Jan', 'Feb', none]);
+  // Una fila sin id no es una hoja del dendrograma.
+  assert.doesNotMatch(plot({ type: 'dendrogram', data: [{ id: 'r', parent: null }, { id: 'a', parent: 'r' }, { id: 'b', parent: 'r' }, { id: null, parent: 'r' }] }), />null</);
+});
+
+test('números en texto: monedas con su código, raya como signo, «.-» final y apóstrofo de miles', () => {
+  for (const [t, n] of [['USD 100', 100], ['1.200 EUR', 1200], ['S/ 250', 250], ['MX$ 20', 20], ['$1.990.-', 1990], ['–5', -5], ["1'234.5", 1234.5], ['US$ 1,200.50', 1200.5]]) assert.equal(num(t), n, t);
+  for (const t of ['COP 26', 'COP26', '2020-2021', "5'30", 'S/N', '–', 'Plan 5']) assert.ok(Number.isNaN(num(t)), t);
+});
+
+test('CSV con «;»: «1.240» junto a «980» son miles', () => {
+  assert.match(desc({ type: 'bar', data: 'c;v\na;980\nb;1.240\nc;2.300', x: 'c', y: 'v' }), /2\.300/);
+});
+
+test('fechas de JS: cada tipo las lee como el día que son', () => {
+  const day = (m) => new Date(2024, m, 1), data = [0, 1, 2, 3].map((m) => ({ d: day(m), v: m + 1, s: 'ab'[m % 2] }));
+  for (const spec of [{ type: 'line', x: 'd', y: 'v' }, { type: 'bar', x: 'd', y: 'v' }, { type: 'heatmap', x: 'd', y: 's', value: 'v' }, { type: 'table' }]) {
+    const svg = plot({ ...spec, data });
+    assert.ok(!/GMT|Invalid|NaN/.test(svg), spec.type);
+  }
+});
+
+test('un año suelto en una opción de un eje de fechas es su 1 de enero', () => {
+  const data = [['2024-01-01', 10], ['2024-06-01', 11], ['2025-01-01', 12], ['2025-06-01', 13]].map(([d, v]) => ({ d, v }));
+  assert.match(desc({ type: 'line', data, x: 'd', y: 'v', dashedFrom: 2025 }), /desde ene 2025/);
+});
+
+test('un texto con «%» y format percent no se multiplica por 100', () => {
+  const t = texts(plot({ type: 'bar', data: [{ c: 'a', v: '0,5%' }, { c: 'b', v: '1,2%' }], x: 'c', y: 'v', format: 'percent' }));
+  assert.ok(t.includes('1,2%') && t.includes('0,5%'), t.join('|'));
 });

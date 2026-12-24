@@ -27,10 +27,12 @@ async function minifyAll(mods) {
   }
 }
 
-// En el navegador el esquema va sin sus descripciones (unos 70 kB): lint sólo mira
-// los nombres de las opciones. El completo está en schema.json y en la entrada de Node.
+// En el navegador el esquema va sin sus descripciones (unos 70 kB): lo que lint lee de
+// ellas (qué tipos usan cada opción) va resuelto en `optionTypes`. El completo está en
+// schema.json y en la entrada de Node.
 const SCHEMA = join(root, 'src/schema.js');
 const full = await import(pathToFileURL(SCHEMA).href);
+const { packOptionTypes } = await import(pathToFileURL(join(root, 'src/lint.js')).href);
 let slim = true; // la copia de las skills lo lleva entero: `--schema` lo imprime
 function slimSchema(code) {
   if (!slim) return code;
@@ -39,7 +41,8 @@ function slimSchema(code) {
     if (!re.test(code)) throw new Error(`bundle: no encontré ${name} en src/schema.js`);
     code = code.replace(re, () => `export const ${name} = ${JSON.stringify(full.stripDocs(full[name]))};`);
   }
-  return code;
+  if (!code.includes('export const optionTypes = null;')) throw new Error('bundle: no encontré optionTypes en src/schema.js');
+  return code.replace('export const optionTypes = null;', () => `export const optionTypes = ${JSON.stringify(packOptionTypes())};`);
 }
 
 function build(entries, { exclude = new Set(), external = {} } = {}) {

@@ -12,7 +12,7 @@ import { makeFormat, formatDate } from '../format.js';
 import { dateUnit } from '../scale.js';
 import { colorMap } from '../theme.js';
 import { extent } from '../stats.js';
-import { ensureData, requireField, uniq, num, fieldKind, xValue, inferXY, PlotError } from '../data.js';
+import { ensureData, requireField, uniq, num, fieldKind, xValue, inferXY, aggregate, push, PlotError } from '../data.js';
 import { createFrame } from '../frame.js';
 import { lttb } from './line.js';
 import { esEn as T, say } from '../i18n.js';
@@ -45,7 +45,12 @@ export function spark(spec, theme) {
     xs.set(xn, xs.has(xn) ? xs.get(xn) : String(r[x]));
     byKey.get(series ? String(r[series]) : keys[0]).pts.push({ x: xn, y: num(r[y]) });
   }
-  for (const l of lines) l.pts.sort((a, b) => a.x - b.x);
+  // Varias filas en un mismo x: un punto, como en `line` (la suma, o `aggregate`).
+  for (const l of lines) {
+    const at = new Map();
+    for (const p of l.pts) push(at, p.x, p.y);
+    l.pts = [...at].map(([xn, vs]) => ({ x: xn, y: aggregate(vs, spec.aggregate ?? 'sum') })).sort((a, b) => a.x - b.x);
+  }
   const ys = lines.flatMap((l) => l.pts.map((p) => p.y)).filter(Number.isFinite);
   if (!ys.length) throw new PlotError(T(locale, 'La sparkline no tiene valores numéricos.', 'The sparkline has no numeric values.'), T(locale, `Revisa que "${y}" tenga números.`, `Check that "${y}" holds numbers.`));
   const xKeys = [...xs.keys()].sort((a, b) => a - b);
@@ -132,21 +137,21 @@ export function spark(spec, theme) {
   // Capa de tooltip: una franja invisible por x, con el valor de cada serie.
   // Con más x que píxeles, una por columna de píxel (la última).
   const tipXs = xKeys.length > area.w ? [...new Map(xKeys.map((v) => [Math.round(px(v)), v])).values()] : xKeys;
-  const step = tipXs.length > 1 ? area.w / (tipXs.length - 1) : area.w;
   const yAt = lines.map((l) => { const at = new Map(); for (const p of l.pts) if (!at.has(p.x)) at.set(p.x, p.y); return at; });
-  for (const xn of tipXs) {
+  // Cada franja va hasta la mitad de camino de sus vecinas (con fechas irregulares, una de ancho fijo taparía a la otra).
+  tipXs.forEach((xn, i) => {
     const vals = lines.map((l, i) => [l.key, yAt[i].get(xn)]);
     const lineTxt = vals.map(([k, v]) => (series ? `${k}: ` : '') + (Number.isFinite(v) ? fmt(v) : '—'));
     const cx = px(xn);
-    const x0r = Math.max(0, cx - step / 2), x1r = Math.min(frame.width, cx + step / 2);
+    const x0r = i ? (px(tipXs[i - 1]) + cx) / 2 : 0, x1r = i < tipXs.length - 1 ? (cx + px(tipXs[i + 1])) / 2 : frame.width;
     // Sin tooltip (`tooltip: false`), sin franja: no habría nada que mostrar.
     const tipText = TT({ [x]: xs.get(xn) }, xs.get(xn), ...lineTxt);
-    if (tipText === undefined || tipText === null || tipText === '') continue;
+    if (tipText === undefined || tipText === null || tipText === '') return;
     // `bare`: sin la clase del runtime ni los ceros por omisión.
     body.push(g({ class: spec.bare ? null : 'pa-m', 'data-tip': tipText }, [
       el('rect', { x: spec.bare && !x0r ? null : x0r, y: spec.bare ? null : 0, width: Math.max(0.5, x1r - x0r), height: frame.height, fill: 'transparent' }),
     ]));
-  }
+  });
 
   // Descripción
   const l0 = lines[0];

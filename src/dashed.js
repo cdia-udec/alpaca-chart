@@ -45,6 +45,15 @@ export function dashedMatcher(spec, data, keyField, seriesField, norm = String) 
   return (k, s) => keys.has(norm(k)) || (s !== undefined && s !== null && keys.has(norm(s)));
 }
 
+/** `dashed` por campo en una línea: ¿la fila va punteada? null si `dashed` nombra formas. */
+export function dashedRow(spec, data) {
+  const d = spec.dashed;
+  const field = d && typeof d === 'object' && !Array.isArray(d) ? d.field : typeof d === 'string' && data.some((r) => d in r) ? d : null;
+  if (!field) return null;
+  const eq = d.equals ?? d.value;
+  return (r) => (eq !== undefined ? [].concat(eq).map(String).includes(String(r[field])) : truthy(r[field]));
+}
+
 /** ¿El valor x está en el tramo proyectado (x ≥ dashedFrom)? */
 export function fromTest(spec, toNum) {
   if (spec.dashedFrom === undefined || spec.dashedFrom === null) return null;

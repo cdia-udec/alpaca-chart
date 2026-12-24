@@ -49,7 +49,9 @@ export function waffle(spec, theme) {
   const ref = Math.max(total, spec._vDomain?.[1] ?? 0);
   // Tope de cuadros: un `unit` diminuto (1e-6) o `maxSquares` enorme no deben agotar la memoria.
   const maxSq = Math.min(10000, Math.max(1, +spec.maxSquares || 400));
-  const unit0 = spec.unit ?? NICE.find((u) => ref / u <= maxSq) ?? Math.ceil(ref / maxSq);
+  // Fracciones que suman 1 (o cantidades chicas con decimales): cuadros de 0,1 · 0,01 · 0,001, hasta cien.
+  const tiny = ref < 10 && [...tot.values()].some((v) => !Number.isInteger(v)) ? [0.001, 0.01, 0.1].find((u) => ref / u <= Math.min(100, maxSq) + 1e-9) : undefined;
+  const unit0 = spec.unit ?? tiny ?? NICE.find((u) => ref / u <= maxSq) ?? Math.ceil(ref / maxSq);
   const unit = +unit0 > 0 ? Math.max(+unit0, ref / 10000) : NICE.find((u) => ref / u <= maxSq) ?? Math.ceil(ref / maxSq);
   const exact = keys.map((k) => tot.get(k) / unit);
   const squares = exact.map(Math.floor);
@@ -57,7 +59,7 @@ export function waffle(spec, theme) {
   exact.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).forEach(([, i]) => { if (left > 0) { squares[i]++; left--; } });
   const n = sum(squares), nRef = Math.max(n, Math.round(ref / unit));
 
-  const fmt = makeFormat(spec.format ?? 'integer', locale, [...tot.values()]);
+  const fmt = makeFormat(spec.format ?? 'number', locale, [...tot.values()]);
   const share = (v) => pct((v / total) * 100, locale, { decimals: 1, trim: true });
   const hl = highlightSet(spec);
   const { colorOf } = seriesColors({ spec, theme, keys, hl, single: false });

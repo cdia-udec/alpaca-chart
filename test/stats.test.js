@@ -572,3 +572,34 @@ test('pairplot con muchas filas: omite los puntos tapados y pesa mucho menos', (
   const dots = (svg.match(/h0/g) || []).length;
   assert.ok(dots > 1000 && dots < 60000, `${dots} puntos dibujados de 120.000`);
 });
+
+test('intervalos de confianza: cuantil exacto de la t con pocos datos', () => {
+  for (const [n, level, t] of [[4, 0.99, 5.8409], [4, 0.95, 3.1824], [5, 0.95, 2.7764], [10, 0.95, 2.2622], [201, 0.95, 1.9719]]) {
+    const vs = Array.from({ length: n }, (_, i) => i), mean = (n - 1) / 2, sd = Math.sqrt(vs.reduce((a, v) => a + (v - mean) ** 2, 0) / (n - 1));
+    const r = estimate(vs, { estimator: 'mean', errorbar: 'ci', level });
+    assert.ok(Math.abs((r.hi - r.value) / (sd / Math.sqrt(n)) - t) < 3e-4, `n ${n}: ${(r.hi - r.value) / (sd / Math.sqrt(n))}`);
+  }
+});
+
+test('hist xDomain: lo de fuera no se suma a la última barra', () => {
+  const d = [5, 15, 25, 35, 45, 55, 65, 75, 85, 95, 99, 100, 101, 103, 105, 108, 109, 111, 150].map((x) => ({ x }));
+  const t = tips(plot({ type: 'hist', data: d, x: 'x', binWidth: 10, xDomain: [0, 100] }));
+  assert.match(t[t.length - 1], /(^|\D)3(\D|$)/);
+  assert.ok(!t.some((s) => /(^|\D)10( |$|\n)/.test(s.split('\n')[1] ?? '')), t.join(' / '));
+});
+
+test('point: con yScale log, un intervalo que baja de cero no vuelve lineal la escala', () => {
+  const data = Array.from({ length: 12 }, (_, i) => ({ g: 'ab'[i % 2], v: i % 5 ? 0.1 * i : 40 }));
+  const at = (yScale) => texts(plot({ type: 'point', data, x: 'g', y: 'v', yScale }));
+  assert.ok(!at('log').includes('0'));
+  assert.notDeepEqual(at('log'), at('linear'));
+  // La barra del intervalo llega al borde del eje: cortada antes, diría un límite que no es.
+  const svg = plot({ type: 'point', data, x: 'g', y: 'v', yScale: 'log' }), foot = Math.max(...[...svg.matchAll(/<line[^>]*y1="([\d.]+)"/g)].map((m) => +m[1]));
+  const bars = [...svg.matchAll(/<g class="pa-m"[^>]*><line[^>]*>/g)].map(([t]) => Math.max(...[...t.matchAll(/ y[12]="([\d.]+)"/g)].map((m) => +m[1])));
+  assert.ok(bars.length === 2 && bars.every((b) => Math.abs(b - foot) < 1.5), `${bars} / ${foot}`);
+});
+
+test('regplot: un ajuste curvo no se describe sólo por sus puntas', () => {
+  const data = Array.from({ length: 21 }, (_, i) => ({ x: i, y: -((i - 10) ** 2) }));
+  assert.match(safePlot({ type: 'regplot', data, x: 'x', y: 'y', order: 2 }).description, /sube y luego baja/);
+});

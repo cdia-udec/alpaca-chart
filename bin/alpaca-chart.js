@@ -3,7 +3,7 @@
 //   cat spec.json | alpaca-chart > grafico.svg
 // A spec with a `charts` list is a dashboard: it renders to a self-contained HTML page.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { plot, toHTML, lint, schema, toolDefinition, describe, dashboard, lintDashboard, dashboardSchema } from '../src/index.js';
+import { plot, toHTML, safePlot, safeDashboard, schema, toolDefinition, describe, lintDashboard, dashboardSchema } from '../src/index.js';
 
 // `alpaca-chart … | head` closes the pipe early: exit quietly instead of crashing.
 for (const stream of [process.stdout, process.stderr]) {
@@ -47,25 +47,32 @@ if (flag('--tool')) {
 let raw;
 try { raw = input ? readFileSync(input, 'utf8') : readFileSync(0, 'utf8'); } catch (e) { console.error('No pude leer el spec:', e.message); process.exit(2); }
 let spec;
-try { spec = JSON.parse(raw); } catch (e) { console.error('El spec no es JSON válido:', e.message); process.exit(2); }
+try { spec = JSON.parse(raw.replace(/^\uFEFF/, '')); } catch (e) { console.error('El spec no es JSON válido:', e.message); process.exit(2); }
 
-const isDashboard = (s) => !!s && typeof s === 'object' && !Array.isArray(s) && (Array.isArray(s.charts) || (Array.isArray(s.kpis) && s.type === undefined));
+if (!spec || typeof spec !== 'object' || (Array.isArray(spec) && !spec.length)) { console.error('El spec debe ser un objeto { type, data, … } o un arreglo de ellos.'); process.exit(2); }
+
+const isDashboard = (s) => !!s && typeof s === 'object' && !Array.isArray(s) && (Array.isArray(s.charts) || (s.type === undefined && (Array.isArray(s.kpis) || Array.isArray(s.sections))));
 
 if (flag('--lint')) {
   const list = Array.isArray(spec) ? spec : [spec];
-  const out = list.map((s) => (isDashboard(s) ? lintDashboard(s) : lint(s)));
+  // Como safePlot: también lo que sólo se ve al dibujar (un mapa o un campo que no existe).
+  const out = list.map((s) => { if (isDashboard(s)) return lintDashboard(s); const { svg, description, ...r } = safePlot(s); return r; });
   print(JSON.stringify(Array.isArray(spec) ? out : out[0], null, 2));
   process.exit(out.every((r) => r.ok) ? 0 : 1);
 }
 try {
   const outFile = opt('-o') ?? opt('--out');
   if (isDashboard(spec)) {
-    if (flag('--describe')) { print([spec.title, ...spec.charts.map((c) => { try { return describe({ data: spec.data, ...c }); } catch (e) { return e.message.split('\n')[0]; } })].filter(Boolean).join('\n')); process.exit(0); }
-    const html = dashboard(spec);
-    if (outFile) { writeFileSync(outFile, html); console.error(`✓ ${outFile}`); } else process.stdout.write(html);
+    if (flag('--describe')) { print([spec.title, ...[...(spec.charts ?? []), ...(spec.sections ?? []).flatMap((s) => s?.charts ?? [])].map((c) => { try { return describe({ data: spec.data, ...c }); } catch (e) { return e.message.split('\n')[0]; } })].filter(Boolean).join('\n')); process.exit(0); }
+    const { html, errors, ok } = safeDashboard(spec);
+    for (const e of errors) console.error(`${e.message}${e.fix ? ` → ${e.fix}` : ''}`);
+    if (!html) process.exit(1);
+    if (outFile) { writeFileSync(outFile, html); console.error(`${ok ? '✓' : '!'} ${outFile}`); } else process.stdout.write(html);
+    if (!ok) process.exitCode = 1;
   } else {
     if (flag('--describe')) { print((Array.isArray(spec) ? spec : [spec]).map(describe).join('\n')); process.exit(0); }
-    const html = (outFile && outFile.endsWith('.html')) || flag('--html') || Array.isArray(spec);
+    if (Array.isArray(spec) && /\.svg$/i.test(outFile ?? '')) { console.error('Varios gráficos van en una página: usa -o reporte.html (o type: "subplots" para un solo SVG).'); process.exit(2); }
+    const html = /\.html?$/i.test(outFile ?? '') || flag('--html') || Array.isArray(spec);
     const result = html ? toHTML(spec, { title: (Array.isArray(spec) ? spec[0] : spec).title || 'alpaca-chart' }) : plot(spec);
     if (outFile) { writeFileSync(outFile, result); console.error(`✓ ${outFile}`); } else process.stdout.write(result);
   }

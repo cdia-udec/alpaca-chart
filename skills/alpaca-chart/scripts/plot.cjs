@@ -46,15 +46,16 @@ if (flag('--schema')) {
 }
 
 let spec;
-try { spec = JSON.parse(fs.readFileSync(input || 0, 'utf8')); }
+try { spec = JSON.parse(fs.readFileSync(input || 0, 'utf8').replace(/^\uFEFF/, '')); }
 catch (e) { console.error(`Could not read the spec: ${e.message}`); process.exit(2); }
 
 const pa = load();
-const isDashboard = (s) => !!s && typeof s === 'object' && !Array.isArray(s) && (Array.isArray(s.charts) || (Array.isArray(s.kpis) && s.type === undefined));
+const isDashboard = (s) => !!s && typeof s === 'object' && !Array.isArray(s) && (Array.isArray(s.charts) || (s.type === undefined && (Array.isArray(s.kpis) || Array.isArray(s.sections))));
 const list = Array.isArray(spec) ? spec : [spec];
 
 // Same checks as safePlot / safeDashboard: never draw a spec with errors.
-const reports = list.map((s) => (isDashboard(s) ? pa.lintDashboard(s) : pa.lint(s)));
+const drawn = (s) => { const { svg, description, ...r } = pa.safePlot(s); return r; };
+const reports = list.map((s) => (isDashboard(s) ? pa.lintDashboard(s) : flag('--lint') ? drawn(s) : pa.lint(s)));
 if (flag('--lint')) {
   console.log(JSON.stringify(Array.isArray(spec) ? reports : reports[0], null, 2));
   process.exit(reports.every((r) => r.ok) ? 0 : 1);
@@ -71,7 +72,7 @@ for (const r of reports) {
 try {
   let result;
   if (isDashboard(spec)) result = pa.dashboard(spec);
-  else if ((out && out.endsWith('.html')) || flag('--html') || Array.isArray(spec)) result = pa.toHTML(spec, { title: list[0].title || 'alpaca-chart' });
+  else if (/\.html?$/i.test(out || '') || flag('--html') || Array.isArray(spec)) result = pa.toHTML(spec, { title: list[0].title || 'alpaca-chart' });
   else result = pa.plot(spec);
   if (out) { fs.writeFileSync(out, result); console.error(`✓ ${out}`); } else process.stdout.write(result);
 } catch (e) {

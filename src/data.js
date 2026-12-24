@@ -2,7 +2,7 @@
 // inferencia de campos, formato ancho → largo y agregación.
 import { isDateLike, parseDate, dmyParts, monthOf } from './format.js';
 import { ctx } from './context.js';
-import { esEn, isEn } from './i18n.js';
+import { esEn, langOf } from './i18n.js';
 export { aggregate } from './stats.js';
 
 export class PlotError extends Error {
@@ -13,7 +13,14 @@ export class PlotError extends Error {
   }
 }
 
-const bareNum = (v) => String(v).trim().replace(/US\$|R\$|CLP|UF|[\s$€£%]/g, '').replace('−', '-');
+const CODES = 'USD|EUR|GBP|CHF|MXN|ARS|PEN|BRL|UYU';
+// Signo escrito como raya, monedas (símbolo o código aparte), "%", el "'" de miles y el ".-" final.
+const NOISE = new RegExp(`\\b(${CODES})\\s|\\s(${CODES})$|\\b(US|MX|AR|R)\\$|^S/\\.?(?=\\s*\\d)|CLP|UF|[\\s$€£%]`, 'g');
+const bareNum = (v) => {
+  const s = String(v).trim();
+  if (!/\d/.test(s) || /^-?[\d.,]+$/.test(s)) return s;
+  return s.replace(/^[−–](?=[\s\d.,$€£])/, '-').replace(NOISE, '').replace(/(\d)[.,]-$/, '$1').replace(/(\d)['’](?=\d{3}(?!\d))/g, '$1').replace('−', '-');
+};
 // Solo símbolos ("%", "$", " ") no es el 0; y nada de "0x10" ni "Infinity".
 const NUMERIC = /^[+-]?(\d[\d.,]*|[.,]\d[\d.,]*)(e[+-]?\d+)?$/i;
 
@@ -29,6 +36,12 @@ export function num(v) {
   else if (hasD && /^[+-]?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
   const n = Number(s);
   return Number.isFinite(n) ? n : NaN;
+}
+
+/** Una coordenada en texto: su único separador es decimal ("-70.648" no son setenta mil grados). */
+export function coord(v) {
+  const s = typeof v === 'string' ? bareNum(v).replace(',', '.') : '';
+  return /^[+-]?\d{1,3}\.\d+$/.test(s) ? Number(s) : num(v);
 }
 
 /**
@@ -55,7 +68,7 @@ function decimalOf(texts) {
 /** El número de `v` con el decimal de su columna, solo si num() lo leería distinto ("1.234" con decimal "."); si no, undefined. */
 function misread(v, dec) {
   if (typeof v !== 'string') return undefined;
-  const at = v.indexOf(dec);
+  const at = dec ? v.indexOf(dec) : -1;
   if (at < 0 || v.length - at < 4) return undefined;
   const s = bareNum(v), n = NUMERIC.test(s) ? Number(s.replace(dec === '.' ? /,/g : /\./g, '').replace(dec, '.')) : NaN;
   return Number.isFinite(n) && n !== num(v) ? n : undefined;
@@ -67,6 +80,9 @@ function misread(v, dec) {
 // reescriben sólo los valores que num() y parseDate() leerían mal.
 let TIDY = new WeakMap();
 const SNIFF = 20;
+
+/** Cómo escribe el idioma: 2, mes/día y punto decimal (inglés de EE. UU.); 1, día/mes y punto decimal (en-GB…); 0, los demás. */
+export const readsEn = (locale) => (langOf(locale) !== 'en' ? 0 : /^en[-_](?!us)/i.test(String(locale)) ? 1 : 2);
 
 function tidy(rows, en) {
   const hit = TIDY.get(rows);
@@ -86,24 +102,46 @@ function tidy(rows, en) {
     const vals = rows.map((r) => r[f]);
     if (seen === 'date') {
       const ds = vals.filter((v) => v instanceof Date && !Number.isNaN(+v));
-      const local = (d) => !(d.getHours() || d.getMinutes() || d.getSeconds() || d.getMilliseconds());
-      if (ds.every(local) && ds.some((d) => +d % 864e5)) fix.set(f, (v) => (v instanceof Date && !Number.isNaN(+v) ? new Date(Date.UTC(v.getFullYear(), v.getMonth(), v.getDate())) : v));
+      // Medianoche local, también el día en que el cambio de hora se la salta (Chile: 00:00 → 01:00).
+      const local = (d) => +new Date(d.getFullYear(), d.getMonth(), d.getDate()) === +d;
+      const shift = ds.every(local) && ds.some((d) => +d % 864e5);
+      const ms = (d) => (shift ? Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) : +d);
+      const cut = ds.every((d) => ms(d) % 864e5 === 0) ? 10 : 24;
+      // Texto ISO, que todos los tipos leen y rotulan; una fecha inválida es un dato que falta.
+      fix.set(f, (v) => (!(v instanceof Date) ? v : Number.isNaN(+v) ? null : new Date(ms(v)).toISOString().slice(0, cut)));
       continue;
     }
     const strs = vals.filter((v) => typeof v === 'string');
-    const order = dayMonthOrder(strs, en);
+    const order = dayMonthOrder(strs, en === 2);
     if (order === 'mdy') {
       const p2 = (n) => String(n).padStart(2, '0');
       fix.set(f, (v) => { const p = typeof v === 'string' && dmyParts(v.trim()); return p ? `${p[2]}-${p2(p[0])}-${p2(p[1])}${p[3] || p[4] || p[5] ? ` ${p2(p[3])}:${p2(p[4])}:${p2(p[5])}` : ''}` : v; });
     } else if (!order) {
-      const dec = decimalOf(strs);
+      const paren = (v) => (typeof v === 'string' ? /^\s*[$€£]?\s*\(([^()-]+)\)\s*$/.exec(v)?.[1] : undefined);
+      if (strs.some((v) => Number.isFinite(num(paren(v)))) && vals.some((v) => Number.isFinite(num(v)))) {
+        const dec = decimalOf(strs.map((v) => paren(v) ?? v)) ?? (en ? '.' : null);
+        fix.set(f, (v) => { const p = paren(v), n = p === undefined ? NaN : misread(p, dec) ?? num(p); return Number.isFinite(n) ? -n : misread(v, dec) ?? v; });
+        continue;
+      }
+      const dec = decimalOf(strs) ?? (en ? '.' : null); // en inglés el punto nunca separa miles
       if (dec && strs.some((v) => misread(v, dec) !== undefined)) fix.set(f, (v) => misread(v, dec) ?? v);
     }
   }
   const out = fix.size ? rows.map((r) => { const o = { ...r }; for (const [f, fn] of fix) if (f in o) o[f] = fn(o[f]); return o; }) : rows;
-  TIDY.set(rows, { en, out });
-  if (out !== rows) TIDY.set(out, { en, out });
+  TIDY.set(rows, { en, out, fix });
+  if (out !== rows) TIDY.set(out, { en, out, fix });
   return out;
+}
+
+/** Un valor del campo `f` escrito en el spec (xDomain, annotations, dashedFrom…), leído como su columna. */
+export const asColumn = (rows, f, v) => { const fn = TIDY.get(rows)?.fix.get(f); return fn ? fn(v) : v; };
+
+/** Un valor de x escrito en el spec, en la unidad del eje. En un eje de fechas, un año suelto (2025, "2025") es su 1 de enero. */
+export function optionX(v, kind) {
+  if (kind === 'year' && typeof v === 'string' && !Number.isFinite(num(v))) { const t = parseDate(v); return Number.isFinite(t) ? new Date(t).getUTCFullYear() : NaN; }
+  if (kind !== 'date') return num(v);
+  if (typeof v === 'number') return Math.abs(v) < 1e5 ? Date.UTC(v, 0, 1) : v;
+  return /^\s*\d{4}\s*$/.test(v) ? Date.UTC(+v, 0, 1) : parseDate(v);
 }
 
 /**
@@ -140,7 +178,15 @@ export const hasField = (data, f) => fieldsOf(data).includes(f) || data.some((r)
 //                      { columns: ["region", "ventas"], rows: [["Biobío", 1240], …] }
 //   texto CSV / TSV:   "region,ventas\nBiobío,1240\nÑuble,830"
 // Todas se convierten a filas una sola vez (se recuerda por objeto).
-const ROWS = new WeakMap();
+let ROWS = new WeakMap();
+/** Un Date suelto del spec (el periodo de un KPI) → 'AAAA-MM-DD' si es medianoche, o ISO con hora: como queda su columna. */
+export function dayOf(v) {
+  if (!(v instanceof Date)) return v;
+  if (Number.isNaN(+v)) return null;
+  if (+v % 864e5 === 0) return v.toISOString().slice(0, 10);
+  if (+new Date(v.getFullYear(), v.getMonth(), v.getDate()) !== +v) return v.toISOString();
+  return new Date(Date.UTC(v.getFullYear(), v.getMonth(), v.getDate())).toISOString().slice(0, 10);
+}
 // `r["__proto__"] = v` cambiaría el prototipo de la fila: ese nombre de campo se descarta.
 const safeKey = (k) => k !== '__proto__';
 let lastText = null, lastTextRows = null;
@@ -168,6 +214,8 @@ export function toRows(data) {
     const cols = data.columns ?? data.fields ?? data.header;
     const body = data.rows ?? data.values ?? data.data;
     if (isHeader(cols) && Array.isArray(body) && body.every(Array.isArray)) out = fromMatrix(cols, body, 0);
+    // { columns: ["a", "b"], rows: [{ a, b }, …] }: las filas ya traen sus nombres.
+    else if (isHeader(cols) && Array.isArray(body) && body.length && body.every((r) => r && typeof r === 'object' && cols.some((c) => c in r))) out = body;
     // { values: [{…}, …] }: las filas, envueltas.
     else if (Array.isArray(body) && body.length && Object.keys(data).length === 1 && body.every((r) => r && typeof r === 'object' && !Array.isArray(r))) out = body;
     // { labels: […], datasets: [{ label, data: […] }] }: con dos conjuntos o más, uno por serie.
@@ -207,17 +255,18 @@ function fromMatrix(head, body, from) {
 /** Datos que llegan como texto JSON (un agente los codifica dos veces): filas, o null si no lo es. */
 function parseJSON(text) {
   if (!/^\s*[[{]/.test(text)) return null;
-  try { const v = JSON.parse(text), rows = toRows(v); return Array.isArray(rows) ? rows : null; } catch { return null; }
+  try { const v = JSON.parse(text), rows = toRows(v); return rows && typeof rows === 'object' ? rows : null; } catch { return null; }
 }
 
+const DOT3 = /^-?[1-9]\d{0,2}\.\d{3}$/; // "2.300": dos mil trescientos o dos coma tres
 const PLAIN_NUM = /^-?(0|[1-9]\d*)(\.\d+)?([eE][-+]?\d+)?$/;
 
 /** CSV / TSV / «;» con comillas dobles. Devuelve null si no parece una tabla. */
 function parseDelimited(text) {
-  const src = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+  const src = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/^\s*\n/, '').replace(/\n+$/, '');
   const nl = src.indexOf('\n');
   if (nl < 0) return null;
-  const first = src.slice(0, nl);
+  const first = src.slice(0, nl).replace(/"[^"]*"/g, '');
   const count = (c) => first.split(c).length - 1;
   const delim = ['\t', ';', ',', '|'].map((c) => [c, count(c)]).sort((a, b) => b[1] - a[1])[0][0];
   const rows = [];
@@ -227,20 +276,32 @@ function parseDelimited(text) {
     if (q) {
       if (ch === '"') { if (src[i + 1] === '"') { cell += '"'; i++; } else q = false; }
       else cell += ch;
-    } else if (ch === '"' && cell === '') q = true;
+    } else if (ch === '"' && cell.trim() === '') { q = true; cell = ''; }
     else if (ch === delim) { row.push(cell); cell = ''; }
     else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
     else cell += ch;
   }
   row.push(cell); rows.push(row);
   const head = rows[0].map((h) => h.trim());
-  if (!head.length || head.some((h) => h === '')) return null;
+  if (head.every((h) => h === '')) return null;
+  // Una columna sin nombre: la del índice (0, 1, 2…) o la que deja un separador al final sobran; otra se llama por su lugar.
+  head.forEach((h, j) => {
+    if (h) return;
+    const vs = rows.slice(1).map((r) => (r[j] ?? '').trim());
+    head[j] = vs.every((v, i) => v === '' || +v === i + +vs[0]) ? '__proto__' : `col${j + 1}`;
+  });
   // Si la columna usa coma decimal ("1.240,5"), su "2.300" es dos mil trescientos: queda como texto para num().
-  const comma = head.map((_, j) => rows.some((r, i) => i && r[j]?.includes(',')) && decimalOf(rows.slice(1).map((r) => r[j] ?? '')) === ',');
+  // También si trae "1.234.567". Con "1.240" y nada más que lo diga, queda como texto y se lee igual que en filas
+  // (tidy, por idioma), salvo entre comas, donde el punto es el decimal.
+  const dots = head.map((_, j) => {
+    if (!rows.some((r, i) => i && DOT3.test(r[j]?.trim()))) return false;
+    const dec = decimalOf(rows.slice(1).map((r) => (r[j] ?? '').trim()));
+    return dec === ',' || (dec === null && delim !== ',');
+  });
   const cellValue = (v, j) => {
     const t = v.trim();
     if (t === '') return null;
-    return PLAIN_NUM.test(t) && !(comma[j] && t.includes('.')) ? Number(t) : t;
+    return PLAIN_NUM.test(t) && !(dots[j] && DOT3.test(t)) ? Number(t) : t;
   };
   const out = [];
   for (let i = 1; i < rows.length; i++) {
@@ -301,7 +362,7 @@ export const pick = (fields, cands) => cands.find((c) => fields.includes(c));
 
 export function ensureData(spec) {
   let data = toRows(spec.data);
-  const en = isEn(spec.locale), hit = TIDY.get(data);
+  const en = readsEn(spec.locale), hit = TIDY.get(data);
   if (hit && hit.en === en) return hit.out; // ya revisada en este gráfico
   if (!Array.isArray(data)) {
     if (data && typeof data === 'object') {
@@ -328,7 +389,12 @@ export function requireField(data, field, role, locale = ctx.locale) {
 
 // Textos que dicen "sin dato": no cambian el tipo de una columna de fechas o números.
 const NA_TEXT = /^\s*(n\/[ad]|n\.[ad]\.?|#n\/a|nan?|null|s\/[id]|-+|–|—|\.{2,3})\s*$/i;
-const skip = (v) => blank(v) || (typeof v === 'string' && NA_TEXT.test(v));
+const NO_DATA = /^\((sin dato|no data|sem dados|sans données|keine daten)\)$/i;
+/** ¿Es el rótulo que la biblioteca da a una categoría vacía ("(sin dato)", en sus cinco idiomas)? */
+export const isNoData = (v) => typeof v === 'string' && NO_DATA.test(v);
+const skip = (v) => blank(v) || (typeof v === 'string' && (NA_TEXT.test(v) || NO_DATA.test(v)));
+/** Orden de años o números; lo que no se lee como número ("(sin dato)") va al final. */
+export const numAsc = (a, b) => { const x = num(a), y = num(b); return Number.isNaN(x) || Number.isNaN(y) ? Number.isNaN(x) - Number.isNaN(y) : x - y; };
 
 const isNumericField = (data, f) => {
   let n = 0, ok = 0;
@@ -344,7 +410,7 @@ const isNumericField = (data, f) => {
 let KINDS = new WeakMap();
 let YEAR_ROLE = new Set();
 /** Antes de cada gráfico: los datos pudieron cambiar en su sitio. */
-export const resetKinds = () => { KINDS = new WeakMap(); TIDY = new WeakMap(); YEAR_ROLE = new Set(); };
+export const resetKinds = () => { KINDS = new WeakMap(); TIDY = new WeakMap(); ROWS = new WeakMap(); YEAR_ROLE = new Set(); };
 /** Campos que el spec pone en el tiempo (`x` de una línea, `time`…): con enteros de 1800 a 2100, son años. */
 export const yearRole = (...fields) => { for (const f of fields) if (typeof f === 'string') YEAR_ROLE.add(f); };
 
@@ -370,6 +436,12 @@ export function aggregateName(how, locale) {
   if (hit) return hit;
   throw new PlotError(esEn(locale, `\`aggregate: "${how}"\` no es un resumen conocido.`, `\`aggregate: "${how}"\` is not a known summary.`), esEn(locale, 'Usa', 'Use') + `: ${Object.keys(AGGREGATES).map((a) => `"${a}"`).join(', ')}.`);
 }
+
+/** Nombre corto de cada resumen, para ejes, leyendas y tooltips. */
+export const howName = (how, locale) => ({
+  sum: esEn(locale, 'suma', 'sum'), mean: esEn(locale, 'promedio', 'mean'), avg: esEn(locale, 'promedio', 'mean'), median: esEn(locale, 'mediana', 'median'), count: esEn(locale, 'conteo', 'count'),
+  max: esEn(locale, 'máximo', 'max'), min: esEn(locale, 'mínimo', 'min'), first: esEn(locale, 'primero', 'first'), last: esEn(locale, 'último', 'last'),
+}[how] ?? how);
 
 /** `format` para un campo de años (sin separador de miles); undefined si no lo es. */
 export const yearFormat = (data, f) => (typeof f === 'string' && fieldKind(data, f) === 'year' ? 'year' : undefined);
@@ -512,7 +584,7 @@ function rangeRank(t) {
  * fr y de. null si no son claramente ordinales. "(sin dato)" va al final.
  */
 export function ordinalOrder(values) {
-  const all = uniq(values), missing = all.filter((v) => /^\((sin dato|no data)\)$/i.test(String(v)));
+  const all = uniq(values), missing = all.filter((v) => isNoData(String(v)));
   const vals = all.filter((v) => !missing.includes(v)), keys = vals.map(plain);
   if (vals.length < 2 || vals.length > 400 || keys.every((k) => Number.isFinite(num(k)))) return null;
   const by = (rank) => {

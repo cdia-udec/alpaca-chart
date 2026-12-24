@@ -26,7 +26,22 @@ function prepare(spec) {
   const { x, y } = inf;
   requireField(data, x, 'x');
   requireField(data, y, 'y');
-  const nameOf = (r) => (blank(r[x]) ? '' : String(r[x]));
+  // `total`: un campo que marca filas, nombres de filas, o false (sin total al final).
+  const t = spec.total;
+  const field = typeof t === 'string' && data.some((r) => t in r) ? t : null;
+  const list = field || typeof t === 'boolean' || t == null || (typeof t === 'object' && !Array.isArray(t)) ? [] : [].concat(t).map(String);
+  const kind = fieldKind(data, x);
+  // «Costos» antes y después de un subtotal son dos pasos, no uno sumado (si el subtotal mismo se repite, la tabla trae varias filas por paso: se suman).
+  const raw = new Map(), name0 = (r) => (blank(r[x]) ? '' : String(r[x])), marks = data.map((r) => (field ? yes(r[field]) : list.includes(name0(r))));
+  const totals = data.filter((_, i) => marks[i]).map(name0), split = kind !== 'date' && kind !== 'year' && new Set(totals).size === totals.length;
+  let part = 0;
+  const last = new Map(), keys = new Map(data.map((r, i) => {
+    const n = name0(r), was = last.get(n), k = split && was !== undefined && was !== part ? `${n}\u0000${part}` : raw.has(n) && was === part && last.has(`${n}\u0000${part}`) ? `${n}\u0000${part}` : n;
+    raw.set(k, n); last.set(n, part); last.set(k, part);
+    if (marks[i]) part++;
+    return [r, k];
+  }));
+  const nameOf = (r) => keys.get(r);
   const buckets = new Map(), rowOf = new Map();
   for (const r of data) { push(buckets, nameOf(r), num(r[y])); if (!rowOf.has(nameOf(r))) rowOf.set(nameOf(r), r); }
   const names = [...buckets.keys()];
@@ -34,21 +49,16 @@ function prepare(spec) {
     throw new PlotError(T(locale, `No hay valores numéricos en \`${y}\`.`, `No numeric values in \`${y}\`.`),
       T(locale, 'Cada fila es un paso: { paso: "Ventas", monto: 120 }, { paso: "Costos", monto: -45 }.', 'Each row is a step: { step: "Sales", amount: 120 }, { step: "Costs", amount: -45 }.'));
   }
-  const kind = fieldKind(data, x);
   if (kind === 'date') names.sort((a, b) => parseDate(a) - parseDate(b));
   else if (kind === 'year') names.sort((a, b) => num(a) - num(b));
   const unit = kind === 'date' ? dateUnit(names.map(parseDate)) : null;
-  const labelOf = (n) => (unit ? formatDate(parseDate(n), unit, locale) : n);
+  const labelOf = (n) => (unit ? formatDate(parseDate(n), unit, locale) : raw.get(n));
 
-  // `total`: un campo que marca filas, nombres de filas, o false (sin total al final).
-  const t = spec.total;
-  const field = typeof t === 'string' && data.some((r) => t in r) ? t : null;
-  const list = field || typeof t === 'boolean' || t == null || (typeof t === 'object' && !Array.isArray(t)) ? [] : [].concat(t).map(String);
   const val = (n) => aggregate(buckets.get(n), spec.aggregate || 'sum');
   const open = Number.isFinite(spec.start) ? spec.start : null;
   const isTotal = (n, i, level) => {
     if (field) return yes(rowOf.get(n)[field]);
-    if (list.length) return list.includes(n);
+    if (list.length) return list.includes(raw.get(n));
     if (t !== undefined && t !== true) return false;
     // Sin `total`, una tabla que ya trae su saldo inicial o su total no los cuenta dos veces.
     if (i === 0) return names.length > 1 && open === null && OPENING.test(n);
@@ -66,10 +76,10 @@ function prepare(spec) {
       const sum = level;
       const given = ok && !(recount && steps.length);
       if (given) level = v;
-      steps.push({ name: n, label: labelOf(n), kind: 'total', v: level, from: 0, to: level, off: given && steps.length && Math.abs(v - sum) > 1e-6 * Math.max(1, Math.abs(sum)) ? sum : undefined });
+      steps.push({ name: raw.get(n), label: labelOf(n), kind: 'total', v: level, from: 0, to: level, off: given && steps.length && Math.abs(v - sum) > 1e-6 * Math.max(1, Math.abs(sum)) ? sum : undefined });
       return;
     }
-    steps.push({ name: n, label: labelOf(n), kind: 'step', v: ok ? v : 0, from: level, to: level + (ok ? v : 0), missing: !ok });
+    steps.push({ name: raw.get(n), label: labelOf(n), kind: 'step', v: ok ? v : 0, from: level, to: level + (ok ? v : 0), missing: !ok });
     if (ok) level += v;
   });
   if (t !== false && steps[steps.length - 1].kind !== 'total') {
@@ -102,7 +112,9 @@ export function waterfall(spec, theme) {
   const lw = steps.map((s) => measure(labelOf(s), LS, 600));
 
   const ends = steps.flatMap((s) => [s.from, s.to]);
-  const vmin = Math.min(0, ...ends), vmax = Math.max(0, ...ends);
+  // Una meta fuera de lo que recorren los pasos también entra en la escala.
+  const refs = objList(spec.refLines).map((r) => ({ ...r, x: undefined, value: undefined, y: num(r.value ?? r.y ?? r.x) })).filter((r) => Number.isFinite(r.y));
+  const vmin = Math.min(0, ...ends, ...refs.map((r) => r.y)), vmax = Math.max(0, ...ends, ...refs.map((r) => r.y));
 
   // Columnas si cada nombre (en hasta tres líneas) y cada cifra caben en su paso.
   const frame = createFrame(spec, theme, { plot: 440 });
@@ -111,7 +123,7 @@ export function waterfall(spec, theme) {
   const cramped = word > slot - 6 || Math.max(...steps.map((s) => wrap(s.label, slot - 6, NS).length)) > 3;
   const horizontal = spec.horizontal ?? (spec.orientation ? spec.orientation === 'horizontal' : cramped || (spec.labels !== false && Math.max(...lw) > slot - 4));
   const labels = spec.labels === false ? false : spec.labels === true || horizontal || Math.max(...lw) <= slot - 2;
-  const hideAxis = spec.axis === false || (labels && spec.axis !== true && !objList(spec.refLines).length);
+  const hideAxis = spec.axis === false || (labels && spec.axis !== true && !refs.length);
   if (spec._domains) spec._domains.share = { horizontal };
 
   // La dirección ya la dicen el signo y la forma: leyenda sólo sin cifras, o si se pide.
@@ -127,7 +139,6 @@ export function waterfall(spec, theme) {
   const RAD = theme.marks?.barRadius ?? 4;
   const body = [], links = [], marks = [];
   const link = (d) => links.push(el('path', { d, fill: 'none', stroke: theme.muted, strokeWidth: 1, strokeOpacity: 0.75, shapeRendering: 'crispEdges' }));
-  const refs = objList(spec.refLines).map((r) => ({ ...r, y: r.value ?? r.y ?? r.x }));
   const domainOf = (count) => {
     const nd = spec.yDomain ? { min: spec.yDomain[0], max: spec.yDomain[1], step: niceStep(spec.yDomain[1] - spec.yDomain[0], count) } : niceDomain(vmin, vmax, count);
     return hideAxis && !spec.yDomain ? { ...nd, min: vmin, max: vmax > vmin ? vmax : 1 } : nd;
@@ -151,7 +162,7 @@ export function waterfall(spec, theme) {
     if (spec._domains) { spec._domains.y = [d.min, d.max]; }
     const inner = { x: area.x + left, y: area.y + padT, w: area.w - left, h: Math.max(20, area.h - padT - padB) };
     frame.plotArea(inner);
-    const yS = clampS(linear(d.min, d.max, inner.y + inner.h, inner.y), d);
+    const yL = linear(d.min, d.max, inner.y + inner.h, inner.y), yS = clampS(yL, d);
     const xb = band(steps.map((_, i) => i), inner.x, inner.x + inner.w, { inner: 0.28, outer: 0.1 });
     const w = Math.min(spec.barWidth || 120, xb.bandwidth);
     if (!hideAxis) body.push(gridY(ticks, yS, inner, theme, tf));
@@ -174,7 +185,7 @@ export function waterfall(spec, theme) {
     if (turned) body.push(turned.draw(xb.center, area.y + area.h - padB + foot + 8 + 0.8 * lh, theme, { color: theme.lede }));
     const y0 = Math.round(yS(0)) + 0.5;
     body.push(...links, ...marks, el('line', { x1: inner.x, x2: inner.x + inner.w, y1: y0, y2: y0, stroke: theme.axis, strokeWidth: 1 }));
-    body.push(refLinesY(refs, yS, inner, theme, fmt));
+    body.push(refLinesY(refs, yL, inner, theme, fmt));
   } else {
     const maxN = Math.max(...steps.map((s) => measure(s.label, NS, s.kind === 'total' ? 600 : 400)));
     const nameW = Math.min(maxN, area.w * 0.36);
@@ -211,7 +222,7 @@ export function waterfall(spec, theme) {
     });
     const zx = Math.round(xS(0)) + 0.5;
     body.push(...links, ...marks, el('line', { x1: zx, x2: zx, y1: inner.y, y2: inner.y + inner.h, stroke: theme.axis, strokeWidth: 1 }));
-    body.push(refLinesX(refs.map((r) => ({ ...r, x: r.y, y: undefined })), xS, inner, theme, fmt));
+    body.push(refLinesX(refs.map((r) => ({ ...r, x: r.y, y: undefined })), S, inner, theme, fmt));
   }
 
   // Descripción: de dónde a dónde, y qué movió más.

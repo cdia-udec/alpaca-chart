@@ -517,8 +517,14 @@ export function axisDomain(values, { domain, type, count = 5, zero = false, nice
   return { min: d.min, max: d.max, step: d.step, isLog: false, ticks, scale: (r0, r1) => linear(d.min, d.max, r0, r1) };
 }
 
+/** Marcas log: el formato de los datos, o cada marca con sus decimales si así dos dirían lo mismo o una diría 0 (como en line.js). */
+const logTickFmt = (fmt, ticks) => {
+  const labs = ticks.map(fmt);
+  return new Set(labs).size === labs.length && !ticks.some((t, i) => t && !/[1-9]/.test(labs[i])) ? fmt : (v) => fmt.tick(v, v)(v);
+};
+
 /** Formateador de marcas para un eje (lineal o log). */
-export const tickFmt = (fmt, ax) => (ax.isLog ? fmt : fmt.tick(ax.step, ax.ticks));
+export const tickFmt = (fmt, ax) => (ax.isLog ? logTickFmt(fmt, ax.ticks) : fmt.tick(ax.step, ax.ticks));
 
 /**
  * Eje de color de una magnitud en celdas (hexbin, calendario): { color(v), legend }.

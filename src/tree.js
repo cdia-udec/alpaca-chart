@@ -83,6 +83,7 @@ export function fromParents(rows, idF = 'id', parentF = 'parent', hF = 'height',
   const h = new Map();
   const ids = [];
   for (const r of rows) {
+    if (blank(r[idF])) continue; // sin id no es un nodo ("null")
     const id = String(r[idF]);
     ids.push(id);
     const v = blank(r[hF]) ? 0 : num(r[hF]);

@@ -9,11 +9,11 @@ import { measure, truncate, wrapBalanced } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
 import { ramp, textOn, readable, halo, seriesColors } from '../theme.js';
 import { parseRgb, rgbToHex, liftContrast } from '../rgb.js';
-import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, yearFormat } from '../data.js';
+import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, yearFormat, highlightSet } from '../data.js';
 import { createFrame } from '../frame.js';
 import { leaves, elbows } from '../tree.js';
 import { ctx } from '../context.js';
-import { pearson, polyfit, histogram, kde as kdeEst, extent } from '../stats.js';
+import { pearson, polyfit, histogram, kde as kdeEst, extent, betaInc } from '../stats.js';
 import { hueField, axisDomain, tickFmt } from '../axes.js';
 import { esEn as T, isEn, say } from '../i18n.js';
 import { fieldName } from '../meta.js';
@@ -36,44 +36,6 @@ function ranks(vs) {
     i = j + 1;
   }
   return out;
-}
-
-/** ln Γ(x) (Lanczos, g = 7). */
-function lnGamma(x) {
-  const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
-  x -= 1;
-  let a = c[0];
-  const t = x + 7.5;
-  for (let i = 1; i < 9; i++) a += c[i] / (x + i);
-  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
-}
-
-/** Beta incompleta regularizada I_x(a, b) (fracción continua de Lentz). */
-function betaInc(x, a, b) {
-  if (x <= 0) return 0;
-  if (x >= 1) return 1;
-  const front = Math.exp(lnGamma(a + b) - lnGamma(a) - lnGamma(b) + a * Math.log(x) + b * Math.log(1 - x));
-  const cf = (xx, aa, bb) => {
-    const tiny = 1e-300;
-    let c = 1, d = 1 - ((aa + bb) * xx) / (aa + 1);
-    d = 1 / (Math.abs(d) < tiny ? tiny : d);
-    let h = d;
-    for (let m = 1; m <= 200; m++) {
-      const m2 = 2 * m;
-      let k = (m * (bb - m) * xx) / ((aa + m2 - 1) * (aa + m2));
-      d = 1 + k * d; d = 1 / (Math.abs(d) < tiny ? tiny : d);
-      c = 1 + k / c; if (Math.abs(c) < tiny) c = tiny;
-      h *= d * c;
-      k = (-(aa + m) * (aa + bb + m) * xx) / ((aa + m2) * (aa + m2 + 1));
-      d = 1 + k * d; d = 1 / (Math.abs(d) < tiny ? tiny : d);
-      c = 1 + k / c; if (Math.abs(c) < tiny) c = tiny;
-      const del = d * c;
-      h *= del;
-      if (Math.abs(del - 1) < 1e-14) break;
-    }
-    return h;
-  };
-  return x < (a + 1) / (a + b + 2) ? (front * cf(x, a, b)) / a : 1 - (front * cf(1 - x, b, a)) / b;
 }
 
 /**
@@ -354,6 +316,7 @@ export function pairplot(spec, theme) {
   const TT = tipper(spec, data, locale);
   let vars = corrVars(spec, data);
   const explicit = spec.vars || Array.isArray(spec.y);
+  if (Array.isArray(spec.order)) { const at = (v) => { const i = spec.order.findIndex((o) => o === v || o === humanize(v)); return i < 0 ? Infinity : i; }; vars = [...vars].sort((a, b) => at(a) - at(b) || 0); }
   if (!explicit && vars.length > 6) vars = vars.slice(0, 6);
   if (vars.length < 2) {
     throw en
@@ -369,7 +332,7 @@ export function pairplot(spec, theme) {
   const hk = data.map((row) => (hue ? String(row[hue] ?? '') : ''));
   const keys = hue ? uniq(hk) : [''];
   const K = keys.length;
-  const { colorOf } = seriesColors({ spec, theme, keys, thin: true });
+  const { colorOf } = seriesColors({ spec, theme, keys, hl: highlightSet(spec), thin: true });
   const legend = K > 1 ? keys.map((key) => ({ label: key, color: colorOf(key) })) : [];
 
   const frame = createFrame(spec, theme, { height: 640 });

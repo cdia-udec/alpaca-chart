@@ -18,9 +18,9 @@
 import { tipper } from '../tooltip.js';
 import { el, g, text, r2, esc } from '../svg.js';
 import { measure, truncate, wrap } from '../text.js';
-import { makeFormat, parseDate } from '../format.js';
+import { makeFormat, parseDate, dateNames } from '../format.js';
 import { seriesColors } from '../theme.js';
-import { ensureData, requireField, uniq, num, fieldKind, inferXY, PlotError, highlightSet, seriesField } from '../data.js';
+import { ensureData, requireField, uniq, num, numAsc, fieldKind, inferXY, PlotError, highlightSet, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
 import { xLabels } from '../axes.js';
 import { esEn as T, say } from '../i18n.js';
@@ -43,7 +43,7 @@ export function alluvial(spec, theme) {
   const kind = fieldKind(data, x);
   const periods = uniq(data.map((r) => String(r[x])));
   if (kind === 'date') periods.sort((a, b) => parseDate(a) - parseDate(b));
-  else if (kind === 'year' || kind === 'number') periods.sort((a, b) => num(a) - num(b));
+  else if (kind === 'year' || kind === 'number') periods.sort(numAsc);
   if (periods.length < 2) throw new PlotError(T(locale, 'Un aluvial necesita al menos dos periodos.', 'An alluvial chart needs at least two periods.'), T(locale, 'Para un solo periodo, `type: "bar"` con `stack: "percent"`.', 'Use `type: "bar"` with `stack: "percent"` for a single period.'));
 
   // Valor por (serie, periodo); negativos y no numéricos no entran.
@@ -59,7 +59,8 @@ export function alluvial(spec, theme) {
   const total = Object.fromEntries(periods.map((p) => [p, 0]));
   const all = uniq(data.map((r) => String(r[series])));
   for (const s of all) for (const p of periods) total[p] += V(s, p);
-  const share = spec.scale === 'share';
+  if (!periods.some((p) => total[p] > 0)) throw new PlotError(T(locale, `No hay valores positivos en \`${y ?? 'y'}\`.`, `No positive values in \`${y ?? 'y'}\`.`), T(locale, 'Un aluvial reparte un total por periodo: indica en `y` un campo con números mayores que 0.', 'An alluvial splits a total per period: set `y` to a field with numbers above 0.'));
+  const share = spec.scale === 'share' || spec.scale === 'percent';
   const sh = (s, p) => (total[p] ? V(s, p) / total[p] : 0);
 
   // Un solo orden de apilado: el dado (`order`), y después el resto por su peso
@@ -83,6 +84,8 @@ export function alluvial(spec, theme) {
   periods.forEach((p, i) => { if (i > 0) st += broken(i) ? 1 + BREAK : 1; steps.push(st); });
   const span = st;
 
+  // Un periodo con fecha se nombra como en los demás gráficos («ene 2024»).
+  const nameP = dateNames(periods, locale);
   const vertical = spec.orientation === 'vertical';
   const fs = 12;
   const frame = createFrame(spec, theme, { plot: 440 });
@@ -98,7 +101,7 @@ export function alluvial(spec, theme) {
   // `step` el del tiempo.
   let A0, AL, S0, SL, labW = 0, leftW = 0, twoLines = true;
   if (vertical) {
-    leftW = Math.max(...periods.map((p) => measure(p, 11.5, 600))) + 10;
+    leftW = Math.max(...periods.map((p) => measure(nameP(p), 11.5, 600))) + 10;
     const rowStep = spec.rowStep ?? 34;
     const top = area.y + 4;
     A0 = area.x + leftW; AL = area.w - leftW;
@@ -113,7 +116,7 @@ export function alluvial(spec, theme) {
     twoLines = (live.length - 1) * 34 <= area.h - 26 - 22;
     labW = Math.min(lw, Math.max(0, ...live.map((s) => (twoLines ? Math.max(measure(s, 12.5, 500), measure(second(s, lastP), fs)) : measure(s, 12, 500) + measure(` ${second(s, lastP)}`, 12))))) + 18;
     // La primera columna se aparta del borde lo justo para que su año (centrado) no se corte.
-    const lead = Math.max(4, measure(String(periods[0]), 11.5, 500) / 2 - NW / 2 + 2);
+    const lead = Math.max(4, measure(nameP(periods[0]), 11.5, 500) / 2 - NW / 2 + 2);
     S0 = area.x + lead; SL = area.w - labW - NW - lead;
     A0 = top; AL = area.h - (top - area.y) - 26;
   }
@@ -153,9 +156,9 @@ export function alluvial(spec, theme) {
   const body = [];
   // Periodos: al pie (horizontal) o a la izquierda (vertical).
   if (vertical) {
-    periods.forEach((p, i) => body.push(text(A0 - 8, r2(stepPos(i) + NW / 2 + 4), p, { fill: theme.lede, fontSize: 11.5, fontWeight: 600, textAnchor: 'end' })));
+    periods.forEach((p, i) => body.push(text(A0 - 8, r2(stepPos(i) + NW / 2 + 4), nameP(p), { fill: theme.lede, fontSize: 11.5, fontWeight: 600, textAnchor: 'end' })));
   } else {
-    body.push(xLabels(periods.map((p, i) => ({ pos: stepPos(i) + NW / 2, label: p })), { x: S0, y: A0, w: SL + NW, h: AL }, theme, { y: A0 + AL + 20, keepLast: true }));
+    body.push(xLabels(periods.map((p, i) => ({ pos: stepPos(i) + NW / 2, label: nameP(p) })), { x: S0, y: A0, w: SL + NW, h: AL }, theme, { y: A0 + AL + 20, keepLast: true }));
   }
 
   // Cortes: una línea punteada al medio del hueco, con su texto.
@@ -192,8 +195,8 @@ export function alluvial(spec, theme) {
       if (!(n0.h > 0 || n1.h > 0)) continue;
       const d = ribbon(n0.a, n1.a, n0.a + n0.h, n1.a + n1.h, stepPos(i - 1) + NW, stepPos(i));
       const line = share
-        ? `${p0} → ${p1}: ${pct(sh(s, p0))} → ${pct(sh(s, p1))}`
-        : `${p0} → ${p1}: ${fmt(V(s, p0))} → ${fmt(V(s, p1))}`;
+        ? `${nameP(p0)} → ${nameP(p1)}: ${pct(sh(s, p0))} → ${pct(sh(s, p1))}`
+        : `${nameP(p0)} → ${nameP(p1)}: ${fmt(V(s, p0))} → ${fmt(V(s, p1))}`;
       const extra = share ? `${fmt(V(s, p0))} → ${fmt(V(s, p1))}` : '';
       ribbons.push(el('path', { class: 'pa-m', d, fill: colorOf(s), fillOpacity: theme.link, 'data-key': `${s}:${p0}→${p1}`, 'data-tip': TT({ [series]: s, [x]: p1 }, s, line, extra) }));
     }
@@ -206,7 +209,7 @@ export function alluvial(spec, theme) {
     periods.forEach((p, i) => {
       const n = node.get(K(s, p));
       if (!(n.h > 0)) return;
-      const tipLine = share ? `${p}: ${pct(sh(s, p))}` : `${p}: ${fmt(V(s, p))}`;
+      const tipLine = share ? `${nameP(p)}: ${pct(sh(s, p))}` : `${nameP(p)}: ${fmt(V(s, p))}`;
       const extra = share ? fmt(V(s, p)) : total[p] ? pct(sh(s, p)) : '';
       parts.push(rect(n.a, n.h, stepPos(i), NW, { class: 'pa-m', fill: colorOf(s), 'data-key': `${s}:${p}`, 'data-tip': TT({ [series]: s, [x]: p }, s, tipLine, extra) }));
     });
@@ -215,7 +218,7 @@ export function alluvial(spec, theme) {
 
   // Nombres al final: a la derecha de la última columna (separados como en el
   // sankey, con guía si se movieron) o, en vertical, bajo ella si caben.
-  const live = order.filter((s) => V(s, lastP) > 0);
+  let live = order.filter((s) => V(s, lastP) > 0);
   const lastI = periods.length - 1;
   if (vertical) {
     const ly = r2(stepPos(lastI) + NW + 15);
@@ -231,6 +234,9 @@ export function alluvial(spec, theme) {
     }
   } else {
     const xL = stepPos(lastI) + NW + 8;
+    // Más series que renglones: se nombran las mayores (las demás, en la tarjeta), sin salirse del lienzo.
+    const slots = Math.max(1, Math.floor((A0 + AL - (twoLines ? 14 : 4) - (area.y + 8)) / (twoLines ? 34 : 16)) + 1);
+    if (live.length > slots) { const keep = new Set([...live].sort((a, b) => V(b, lastP) - V(a, lastP)).slice(0, slots)); live = live.filter((s) => keep.has(s)); }
     const want = live.map((s) => { const n = node.get(K(s, lastP)); return n.a + n.h / 2; });
     const top = area.y + 8, bottom = A0 + AL - (twoLines ? 14 : 4);
     const gap = twoLines ? 34 : 16;
@@ -272,6 +278,6 @@ export function alluvial(spec, theme) {
     'Aluvial de {0 série|séries} em {1 período|períodos}, de {2} a {3}. Maior em {2}: {4} ({5}); em {3}: {6} ({7}).',
     'Alluvial, {0 série|séries} sur {1 période|périodes}, de {2} à {3}. Maximum en {2} : {4} ({5}) ; en {3} : {6} ({7}).',
     'Alluvialdiagramm, {0 Reihe|Reihen} in {1 Zeitraum|Zeiträumen}, {2} bis {3}. Größte {2}: {4} ({5}); {3}: {6} ({7}).',
-  ], order.length, periods.length, firstP, lastP, b0, pct(sh(b0, firstP)), b1, pct(sh(b1, lastP)));
+  ], order.length, periods.length, nameP(firstP), nameP(lastP), b0, pct(sh(b0, firstP)), b1, pct(sh(b1, lastP)));
   return frame.finish(body, { desc, type: 'alluvial' });
 }

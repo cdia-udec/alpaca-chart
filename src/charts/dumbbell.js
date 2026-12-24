@@ -16,7 +16,7 @@ import { el, g, text } from '../svg.js';
 import { measure, wrapBalanced } from '../text.js';
 import { rowName, rowFor, statRefs } from '../labels.js';
 import { makeFormat, signed } from '../format.js';
-import { colorMap, readable, halo } from '../theme.js';
+import { seriesColors, readable, halo } from '../theme.js';
 import { niceDomain, linear } from '../scale.js';
 import { ensureData, requireField, uniq, num, inferXY, PlotError, highlightSet, push, seriesField } from '../data.js';
 import { createFrame } from '../frame.js';
@@ -60,14 +60,14 @@ export function dumbbell(spec, theme) {
   // Desempate por el orden de los datos: misma entrada, mismo dibujo.
   const pos = new Map(cats.map((c, i) => [c, i]));
   if (spec.sort === 'desc') cats = [...cats].sort((a, b) => hiOf(b) - hiOf(a) || pos.get(a) - pos.get(b));
-  else if (spec.sort === 'asc') cats = [...cats].sort((a, b) => hiOf(a) - hiOf(b) || pos.get(a) - pos.get(b));
+  else if (spec.sort === 'asc') cats = [...cats].sort((a, b) => !Number.isFinite(hiOf(a)) - !Number.isFinite(hiOf(b)) || hiOf(a) - hiOf(b) || pos.get(a) - pos.get(b));
   else if (spec.sort === 'gap') cats = [...cats].sort((a, b) => gapOf(b) - gapOf(a) || pos.get(a) - pos.get(b));
   else if (spec.sort === 'alpha') cats = [...cats].sort((a, b) => a.localeCompare(b, locale));
 
   const all = [...val.values()];
   if (!all.length) throw new PlotError(T(locale, `"${y}" no tiene valores para dibujar.`, `"${y}" has no values to plot.`), T(locale, 'Revisa el nombre del campo.', 'Check the field name.'));
   const fmt = makeFormat(spec.format, locale, all);
-  const cmap = colorMap(keys, theme, spec.colors);
+  const { cmap } = seriesColors({ spec, theme, keys, thin: true });
   const hl = highlightSet(spec);
   const on = (c) => !hl || hl.has(c);
   const missing = spec.missingLabel ?? T(locale, 'sin dato', 'no data');

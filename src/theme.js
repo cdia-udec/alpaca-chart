@@ -237,6 +237,8 @@ function sanitize(theme, base, trusted = false) {
     if (Array.isArray(theme[k])) { const ok = theme[k].filter(isColor); theme[k] = ok.length ? ok : base[k]; }
   }
   if (theme.accent !== undefined && !isColor(theme.accent)) delete theme.accent;
+  if (isObj(theme.tooltip)) theme.tooltip = { ...theme.tooltip };
+  if (isObj(theme.status)) theme.status = { ...theme.status };
   if (isObj(theme.tooltip)) for (const k of ['bg', 'ink']) if (theme.tooltip[k] !== undefined && !isColor(theme.tooltip[k])) delete theme.tooltip[k];
   if (isObj(theme.status)) for (const k of Object.keys(theme.status)) if (!isColor(theme.status[k])) theme.status[k] = base.status?.[k];
   if (theme.font && typeof theme.font.import === 'string') {

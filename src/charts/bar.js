@@ -10,7 +10,7 @@ import { measure, truncate, wrapBalanced } from '../text.js';
 import { makeFormat, parseDate, formatDate, pct } from '../format.js';
 import { niceDomain, niceStep, linear, band, dateUnit } from '../scale.js';
 import { colorMap, scaleMap, textOn, halo, mix, readable } from '../theme.js';
-import { wideRows, inferXY, requireField, uniq, aggregate, num, fieldKind, humanize, highlightSet, push, colorLiteral, ordinalOrder } from '../data.js';
+import { wideRows, inferXY, requireField, uniq, aggregate, num, numAsc, fieldKind, humanize, highlightSet, push, colorLiteral, ordinalOrder, optionX, blank } from '../data.js';
 import { objList, gridY, gridX, xLabels, catLabels, stripRows, calendarSteps, ticksWidth, refLinesY, groupRuns, groupBandX, groupBandY, groupBandWidth, GROUP_BAND } from '../axes.js';
 import { estimate, sum } from '../stats.js';
 import { createFrame, SIZES, chartId } from '../frame.js';
@@ -45,7 +45,7 @@ function prepareBar(spec) {
   const buckets = new Map(), rowsOf = new Map();
   for (const r of data) {
     const k = key(catOf(r), series ? String(r[series]) : '');
-    push(buckets, k, how === 'count' ? 1 : num(r[y]));
+    push(buckets, k, how === 'count' ? (y && blank(r[y]) ? NaN : 1) : num(r[y]));
     if (given) push(rowsOf, k, r);
   }
   let cats = uniq(data.map(catOf));
@@ -68,7 +68,7 @@ function prepareBar(spec) {
   };
   const values = new Map(cats.map((c) => [c, seriesKeys.map((s) => val(c, s) || 0)]));
   const total = (c) => sum(values.get(c));
-  if (kind === 'year' || kind === 'number') cats.sort((a, b) => num(a) - num(b));
+  if (kind === 'year' || kind === 'number') cats.sort(numAsc);
   else if (kind === 'date') cats.sort((a, b) => parseDate(a) - parseDate(b));
   const nominal = kind === 'category';
   // Meses, días, tramos de edad: su orden, no el del valor (salvo `sort` o `top` pedidos).
@@ -80,9 +80,9 @@ function prepareBar(spec) {
   if (sort === 'desc') cats.sort((a, b) => total(b) - total(a));
   else if (sort === 'asc') cats.sort((a, b) => total(a) - total(b));
   else if (sort === 'alpha') cats.sort((a, b) => a.localeCompare(b, 'es'));
+  const none = (c) => how !== 'count' && !seriesKeys.some((s) => buckets.get(key(c, s))?.some(Number.isFinite));
   if (sort === 'desc' || sort === 'asc') {
     // Sin ningún dato no hay valor que ordenar: al final, no entre los positivos y los negativos.
-    const none = (c) => how !== 'count' && !seriesKeys.some((s) => buckets.get(key(c, s))?.some(Number.isFinite));
     cats.sort((a, b) => (a === own) - (b === own) || none(a) - none(b));
   }
   if (shared) { const at = (c) => { const i = shared.indexOf(c); return i < 0 ? Infinity : i; }; cats.sort((a, b) => at(a) - at(b) || 0); }
@@ -95,7 +95,9 @@ function prepareBar(spec) {
   let folded = 0, hidden = 0;
   const foldedSet = new Set();
   if (top && rank.length > top) {
-    const rest = rank.slice(top);
+    // Las N mayores, en el orden pedido (`sort: "asc"`, "none", años): no las N primeras.
+    const big = shared ? null : new Set([...rank].sort((a, b) => none(a) - none(b) || total(b) - total(a)).slice(0, top));
+    const kept = big ? rank.filter((c) => big.has(c)) : rank.slice(0, top), rest = big ? rank.filter((c) => !big.has(c)) : rank.slice(top);
     // Un promedio de promedios no es nada: sin `top` pedido, la cola se corta y se dice cuántas faltan.
     if (!additive && !(topN >= 1) && !shared) { hidden = rest.length; cats = cats.filter((c) => !rest.includes(c)); }
     else {
@@ -105,7 +107,7 @@ function prepareBar(spec) {
       // «Otros» se calcula sobre sus filas, con el mismo estimador que las demás.
       for (const b of [buckets, rowsOf]) for (const s of seriesKeys) { const all = rest.flatMap((c) => b.get(key(c, s)) || []); if (all.length) b.set(key(otherName, s), all); }
       values.set(otherName, seriesKeys.map((s) => val(otherName, s) || 0));
-      cats = [...rank.slice(0, top), otherName];
+      cats = [...kept, otherName];
     }
   }
   // Un dato que falta no es un cero: la barra no se dibuja y el tooltip lo dice.
@@ -238,7 +240,7 @@ export function bar(spec, theme) {
   // `target`: una marca por barra (un campo). `line`: campos dibujados como línea
   // sobre las columnas, en el mismo eje; en barras horizontales, como marca.
   const lineF = pareto || stack === 'percent' || div ? [] : fieldsOn(spec.line);
-  const targetF = pareto || stack ? null : fieldsOn(spec.target)[0] ?? (askH ? lineF[0] : null) ?? null;
+  const targetF = pareto || (stack && (pct || div)) ? null : fieldsOn(spec.target)[0] ?? (askH ? lineF[0] : null) ?? null;
   const own = (f, role) => { requireField(m.data, f, role); return m.perCat(f).map((v) => (B === null ? v : v - B)); };
   const targets = targetF ? own(targetF, 'target') : null;
   const free = theme.categorical.filter((c) => !(multi ? seriesKeys.length < theme.categorical.length && [...colorMap(seriesKeys, theme, spec.colors).values()].includes(c) : c === (colorLiteral(spec) ?? theme.categorical[0])));
@@ -254,7 +256,7 @@ export function bar(spec, theme) {
     lines.push({ name: T(locale, '% acumulado', 'Cumulative %'), color: free[0], vals: cum, share: true });
     if (cut) vital = new Set(cats.slice(0, cum.findIndex((v) => v / grand >= cut - 1e-9) + 1));
   }
-  const refs0 = objList(spec.refLines);
+  const refs0 = objList(spec.refLines).map((r) => ({ ...r, x: undefined, value: undefined, y: num(r.value ?? r.y ?? (m.nominal ? r.x : undefined)) })).filter((r) => Number.isFinite(r.y));
   for (const l of lines) for (const v of l.vals) if (Number.isFinite(v)) all.push(v);
   if (targets) for (const v of targets) if (Number.isFinite(v)) all.push(v);
   // Una meta sobre la barra más alta también se ve: entra en la escala.
@@ -290,11 +292,18 @@ export function bar(spec, theme) {
   // Doce categorías con orden (meses) se ralean como un eje de tiempo; las demás se nombran todas.
   const nameAll = m.nominal && (!m.natural || cats.length <= 12);
 
-  if (spec._domains) spec._domains.share = { horizontal, _cats: cats, _neg: vmin < 0 };
+  if (spec._domains) {
+    spec._domains.share = { horizontal, _cats: cats, _neg: vmin < 0 };
+    // Columnas por periodo, en su orden: `sharex` las alinea con las de otro panel, o con su línea.
+    const at = horizontal || m.nominal ? [] : cats.map((c) => (c === '' ? NaN : m.kind === 'date' ? +parseDate(c) : Number(c)));
+    if (at.length && at.every((v, i) => Number.isFinite(v) && !(v <= at[i - 1]))) spec._domains.slots = { kind: m.kind, cats, at };
+  }
 
   // Color: identidad por serie; una sola serie → un solo color (o highlight).
   const cmap = div ? scaleMap(seriesKeys, theme, spec) : colorMap(seriesKeys, theme, spec.colors);
   const hl = highlightSet(spec);
+  // Una fecha destacada se reconoce aunque se escriba de otra forma ("2024-02" y "2024-02-01").
+  if (hl && m.kind === 'date') for (const h of [...hl]) { const t = optionX(h, 'date'), c = cats.find((q) => parseDate(q) === t); if (c !== undefined) hl.add(c); }
   const hlSeries = hl && seriesKeys.some((s) => hl.has(s));
   const colorFor = (c, si) => {
     if (multi) {
@@ -335,11 +344,17 @@ export function bar(spec, theme) {
   // `href: "campo"` (barras horizontales): el nombre de cada categoría enlaza.
   const hrefOf = (c) => (spec.href ? (m.data.find((r) => String(r[m.x]) === c) || {})[spec.href] : undefined);
   const key = (c, i) => ({ [m.x]: c, ...(m.series && i !== undefined ? { [m.series]: seriesKeys[i] } : {}) });
-  const xNum = (c) => (m.kind === 'date' ? parseDate(c) : num(c));
+  const xNum = (c) => optionX(c, m.kind);
+  // Con categorías («Q1»…), desde esa en adelante, en el orden de los datos.
+  const names = m.nominal && !blank(spec.dashedFrom) ? uniq(m.data.map((r) => String(r[m.x] ?? ''))) : [], at0 = names.indexOf(String(spec.dashedFrom));
+  const later = new Set(at0 < 0 ? [] : names.slice(at0));
   const from = m.nominal ? null : fromTest(spec, xNum);
   const isBlank = (c) => seriesKeys.every((_, i) => m.isMissing(c, i));
-  const isDashed = (c, si) => !!((dm && dm(c, multi ? seriesKeys[si] : m.series ? seriesKeys[0] : undefined)) || (from && from(xNum(c))));
-  const anyDashed = (dm || from) && cats.some((c) => seriesKeys.some((_, i) => isDashed(c, i)));
+  // Un periodo que sólo está en otro panel (`sharex`) deja su hueco, sin decir «sin dato».
+  const ownX = spec._xShared ? new Set(m.data.map((r) => String(r[m.x]))) : null;
+  const absent = (c) => !!ownX && !ownX.has(c);
+  const isDashed = (c, si) => !!((dm && dm(c, multi ? seriesKeys[si] : m.series ? seriesKeys[0] : undefined)) || (from && from(xNum(c))) || later.has(c));
+  const anyDashed = (dm || from || later.size) && cats.some((c) => seriesKeys.some((_, i) => isDashed(c, i)));
   const dashedLabel = spec.dashedLabel ?? dashedDefaultLabel(locale);
   const dl = (c, si) => (isDashed(c, si) ? dashedLabel : '');
   const paint = (c, si) => (isDashed(c, si) ? dashedAttrs(H, colorFor(c, si)) : { fill: colorFor(c, si) });
@@ -418,20 +433,27 @@ export function bar(spec, theme) {
   const dotR = (w) => Math.max(2.5, Math.min(6.5, w / 2));
   const lolliPad = lolli ? 5 : 0;
   // Notas sobre una categoría o un tramo de ellas.
-  const notes = objList(spec.annotations).filter((a) => a.label || a.to !== undefined).map((a) => {
-    const at = (v) => { const i = cats.indexOf(String(v)); if (i >= 0 || m.nominal) return i; const t = xNum(v); return Number.isFinite(t) ? cats.findLastIndex((c) => xNum(c) <= t) : -1; };
-    return { ...a, i: at(a.x), i1: a.to === undefined || a.to === null ? undefined : at(a.to) };
-  }).filter((a) => a.i >= 0 && a.i1 !== -1);
+  const catAt = (v) => { const i = cats.indexOf(String(v)); if (i >= 0 || m.nominal) return i; const t = xNum(v); return Number.isFinite(t) ? cats.findLastIndex((c) => xNum(c) <= t) : -1; };
+  const notes = objList(spec.annotations).filter((a) => a.label || a.to !== undefined).map((a) => ({ ...a, i: catAt(a.x), i1: a.to === undefined || a.to === null ? undefined : catAt(a.to) })).filter((a) => a.i >= 0 && a.i1 !== -1);
+
+  // `xBands` y las notas con `to`: tramos de categorías. Uno que empieza antes del primer dato parte en él.
+  const spans = [...objList(spec.xBands), ...notes.filter((a) => a.i1 !== undefined).map((a) => ({ ...a, from: cats[a.i], to: cats[a.i1] }))].map((q) => {
+    let i0 = catAt(q.from), i1 = catAt(q.to ?? q.from);
+    if (i0 < 0 && i1 >= 0 && !m.nominal && Number.isFinite(xNum(q.from))) i0 = 0;
+    return { q, i0: Math.min(i0, i1), i1: Math.max(i0, i1) };
+  }).filter((s) => s.i0 >= 0);
 
   if (!horizontal) {
     // ── Columnas
     const ticksCount = aspectTicks(spec, Math.max(3, Math.round(area.h / 76)));
     const nd = pareto ? { min: 0, max: grand, step: grand * (area.h < 200 ? 0.5 : 0.2) } : spec.yDomain ? { min: spec.yDomain[0], max: spec.yDomain[1], step: niceStep(spec.yDomain[1] - spec.yDomain[0], ticksCount) } : niceDomain(vmin, vmax, ticksCount, { integer: allInt });
-    const dom = hideAxis && !spec.yDomain ? { min: vmin, max: vmax || 1 } : nd;
+    const dom = hideAxis && !spec.yDomain ? { min: vmin, max: vmax > vmin ? vmax : 1 } : nd;
     const ndTicks = linear(nd.min, nd.max, 0, 1).ticks(nd.step);
     let leftM = hideAxis || ctx.noY ? 0 : ticksWidth(ndTicks, axisFmt.tick(nd.step, ndTicks)) + 10;
     // Nombres que no caben en una línea: en varias, o girados (y ahí se hace sitio a la izquierda).
-    const mkBand = () => band(cats, area.x + leftM, area.x + area.w, { inner: multi && !stack ? 0.2 : 0.3, outer: 0.1 });
+    // Con el eje x compartido, casillas iguales de borde a borde: el centro cae en el mismo lugar en todos los paneles.
+    const pad = multi && !stack ? 0.2 : 0.3;
+    const mkBand = () => band(cats, area.x + leftM + (spec._xPad || 0), area.x + area.w, { inner: pad, outer: spec._xShared ? pad / 2 : 0.1 });
     const mkNames = () => (nameAll ? catLabels(cats, mkBand().step, { size: 12, every: tickEvery }) : null);
     let names = mkNames();
     for (let i = 0; names && i < 3; i++) { const lean = names.reach(mkBand().center(cats[0]) - area.x); if (!(lean > 0.5)) break; leftM += lean; names = mkNames(); }
@@ -447,16 +469,14 @@ export function bar(spec, theme) {
     const inner = { x: area.x + leftM, y: area.y + padT, w: area.w - leftM, h: area.h - padT - padB };
     frame.plotArea(inner);
     if (spec._measure) return frame.outline();
-    const yS = linear(dom.min, dom.max, inner.y + inner.h, inner.y);
+    // Con `yDomain`, lo de fuera se corta en el borde del trazado: no tapa nombres ni se sale del dibujo.
+    const yL = linear(dom.min, dom.max, inner.y + inner.h, inner.y), yS = spec.yDomain ? (v) => yL(Math.max(dom.min, Math.min(dom.max, v))) : yL;
     const xb = mkBand();
     if (!hideAxis) body.push(gridY(ndTicks, yS, inner, theme, axisFmt.tick(nd.step, ndTicks)));
     const y0 = yS(0);
     // `xBands: [{ from, to, label }]`: tramos de categorías sombreados detrás.
     const xbands = [];
-    for (const q of [...[].concat(spec.xBands || []), ...notes.filter((a) => a.i1 !== undefined).map((a) => ({ ...a, from: cats[a.i], to: cats[a.i1] }))]) {
-      let i0 = cats.indexOf(String(q.from)), i1 = cats.indexOf(String(q.to ?? q.from));
-      if (i0 < 0 || i1 < 0) continue;
-      if (i1 < i0) [i0, i1] = [i1, i0];
+    for (const { q, i0, i1 } of spans) {
       const pad = (xb.step - xb.bandwidth) / 2;
       const px0 = xb(cats[i0]) - pad, px1 = xb(cats[i1]) + xb.bandwidth + pad;
       const parts = [el('rect', { x: +px0.toFixed(2), y: inner.y, width: +(px1 - px0).toFixed(2), height: inner.h, fill: q.color || theme.tint, opacity: q.color ? 0.18 : 0.7 })];
@@ -494,8 +514,8 @@ export function bar(spec, theme) {
             lab && h >= 17 * ctx.textScale && measure(lab, 11, 600) + 6 < w ? segText(x0 + w / 2, top + h / 2 + 4, lab, c, i, 'middle') : '',
           ]));
         });
-        if (few && upright && isBlank(c)) parts.push(noData(bx + bw / 2));
-        else if (showLabels && (div ? sg.some((s) => s.vv) : !pct)) {
+        if (few && upright && isBlank(c) && !absent(c)) parts.push(noData(bx + bw / 2));
+        else if (showLabels && !absent(c) && (div ? sg.some((s) => s.vv) : !pct)) {
           const t = m.total(c), [pos, neg] = sums.get(c);
           const yTop = yS(Math.max(0, ...sg.map((s) => s.to))) - 7, yBot = yS(Math.min(0, ...sg.map((s) => s.from), ...sg.map((s) => s.to))) + 15;
           const end = (y, v) => put(parts, bx + bw / 2, y, Number.isFinite(v) ? lfmt(v) : missingLabel, { fill: theme.ink, fontSize: SIZES.label, fontWeight: 600, textAnchor: 'middle' });
@@ -532,8 +552,8 @@ export function bar(spec, theme) {
             const t = lf(c, i, v), tw = measure(t, 11, 600), cx = bxI + w / 2, ty = yS(tipOfMark(v, er0)) + (v >= 0 ? -6 - lolliPad : 14 + lolliPad);
             if (room(cx - tw / 2 - 1, ty, tw + 2)) put(parts, cx, ty, t, { fill: colorFor(c, i) === theme.dim ? theme.muted : theme.ink, fontSize: 11, fontWeight: 600, textAnchor: 'middle', ...halo(theme) });
           }
-          if (!multi && (few || showLabels) && upright && m.isMissing(c, i)) { if (!spec.missingMark || showLabels) parts.push(noData(bxI + w / 2)); }
-          else if (!multi && (showLabels || (labelMode !== false && hl && hl.has(c) && !m.errs.size))) {
+          if (!multi && (few || showLabels) && upright && m.isMissing(c, i) && !absent(c)) { if (!spec.missingMark || showLabels) parts.push(noData(bxI + w / 2)); }
+          else if (!multi && !absent(c) && (showLabels || (labelMode !== false && hl && hl.has(c) && !m.errs.size))) {
             const strong = (!hl || hl.has(c)) && (!vital || vital.has(c)), t = lf(c, i, v);
             const a = { fill: strong ? theme.ink : theme.muted, fontSize: SIZES.label, fontWeight: strong ? 600 : 400, textAnchor: 'middle' };
             // Con una línea encima, la cifra va al pie de su barra, donde la línea no pasa.
@@ -606,12 +626,13 @@ export function bar(spec, theme) {
       body.push(g({ class: 'pa-m', 'data-series': l.name, pointerEvents: 'none' }, parts));
     }
     if (refs.length && !lines.length) for (const c of cats) if (!stack) values.get(c).forEach((v) => avoid.push([xb(c), Math.min(yS(v), y0), xb(c) + xb.bandwidth, Math.max(yS(v), y0)]));
-    body.push(refLinesY(refs, yS, inner, theme, fmt, { avoid }), ...over);
+    body.push(refLinesY(refs, yL, inner, theme, fmt, { avoid }), ...over);
   } else {
     // ── Barras horizontales
     // Una etiqueta más larga que su columna (38% del ancho) va en dos líneas antes de cortarse,
     // si la fila (con un alto dado, puede quedar baja) tiene lugar para ellas.
-    const capW = Math.min(maxCatW, area.w * 0.38);
+    // El nombre destacado va en negrita, y es más ancho.
+    const capW = Math.min(Math.max(maxCatW, ...cats.filter((c) => hl && hl.has(c)).map((c) => measure(c, labelSize, 600))), area.w * 0.38);
     const lh2 = labelSize * ctx.textScale * 1.2;
     const hasNeg = vmin < 0;
     // Formato vertical (`aspect: "reel"`, "4:5"): una etiqueta larga no se
@@ -624,7 +645,7 @@ export function bar(spec, theme) {
     const labH = above ? nameH : 0;
     const twoLines = !above && !(spec._aspect && spec._aspect.vertical) && maxCatW > capW + 1;
     const step = Math.max(multi && !stack ? Math.min(maxBar, 16) * k + 2 * (k - 1) + 10 : maxBar + 9, 12.5 * ctx.textScale * 1.45, twoLines ? 2 * lh2 + 8 : 0);
-    const catW = above || ctx.noCats ? 0 : Math.min(maxCatW, area.w * 0.38) + 12;
+    const catW = above || ctx.noCats ? 0 : capW + 12;
     const gW = runs ? groupBandWidth(runs, area.w * 0.22) : 0;
     if (gW) area = { ...area, x: area.x + gW, w: area.w - gW };
     // Sin rótulos de valor, la última marca del eje (p. ej. «100%») va
@@ -639,6 +660,8 @@ export function bar(spec, theme) {
       const w0 = area.w - catW - rightM, end = Math.max(0, ...(stack ? sums.get(cats[p.i]) : values.get(cats[p.i])));
       rightM = Math.max(rightM, Math.min(area.w * 0.36, valueW + 14 + p.w - (1 - end / (vmax || 1)) * w0));
     }
+    const spanW = Math.max(0, ...spans.map(({ q }) => (q.label ? Math.min(area.w * 0.25, measure(String(q.label), 11)) + 10 : 0)));
+    rightM += spanW;
     const inner = { x: area.x + catW, y: 0, w: area.w - catW - rightM - (hasNeg && showLabels ? valueLabelW + 10 : 0), h: 0 };
     if (hasNeg && showLabels) inner.x += valueLabelW + 10;
     // Cuántas marcas caben según el ancho real de sus rótulos (en un teléfono,
@@ -646,16 +669,20 @@ export function bar(spec, theme) {
     const tickW = measure(axisFmt(Math.max(Math.abs(vmin), Math.abs(vmax))), SIZES.axis) + 18;
     const nTicks = Math.max(2, Math.min(Math.round(inner.w / 110), Math.floor(inner.w / tickW)));
     const nd = spec.yDomain ? { min: spec.yDomain[0], max: spec.yDomain[1], step: niceStep(spec.yDomain[1] - spec.yDomain[0], Math.max(2, nTicks)) } : niceDomain(vmin, vmax, nTicks, { integer: allInt });
-    const dom = hideAxis && !spec.yDomain ? { min: vmin, max: vmax || 1 } : nd;
+    const dom = hideAxis && !spec.yDomain ? { min: vmin, max: vmax > vmin ? vmax : 1 } : nd;
     if (spec._domains) spec._domains.y = [dom.min, dom.max];
     // Los rótulos de la base y de las líneas de referencia van sobre las barras,
     // en su propia franja (no encima de la primera).
-    const xS = linear(dom.min, dom.max, inner.x, inner.x + inner.w);
-    const caps = refs.map((r) => ({ r, v: num(r.y), x: Math.round(xS(num(r.y))) + 0.5 })).filter((q) => Number.isFinite(q.x) && q.x >= inner.x - 1 && q.x <= inner.x + inner.w + 1);
+    const xL = linear(dom.min, dom.max, inner.x, inner.x + inner.w), xS = spec.yDomain ? (v) => xL(Math.max(dom.min, Math.min(dom.max, v))) : xL;
+    const caps = refs.map((r) => ({ r, v: num(r.y), x: Math.round(xL(num(r.y))) + 0.5 })).filter((q) => Number.isFinite(q.x) && q.x >= inner.x - 1 && q.x <= inner.x + inner.w + 1);
     for (const q of caps) { q.t = q.r.showValue === false && q.r.label ? String(q.r.label) : q.r.label ? `${q.r.label} · ${fmt(q.v)}` : fmt(q.v); q.w = measure(q.t, 11.5, 500); }
     const capRows = caps.length ? stripRows(caps, area.x, area.x + area.w) : 0;
     const capTop = capRows * 16 * ctx.textScale;
     area = frame.fit(yStart + cats.length * (step + labH) + 30 + capTop, area);
+    // Con un alto fijo que no da ni una línea de texto por fila, el dibujo crece: los nombres no se pisan.
+    const least = cats.length * (11 * ctx.textScale + labH) + (hideAxis ? 8 : 28) + capTop, h0 = frame.height;
+    if (area.h < least) frame.contain(area.y + least);
+    if (frame.height > h0) area = { ...area, h: least };
     inner.y = area.y + 4 + capTop;
     inner.h = area.h - (hideAxis ? 8 : 28) - capTop;
     frame.plotArea(inner);
@@ -664,7 +691,12 @@ export function bar(spec, theme) {
     // Con `aspect` el alto lo pone el formato: las barras engrosan con su banda
     // (hasta 48 px) en vez de quedar como hilos entre franjas vacías.
     const barH = spec._aspect && !spec.barWidth ? Math.max(maxBar, Math.min(48 * ctx.textScale, (yb.bandwidth - labH) * 0.72)) : maxBar;
-    if (!hideAxis) body.push(gridX(xS.ticks(nd.step), xS, inner, theme, axisFmt.tick(nd.step, xS.ticks(nd.step))));
+    if (!hideAxis) body.push(gridX(xL.ticks(nd.step), xL, inner, theme, axisFmt.tick(nd.step, xL.ticks(nd.step))));
+    for (const { q, i0, i1 } of spans) {
+      const pad = (yb.step - yb.bandwidth) / 2, py0 = yb(cats[i0]) - pad, py1 = yb(cats[i1]) + yb.bandwidth + pad;
+      body.push(g({ class: 'pa-xband' }, [el('rect', { x: area.x, y: +py0.toFixed(2), width: area.w, height: +(py1 - py0).toFixed(2), fill: q.color || theme.tint, opacity: q.color ? 0.18 : 0.7 }),
+        q.label ? text(area.x + area.w - 4, py0 + 14, truncate(String(q.label), spanW - 4, 11), { fill: theme.muted, fontSize: 11, textAnchor: 'end' }) : '']));
+    }
     const x0 = xS(0);
     cats.forEach((c, j) => {
       const by0 = yb(c);
@@ -677,7 +709,7 @@ export function bar(spec, theme) {
       parts.push(el('rect', { x: area.x, y: by0 - yb.step * 0.16, width: area.w, height: yb.step, fill: 'transparent' }));
       const catText = above
         ? text(div ? area.x : inner.x, by0 + labH - 6 * ctx.textScale, truncate(c, div ? area.w : inner.w + rightM, labelSize), { fill: strong ? theme.ink : theme.muted, fontSize: labelSize, fontWeight: hl && strong ? 600 : 400, ...halo(theme) })
-        : (twoLines && yb.step >= 2 * lh2 + 2 ? wrapBalanced(c, capW + 0.5, labelSize, hl && strong ? 600 : 400, 2) : [truncate(c, capW + 0.5, labelSize)]).map((l, li, ls) =>
+        : (twoLines && yb.step >= 2 * lh2 + 2 ? wrapBalanced(c, capW + 0.5, labelSize, hl && strong ? 600 : 400, 2) : [truncate(c, capW + 0.5, labelSize, hl && strong ? 600 : 400)]).map((l, li, ls) =>
           text(inner.x - 10 - (hasNeg && showLabels ? valueLabelW + 10 : 0), by + bh / 2 + 4.5 + (li - (ls.length - 1) / 2) * lh2, l, { fill: strong ? theme.ink : theme.muted, fontSize: labelSize, fontWeight: hl && strong ? 600 : 400, textAnchor: 'end' })).join('');
       if (cats.indexOf(c) % tickEvery === 0 && (above || !ctx.noCats)) parts.push(linkWrap(hrefOf(c), catText));
       if (stack) {
@@ -705,7 +737,8 @@ export function bar(spec, theme) {
           else if (neg < 0) put(parts, x0, yy, lfmt(neg), { ...a, textAnchor: 'end' });
           else put(parts, x1, yy, isBlank(c) ? missingLabel : lfmt(m.total(c)), a);
         }
-        body.push(g({ 'data-tip': TT(key(c), c, ...sg.map((s, i) => `${seriesKeys[i]}: ${vf(c, i, pct ? s.vv : s.v)}` + (isDashed(c, i) ? ` (${dashedLabel})` : ''))) }, parts));
+        body.push(g({ 'data-tip': TT(key(c), c, ...sg.map((s, i) => `${seriesKeys[i]}: ${vf(c, i, pct ? s.vv : s.v)}` + (isDashed(c, i) ? ` (${dashedLabel})` : '')), ...extraTip(j)) }, parts));
+        if (targets && Number.isFinite(targets[j])) body.push(tick(y0b - 4, y0b + h + 4, xS(targets[j]), false));
       } else {
         const h = Math.min(multi ? Math.max(16, barH / k) : barH, (bh - 2 * (k - 1)) / k);
         const groupH = h * k + 2 * (k - 1);

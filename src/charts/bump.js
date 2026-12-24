@@ -20,8 +20,8 @@ import { ctx } from '../context.js';
 import { makeFormat, parseDate, formatDate, signed } from '../format.js';
 import { dateUnit } from '../scale.js';
 import { readable, seriesColors, halo } from '../theme.js';
-import { ensureData, requireField, uniq, num, fieldKind, inferXY, PlotError, highlightSet, seriesField } from '../data.js';
-import { createFrame } from '../frame.js';
+import { ensureData, requireField, uniq, num, numAsc, fieldKind, inferXY, PlotError, highlightSet, seriesField } from '../data.js';
+import { createFrame, chartId } from '../frame.js';
 import { xLabels, axisDomain, refLinesY, objList } from '../axes.js';
 import { esEn as T, say } from '../i18n.js';
 
@@ -43,7 +43,7 @@ export function bump(spec, theme) {
   const kind = fieldKind(data, x);
   let periods = uniq(data.map((r) => String(r[x])));
   if (kind === 'date') periods.sort((a, b) => parseDate(a) - parseDate(b));
-  else if (kind === 'year' || kind === 'number') periods.sort((a, b) => num(a) - num(b));
+  else if (kind === 'year' || kind === 'number') periods.sort(numAsc);
   if (spec.ends === 'first-last' && periods.length > 2) periods = [periods[0], periods[periods.length - 1]];
 
   // Una fecha se escribe como en los demás gráficos («ene 2024»), no como viene en los datos.
@@ -59,9 +59,11 @@ export function bump(spec, theme) {
     const p = String(r[x]);
     if (!shown.has(p)) continue;
     const k = String(r[series]) + '\u0000' + p;
-    if (y) val.set(k, (val.get(k) || 0) + (Number.isFinite(num(r[y])) ? num(r[y]) : 0));
+    // Un dato que falta no es un cero: ni puesto ni punto en ese periodo.
+    if (y && Number.isFinite(num(r[y]))) val.set(k, (val.get(k) ?? 0) + num(r[y]));
     if (rankF && Number.isFinite(num(r[rankF]))) given.set(k, num(r[rankF]));
   }
+  if (!val.size && !given.size) throw new PlotError(T(locale, `\`${rankF ?? y}\` no tiene ningún valor.`, `\`${rankF ?? y}\` has no values.`), T(locale, 'Usa un campo con números.', 'Use a field with numbers.'));
   const all = uniq(data.map((r) => String(r[series])));
   const rank = new Map();
   for (const p of periods) {
@@ -205,11 +207,14 @@ function valueSlope({ spec, theme, locale, x, y, series, periods, when, val, key
   periods.forEach((p, i) => { const gx = Math.round(px(i)) + 0.5; body.push(el('line', { x1: gx, x2: gx, y1: inner.y - 6, y2: inner.y + inner.h + 6, stroke: i && i < periods.length - 1 ? theme.grid : theme.axis, strokeWidth: 1 })); });
   body.push(xLabels(periods.map((p, i) => ({ pos: px(i), label: when(p) })), inner, theme, { y: inner.y + inner.h + 24 }));
 
+  // Con `yDomain`, lo que queda fuera no se sale del trazado: la línea se recorta y su rótulo va pegado al borde.
+  const clip = spec.yDomain ? chartId(spec, 'clip') : null, out = (v) => !!clip && (v < ax.min || v > ax.max), edge = (v) => yS(Math.max(ax.min, Math.min(ax.max, v)));
+
   // Rótulos de un extremo: a la altura de su punto, o lo más cerca que deja el vecino.
   const place = (p) => {
     const list = keys.filter((s) => Number.isFinite(V(s, p))).sort((a, b) => V(b, p) - V(a, p) || (a < b ? -1 : 1));
     const gap = Math.min(lh, (inner.h + 12) / Math.max(1, list.length - 1));
-    const ys = spreadLabels(list.map((s) => yS(V(s, p))), gap, inner.y - 4, inner.y + inner.h + 4);
+    const ys = spreadLabels(list.map((s) => edge(V(s, p))), gap, inner.y - 4, inner.y + inner.h + 4);
     return new Map(list.map((s, i) => [s, ys[i]]));
   };
   const at0 = multi ? place(firstP) : new Map(), at1 = place(lastP);
@@ -219,8 +224,9 @@ function valueSlope({ spec, theme, locale, x, y, series, periods, when, val, key
     const ink = lit ? readable(cmap.get(s), theme) : theme.muted;
     const pts = periods.map((p, i) => [i, V(s, p)]).filter(([, v]) => Number.isFinite(v));
     if (!pts.length) continue;
-    const parts = [el('path', { d: polyline(pts.map(([i, v]) => [px(i), yS(v)])), fill: 'none', stroke: c, strokeWidth: (theme.marks?.lineWidth ?? 2.25) + (hl && lit ? 0.75 : 0), strokeLinejoin: 'round', strokeLinecap: 'round' })];
+    const parts = [el('path', { d: polyline(pts.map(([i, v]) => [px(i), yS(v)])), fill: 'none', stroke: c, strokeWidth: (theme.marks?.lineWidth ?? 2.25) + (hl && lit ? 0.75 : 0), strokeLinejoin: 'round', strokeLinecap: 'round', 'clip-path': clip ? `url(#${clip})` : null })];
     for (const [i, v] of pts) {
+      if (out(v)) continue;
       const prev = pts.find(([j]) => j === 0);
       const d = i && prev ? v - prev[1] : null;
       parts.push(g({ class: 'pa-m', 'data-tip': TT({ [series]: s, [x]: periods[i] }, s, `${when(periods[i])}: ${fmt(v)}`, d === null ? '' : `${T(locale, 'Cambio', 'Change')}: ${signed(fmt)(d)}`) }, [
@@ -229,7 +235,7 @@ function valueSlope({ spec, theme, locale, x, y, series, periods, when, val, key
       ]));
     }
     const side = (p, ly, left) => {
-      const v = V(s, p), y0 = yS(v), vt = fmt(v);
+      const v = V(s, p), y0 = edge(v), vt = fmt(v);
       const e = left ? xL - 12 : xR + 12;
       if (Math.abs(ly - y0) > 2) parts.push(el('path', { d: `M${(left ? e + 6 : e - 6).toFixed(1)},${y0.toFixed(1)}L${(left ? e + 1 : e - 1).toFixed(1)},${ly.toFixed(1)}`, stroke: c, strokeWidth: 1, opacity: 0.7, fill: 'none' }));
       const bold = { fill: ink, fontSize: fs, fontWeight: lit ? 700 : 500 }, plain = { fill: ink, fontSize: fs, fontWeight: lit ? 500 : 400 };
@@ -256,5 +262,5 @@ function valueSlope({ spec, theme, locale, x, y, series, periods, when, val, key
   const LEAST = [' Menor cambio: {0}.', ' Smallest change: {0}.', ' Menor mudança: {0}.', ' Plus petit changement : {0}.', ' Kleinste Änderung: {0}.'];
   const told = !up ? '' : moves.length === 1 ? mv(up, up[1] >= 0 ? RISE : FALL) : down[1] >= 0 ? mv(up, RISE) + mv(down, LEAST) : up[1] <= 0 ? mv(down, FALL) + mv(up, LEAST) : mv(up, RISE) + mv(down, FALL);
   const desc = say(locale, ['Valor de {0 serie|series} de {1} a {2}.', 'Value of {0 series|series} from {1} to {2}.', 'Valor de {0 série|séries} de {1} a {2}.', 'Valeur de {0 série|séries}, de {1} à {2}.', 'Wert von {0 Reihe|Reihen}, {1} bis {2}.'], keys.length, when(firstP), when(lastP)) + told;
-  return frame.finish(body, { desc, type: 'bump' });
+  return frame.finish(body, { desc, type: 'bump', defs: clip ? el('clipPath', { id: clip }, el('rect', { x: inner.x - 8, y: inner.y - 2, width: inner.w + 16, height: inner.h + 4 })) : '' });
 }

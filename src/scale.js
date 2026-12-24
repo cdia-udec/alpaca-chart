@@ -75,6 +75,9 @@ export function log(d0, d1, r0, r1) {
   s.ticks = (max = 7) => {
     if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [];
     const cap = Number.isInteger(max) && max >= 2 ? max : 7;
+    const few = [1, 2, 3, 5].flatMap((k) => { const o = []; for (let e = Math.floor(lo) - 1; e <= Math.ceil(hi); e++) { const v = k * 10 ** e; if (v >= d0 * 0.999 && v <= d1 * 1.001) o.push(v); } return o; });
+    // Un tramo angosto (110–180) no contiene ningún 1-2-3-5: marcas parejas.
+    if (few.length < 2) return linear(d0, d1, r0, r1).ticks();
     const gen = (mult) => {
       const out = [];
       for (let e = Math.floor(lo) - 1; e <= Math.ceil(hi); e++)
@@ -248,8 +251,10 @@ function unitTicks(t0, t1, at) {
 
 /** Unidad natural de una serie de fechas (para tooltips). */
 export function dateUnit(times) {
-  let sec = false, min = false, hour = false, day = false, jan = true, quarter = times.length > 2;
-  for (const t of new Set(times)) {
+  const ts = [...new Set(times)].sort((a, b) => a - b);
+  // Un solo mes no dice que el paso sea el año; y sin dos trimestres seguidos (ene, jul, ene) son meses.
+  let sec = false, min = false, hour = false, day = false, jan = ts.length > 1, quarter = times.length > 2 && ts.some((t, i) => i && t - ts[i - 1] < 93 * DAY);
+  for (const t of ts) {
     const d = new Date(t), m = d.getUTCMonth();
     if (d.getUTCSeconds()) sec = true;
     if (d.getUTCMinutes()) min = true;
@@ -259,6 +264,56 @@ export function dateUnit(times) {
     if (m % 3) quarter = false;
   }
   return sec ? 'second' : min ? 'minute' : hour ? 'hour' : day ? 'day' : jan ? 'year' : quarter ? 'quarter' : 'month';
+}
+
+const divisor = (a, b, tol) => (b > tol ? divisor(b, a % b, tol) : a);
+
+/**
+ * Casillas de un eje de periodos que comparten barras y líneas: las de `bars` y las que falten
+ * hasta cubrir `line`, todas al mismo paso. `mid`: la línea pasa por el centro de cada casilla;
+ * si no (días sobre barras mensuales), la casilla es el periodo entero y `at` trae también su final.
+ * Null si no hay un paso común razonable.
+ */
+export function periodSlots(bars, line, isDate) {
+  const uniqSorted = (a) => [...new Set(a)].sort((x, y) => x - y);
+  const own = uniqSorted(bars), all = uniqSorted([...bars, ...line]);
+  if (!line.length) return { at: own, mid: true };
+  const build = (xs, limit, whole) => {
+    if (xs.length < 2) return null;
+    // Meses (y trimestres, años): el paso se cuenta en meses, no en días.
+    const D = (t) => new Date(t), ym = (t) => D(t).getUTCFullYear() * 12 + D(t).getUTCMonth();
+    const dayEnd = (t) => D(t + DAY).getUTCDate() === 1, clock = isDate ? xs[0] % DAY : 0;
+    const ends = isDate && xs.every(dayEnd), monthly = isDate && xs.every((t) => t % DAY === clock) && (ends || xs.every((t) => D(t).getUTCDate() === D(xs[0]).getUTCDate() && D(t).getUTCDate() < 29));
+    const key = monthly ? ym : (t) => t;
+    const back = monthly ? (k) => Date.UTC(Math.floor(k / 12), (k % 12) + (ends ? 1 : 0), ends ? 0 : D(xs[0]).getUTCDate()) + (((clock % DAY) + DAY) % DAY) : (k) => k;
+    const ks = xs.map(key), gaps = ks.slice(1).map((k, i) => k - ks[i]), least = Math.min(...gaps);
+    const step = gaps.reduce((a, b) => divisor(Math.max(a, b), Math.min(a, b), least * 1e-3));
+    const lo = all[0], hi = all[all.length - 1];
+    if ((ks[ks.length - 1] - ks[0]) / step >= limit) return null;
+    let n0 = 0, n1 = Math.round((ks[ks.length - 1] - ks[0]) / step);
+    const at = (i) => back(ks[0] + i * step), eps = (at(1) - at(0)) * 1e-3;
+    while (at(n0) > lo + eps && n1 - n0 < limit) n0--;
+    while (at(whole ? n1 + 1 : n1) < hi + (whole ? eps : -eps) && n1 - n0 < limit) n1++;
+    if (n1 - n0 >= limit) return null;
+    const out = Array.from({ length: n1 - n0 + (whole ? 2 : 1) }, (_, i) => at(n0 + i));
+    // El valor de los datos manda sobre el calculado (0,30000000000000004).
+    for (const v of xs) { const i = Math.round((key(v) - ks[0]) / step) - n0; out[i] = v; }
+    return { at: out, mid: !whole };
+  };
+  return build(all, isDate ? own.length * 3 : own.length * 4 + 12) ?? (isDate ? build(own, own.length * 4 + 12, true) : null);
+}
+
+/** Escala de una línea sobre esas casillas: lineal entre una y la siguiente. */
+export function slotScale({ at, mid }, r0, r1) {
+  const n = mid ? at.length : at.length - 1, w = (r1 - r0) / n;
+  const s = (v) => {
+    let i = 0;
+    while (i < at.length - 2 && v >= at[i + 1]) i++;
+    const f = at.length > 1 ? (v - at[i]) / (at[i + 1] - at[i]) : 0;
+    return r0 + (i + f + (mid ? 0.5 : 0)) * w;
+  };
+  s.ticks = linear(at[0], at[at.length - 1], r0, r1).ticks;
+  return s;
 }
 
 /** Valor redondo hacia abajo (1, 2, 2,5 o 5 × 10ⁿ), para la leyenda de tamaños. */

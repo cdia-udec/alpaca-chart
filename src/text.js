@@ -44,7 +44,7 @@ set('#', 0.6);
 
 export function measure(str, size = 12, weight = 400) {
   let w = 0;
-  for (const c of String(str ?? '')) w += W[c] ?? 0.56;
+  for (const c of String(str ?? '')) w += W[c] ?? (c >= '\u2E80' ? 1 : 0.56); // ideogramas, kana, hangul y emoji: un em
   const bold = weight >= 600 ? 1.06 : weight >= 500 ? 1.03 : 1;
   return w * size * ctx.textScale * bold * 1.05; // margen para fuentes un poco más anchas
 }

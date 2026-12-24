@@ -32,7 +32,7 @@ const { ok, svg, type, description, errors, warnings, suggestions } = safePlot(s
 
 | Campo | Significado |
 |---|---|
-| `ok` | `true` cuando el gráfico se dibujó. |
+| `ok` | `true` cuando el gráfico se dibujó y `errors` está vacío. |
 | `svg` | La cadena SVG, o `null`. |
 | `type` | El tipo de gráfico resuelto (útil cuando `type` se infirió). |
 | `description` | Texto alternativo del gráfico. |

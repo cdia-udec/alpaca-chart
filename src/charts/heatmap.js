@@ -8,7 +8,7 @@ import { makeFormat, parseDate, dateNames } from '../format.js';
 import { dateUnit } from '../scale.js';
 import { ramp, textOn, isColor, mix } from '../theme.js';
 import { extent } from '../stats.js';
-import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, aggregate, humanize, push, ordinalOrder, xValue } from '../data.js';
+import { ensureData, requireField, PlotError, uniq, num, fieldsOf, fieldKind, aggregate, humanize, push, ordinalOrder, isNoData, xValue } from '../data.js';
 import { xLabels, catLabels, groupRuns, groupBandX, groupBandY, groupBandWidth, GROUP_BAND, calendarSteps } from '../axes.js';
 import { createFrame, chartId, SIZES } from '../frame.js';
 import { binnedScale, withMidClass } from '../colorscales.js';
@@ -29,6 +29,7 @@ export function heatmap(spec, theme) {
   requireField(data, y, 'y');
   requireField(data, valueF, 'value');
   const locale = spec.locale || 'es';
+  if (y === undefined || x === undefined) throw new PlotError(T(locale, 'El mapa de calor necesita dos campos de categoría, `x` e `y`.', 'A heatmap needs two category fields, `x` and `y`.'), T(locale, 'Indica `x`, `y` y `value`.', 'Set `x`, `y` and `value`.') + ` ${fields.join(', ')}`);
   // Un panel de un facet: filas, columnas y escala de color de todos.
   const xs = spec._xs ?? inOrder(uniq(data.map((r) => String(r[x]))), spec.xGroup ? null : fieldKind(data, x));
   const ys = spec._ys ?? inOrder(uniq(data.map((r) => String(r[y]))), spec.yGroup ? null : fieldKind(data, y));
@@ -141,7 +142,7 @@ export function heatmap(spec, theme) {
   const reserve = towardRight ? Math.max(0, maxLab * Math.abs(cos) - cw0 / 2) : 0;
   // Columnas nominales que no caben en una línea: en varias o giradas, ninguna sin nombre.
   const nominal = !rot && spec.xLabelAngle === undefined && fieldKind(data, x) === 'category' && !ordinalOrder(xs);
-  const xName = dateNames(xs, locale);
+  const xName = dateNames(xs, locale), yName = dateNames(ys, locale);
   const names = nominal ? catLabels(xs, cw0, { every: Math.max(1, Math.floor(spec.xTicks?.every ?? 1)), top }) : null;
   const lean = names ? names.reach(cw0 / 2 + (top ? 0 : gW + yW)) * 1.15 : 0; // al ceder ancho, las columnas se angostan
   if (names) { headH += names.extra; if (spec.height === undefined) area.h += names.extra; }
@@ -154,8 +155,8 @@ export function heatmap(spec, theme) {
   const yEvery = ctx.noCats && !above ? NaN : Math.max(1, Math.floor(spec.yTicks?.every ?? 1));
   // El nombre de la fila: a la izquierda (por defecto) o sobre ella.
   const rowLabel = (b, j, fill) => (above
-    ? text(inner.x, rowY(j) - 4, truncate(b, inner.w, 12), { fill, fontSize: 12 })
-    : rowName(inner.x - 10, rowY(j) + ch / 2, b, yW - 12, { fill, rowH: ch * yEvery, textAnchor: 'end' }));
+    ? text(inner.x, rowY(j) - 4, truncate(yName(b), inner.w, 12), { fill, fontSize: 12 })
+    : rowName(inner.x - 10, rowY(j) + ch / 2, yName(b), yW - 12, { fill, rowH: ch * yEvery, textAnchor: 'end' }));
   frame.fit(inner.y + inner.h + below + gH);
   frame.plotArea(inner);
   if (spec._measure) return frame.outline();
@@ -302,12 +303,16 @@ export function heatmap(spec, theme) {
  */
 function inOrder(vals, kind) {
   if (!kind) return vals; // con grupos manda el orden de los datos
+  const none = vals.filter(isNoData);
+  if (none.length) return [...inOrder(vals.filter((v) => !isNoData(v)), kind), ...none];
   const measure = kind !== 'category';
   const want = measure ? [...vals].sort((a, b) => xValue(a, kind) - xValue(b, kind) || 0) : ordinalOrder(vals);
   if (!want || (measure && vals.some((v) => !Number.isFinite(xValue(v, kind))))) return vals;
   const at = new Map(want.map((v, i) => [v, i])), ix = vals.map((v) => at.get(v));
   const ups = ix.filter((v, i) => i && v > ix[i - 1]).length, downs = ix.length - 1 - ups;
-  return Math.min(ups, downs) <= (measure ? 0 : 1) ? vals : want;
+  // Ya en orden, al revés, o un ciclo que parte en otro mes (el último va antes que el primero); «0-4, 10-14, 5-9» no lo es.
+  const first = ix[0], last = ix[ix.length - 1];
+  return !Math.min(ups, downs) || (!measure && ((downs === 1 && last < first) || (ups === 1 && last > first))) ? vals : want;
 }
 
 /** `cellGap`: un número (ambos ejes) o [x, y]; 2 px por defecto, menos en celdas muy chicas. */

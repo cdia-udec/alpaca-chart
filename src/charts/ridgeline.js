@@ -7,7 +7,7 @@ import { measure, truncate, wrapBalanced } from '../text.js';
 import { makeFormat, formatNumber, parseDate, formatDate } from '../format.js';
 import { dateUnit } from '../scale.js';
 import { seriesColors, ramp, isColor, contrast } from '../theme.js';
-import { ensureData, fieldsOf, fieldKind, requireField, uniq, num, blank, humanize, highlightSet, seriesField, colorLiteral, ordinalOrder, PlotError } from '../data.js';
+import { ensureData, fieldsOf, fieldKind, requireField, uniq, num, numAsc, blank, humanize, highlightSet, seriesField, colorLiteral, ordinalOrder, PlotError } from '../data.js';
 import { gridX, axisDomain, tickFmt, refLinesX, objList } from '../axes.js';
 import { createFrame } from '../frame.js';
 import { kde, scottBandwidth, quantile, sortedNums, extent, median, naturalBounds } from '../stats.js';
@@ -57,7 +57,7 @@ export function ridgeline(spec, theme) {
   const med = new Map([...allOf].map(([k, v]) => [k, quantile(v, 0.5)]));
   let cats = [...groups.keys()];
   const kind = kindOf(y);
-  if (kind === 'year' || kind === 'number') cats.sort((a, b) => num(a) - num(b));
+  if (kind === 'year' || kind === 'number') cats.sort(numAsc);
   else if (kind === 'date') cats.sort((a, b) => parseDate(a) - parseDate(b));
   else cats = ordinalOrder(cats) ?? cats;
   if (spec.sort === 'median' || spec.sort === 'asc') cats.sort((a, b) => med.get(a) - med.get(b));

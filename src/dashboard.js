@@ -3,10 +3,10 @@
 // de datos de cada tarjeta (pestaña Tabla y descarga CSV) y las descargas.
 // El plan (orden, anchos, colores comunes), el marcado y la revisión viven en
 // src/dashboard-node.js; los hallazgos y las tarjetas, en src/dashboard-story.js.
-import { num, uniq, aggregate, humanize, toRows, push } from './data.js';
-import { makeFormat, formatNumber, statFormat } from './format.js';
+import { num, uniq, aggregate, aggregateName, blank, humanize, ordinalOrder, toRows, push } from './data.js';
+import { makeFormat, formatNumber, percentScale, statFormat } from './format.js';
 import { esc } from './svg.js';
-import { timeValues } from './base.js';
+import { aggregateOf, shownSpec, timeValues } from './base.js';
 import { render, mergeView, withView } from './runtime.js';
 import { esEn as T, langOf } from './i18n.js';
 import { csvQuote, chartsOf } from './meta.js';
@@ -25,7 +25,7 @@ export const storyWords = (locale) => W[langOf(locale)];
 
 // ── Tabla de datos de un gráfico ───────────────────────────────────────────
 // Campos que identifican filas (dimensiones) y los que se miden.
-const DIMS = ['x', 'series', 'hue', 'label', 'key', 'row', 'axis', 'task', 'group', 'age', 'sex', 'from', 'to', 'text'];
+const DIMS = ['x', 'series', 'hue', 'label', 'key', 'row', 'axis', 'task', 'group', 'age', 'sex', 'from', 'to', 'text', 'facet', 'col'];
 const MEASURES = ['y', 'value', 'size', 'start', 'end', 'progress'];
 // Tipos que agregan filas repetidas (suman por categoría), como el gráfico.
 const AGG_TYPES = new Set(['bar', 'line', 'area', 'donut', 'pie', 'treemap', 'sunburst', 'choropleth', 'symbolmap', 'heatmap', 'dumbbell', 'bump', 'slope', 'waffle', 'radar', 'pyramid', 'alluvial', 'ribbon', 'sankey', 'chord', 'count', 'countplot']);
@@ -57,6 +57,7 @@ export function tablesOf(spec) {
 
 /** Columnas y filas de los datos que muestra un gráfico (agregadas como él si hay repetidas). */
 export function tableOf(spec) {
+  if (spec && Array.isArray(spec.data) && spec.data.length && (spec.time || spec.exclude)) spec = shownSpec(spec);
   const data = Array.isArray(spec && spec.data) ? spec.data.filter((r) => r && typeof r === 'object' && !Array.isArray(r)) : null;
   if (!data || !data.length || NO_TABLE.has(spec.type)) return null;
   const has = (f) => typeof f === 'string' && data.some((r) => Object.hasOwn(r, f));
@@ -72,7 +73,7 @@ export function tableOf(spec) {
   let rows;
   const dup = dims.length && new Set(data.map((r) => dims.map((d) => String(r[d])).join('\u0001'))).size < data.length;
   if (AGG_TYPES.has(spec.type) && dims.length && (dup || count)) {
-    const how = AGGS.has(spec.aggregate) ? spec.aggregate : 'sum';
+    const how = AGGS.has(aggregateOf(spec)) ? aggregateOf(spec) : 'sum';
     const groups = new Map();
     for (const r of data) {
       const k = dims.map((d) => String(r[d])).join('\u0001');
@@ -139,11 +140,18 @@ export function computeKpi(def, rows) {
   return Number.isFinite(v) && def.scale ? v * def.scale : v;
 }
 function rawKpi(def, rows) {
-  const agg = def.agg ?? def.aggregate ?? (def.field ? 'sum' : 'count');
+  const how = def.agg ?? def.aggregate ?? (def.field ? 'sum' : 'count');
+  let agg = how;
+  if (how !== 'distinct' && how !== 'ratio') try { agg = aggregateName(how); } catch { return NaN; } // desconocido: «—» y un aviso de lint, nunca otra cifra
   if (agg === 'count') return rows.length;
-  if (agg === 'distinct') return uniq(rows.map((r) => r[def.field])).length;
+  if (agg === 'distinct') return uniq(rows.map((r) => r[def.field]).filter((v) => !blank(v))).length;
   const vals = rows.map((r) => num(r[def.field])).filter(Number.isFinite);
-  if (agg === 'ratio' && def.over) { const a = vals.reduce((x, y) => x + y, 0); const b = rows.map((r) => num(r[def.over])).filter(Number.isFinite).reduce((x, y) => x + y, 0); return b ? a / b : NaN; }
+  if (agg === 'ratio') {
+    if (!def.over) return NaN;
+    const a = vals.reduce((x, y) => x + y, 0);
+    const b = rows.map((r) => num(r[def.over])).filter(Number.isFinite).reduce((x, y) => x + y, 0);
+    return b ? a / b : NaN;
+  }
   return vals.length ? aggregate(vals, agg) : NaN;
 }
 
@@ -162,7 +170,7 @@ export function kpiMarkup(plan, rows, list = plan.kpis, rowsFor = null) {
     const v = cmp ? computeKpi(k, inPeriod(cmp.current)) : computeKpi(k, rows || []);
     // `deltaFormat: "points"`: una tasa cambia en puntos (0,23 → 0,234 = +0,4 pts), no en %.
     const points = k.deltaFormat === 'points';
-    if (cmp && k.delta === undefined) { const pv = computeKpi(k, inPeriod(cmp.previous)); k = { ...k, delta: !Number.isFinite(pv) ? undefined : points ? v - pv : pv ? (v - pv) / Math.abs(pv) : undefined, period: k.period ?? `vs ${cmp.previous}` }; }
+    if (cmp && k.delta === undefined && !blank(cmp.previous)) { const pv = computeKpi(k, inPeriod(cmp.previous)); k = { ...k, delta: !Number.isFinite(pv) ? undefined : k.deltaFormat != null && k.deltaFormat !== 'percent' ? v - pv : pv ? (v - pv) / Math.abs(pv) : undefined, period: k.period ?? `vs ${cmp.previous}` }; }
     // `trendBy: "mes"`: minigráfico calculado (mismo agregado por periodo).
     if (k.trendBy && !k.trend && rows && rows.length) {
       const by = new Map();
@@ -170,7 +178,7 @@ export function kpiMarkup(plan, rows, list = plan.kpis, rowsFor = null) {
       for (const r of cmp && cmp.field !== k.trendBy ? inPeriod(cmp.current) : rows) { const key = r[k.trendBy]; push(by, key, r); }
       // Periodos numéricos (1…12) se ordenan como números; el resto, como texto (fechas ISO).
       const allNum = [...by.keys()].every((x) => Number.isFinite(num(x)));
-      const ks = [...by.keys()].sort((x, y) => (allNum ? num(x) - num(y) : String(x) < String(y) ? -1 : String(x) > String(y) ? 1 : 0));
+      const ks = (!allNum && ordinalOrder([...by.keys()])) || [...by.keys()].sort((x, y) => (allNum ? num(x) - num(y) : String(x) < String(y) ? -1 : String(x) > String(y) ? 1 : 0));
       let tr = ks.map((x) => computeKpi(k, by.get(x)));
       // `cumulative: true`: el acumulado (el total del periodo entero se ve crecer).
       if (k.cumulative) { let acc = 0; tr = tr.map((x) => (acc += Number.isFinite(x) ? x : 0)); }
@@ -178,17 +186,21 @@ export function kpiMarkup(plan, rows, list = plan.kpis, rowsFor = null) {
     }
     // La tendencia lleva el color de su medida, el mismo de sus gráficos.
     const hue = plan.measureColors?.[measureKey(k)] ?? 'var(--d-accent)';
-    const fmt = statFormat(k.format, locale, [v]);
+    // Fracción o puntos: lo dicen todos los valores del campo, no esta cifra sola. Una razón es siempre fracción.
+    const field = k.value === undefined && k.field ? (plan.data || rows || []).map((r) => num(r[k.field])).filter(Number.isFinite).map((x) => x * (k.scale || 1)) : [];
+    const scaleOf = (k.agg ?? k.aggregate) === 'ratio' ? [1] : field.length ? field : [v];
+    const fmt = statFormat(k.format, locale, k.format === 'percent' || k.format?.type === 'percent' ? scaleOf : [v]);
     const shown = k.display ?? (Number.isFinite(v) ? fmt(v) : '—');
     let d = '';
-    let delta = k.delta !== undefined ? num(k.delta) : k.previous !== undefined && num(k.previous) ? (v - num(k.previous)) / Math.abs(num(k.previous)) : NaN;
+    const given = !blank(k.delta), prev = num(k.previous), abs = k.deltaFormat != null && k.deltaFormat !== 'percent';
+    let delta = given ? num(k.delta) : abs ? v - prev : prev ? (v - prev) / Math.abs(prev) : NaN;
     // deltaFormat distinto de "percent": la variación es absoluta (+46 escaños, +2,7 puntos),
     // en el formato del KPI ("number") o en el que se indique.
-    const absolute = k.delta !== undefined && k.deltaFormat != null && k.deltaFormat !== 'percent' && !points;
+    const absolute = abs && !points;
     if (Number.isFinite(delta)) {
-      if (!absolute && !points && Math.abs(delta) > 1.5 && k.delta !== undefined && !cmp) delta /= 100;
+      if (!absolute && !points && given && !cmp && (Math.abs(delta) > 1.5 || /%\s*$/.test(String(k.delta)))) delta /= 100;
       // Puntos: en la escala de la cifra (una fracción se lleva a puntos porcentuales).
-      const ptsScale = points && Number.isFinite(v) && Math.abs(v) <= 1.5 ? 100 : 1;
+      const ptsScale = points && Number.isFinite(v) ? percentScale(scaleOf) : 1;
       // Una variación que se redondea a 0 se dice "sin cambio" (sin flecha verde engañosa).
       const flat = points ? Math.abs(delta * ptsScale) < 0.05 : absolute ? delta === 0 : Math.abs(delta) < (Math.abs(delta) < 0.1 ? 0.0005 : 0.005), up = delta > 0 && !flat, good = flat ? null : up === ((k.good ?? 'up') === 'up');
       const c = good === null ? 'var(--d-lede)' : good ? 'var(--d-good)' : 'var(--d-bad)';
@@ -232,6 +244,9 @@ export function filterSpec(spec, plan, active, locale) {
   return s;
 }
 
+/** Las filas compartidas que pasan los filtros activos (`skip`: el campo que no filtra). */
+export const rowsOf = (plan, active, skip) => (plan.data || []).filter((r) => plan.filters.every((f, i) => f.field === skip || active[i] == null || active[i] === '' || !hasField(r, f.field) || String(r[f.field]) === String(active[i])));
+
 // ── Navegador: interacción (filtros) ───────────────────────────────────────
 /** Conecta filtros y gráficos de un dashboard ya en el DOM (lo hace dashboard() en su página). */
 export function mountDashboard(root, plan) {
@@ -270,6 +285,7 @@ export function mountDashboard(root, plan) {
       drawn[p.id] = { f, s };
       // La pestaña Tabla muestra lo mismo que el gráfico filtrado.
       if (tab && (on || tab.dataset.filtered)) { tab.innerHTML = tableMarkup(f, plan.locale); tab.dataset.filtered = on ? '1' : ''; }
+      if (f !== p.spec && Array.isArray(f.data) && !f.data.length && !f.plots) { handles[p.id]?.destroy(); delete handles[p.id]; fig.innerHTML = `<p class="pa-tnote">${esc(storyWords(plan.locale).noData)}</p>`; continue; }
       const v = (views[p.id] = mergeView(views[p.id] || {}, handles[p.id]?.view || {}));
       if (last) {
         // El filtro del periodo manda sobre el botón del gráfico; con otras filas se vuelve a la primera página.
@@ -285,7 +301,7 @@ export function mountDashboard(root, plan) {
     }
     // KPIs calculados: se recalculan con los filtros (los de arriba y los de cada sección).
     if (liveKpis) {
-      const rowsFor = (skip) => plan.data.filter((r) => plan.filters.every((f, i) => f.field === skip || active[i] == null || active[i] === '' || !hasField(r, f.field) || String(r[f.field]) === String(active[i])));
+      const rowsFor = (skip) => rowsOf(plan, active, skip);
       const rows = rowsFor();
       kslots.forEach((slot) => {
         const list = lists[slot.dataset.k || 'top'];

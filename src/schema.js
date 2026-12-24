@@ -12,8 +12,8 @@ const numPair = (d) => ({ type: 'array', items: { type: 'number' }, minItems: 2,
 const formatSpec = (d) => ({
   description: d,
   anyOf: [
-    { type: 'string', enum: ['number', 'compact', 'percent', 'currency', 'integer'] },
-    { type: 'object', properties: { type: { type: 'string', enum: ['number', 'compact', 'percent', 'currency', 'integer'] }, prefix: { type: 'string' }, suffix: { type: 'string' }, decimals: { type: 'integer', minimum: 0, maximum: 20 }, currency: { type: 'string' }, scale: { type: 'number' } } },
+    { type: 'string', enum: ['number', 'compact', 'percent', 'currency', 'integer', 'year'] },
+    { type: 'object', properties: { type: { type: 'string', enum: ['number', 'compact', 'percent', 'currency', 'integer', 'year'] }, prefix: { type: 'string' }, suffix: { type: 'string' }, decimals: { type: 'integer', minimum: 0, maximum: 20 }, currency: { type: 'string' }, scale: { type: 'number' } } },
   ],
 });
 /** Escala de color continua: nombre de matplotlib, lista de colores u objeto. */
@@ -91,6 +91,7 @@ export const schema = {
     textField: field('wordcloud: field holding free text in each row; words are counted across rows.'),
     background: { type: 'boolean', description: 'false drops the background rectangle (the page shows through); with `bare`, true draws it.' },
     stopwords: { type: 'array', items: { type: 'string' }, description: 'wordcloud: extra words to ignore when counting raw text.' },
+    minLength: { type: 'integer', minimum: 1, description: 'wordcloud: shortest word counted from raw text (default 3 letters).' },
     minFont: { type: 'number', description: 'wordcloud: smallest font size (default 11).' },
     maxFont: { type: 'number', description: 'wordcloud: largest font size (default from the panel size).' },
 
@@ -246,6 +247,7 @@ export const schema = {
     linkage: { type: 'array', items: { type: 'array', items: { type: 'number' } }, description: 'dendrogram: a scipy-style linkage matrix (n − 1 rows [a, b, height, count]); indices < n are leaves. Pair it with `labels` (one per observation).' },
     clusters: { type: 'array', items: { type: 'string' }, description: 'dendrogram: names for the groups that `cut` makes, in leaf order.' },
     parent: field('dendrogram: field with the parent id of each row (empty for the root).'),
+    id: field('Field with the id of each node, in dendrogram rows and flowchart nodes (default "id").'),
     heightField: field('dendrogram: field with the height at which a node joins its children (default "height"). With rows input, `series` colors each leaf by a field (a swatch at its end, no `cut` needed; legend unless `legend: false`), `size` weighs it, `sub` adds a second line and `xLabel` titles the height axis.'),
     shareFormat: { description: 'alluvial: a function (percent 0–100 → text) for the shares written in labels and tooltips.' },
     nodeWidth: number('alluvial: thickness of each column, px (8; 6 below 520 px).'),
@@ -286,6 +288,7 @@ export const schema = {
     outsideLabel: { type: 'string', description: 'rail (and table `range` columns): how the tooltip says a value or reference falls past a clipped end (default "fuera de la escala" / "beyond the scale"), e.g. "más allá de la comuna más alta". Text or a field of the row.' },
     fallback: { type: 'string', enum: ['value', 'none'], description: 'rail: what a row without min/max (and no `domain`) shows: the figure alone (default) or nothing. Never a lone dot.' },
     dot: bool('spark: false hides the end dot.'),
+    lineWidth: number('spark: line width in px (default 1.75). choropleth: width of rivers and roads (default 2.5).'),
     dotRadius: number('spark: end dot radius in px. rail: the dot radius (default 4.5 at 18 px tall). dotplot: dot radius in px, not capped by the pixel width of a bin (a fine bin in a narrow box keeps readable dots; neighbours may touch). With an explicit `height` it still shrinks so the tallest stack fits.'),
     unit: number('gantt: name of the unit of a numeric axis in tooltips ("weeks"). waffle: what one square is worth (default 1, or a round number when the total passes `maxSquares`).'),
     maxSquares: { type: 'integer', description: 'waffle: most squares before each square is worth a round `unit` (default 400).' },
@@ -319,15 +322,15 @@ export const schema = {
 
     // Scales and axes
     xScale: { type: 'string', enum: ['linear', 'log'], description: 'line/area/scatter/bubble/regplot/hist/kde/ecdf/hexbin/ridgeline: "log" for magnitudes that span several orders. Horizontal box/violin/strip/swarm/point: the same.' },
-    yScale: { type: 'string', enum: ['linear', 'log'], description: 'line/area/scatter/bubble/regplot/hist/hexbin/bump/box/violin/strip/swarm/point: "log" shows growth rates. Bars stay linear: their length must start at 0.' },
-    xDomain: { type: 'array', items: { type: 'number' }, description: 'Fixed x domain [min, max]. dumbbell: the value axis.' },
+    yScale: { type: 'string', enum: ['linear', 'log'], description: 'line/area/scatter/bubble/regplot/jointplot/hexbin/slope/bump/box/violin/strip/swarm/point: "log" shows growth rates. Bars stay linear: their length must start at 0.' },
+    xDomain: { type: 'array', items: { anyOf: [{ type: 'number' }, { type: 'string' }] }, description: 'Fixed x domain [min, max]: two numbers, or two dates on a time axis ("2024-01"). dumbbell: the value axis.' },
     yDomain: { type: 'array', items: { type: 'number' }, description: 'Fixed value-axis domain [min, max].' },
     valueDomain: numPair('box/violin/strip/swarm/point/radar: fixed value-axis domain [min, max] whatever the orientation.'),
     orient: { type: 'string', enum: ['v', 'h'], description: 'box/violin/strip/swarm/point: "v" vertical or "h" horizontal (same as `horizontal`).' },
     zero: { type: 'boolean', description: 'line: force (or prevent) a y axis starting at zero. dumbbell: true puts 0 on the value axis. spark: true puts 0 in the scale and the fill starts at 0.' },
     xLabel: { type: 'string', description: 'x-axis title.' },
     yLabel: { type: 'string', description: 'y-axis title (drawn horizontally above the axis).' },
-    format: formatSpec('Value format: "number" | "compact" | "percent" | "currency" | "integer", or { type, prefix, suffix, decimals (0–20), currency }.'),
+    format: formatSpec('Value format: "number" | "compact" | "percent" | "currency" | "integer" | "year" (no thousands separator), or { type, prefix, suffix, decimals (0–20), currency }.'),
     xFormat: formatSpec('Format of x values when x is a measure (scatter, regplot, hist). dumbbell: the value-axis ticks (default: `format`, or the ticks\' own decimals when `format` is a function). line on dates: "year" writes only the year (censuses with exact dates).'),
     yFormat: formatSpec('Format of the y-axis ticks (line, area, bar: the value axis), apart from `format`, which writes labels and tooltips. Default: `format`.'),
 
@@ -365,6 +368,7 @@ export const schema = {
     // Statistics (seaborn)
     bins: { type: 'integer', description: 'hist/dotplot/jointplot/pairplot: number of bins. hexbin: cells across the x axis.' },
     binWidth: { type: 'number', description: 'hist/dotplot: bin width.' },
+    element: { type: 'string', enum: ['bars', 'step'], description: 'hist: "step" draws outlines instead of bars (the default with more than 4 overlaid groups).' },
     stat: { type: 'string', enum: ['count', 'percent', 'density', 'probability'], description: 'hist: what the y axis measures.' },
     kde: { type: 'boolean', description: 'hist: overlay a density curve.' },
     multiple: { type: 'string', enum: ['layer', 'stack', 'dodge', 'fill'], description: 'hist/kde with hue: how groups are combined.' },
@@ -392,6 +396,9 @@ export const schema = {
     filled: { description: 'scatter/bubble: the opposite of `hollow`: rows where this field is falsy are hollow. network: a field of `nodes` or a list of node ids that stay filled; every other node is hollow (e.g. the activities one place specializes in, lit on the same map).', anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] },
     lowess: { type: 'boolean', description: 'regplot: local regression instead of a straight line.' },
     logx: { type: 'boolean', description: 'regplot: fit y ~ log(x) with a log x axis.' },
+    frac: number('regplot with `lowess`: share of the points used in each local fit (default 2/3; smaller follows the data more closely).'),
+    scatter: bool('regplot: false draws only the fit, without the points.'),
+    truncate: bool('regplot: false carries the fit to the ends of the axis (default: only over the data).'),
     trend: { type: 'boolean', description: 'scatter: add a least-squares line and R².' },
     annotate: { type: 'boolean', description: 'regplot: show R² and n.' },
     kind: { type: 'string', enum: ['scatter', 'reg'], description: 'jointplot: center plot. pairplot: "reg" adds a least-squares line to every scatter panel.' },
@@ -459,13 +466,13 @@ export const schema = {
     xGroup: field('bar/heatmap/strip/box…: group consecutive categories of the horizontal axis (bar: of the category axis, either orientation). A tinted band with the group name runs along the axis; nothing is reordered.'),
     yGroup: field('heatmap: group consecutive rows; bar/strip: same as xGroup on a horizontal chart.'),
     xTicks: { anyOf: [{ type: 'object', properties: { every: { type: 'integer', minimum: 1 } } }, { type: 'string', enum: ['data'] }], description: 'heatmap/bar/strip: label every Nth category of the horizontal axis ({ every: 5 }); labels are still thinned further if they collide. line: "data" puts a tick at every x that holds a value (the census years) instead of round steps.' },
-    yTicks: { type: 'object', properties: { every: { type: 'integer', minimum: 1 } }, description: 'heatmap: label every Nth row; bar/strip horizontal: every Nth category.' },
+    yTicks: { anyOf: [{ type: 'object', properties: { every: { type: 'integer', minimum: 1 } } }, { type: 'boolean' }], description: 'heatmap: label every Nth row; bar/strip horizontal: every Nth category. kde: true shows the density axis, hidden by default.' },
     vars: { type: 'array', items: { type: 'string' }, description: 'corr/pairplot: the numeric fields to relate, in order (seaborn `vars`). Default: every numeric field (pairplot: the first 6). `y: [...]` works too.' },
     method: { type: 'string', enum: ['pearson', 'spearman'], description: 'corr: correlation coefficient. "pearson" (default, linear) or "spearman" (ranks: monotonic relations, robust to outliers).' },
     triangle: { anyOf: [{ type: 'string', enum: ['lower', 'full'] }, { type: 'boolean' }], description: 'corr: "lower" (default) shows each pair once, below the diagonal; "full" shows the whole symmetric matrix (default with `cluster`).' },
     cluster: bool('corr: reorder variables by hierarchical clustering (average linkage on 1 − r) and draw the dendrogram on top, like sns.clustermap. `type: "clustermap"` sets it.'),
     dendrogram: bool('corr with `cluster`: false hides the dendrogram but keeps the clustered order.'),
-    alpha: { type: 'number', exclusiveMinimum: 0, exclusiveMaximum: 1, description: 'corr: significance level (e.g. 0.05). Cells with p ≥ alpha are greyed out and a legend key explains it. p-values use Fisher\'s z.' },
+    alpha: { type: 'number', exclusiveMinimum: 0, exclusiveMaximum: 1, description: 'corr: significance level (e.g. 0.05). Cells with p ≥ alpha are greyed out and a legend key explains it. p-values use Student\'s t with n − 2 degrees of freedom.' },
     cellSize: number('corr/waffle: maximum cell size in px (cells are square).'),
     diag: { type: 'string', enum: ['hist', 'kde'], description: 'pairplot: what goes on the diagonal. Default "hist", or "kde" when `hue` is set.' },
     upper: { anyOf: [{ type: 'string', enum: ['corr', 'scatter'] }, { type: 'boolean', enum: [false] }], description: 'pairplot: above the diagonal, "corr" (default: Pearson r, tinted by strength, per `hue` group when there is room), "scatter" (mirror), or false (empty).' },
@@ -582,6 +589,13 @@ export const dashboardSchema = {
     kicker: { type: 'string', description: 'First word of the eyebrow above the title (default "Dashboard" / "Report", in the locale).' },
   },
 };
+
+/**
+ * Qué tipos usan cada opción, ya resuelto: { opción: "tipos.nombrados" }, una
+ * letra por tipo (su lugar en TYPES). En Node es null: lint lo lee de las
+ * descripciones. El bundle del navegador va sin ellas y trae esta tabla escrita.
+ */
+export const optionTypes = null;
 
 /** Un esquema sin sus descripciones (una propiedad que se llame "description" se queda). */
 export function stripDocs(o, names = false) {

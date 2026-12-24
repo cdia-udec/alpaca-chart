@@ -195,3 +195,20 @@ test('pirámide: edades y grupos larguísimos se recortan, sin barras de ancho n
   const g = plot({ type: 'pyramid', data: [{ age: '0-4', sex: 'Hombres ' + 'z'.repeat(200), v: 5 }, { age: '0-4', sex: 'Mujeres', v: 4 }], age: 'age', sex: 'sex', value: 'v' });
   assert.ok(!/<text[^>]*>[^<]*z{50}/.test(g));
 });
+
+test('pirámide: los errores no nombran un campo «undefined»', () => {
+  const r = safePlot({ type: 'pyramid', data: [{ edad: '0-4', hombres: 5, mujeres: 6 }, { edad: '5-9', hombres: 7, mujeres: 8 }], age: 'edad' });
+  assert.ok(!r.ok && !/undefined/.test(JSON.stringify(r.errors)), JSON.stringify(r.errors));
+  for (const type of ['donut', 'treemap']) assert.ok(!/undefined/.test(JSON.stringify(safePlot({ type, data: [{ a: 'x', b: 'y' }, { a: 'z', b: 'w' }], label: 'a' }).errors)), type);
+});
+
+test('lint: avisa si los dos periodos no usan los mismos tramos de edad', () => {
+  const mk = (ages, y) => ages.flatMap((e, i) => ['H', 'M'].map((s) => ({ e, s, y, n: 100 - i * 10 })));
+  const now = mk(['0-4', '5-9', '10-14', 'Ignorada'], 2024), old = mk(['0-9', '10-14'], 1992), same = mk(['0-4', '5-9', '10-14'], 1992);
+  const warn = (o) => (safePlot({ type: 'pyramid', age: 'e', sex: 's', value: 'n', data: now, ...o }).warnings || []).find((w) => w.code === 'pyramid-ages');
+  assert.match(warn({ compareData: old }).message, /0-4, 5-9, 0-9/);
+  assert.ok(warn({ data: [...now, ...old], time: 'y', compare: 1992 }));
+  assert.ok(warn({ data: [...now, ...old], compareField: 'y', compare: 1992 }));
+  assert.equal(warn({ compareData: same }), undefined, 'la edad ignorada no cuenta');
+  assert.equal(warn({ compareData: old, perYear: true }), undefined, 'por año de edad sí se comparan');
+});

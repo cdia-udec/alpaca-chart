@@ -11,7 +11,7 @@ Cada gráfico recibe una especificación con `data` (filas) y los nombres de cam
 | `title` | Opcional. Va sobre el gráfico; se divide en líneas, nunca se trunca. El título, el subtítulo, la fuente y la leyenda suman alto: el trazado conserva su tamaño, salvo que fijes `height` o `aspect`. |
 | `subtitle` | Opcional. Cómo leer el gráfico: medida, unidad, período. |
 | `source` | Opcional. Fuente de los datos, en letra pequeña abajo a la derecha. |
-| `ariaLabel` | El nombre accesible (el `aria-label`, el que lee un lector de pantalla) sin dibujar un título. Por omisión, `title`, o el tipo de gráfico si no hay. |
+| `ariaLabel` | El nombre accesible (el `aria-label`, el que lee un lector de pantalla) sin dibujar un título. Por omisión, `title`, o una frase escrita desde los datos («Gráfico de barras de ventas…») si no hay. |
 | `idPrefix` | Base de los ids internos del SVG: descripción de aria, recortes, degradados, patrones rayados y puntas de flecha (en mapas también el recorte y el patrón sin dato); cada uno queda `<idPrefix>-<tipo>`. Sin él, cada id lleva una huella de lo que el gráfico dibuja, sin los colores (las pieles y los colores `var(--x)` dan los mismos ids): dos gráficos que se dibujan distinto nunca comparten un id, y el mismo gráfico da los mismos ids en cada build. Úsalo cuando el mismo gráfico aparece dos veces en una página, o cuando los ids no deben cambiar con los datos; los paneles de un facet llevan `-0`, `-1`… |
 | `series` / `hue` | Campo que divide los datos en grupos de color. |
 | `highlight` | Un nombre o una lista: destaca esos y atenúa el resto. |
@@ -77,7 +77,7 @@ plot({
 | `columns` | Paneles por fila. Dentro de un panel, `span` y `rowSpan` dicen cuántas columnas y filas ocupa. |
 | `layout` | Un mosaico en vez de `columns`: una letra por panel, en orden (A es `plots[0]`), y `"."` para una celda vacía: `["AAB", "CCB"]`. |
 | `widths`, `heights` | Tamaño relativo de las columnas y de las filas: `[2, 1]`. |
-| `sharex`, `sharey` | `false` por defecto. `true`, `"row"` o `"col"` dan una escala común, rotulada sólo en los paneles de afuera. |
+| `sharex`, `sharey` | `false` por defecto. `true`, `"row"` o `"col"` dan una escala común, rotulada sólo en los paneles de afuera. Con `sharex`, una línea sobre columnas por año, mes o fecha pasa por el centro de cada columna, y dos paneles de columnas guardan los mismos lugares. |
 | `letters` | Una letra antes del título de cada panel: `true` o `"a"` → a), `"A"` → A), `"(a)"` → (a). |
 | `panelGap`, `panelHeight` | Px entre paneles (20) y alto de cada uno. |
 
@@ -263,7 +263,7 @@ plot({ type: 'dumbbell', data, x: 'año', y: 'años', series: 'sexo',
 
 ### `gantt` (`timeline`, `roadmap`, `schedule`, `cronograma`)
 
-Una fila por tarea: `task`, `start` y `end` (o `duration`). Fechas como `"2026-03-02"` o `"2026-03"`, con horas (`"2026-03-02T08:00"`), o números simples para semanas, sprints o años. Las fechas con día son **inclusivas**: una tarea del 3 al 5 de marzo dura 3 días. Una fila sin `end`, o con `end` igual a `start`, es un hito y se dibuja como un rombo con su fecha.
+Una fila por tarea: `task`, `start` y `end` (o `duration`). Fechas como `"2026-03-02"` o `"2026-03"`, con horas (`"2026-03-02T08:00"`), o números simples para semanas, sprints o años. Las fechas con día son **inclusivas**: una tarea del 3 al 5 de marzo dura 3 días. Una fila sin `end` (o con `duration: 0`, o con un campo `milestone` verdadero) es un hito y se dibuja como un rombo con su fecha; con fechas al día, un `end` igual a `start` es una barra de un día.
 
 El eje de tiempo va arriba, como en un calendario. Con `group`, cada fase abre con su nombre y una barra resumen delgada en su color, así que no hace falta leyenda. La parte rellena de cada barra es el avance; el resto queda en un tono claro del mismo color. Las dependencias son flechas delgadas en ángulo recto detrás de las barras.
 
@@ -362,7 +362,7 @@ plot({ type: 'corr', data, vars: ['income', 'schooling', 'poverty', 'density'], 
 | `method` | `"pearson"` (por defecto) o `"spearman"` (rangos: relaciones monótonas, robusta ante valores atípicos). |
 | `triangle` | `"lower"` (por defecto) o `"full"`. |
 | `cluster` | Reordena por agrupamiento jerárquico (enlace promedio sobre 1 − r) y dibuja el dendrograma arriba. `type: "clustermap"` lo activa y muestra la matriz completa; `dendrogram: false` mantiene el orden sin el árbol. |
-| `alpha` | Pone en gris los pares con p ≥ alpha (z de Fisher) y agrega una clave a la leyenda. |
+| `alpha` | Pone en gris los pares con p ≥ alpha (t de Student) y agrega una clave a la leyenda. |
 | `order` | Orden de las variables (lista). |
 | `highlight` | Una variable: su fila y su columna se mantienen y el resto se atenúa. |
 | `labelsFor` | Nombres para mostrar, p. ej. `{ areas_verdes: "Green space" }`. |
@@ -517,7 +517,7 @@ Las áreas son exactas: la franja del título de un grupo se suma a su área y n
 
 ### `pyramid` (`populationpyramid`)
 
-Grupos de edad (`age` o `y`), dos lados (`sex`, `series` o `hue`) y un valor. Barras enfrentadas con las edades en la columna central; `percent: true` para proporciones de la población; `compareData`, o `time` + `compare`, dibuja un año anterior como un contorno escalonado.
+Grupos de edad (`age` o `y`), dos lados (`sex`, `series` o `hue`) y un valor. Barras enfrentadas con las edades en la columna central; `percent: true` para proporciones de la población; `compareData`, o `time` + `compare`, dibuja un año anterior como un contorno escalonado (los dos periodos necesitan los mismos tramos; si no, `safePlot` avisa y `perYear: true` los compara).
 
 **Censo a censo, con tramos irregulares.** Los censos antiguos agrupan la edad de otro modo (quinquenios, decenios, 0-6 y 7-14…). `perYear: true` pasa el eje de edad a años: cada barra mide de alto lo que cubre su tramo y de largo su valor dividido por esos años (personas por año de edad, o con `percent` el porcentaje de la población por año de edad); así tramos de distinto ancho se comparan y otro censo se superpone como contorno. Los tramos se leen del rótulo (`"0-4"`, `"0 a 4"`, `"80 y más"`, `"80+"`, `"menos de 1"`, una edad sola) o de los campos `ageFrom` / `ageTo` (`ageTo` vacío = abierto). Los rótulos pueden ir en meses (`"hasta 1 mes"`, `"de 1 a 3 meses"`, `"de 6 meses a 1 año"`). Un tramo abierto va rayado hasta `ageMax` (100 por omisión) y se rotula; una fila de edad ignorada (`"Ignorada"`, `"sin dato"`, `"unknown"` o tu propio `ageUnknown`) se escribe aparte bajo la pirámide, nunca repartida entre los tramos. Un rótulo que no se entiende detiene el dibujo con un error; no se descarta.
 
@@ -722,6 +722,11 @@ plot({ type: 'pointmap', data: cities, lon: 'lon', lat: 'lat', size: 'population
 | `tilesKey` | Clave o token para CARTO, Mapbox o Esri. |
 | `tileStyle` | `"muted"` (por defecto) desatura las teselas y las tiñe con el tema (un mapa nocturno azul marino en `noche`); `"original"` las deja tal cual. |
 | `tileOpacity`, `zoom`, `center` | Opacidad de las teselas, nivel de ampliación fijo y centro `[lon, lat]`. |
+| `basemap` | `false` quita el contorno del mundo incluido y su atribución "Natural Earth" (el tono del agua queda). Para mapas a escala de ciudad con `tiles: false`, donde el contorno de 110 m es una línea gris gruesa. |
+| `markAttrs` | `{ "data-group": "campo" }`: un atributo `data-*` en cada punto, tomado de ese campo de su fila, para cambiar su estilo o filtrar puntos con CSS. Solo en marcas `<circle>` (hasta 1 500 puntos). Con `tooltip: false` la capa densa tampoco lleva su índice para el mouse. |
+| `denseDots` | Sobre 1 500 puntos (scatter y pointmap) cada punto es un trazo de largo cero con punta redonda (`m dx dy h0`, unos 10 bytes en vez de 45 con dos arcos); `false` mantiene los círculos de dos arcos. |
+| `merge` | Choropleth: `true` escribe las regiones que se pintan igual en todas las vistas, y que no llevan nada propio (sin tooltip en ninguna vista, sin `href`, ni destacadas, atenuadas o punteadas), como un solo `<path>` por pintura (clase `pa-merged`) en vez de uno cada una. Para mapas de miles de regiones chicas (manzanas, zonas censales) con `tooltip: false`: cada región pesa lo que pesan sus coordenadas, unos 100 bytes menos (5 700 manzanas con tres vistas: de 970 KB a 260 KB). Esas regiones no tienen elemento propio: ni `data-key`, ni contorno al pasar el mouse. Las que llevan tooltip o enlace conservan su `<path>`, dibujado encima. No sirve con `sprite`. |
+| `fillClasses` | Choropleth con más de 1 500 regiones: el relleno va en una regla CSS por color (clase `pfN` en cada región, reglas en el `<style>` del mapa) en vez de un `fill` en cada path, unos 11 bytes menos por región. Los colores que no caben en una regla (la trama de sin dato) conservan su `fill`. `false` deja un atributo `fill` en cada región. |
 | `labels`, `labelValues` | Cuántos puntos nombrar (los 8 más grandes por defecto), o una lista; `labelValues: false` oculta los valores. |
 
 La atribución siempre se dibuja. Las teselas son imágenes externas: se ven en SVG en línea, `render()` y `toHTML()`, **no** cuando el SVG se usa como `<img>`, se abre desde un conversor a PDF o sin conexión; en esos casos el contorno vectorial del mundo que está debajo sigue dando contexto. `await embedTiles(svg)` las incrusta como URI data: (no para OSM, cuya política de teselas prohíbe las descargas masivas; usa `esri-gray` o tu propio servidor). Solo descarga imágenes https de hosts públicos (nada de localhost ni IPs privadas, sin redirecciones, hasta 2 MB por tesela); pasa `{ hosts: ['teselas.ejemplo.com'] }` para permitir solo tus servidores. Para mucho tráfico, usa un proveedor con clave o tus propias teselas: los servidores de OSM son donados.
@@ -911,7 +916,7 @@ plot({
 |---|---|---|
 | `bar` | Valor + barra de datos en una escala compartida (divergente en torno a 0) | Es la columna numérica principal (`value`/`y`, o el primer número); `bars: false` la desactiva |
 | `delta` | ▲ / ▼ + cambio con signo, en verde o rojo según `good` (`"down"` para costos) | El campo se llama var, change, delta, growth, yoy, cambio, variación… |
-| `heat` | Celda teñida con una escala secuencial (divergente cuando cruza el 0); `colorScale` por columna | No se infiere |
+| `heat` | Celda teñida con una escala secuencial (divergente cuando cruza el 0); `colorScale` por columna, también por clases: `{ colors, breaks }` | No se infiere |
 | `sparkline` | Minilínea, con el último punto en el color de acento | El campo contiene listas de números |
 | `progress` | Porcentaje + medidor; contra `target` (campo o número) o como 0–1 / 0–100 | El campo se llama progress, avance, completion…, o meta/target/goal con fracciones |
 | `badge` | Píldora de estado | Los valores son palabras de estado (done, at risk, late, in progress… en es/en/pt/fr/de): colores de bien, advertencia, crítico e información |

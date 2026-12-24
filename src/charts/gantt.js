@@ -30,7 +30,10 @@ import { esEn as T, say } from '../i18n.js';
 import { listText } from '../meta.js';
 
 const DAY = 864e5;
-const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.trim());
+const isMonth = (v) => typeof v === 'string' && /^\d{4}-\d{2}$/.test(v.trim());
+
+/** Hoy (o la hora de ahora) según el reloj local, en la escala del eje (hora tal cual, como UTC). */
+const nowLocal = (clock) => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), clock ? d.getHours() : 0, clock ? d.getMinutes() : 0); };
 
 /** Lista de dependencias: "A", ["A", "B"] o "A, B". */
 const depsOf = (v, names) => (blank(v) ? [] : names.has(String(v).trim()) ? [v] : Array.isArray(v) ? v.map(String) : String(v).split(/\s*[,;|]\s*/)).map((s) => String(s).trim()).filter(Boolean);
@@ -47,8 +50,8 @@ export function gantt(spec, theme) {
     ?? pick(/^(task|tarea|actividad|activity|item|nombre|name|hito|entregable|deliverable)/i, (f) => kind[f] === 'category')
     ?? fields.find((f) => kind[f] === 'category');
   const startF = spec.start ?? (typeof spec.x === 'string' ? spec.x : null) ?? pick(/^(start|inicio|desde|begin|comienzo|from)/i) ?? fields.find((f) => kind[f] === 'date');
-  const durF = spec.duration ?? null;
-  const endF = spec.end ?? spec.x2 ?? (durF ? null : pick(/^(end|fin|hasta|finish|termino|término|due|vence|to)$/i) ?? fields.find((f) => f !== startF && kind[f] === 'date'));
+  const endF = spec.end ?? spec.x2 ?? (spec.duration ? null : pick(/^(end|fin|hasta|finish|termino|término|due|vence|to)$/i) ?? fields.find((f) => f !== startF && kind[f] === 'date'));
+  const durF = spec.duration ?? (endF ? null : pick(/^(duration|duraci[oó]n|days|d[ií]as)$/i, (f) => kind[f] === 'number')) ?? null;
   const groupF = spec.group ?? seriesField(spec)
     ?? pick(/^(phase|fase|group|grupo|stream|workstream|etapa|equipo|team|area|área|categoria|categoría)$/i, (f) => f !== taskF && kind[f] === 'category');
   const progF = spec.progress ?? pick(/^(progress|avance|progreso|complete|completado|done|pct)$/i);
@@ -65,7 +68,14 @@ export function gantt(spec, theme) {
   const isTime = kind[startF] === 'date' || (endF && kind[endF] === 'date');
   const toT = (v) => (isTime ? parseDate(v) : num(v));
   // Años sueltos (1950, 2024): se escriben sin separador de miles.
-  const inYears = !isTime && kind[startF] === 'year' && spec.format === undefined;
+  const isYr = (v) => blank(v) || (Number.isInteger(num(v)) && num(v) >= 1500 && num(v) <= 2200);
+  const inYears = !isTime && (spec.format === undefined || spec.format === 'year') && (kind[startF] === 'year' || data.every((r) => isYr(r[startF]) && (!endF || isYr(r[endF]))));
+  // Fechas al día (ISO, dd/mm/aaaa, Date o medianoche): el fin es inclusivo; un mes («2025-03») termina con el mes.
+  // La escala del avance es de la columna: 1 entre 50 y 100 es 1%, no 100%.
+  const p100 = !!progF && data.some((r) => num(r[progF]) > 1.5);
+  const days = isTime && data.every((r) => [r[startF], endF ? r[endF] : null].every((v) => { const t = parseDate(v); return !Number.isFinite(t) || t % DAY === 0; }));
+  const isDay = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.trim())) || (days && Number.isFinite(parseDate(v)));
+  const endOf = (v) => { const t = toT(v); if (!isTime || !Number.isFinite(t)) return t; const d = new Date(t); return isMonth(v) ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) : isDay(v) ? t + DAY : t; };
   const allNames = new Set(data.map((r) => String(r[taskF] ?? '').trim()));
   // ── Tareas ──────────────────────────────────────────────────────────────
   const tasks = [];
@@ -76,13 +86,13 @@ export function gantt(spec, theme) {
     let e;
     const rawEnd = endF ? r[endF] : undefined;
     if (durF && Number.isFinite(num(r[durF]))) e = s + num(r[durF]) * (isTime ? DAY : 1);
-    else if (!blank(rawEnd)) e = toT(rawEnd) + (isTime && isDay(rawEnd) ? DAY : 0); // fin inclusivo
-    const milestone = (msF && truthy(r[msF])) || blank(rawEnd) && !durF || (!durF && String(rawEnd).trim() === String(r[startF]).trim() && !isDay(rawEnd));
+    else if (!blank(rawEnd)) e = endOf(rawEnd); // fin inclusivo
+    const milestone = (msF && truthy(r[msF])) || (blank(rawEnd) && (!durF || blank(r[durF]) || num(r[durF]) === 0)) || (!durF && String(rawEnd).trim() === String(r[startF]).trim() && !isDay(rawEnd));
     if (!milestone && !Number.isFinite(e)) continue;
     let p = progF ? num(r[progF]) : NaN;
-    if (Number.isFinite(p) && (p > 1 || String(r[progF]).includes('%'))) p /= 100;
+    if (Number.isFinite(p) && (p > 1 || p100 || String(r[progF]).includes('%'))) p /= 100;
     tasks.push({
-      i, key: 't' + i, row: r, name, start: s, end: milestone ? s : Math.max(e, s), milestone,
+      i, key: 't' + i, row: r, name, start: s, end: milestone ? s : Math.max(e, s), milestone, incl: isTime && !milestone && (Number.isFinite(e) && s % DAY === 0 && e % DAY === 0),
       group: groupF ? String(r[groupF] ?? '') : null,
       progress: Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : null,
       deps: depF ? depsOf(r[depF], allNames) : [],
@@ -125,7 +135,7 @@ export function gantt(spec, theme) {
   const hiddenGroup = (t) => (t && useHeaders && collapsedSet.has(t.group) ? t.group : null);
 
   // ── Dominio ─────────────────────────────────────────────────────────────
-  const todayV = spec.today === true ? (clock ? Date.now() : isTime ? Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()) : NaN) : blank(spec.today) || spec.today === false ? NaN : toT(spec.today);
+  const todayV = spec.today === true ? (isTime ? nowLocal(clock) : NaN) : blank(spec.today) || spec.today === false ? NaN : toT(spec.today);
   const refs = objList(spec.refLines).filter((r) => r.x !== undefined).map((r) => ({ ...r, t: toT(r.x) })).filter((r) => Number.isFinite(r.t));
   let t0 = Math.min(...tasks.map((t) => t.start)), t1 = Math.max(...tasks.map((t) => t.end));
   for (const v of [todayV, ...refs.map((r) => r.t)]) if (Number.isFinite(v)) { t0 = Math.min(t0, v); t1 = Math.max(t1, v); }
@@ -207,7 +217,10 @@ export function gantt(spec, theme) {
   const grows = spec.height === undefined && spec.rowHeight === undefined;
   const rowHeight = (r) => (r.type === 'group' ? rowH * (spec.groupHeaders === 'compact' ? 0.8 : 1.02) : grows ? rowFor([r.t.name], labelW - IND - 12, rowH, fs) : rowH);
   // A la derecha, aire para el último hito (rombo) y el rótulo de avance.
-  const x = linear(t0, t1, area.x + labelW, area.x + area.w - 10);
+  const x0 = linear(t0, t1, area.x + labelW, area.x + area.w - 10);
+  const x = Array.isArray(spec.xDomain) ? (t) => x0(Math.max(t0, Math.min(t1, t))) : x0;
+  /** ¿Cae entero fuera de `xDomain`? Su fila queda, sin barra: en el borde diría una fecha que no es. */
+  const outside = (a, b = a) => b < t0 || a > t1;
 
   // ── Eje de tiempo (arriba) y grilla ─────────────────────────────────────
   const fmtDay = (ms, withYear = true) => (clock ? formatDate(ms, 'minute', locale, oneDay && !withYear ? false : 'day') : isTime ? formatDate(ms, 'day', locale, withYear) : inYears ? String(ms) : formatNumber(ms, Number.isInteger(ms) ? 0 : 1, locale, true));
@@ -222,8 +235,8 @@ export function gantt(spec, theme) {
     pills.push({ px, w, lx, row, label, color });
   };
   // En un eje angosto, «Hoy» sin la fecha: así no tapa las marcas de los meses.
-  if (Number.isFinite(todayV)) addPill(todayV, clock ? `${T(locale, 'Ahora', 'Now')} · ${fmtDay(todayV, false)}` : plotX1 - area.x - labelW < 280 ? T(locale, 'Hoy', 'Today') : `${T(locale, 'Hoy', 'Today')} · ${fmtDay(todayV, false)}`, spec.todayColor || theme.ink);
-  for (const r of refs) addPill(r.t, r.label || fmtDay(r.t, false), r.color || theme.ink);
+  if (Number.isFinite(todayV) && !outside(todayV)) addPill(todayV, clock ? `${T(locale, 'Ahora', 'Now')} · ${fmtDay(todayV, false)}` : plotX1 - area.x - labelW < 280 ? T(locale, 'Hoy', 'Today') : `${T(locale, 'Hoy', 'Today')} · ${fmtDay(todayV, false)}`, spec.todayColor || theme.ink);
+  for (const r of refs) if (!outside(r.t)) addPill(r.t, r.label || fmtDay(r.t, false), r.color || theme.ink);
   const pillRows = pills.reduce((a, p) => Math.max(a, p.row), 0);
   if (pillRows) axisH += pillRows * PILL + 10; // con filas, las píldoras quedan bajo las marcas y no tapan ninguna
   /** ¿Un texto entre a y b quedaría cruzado por una de esas líneas? */
@@ -250,7 +263,10 @@ export function gantt(spec, theme) {
   // Las etiquetas del eje que chocarían con la de "Hoy" se omiten.
   const topPills = pillRows ? [] : pills;
   const freeOf = (items) => items.filter((tk) => { const w = measure(tk.label, theme.type?.axis ?? 11.5) / 2; return !topPills.some((p) => tk.pos + w > p.lx - 6 && tk.pos - w < p.lx + p.w + 6); });
-  const timeItems = (count) => timeTicks(t0, t1, count, locale).ticks.map((tk) => ({ pos: x(tk.value), label: tk.label, v: tk.value }));
+  // Un plan por días no lleva marcas de horas.
+  const dayTicks = (from) => Array.from({ length: Math.floor((t1 - from) / DAY) + 1 }, (_, i) => ({ value: from + i * DAY, label: formatDate(from + i * DAY, 'day', locale, !i) }));
+  const ticksFor = (count) => { const r = timeTicks(t0, t1, count, locale); return !clock && ['hour', 'minute', 'second'].includes(r.unit) ? dayTicks(Math.ceil(t0 / DAY) * DAY) : r.ticks; };
+  const timeItems = (count) => ticksFor(count).map((tk) => ({ pos: x(tk.value), label: tk.label, v: tk.value }));
   let tickItems;
   if (isTime) {
     const c0 = Math.max(2, Math.floor(inner.w / 58));
@@ -277,13 +293,13 @@ export function gantt(spec, theme) {
   body.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: Math.round(inner.y - 4) + 0.5, y2: Math.round(inner.y - 4) + 0.5, stroke: theme.axis, strokeWidth: 1, shapeRendering: 'crispEdges' }));
 
   // ── Filas ──────────────────────────────────────────────────────────────
-  const fmtEnd = (t) => fmtDay(isTime && !t.milestone && isDay(t.row[endF]) ? t.end - DAY : t.end);
+  const fmtEnd = (t) => fmtDay(t.incl && !clock && t.end > t.start ? t.end - DAY : t.end);
   const lenOf = (t) => t.end - t.start;
   const daysText = (d) => `${formatNumber(d, 0, locale, true)} ${say(locale, ['{0|día|días}', '{0|day|days}', '{0|dia|dias}', '{0|jour|jours}', '{0|Tag|Tage}'], d)}`;
   const lenText = (t) => {
     const len = lenOf(t);
     if (!isTime) { const v = +len.toPrecision(6); return `${formatNumber(v, Number.isInteger(v) ? 0 : 1, locale, true)}${spec.unit ? ' ' + spec.unit : inYears ? ' ' + T(locale, v === 1 ? 'año' : 'años', v === 1 ? 'year' : 'years') : ''}`; }
-    if (!clock && len >= DAY) return daysText(Math.round(len / DAY));
+    if (!clock && (len >= DAY || !len)) return daysText(Math.round(len / DAY));
     // Con horas: «1 día 4 h», «2 h 30 min».
     const min = Math.round(len / 6e4), d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
     return [d ? daysText(d) : '', h ? `${h} h` : '', m || !min ? `${m} min` : ''].filter(Boolean).join(' ');
@@ -383,7 +399,7 @@ export function gantt(spec, theme) {
       parts.push(text(lx + measure(nameS, fs, 600) + 5, cy + fs * 0.36, countText(r), { fill: theme.muted, fontSize: fs }));
       const sum = [];
       let geo;
-      if (r.collapsed) {
+      if (outside(r.start, r.end)) { /* sin barra en esta ventana */ } else if (r.collapsed) {
         // Fase contraída: barra del alto de una tarea con el avance de la fase,
         // las puntas de corchete de la barra-resumen y sus hitos como rombos.
         const bh = Math.max(6, Math.round(h * 0.6)), by = cy - bh / 2;
@@ -399,7 +415,7 @@ export function gantt(spec, theme) {
         sum.push(el('rect', { x: xa, y: cy - 1.5, width: Math.max(2, xb - xa), height: 3, rx: 1.5, fill: r.color }),
           el('path', { d: pd`M${xa},${cy - 1.5}v6l4,-6zM${xb},${cy - 1.5}v6l-4,-6z`, fill: r.color }));
       }
-      const range = `${fmtDay(r.start)} – ${fmtDay(isTime && ts.every((t) => t.milestone || isDay(t.row[endF])) ? r.end - DAY : r.end)}${isTime ? ' · ' + lenText(r) : ''}`;
+      const range = `${fmtDay(r.start)} – ${fmtEnd(ts.find((t) => t.end === r.end))}${isTime ? ' · ' + lenText(r) : ''}`;
       const counts = [`${nWork} ${T(locale, nWork === 1 ? 'tarea' : 'tareas', nWork === 1 ? 'task' : 'tasks')}`,
         nMs ? `${nMs} ${T(locale, nMs === 1 ? 'hito' : 'hitos', nMs === 1 ? 'milestone' : 'milestones')}` : null,
         prog !== null ? pctOf(prog) : null].filter(Boolean).join(' · ');
@@ -430,14 +446,15 @@ export function gantt(spec, theme) {
       if ((hasNext || crossed(px + s + 5, px + s + 5 + lw)) && px - s - 6 - lw > inner.x) parts.push(text(px - s - 5, cy + 4, lab, { fill: theme.lede, fontSize: 11, textAnchor: 'end' }));
       else if (px + s + 6 + lw < inner.x + inner.w) parts.push(text(px + s + 5, cy + 4, lab, { fill: theme.lede, fontSize: 11 }));
       else parts.push(text(px - s - 5, cy + 4, lab, { fill: theme.lede, fontSize: 11, textAnchor: 'end' }));
-      marks.push(g({ class: 'pa-m', opacity, 'data-task': t.name, 'data-color': color, 'data-tip': TT([t.row], ...tipLines) }, parts));
-      pos.set(t.key, { x0: px - s, x1: px + s, cy, h: s * 2, ms: true, px });
+      if (!outside(t.start)) marks.push(g({ class: 'pa-m', opacity, 'data-task': t.name, 'data-color': color, 'data-tip': TT([t.row], ...tipLines) }, parts));
+      if (!outside(t.start)) pos.set(t.key, { x0: px - s, x1: px + s, cy, h: s * 2, ms: true, px });
     } else {
       const xa = x(t.start), xb = Math.max(xa + 3, x(t.end));
       const bh = Math.max(6, Math.round(rowH * 0.6));
       const by = cy - bh / 2, w = xb - xa, rx = Math.min(theme.marks?.barRadius ?? 4, bh / 2, w / 2);
       const parts = barParts({ xa, xb, by, bh, rx, cy, color, progress: t.progress, dashed: dashedT, clipId: `${gid}-c${t.i}`, out: hasOut.get(t.key), into: hasIn.has(t.key) });
       if (crit) parts.push(el('rect', { x: xa - 1, y: by - 1, width: w + 2, height: bh + 2, rx: rx + 1, fill: 'none', stroke: critColor, strokeWidth: 1.5 }));
+      if (outside(t.start, t.end)) { y += h; continue; }
       marks.push(g({ class: 'pa-m', opacity, 'data-task': t.name, 'data-color': color, 'data-tip': TT([t.row], ...tipLines) }, parts));
       pos.set(t.key, { x0: xa, x1: xb, cy, h: bh });
     }

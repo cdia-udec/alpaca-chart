@@ -509,3 +509,10 @@ test('symbolmap: la leyenda de tamaños dice qué mide y legend: false la quita;
   assert.doesNotMatch(plot({ ...spec, legend: false }), /pa-size-legend/);
   assert.ok(+/<circle[^>]*r="([\d.]+)"[^>]*data-tip="Texas/.exec(svg)[1] >= 4);
 });
+
+test('choropleth: el código del dato manda sobre el id de la geometría; exclude quita regiones', () => {
+  const geo = { type: 'FeatureCollection', features: [0, 1, 2, 3].map((i) => ({ type: 'Feature', id: i, properties: { CUT_REG: i + 1, NOM: 'Reg' + (i + 1) }, geometry: { type: 'Polygon', coordinates: [[[i, 0], [i + 1, 0], [i + 1, 1], [i, 1], [i, 0]]] } })) };
+  const svg = plot({ type: 'choropleth', geo, key: 'CUT_REG', value: 'v', data: [1, 2, 3, 4].map((k) => ({ CUT_REG: k, v: k * 10 })) });
+  for (const k of [1, 2, 3, 4]) assert.match(svg, new RegExp(`Reg${k}[^"]*${k}0`));
+  assert.match(safePlot({ type: 'choropleth', geo: 'chile', data: [{ r: 'Maule', v: 9 }, { r: 'Biobío', v: 2 }, { r: 'Ñuble', v: 3 }], key: 'r', value: 'v', exclude: ['Maule'] }).description, /Mayor: Ñuble con 3/);
+});

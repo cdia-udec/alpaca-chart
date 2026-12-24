@@ -98,12 +98,15 @@ test('un punto aislado entre vacíos se dibuja aunque haya > 12 puntos', () => {
 
 // ── etiquetas, anotaciones y muchas series ──────────────────────────────────
 
-test('el primer punto no queda bajo una etiqueta interior del eje y; sin choque arranca en el borde', () => {
+test('el primer punto no queda bajo una etiqueta interior del eje y; sin choque arranca en el borde, entero', () => {
   const data = ['A', 'B'].flatMap((s) => years(2018, 2025, (y) => ({ y, s, v: 100 + (y - 2018) * (s === 'A' ? 10 : 3) })));
   const svg = plot({ type: 'line', data, x: 'y', y: 'v', series: 's', index: true });
   assert.ok(cross(svg)[0].x > crossRect(svg)[0] + 19);
   const free = plot({ type: 'line', data: data.map((r) => ({ ...r, v: r.v + 7 })), x: 'y', y: 'v', series: 's' });
-  assert.ok(Math.abs(cross(free)[0].x - (crossRect(free)[0] + 4)) < 0.2);
+  const first = circles(free)[0][0];
+  assert.ok(first >= 4.5 && first < 6, `el punto cabe en el dibujo: ${first}`);
+  const bare = plot({ type: 'line', data: data.map((r) => ({ ...r, v: r.v + 7 })), x: 'y', y: 'v', series: 's', points: false });
+  assert.ok(Math.abs(cross(bare)[0].x - (crossRect(bare)[0] + 4)) < 0.2, 'sin puntos, la línea parte en el borde');
 });
 
 test('una serie que termina antes lleva línea guía a su etiqueta', () => {
@@ -409,4 +412,33 @@ test('nombres largos que se recortan igual conservan el final; con xDomain la ci
   const svg = plot({ type: 'line', data: years(2000, 2010, (t, i) => ({ t, v: 10 + i * i })), x: 't', y: 'v', xDomain: [2000, 2005] });
   assert.match(svg.match(/class="pa-endlabel">.*?<\/g>/)[0], />35</);
   assert.ok(!texts(svg).includes('100'));
+});
+
+test('área apilada: una serie que termina antes no cae a cero', () => {
+  const data = [2018, 2019, 2020, 2021, 2022].flatMap((a, i) => [{ a, s: 'Larga', v: 10 + i }, ...(i < 3 ? [{ a, s: 'Corta', v: 5 + i }] : [])]);
+  const { svg, description } = safePlot({ type: 'area', stack: true, data, x: 'a', y: 'v', series: 's' });
+  assert.ok(!/Corta[^.]*\b0\b/.test(description), description);
+  assert.ok(!tips(svg).some((t) => /2022[\s\S]*Corta: 0/.test(t)));
+});
+
+test('refLines sólo con x: una línea vertical con su rótulo', () => {
+  const svg = plot({ type: 'line', data: [2018, 2019, 2020, 2021].map((a, v) => ({ a, v })), x: 'a', y: 'v', refLines: [{ x: 2020, label: 'Ley' }] });
+  assert.ok(texts(svg).includes('Ley'));
+});
+
+test('tabla ancha: highlight y exclude reciben el nombre del campo', () => {
+  const s = { type: 'line', data: [['m', 'revenue', 'costs', 'tax'], [2020, 10, 5, 2], [2021, 12, 6, 3]], x: 'm', y: ['revenue', 'costs', 'tax'] };
+  assert.match(plot({ ...s, highlight: 'costs' }), /#DC008D/i);
+  assert.ok(texts(plot({ ...s, exclude: ['costs'] })).includes('Revenue'));
+});
+
+test('bump y slope: un valor que falta no es un cero, y sin ninguno hay un error, no un dibujo roto', () => {
+  const data = [['A', 2020, 10], ['A', 2022, 25], ['B', 2020, 20], ['B', 2022, 15], ['C', 2020, 30], ['C', 2022, null]].map(([p, a, v]) => ({ p, a, v }));
+  assert.ok(!/C[^.;,]*\b0\b|−100/.test(safePlot({ type: 'slope', data, x: 'a', y: 'v', series: 'p' }).description));
+  for (const type of ['bump', 'slope']) assert.equal(safePlot({ type, data: data.map((r) => ({ ...r, v: null })), x: 'a', y: 'v', series: 'p' }).svg, null);
+});
+
+test('lint: un streamgraph no dibuja negativos y lo dice', () => {
+  const data = [1, 2, 3].flatMap((a) => [{ a: 2000 + a, s: 'P', v: a }, { a: 2000 + a, s: 'N', v: -a }]);
+  assert.ok(lint({ type: 'streamgraph', data, x: 'a', y: 'v', series: 's' }).warnings.some((w) => w.code === 'negative'));
 });

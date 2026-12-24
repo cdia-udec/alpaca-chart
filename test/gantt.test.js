@@ -128,3 +128,20 @@ test('gantt: reference pills never overlap and a long chain has a critical path'
   const chain = Array.from({ length: 5000 }, (_, i) => ({ tarea: 't' + i, inicio: '2026-03-02', fin: '2026-03-12', depende: i ? 't' + (i - 1) : null }));
   assert.doesNotThrow(() => plot({ type: 'gantt', data: chain, critical: true }));
 });
+
+test('gantt: fechas dd/mm, meses y duración incluyen su último día', () => {
+  const tip = (data, o = {}) => /data-tip="([^"]*)"/.exec(plot({ type: 'gantt', data, ...o }))[1];
+  assert.match(tip([{ tarea: 'A', inicio: '03/02/2025', fin: '05/02/2025' }]), /3 días/);
+  assert.match(tip([{ tarea: 'A', inicio: '2025-03-03', duration: 3 }], { duration: 'duration' }), /5 mar/);
+  assert.match(tip([{ tarea: 'A', inicio: '2025-03', fin: '2025-03' }, { tarea: 'B', inicio: '2025-05', fin: '2025-06' }]), /31 mar/);
+});
+
+test('gantt xDomain: lo que cae fuera no se dibuja en el borde; años sin separador; días sin hora', () => {
+  const data = [['A', '2025-01-01', '2025-01-10'], ['B', '2025-03-01', '2025-03-10'], ['C', '2025-05-01', '2025-05-10']].map(([t, s, e]) => ({ t, s, e }));
+  const base = { type: 'gantt', task: 't', start: 's', end: 'e' };
+  const svg = plot({ ...base, data, xDomain: ['2025-02-15', '2025-04-01'], today: '2025-05-02' });
+  assert.equal([...svg.matchAll(/data-task=/g)].length, 1);
+  assert.ok(!svg.includes('Hoy'));
+  assert.match(plot({ ...base, data: [{ t: 'A', s: 1950, e: 1970 }, { t: 'B', s: 1960, e: 2000 }], xDomain: [1955, 1990] }), />1960</);
+  assert.ok(!plot({ ...base, data: [{ t: 'A', s: '2025-03-03', e: '2025-03-04' }, { t: 'B', s: '2025-03-04', e: '2025-03-06' }] }).includes('00:00'));
+});

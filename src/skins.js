@@ -333,7 +333,9 @@ function sameRampIds(svgs) {
  */
 export function mergeSkins(svgs, whens, { bare = false, style = true } = {}) {
   if (svgs.length === 1) return svgs[0];
-  svgs = sameRampIds(svgs);
+  // Claro u oscuro es del tema, no del dibujo: manda el de la primera piel.
+  const mode = / data-pa-mode="\w+"/.exec(svgs[0])?.[0];
+  svgs = sameRampIds(svgs).map((s) => (mode ? s.replace(/ data-pa-mode="\w+"/, mode) : s));
   const parts = svgs.map((s) => tokens(s, bare ? COLOR_OR_VAR : COLOR));
   const n = parts[0].length;
   same(parts, (i) => `La piel ${i + 1} cambia algo más que colores (posiciones, textos u orden).`,

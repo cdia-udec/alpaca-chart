@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plot } from '../src/index.js';
+import { plot, safePlot } from '../src/index.js';
 import { pointmap, embedTiles, tileProvider, tileUrl, mercX, mercY, TILE_PROVIDERS } from '../src/charts/pointmap.js';
 import { getTheme, themeFor } from '../src/theme.js';
 import { clean } from './helpers.js';
@@ -247,4 +247,12 @@ test('facet: todos los paneles miran el mismo lugar con la misma escala', () => 
   const c = (n) => { const t = [...svg.matchAll(/<circle[^>]*data-tip="[^"]*"[^>]*>/g)].map((m) => m[0]).find((s) => s.includes(`data-tip="${n}`)); return ['cx', 'cy', 'r'].map((k) => +new RegExp(` ${k}="([-\\d.]+)"`).exec(t)[1]); };
   assert.deepEqual(c('a').slice(0, 2), c('c').slice(0, 2));
   assert.ok(c('a')[2] < c('c')[2]);
+});
+
+test('pointmap: coordenadas en texto con punto decimal, filas perdidas avisadas y grupo vacío con nombre', () => {
+  const data = [{ lon: '-70.648', lat: '-33.456', h: 'a' }, { lon: '-73.050', lat: '-36.820', h: null }];
+  const s = { type: 'pointmap', data, lon: 'lon', lat: 'lat', hue: 'h', tiles: false };
+  assert.match(plot(s), /\(sin dato\)/);
+  assert.equal(safePlot(s).warnings.filter((w) => w.code === 'points-lost').length, 0);
+  assert.ok(safePlot({ ...s, data: [...data, { lon: -33, lat: -170, h: 'a' }] }).warnings.some((w) => w.code === 'points-lost'));
 });

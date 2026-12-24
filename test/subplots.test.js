@@ -116,3 +116,40 @@ test('facet: un solo formato de cifras en todos los paneles', () => {
     assert.doesNotMatch(big, />\d+\.\d{3}</, `${type} ${sharey} x10`);
   }
 });
+
+// El centro de cada barra y cada punto de línea, en px del panel.
+const centers = (p) => [...p.matchAll(/<g class="pa-m"[^>]*><rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="[\d.]+" fill="transparent"\/><path d="M/g)].map((m) => +m[1] + m[2] / 2);
+const dots = (p) => [...new Set([...p.matchAll(/<circle cx="([\d.]+)"/g)].map((m) => +m[1]))].sort((a, b) => a - b);
+const split = (svg) => svg.split(/(?=<svg x=)/).slice(1);
+const near = (a, b, msg) => assert.ok(a.length > 0 && a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 0.6), `${msg}: ${a} / ${b}`);
+const col = (o) => split(plot({ type: 'subplots', columns: 1, sharex: true, width: 560, ...o }));
+
+test('sharex: la línea pasa por el centro de las barras de su mismo periodo', () => {
+  const yr = Array.from({ length: 9 }, (_, i) => ({ a: 2015 + i, v: 100 + i * 30, w: 5 + i }));
+  const iso = (m, end) => new Date(Date.UTC(2023, m + (end ? 1 : 0), end ? 0 : 1)).toISOString().slice(0, 10);
+  const months = (end) => Array.from({ length: 12 }, (_, i) => ({ a: iso(i, end), v: 1000 + i * 130, w: 10 + (i % 5) }));
+  for (const [name, data] of [['años', yr], ['meses', months()], ['fin de mes', months(true)]]) {
+    const [line, bar] = col({ data, x: 'a', plots: [{ type: 'line', y: 'v' }, { type: 'bar', y: 'w' }] });
+    near(dots(line), centers(bar), name);
+  }
+  // Un año que falta en las barras deja su lugar, sin decir «sin dato»; las barras de años salteados quedan en su fecha.
+  const gap = col({ x: 'a', plots: [{ type: 'bar', y: 'v', data: yr.filter((r) => r.a !== 2017) }, { type: 'line', y: 'w', data: yr }] });
+  near(centers(gap[0]), dots(gap[1]).filter((_, i) => i !== 2), 'año ausente');
+  assert.doesNotMatch(gap[0].replace(/<desc[^]*?<\/desc>/g, ''), />sin dato</);
+  const some = col({ x: 'a', plots: [{ type: 'line', y: 'w', data: yr }, { type: 'bar', y: 'v', data: yr.filter((r) => [2015, 2020, 2022].includes(r.a)) }] });
+  near(centers(some[1]), [0, 5, 7].map((i) => dots(some[0])[i]), 'años salteados');
+});
+
+test('sharex: dos paneles de barras comparten casillas; días sobre meses, cada mes ocupa su barra', () => {
+  const yr = Array.from({ length: 9 }, (_, i) => ({ a: 2015 + i, v: 100 + i * 30 }));
+  const [p, q] = col({ x: 'a', y: 'v', plots: [{ type: 'bar', data: yr.slice(2) }, { type: 'bar', data: yr.slice(0, 6) }] });
+  near(centers(p).slice(0, 4), centers(q).slice(2), 'barras');
+  const day = Array.from({ length: 365 }, (_, i) => ({ d: new Date(Date.UTC(2023, 0, 1 + i)).toISOString().slice(0, 10), t: 40 + (i % 9) }));
+  const month = Array.from({ length: 12 }, (_, i) => ({ d: `2023-${String(i + 1).padStart(2, '0')}-01`, v: 5 + i }));
+  const [line, bar] = col({ x: 'd', plots: [{ type: 'line', y: 't', data: day }, { type: 'bar', y: 'v', data: month }] });
+  const at = JSON.parse(line.match(/data-cross='([^']*)'/)[1]).map((c) => c.x), c = centers(bar), step = c[1] - c[0];
+  assert.equal(c.length, 12);
+  assert.ok(Math.abs(at[0] - (c[0] - step / 2)) < 1 && Math.abs(at[181] - (c[6] - step / 2)) < 1, `1 de enero y 1 de julio: ${at[0]}, ${at[181]}`);
+  // Un orden pedido por valor no es un eje de tiempo: no se toca.
+  assert.ok(plot({ type: 'subplots', columns: 1, sharex: true, x: 'a', y: 'v', data: yr, plots: [{ type: 'line' }, { type: 'bar', sort: 'desc' }] }));
+});

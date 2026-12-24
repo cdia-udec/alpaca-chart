@@ -10,6 +10,7 @@ import { sum } from './stats.js';
 import { g, text } from './svg.js';
 import { createFrame, narrowScale } from './frame.js';
 import { truncate } from './text.js';
+import { periodSlots } from './scale.js';
 import { colorMap, themeFor } from './theme.js';
 import { ensureData, fieldsOf, uniq, seriesField, entityField, blank, PlotError } from './data.js';
 import { nest, crop, heightOf, panelTheme, evenOut, isFacet, snugDomain } from './facet.js';
@@ -53,7 +54,8 @@ export function childSpecs(spec) {
  */
 export function mosaic(layout, n, locale) {
   const rows = (Array.isArray(layout) ? layout.map((r) => (Array.isArray(r) ? r.map(String) : String(r).replace(/\s+/g, ''))) : String(layout).trim().split(/\s*[;\n/|]\s*/).map((r) => r.replace(/\s+/g, ''))).map((r) => [...r]);
-  const bad = (es, en) => { throw new PlotError(T(locale, es, en), 'layout: ["AAB", "CCB"]'); };
+  const sample = n === 1 ? '"A"' : n === 2 ? '"AB"' : n === 3 ? '"AAB", "CCB"' : Array.from({ length: Math.ceil(n / 2) }, (_, i) => `"${String.fromCharCode(65 + 2 * i)}${2 * i + 1 < n ? String.fromCharCode(66 + 2 * i) : '.'}"`).join(', ');
+  const bad = (es, en) => { throw new PlotError(T(locale, es, en), `layout: [${sample}]`); };
   if (!rows.length || !rows[0].length || rows.some((r) => r.length !== rows[0].length)) bad('Las filas de `layout` deben tener el mismo largo.', 'The rows of `layout` must have the same length.');
   const box = new Map();
   rows.forEach((row, r) => row.forEach((k, c) => {
@@ -178,18 +180,38 @@ export function subplots(spec, theme, { plot, resolve }) {
   // Ejes compartidos: true, "row" o "col". Los rótulos van sólo afuera.
   const share = (mode, axis) => {
     if (!mode) return;
-    const groups = new Map();
-    P.places.forEach((p, i) => { if (!doms[i][axis] || nested(i)) return; const k = mode === 'row' ? p.r : mode === 'col' ? p.c : 0; groups.set(k, [...(groups.get(k) || []), i]); });
-    for (const list of groups.values()) {
+    const groups = new Map(), isX = axis === 'x';
+    const only = (i, list) => {
+      const p = P.places[i];
+      if (isX) { extra[i]._xShared = true; outer[i].noX = list.some((j) => P.places[j].c === p.c && P.places[j].cs === p.cs && P.places[j].r > p.r); }
+      else outer[i].noY = list.some((j) => P.places[j].r === p.r && P.places[j].rs === p.rs && P.places[j].c < p.c);
+    };
+    P.places.forEach((p, i) => { if (!(doms[i][axis] || (isX && doms[i].slots)) || nested(i)) return; const k = mode === 'row' ? p.r : mode === 'col' ? p.c : 0; groups.set(k, [...(groups.get(k) || []), i]); });
+    for (let list of groups.values()) {
+      // Columnas por periodo: las mismas casillas en todos los paneles, y las líneas pasan por su centro.
+      const bars = isX ? list.filter((i) => doms[i].slots) : [];
+      if (bars.length) {
+        const lines = list.filter((i) => !bars.includes(i)), kind = doms[bars[0]].slots.kind;
+        const alike = list.length > 1 && bars.every((i) => doms[i].slots.kind === kind) && lines.every((i) => doms[i].xs?.kind === kind && !kids[i].xDomain && kids[i].xScale !== 'log');
+        const slots = alike ? periodSlots(bars.flatMap((i) => doms[i].slots.at), lines.flatMap((i) => doms[i].xs.at), kind === 'date') : null;
+        if (slots) {
+          for (const i of list) {
+            only(i, list);
+            if (!bars.includes(i)) { extra[i]._xSlots = slots; extra[i].xDomain = [slots.at[0], slots.at[slots.at.length - 1]]; continue; }
+            const own = new Map(doms[i].slots.at.map((v, k) => [v, doms[i].slots.cats[k]]));
+            extra[i]._cats = (slots.mid ? slots.at : slots.at.slice(0, -1)).map((v) => own.get(v) ?? (kind === 'date' ? new Date(v).toISOString().replace(/T00:00:00\.000Z$/, '') : String(v)));
+          }
+          continue;
+        }
+        list = lines;
+      }
       if (list.length < 2) continue;
       let d = [Math.min(...list.map((i) => doms[i][axis][0])), Math.max(...list.map((i) => doms[i][axis][1]))];
       const isLog = list.some((i) => kids[i][axis + 'Scale'] === 'log');
       if (axis === 'y' && !isLog) d = snugDomain(d, 5);
       for (const i of list) {
-        const p = P.places[i];
         extra[i][axis + 'Domain'] = kids[i][axis + 'Domain'] ?? d;
-        if (axis === 'x') { extra[i]._xShared = true; outer[i].noX = list.some((j) => P.places[j].c === p.c && P.places[j].cs === p.cs && P.places[j].r > p.r); }
-        else outer[i].noY = list.some((j) => P.places[j].r === p.r && P.places[j].rs === p.rs && P.places[j].c < p.c);
+        only(i, list);
       }
     }
   };
@@ -241,7 +263,7 @@ export function subplots(spec, theme, { plot, resolve }) {
   const sides = [[0, (p) => p.r], [1, (p, i) => (extra[i]._xShared ? p.c + p.cs : `solo${i}`)], [2, (p, i) => (cut[i] ? `corto${p.r}` : p.r + p.rs)], [3, (p) => p.c]];
   for (let pass = 0; pass < 2 && placed.length > 1; pass++) {
     const gaps = [];
-    for (const i of placed) { const d = measureOne(i, { height: H[i] }); gaps[i] = d.gaps ?? doms[i].gaps; doms[i].xBand = d.xBand; }
+    for (const i of placed) { const d = measureOne(i, { height: H[i] }); gaps[i] = d.gaps ?? doms[i].gaps; doms[i].xBand = d.xBand; doms[i].xPad = d.xPad; }
     for (const [s, by] of sides) {
       const groups = new Map();
       for (const i of placed) { const k = by(P.places[i], i); groups.set(k, [...(groups.get(k) || []), i]); }
@@ -251,6 +273,11 @@ export function subplots(spec, theme, { plot, resolve }) {
       }
     }
   }
+
+  // Lo que un trazado cede a las marcas de su eje y por dentro, lo ceden todos los que comparten x en su columna.
+  const lane = (i) => P.places[i].c + '-' + P.places[i].cs;
+  const xPads = base.map((_, i) => (extra[i]._xShared ? Math.max(0, ...placed.filter((j) => extra[j]._xShared && lane(j) === lane(i)).map((j) => doms[j].xPad || 0)) : 0));
+  xPads.forEach((v, i) => { if (v) extra[i]._xPad = v; });
 
   const svgs = base.map((_, i) => withContext(outer[i], () => draw(i, { ...(slim(i) ? {} : { height: H[i] }), ...extra[i], _inset: insets[i] })));
   // Una fila cuyos paneles no rotulan el eje x no guarda la franja de esos rótulos.

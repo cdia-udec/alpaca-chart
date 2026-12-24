@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { plot, themes, dashboard, planDashboard, lintDashboard, safeDashboard, dashboardSchema, balancedRows, toolDefinition } from '../src/index.js';
+import { plot, configure, themes, dashboard, planDashboard, lintDashboard, safeDashboard, dashboardSchema, balancedRows, toolDefinition } from '../src/index.js';
 import { DASH_CSS, dashboardMarkup, fieldLabel, fieldRoles, mediumSpans } from '../src/dashboard-node.js';
 import { tableOf, csvOf, tableMarkup, kpiMarkup } from '../src/dashboard.js';
 import { insightOf, STORY_CSS } from '../src/dashboard-story.js';
@@ -473,4 +473,14 @@ test('un gráfico con un campo mal escrito no se lleva el tablero; un KPI con pe
   assert.ok(r.html.includes('<svg') && r.html.includes('pa-err'));
   const rows = [{ m: 1, v: 10 }, { m: 2, v: 15 }], k = [{ label: 'x', field: 'v', compare: { field: 'm', current: 2, previous: 1 } }];
   assert.match(kpiMarkup({ locale: 'es', kpis: k }, [rows[0]], k, () => rows), />15<.*\+50%/);
+});
+
+test('tableros: configure() llega a la página y un KPI imposible da «—» con aviso', () => {
+  const data = [{ r: 'a', v: 1 }, { r: 'b', v: 3 }], charts = [{ type: 'bar', x: 'r', y: 'v' }];
+  configure({ locale: 'en' });
+  try { assert.match(dashboard({ data, charts }), /<html[^>]*lang="en"/); } finally { configure(null); }
+  const bad = { data, charts, kpis: [{ label: 'K', field: 'v', agg: 'promediar' }, { label: 'R', field: 'v', agg: 'ratio' }] };
+  const codes = lintDashboard(bad).warnings.map((w) => w.code);
+  assert.ok(codes.includes('kpi-agg') && codes.includes('kpi-ratio'), codes.join());
+  assert.equal(count(dashboard(bad), />—</g), 2);
 });

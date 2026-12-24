@@ -24,7 +24,7 @@ export const sideLegend = (frame) => frame.legendPosition === 'left' || frame.le
  */
 export function funnel(spec, theme, m) {
   const locale = spec.locale || 'es', X = ctx.textScale;
-  const rows = m.cats.map((c) => ({ c, v: Math.max(0, m.values.get(c)[0]) }));
+  const rows = m.cats.map((c) => ({ c, v: m.isMissing(c, 0) ? NaN : Math.max(0, m.values.get(c)[0]) }));
   const fmt = makeFormat(spec.format, locale, rows.map((r) => r.v)), P = (v) => (Number.isFinite(v) ? pct(v * 100, locale) : '—');
   const P0 = makeFormat({ type: 'percent', scale: 100 }, locale), short = (v) => (!Number.isFinite(v) ? '—' : makeFormat({ type: 'percent', scale: 100, decimals: v < 0.1 && v > 0 ? 1 : 0 }, locale)(v));
   const hl = highlightSet(spec), TT = tipper(spec, m.data, locale);
@@ -45,7 +45,7 @@ export function funnel(spec, theme, m) {
   // Con un alto dado (`height`, `aspect`), las etapas lo llenan.
   const st = Math.max(18, (area.h - headH - 4) / rows.length), nameH = above ? 19 * X : 0, barH = Math.min((st - nameH) * (above ? 0.86 : 0.72), 64 * X);
   const gapW = above ? 0 : 14, bx = area.x + nameW + gapW, bw = Math.max(40, area.w - nameW - gapW - colW[0] - colW[1] - (showPct ? 6 : 0)), cx = bx + bw / 2;
-  const max = Math.max(...rows.map((r) => r.v)) || 1, first = rows[0]?.v;
+  const max = Math.max(0, ...rows.map((r) => r.v || 0)) || 1, first = rows[0]?.v;
   const width = (v) => (v > 0 ? Math.max(2, (v / max) * bw) : 0);
   const y0 = area.y + headH, yOf = (i) => y0 + i * st + nameH + (above ? 0 : (st - barH) / 2);
   const colX = [area.x + area.w - colW[1], area.x + area.w], body = [];
@@ -72,10 +72,10 @@ export function funnel(spec, theme, m) {
       parts.push(text(colX[0], my + 4.5, short(ofFirst), { fill: ink, fontSize: SIZES.label, fontWeight: strong ? 600 : 400, textAnchor: 'end' }));
       if (i) parts.push(text(colX[1], my + 4.5, short(ofPrev), { fill: strong ? theme.lede : theme.muted, fontSize: SIZES.label, textAnchor: 'end' }));
     }
-    body.push(g({ class: 'pa-m', 'data-tip': TT({ [m.x]: r.c }, r.c, lab, i ? T(locale, `${P0(ofFirst)} de ${rows[0].c}`, `${P0(ofFirst)} of ${rows[0].c}`) : '', i > 1 ? T(locale, `${P0(ofPrev)} de ${rows[i - 1].c}`, `${P0(ofPrev)} of ${rows[i - 1].c}`) : '') }, parts));
+    body.push(g({ class: 'pa-m', 'data-tip': TT({ [m.x]: r.c }, r.c, lab, i && Number.isFinite(ofFirst) ? T(locale, `${P0(ofFirst)} de ${rows[0].c}`, `${P0(ofFirst)} of ${rows[0].c}`) : '', i > 1 && Number.isFinite(ofPrev) ? T(locale, `${P0(ofPrev)} de ${rows[i - 1].c}`, `${P0(ofPrev)} of ${rows[i - 1].c}`) : '') }, parts));
   });
-  const last = rows[rows.length - 1];
-  return frame.finish(body, { type: 'bar', desc: !rows.length ? '' : say(locale, [
+  const last = rows.findLast((r) => Number.isFinite(r.v));
+  return frame.finish(body, { type: 'bar', desc: !last || !Number.isFinite(rows[0].v) ? '' : say(locale, [
     'Embudo de {0 etapa|etapas}: de {1} ({2}) a {3} ({4}), {5} del inicio.', 'Funnel with {0 step|steps}: from {1} ({2}) to {3} ({4}), {5} of the first step.', 'Funil de {0 etapa|etapas}: de {1} ({2}) a {3} ({4}), {5} do início.',
     'Entonnoir, {0 étape|étapes} : de {1} ({2}) à {3} ({4}), {5} du début.', 'Trichter mit {0 Stufe|Stufen}: von {1} ({2}) bis {3} ({4}), {5} der ersten Stufe.',
   ], rows.length, rows[0].c, fmt(rows[0].v), last.c, fmt(last.v), P(last.v / first)) });

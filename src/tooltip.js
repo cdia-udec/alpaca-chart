@@ -57,8 +57,10 @@ export function tipper(spec, data, locale) {
   const omit = o.omit === undefined || o.omit === null ? [] : [].concat(o.omit);
   const dropped = (l) => omit.some((p) => (p instanceof RegExp ? p.test(l) : l === String(p) || l.startsWith(String(p) + ':')));
   const fmts = new Map();
+  // `format` es el del valor que se dibuja: una población al lado de una tasa no va en %.
+  const valueFields = new Set([spec.y, spec.value].flat());
   const fmtField = (f, fmt) => {
-    if (!fmts.has(f)) fmts.set(f, makeFormat(fmt ?? yearFormat(data || [], f) ?? spec.format, locale, (data || []).map((r) => num(r[f])).filter(Number.isFinite)));
+    if (!fmts.has(f)) fmts.set(f, makeFormat(fmt ?? yearFormat(data || [], f) ?? (valueFields.has(f) ? spec.format : undefined), locale, (data || []).map((r) => num(r[f])).filter(Number.isFinite)));
     return fmts.get(f);
   };
   const show = (v, f, fmt) => {

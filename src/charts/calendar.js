@@ -5,7 +5,7 @@ import { tipper } from '../tooltip.js';
 import { el, text, pd, g } from '../svg.js';
 import { measure } from '../text.js';
 import { makeFormat, parseDate, formatDate, MONTHS } from '../format.js';
-import { ensureData, requireField, fieldsOf, fieldKind, num, humanize, highlightSet, PlotError } from '../data.js';
+import { ensureData, requireField, fieldsOf, fieldKind, num, humanize, highlightSet, PlotError, howName } from '../data.js';
 import { colorAxis } from '../axes.js';
 import { textOn } from '../theme.js';
 import { extent } from '../stats.js';
@@ -13,7 +13,7 @@ import { createFrame } from '../frame.js';
 import { ctx } from '../context.js';
 import { esEn as T, isEn, langOf, say, noun } from '../i18n.js';
 import { extremesText } from '../meta.js';
-import { howName, reduceBy } from './hexbin.js';
+import { reduceBy } from './hexbin.js';
 
 const DAY = 864e5, MAX_YEARS = 40;
 // Desde el domingo. La inicial no siempre es la primera letra: en español, X es miércoles.

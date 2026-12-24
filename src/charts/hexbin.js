@@ -5,7 +5,7 @@
 import { tipper } from '../tooltip.js';
 import { el, g, r1 } from '../svg.js';
 import { makeFormat, formatNumber, shareFmt } from '../format.js';
-import { ensureData, requireField, fieldsOf, fieldKind, num, humanize, highlightSet, aggregate, push, PlotError } from '../data.js';
+import { ensureData, requireField, fieldsOf, fieldKind, num, humanize, highlightSet, aggregate, push, PlotError, howName } from '../data.js';
 import { yGrid, gridX, yTickLabels, yAxisMargin, titlePads, xBaseline, axisTitles, axisDomain, tickFmt, colorAxis, refLinesX, refLinesY, inPlot } from '../axes.js';
 import { binnedScale } from '../colorscales.js';
 import { linear, log } from '../scale.js';
@@ -14,12 +14,6 @@ import { createFrame } from '../frame.js';
 import { placePointLabels, statRefs } from '../labels.js';
 import { esEn as T, isEn, say } from '../i18n.js';
 import { aspectTicks } from '../aspect.js';
-
-/** Nombre corto de cada resumen, para la leyenda y el tooltip. */
-export const howName = (how, locale) => ({
-  sum: T(locale, 'suma', 'sum'), mean: T(locale, 'promedio', 'mean'), avg: T(locale, 'promedio', 'mean'), median: T(locale, 'mediana', 'median'),
-  max: T(locale, 'máximo', 'max'), min: T(locale, 'mínimo', 'min'), first: T(locale, 'primero', 'first'), last: T(locale, 'último', 'last'),
-}[how] ?? how);
 
 /** Resume una lista de valores (la mediana, exacta). */
 export const reduceBy = (vs, how) => (how === 'median' ? median(vs) : aggregate(vs, how));
@@ -144,11 +138,15 @@ export function hexbin(spec, theme) {
   const gap = W > 9 ? 1 : W > 5 ? 0.5 : 0;
   const rr = R - gap / Math.sqrt(3), ww = (W - gap) / 2, sq = W - gap;
   const hex = `l${r1(ww)},${r1(rr / 2)}v${r1(rr)}l${r1(-ww)},${r1(rr / 2)}l${r1(-ww)},${r1(-rr / 2)}v${r1(-rr)}z`;
-  const near = (S, p, f, d) => { const a = S.invert(p - W / 2), b = S.invert(p + W / 2); return `${f(+Math.min(a, b).toPrecision(d))} – ${f(+Math.max(a, b).toPrecision(d))}`; };
+  // Redondeo según el ancho de la celda, no según la magnitud: 2.013 – 2.014 y −33,512 – −33,506, no dos veces lo mismo.
+  const spanOf = (S, p) => { const a = S.invert(p - W / 2), b = S.invert(p + W / 2); return a < b ? [a, b] : [b, a]; };
+  const rounded = (f, [a, b]) => { const st = 10 ** Math.floor(Math.log10((b - a) / 2)), t = f.tick(st, [a, b]); return (v) => t(+(Math.round(v / st) * st).toPrecision(12)); };
+  const near = (S, p, f) => { const s = spanOf(S, p), t = rounded(f, s); return `${t(s[0])} – ${t(s[1])}`; };
+  const about = (S, p, f) => rounded(f, spanOf(S, p))(S.invert(p));
   const marks = cells.map((c) => {
     const cx = ox + (c.c + (square ? 0 : (c.r & 1) / 2)) * W, cy = oy + c.r * DY;
     const t = TT([], value ? fv(c.v) : `${fn(c.n)} ${c.n === 1 ? T(locale, 'punto', 'point') : T(locale, 'puntos', 'points')} (${share(c.n, m)})`,
-      `${hx}: ${near(xS, cx, fx, 3)}`, `${hy}: ${near(yS, cy, fy, 3)}`, value ? `n = ${fn(c.n)}` : '');
+      `${hx}: ${near(xS, cx, fx)}`, `${hy}: ${near(yS, cy, fy)}`, value ? `n = ${fn(c.n)}` : '');
     return square
       ? el('rect', { class: 'pa-m', x: r1(cx - sq / 2), y: r1(cy - sq / 2), width: r1(sq), height: r1(sq), rx: gap ? 1.5 : 0, fill: color(c.v), 'data-tip': t })
       : el('path', { class: 'pa-m', d: `M${r1(cx)},${r1(cy - rr)}${hex}`, fill: color(c.v), 'data-tip': t });
@@ -172,7 +170,7 @@ export function hexbin(spec, theme) {
   }
 
   const top1 = cells.reduce((a, c) => (c.v > a.v ? c : a), cells[0]);
-  const at = `${hx} ≈ ${fx(+xS.invert(ox + (top1.c + (square ? 0 : (top1.r & 1) / 2)) * W).toPrecision(2))}, ${hy} ≈ ${fy(+yS.invert(oy + top1.r * DY).toPrecision(2))}`;
+  const at = `${hx} ≈ ${about(xS, ox + (top1.c + (square ? 0 : (top1.r & 1) / 2)) * W, fx)}, ${hy} ≈ ${about(yS, oy + top1.r * DY, fy)}`;
   const desc = say(locale, [
     'Densidad de {0 punto|puntos}: {1} según {2}, en {3 celda|celdas}.{4} Máximo cerca de {5} ({6}).',
     'Density of {0 point|points}: {1} vs {2}, in {3 cell|cells}.{4} Highest near {5} ({6}).',

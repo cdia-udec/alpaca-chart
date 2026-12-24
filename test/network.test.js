@@ -5,6 +5,7 @@ import { plot, safePlot } from '../src/index.js';
 import { prepareNetwork, NETWORK_LAYOUTS, layoutName } from '../src/charts/network.js';
 import { escenas, nodosElenco } from '../examples/specs-network.js';
 import { measure } from '../src/text.js';
+import { gallery } from '../examples/gallery.js';
 import { clean, texts, tips } from './helpers.js';
 
 const elenco = { type: 'network', title: 't', data: escenas, nodes: nodosElenco, value: 'escenas', group: 'circulo' };
@@ -72,11 +73,11 @@ test('layout: the focus sits in the middle of the centred layouts, its name in b
   }
 });
 
-test('edges: source color, width 1 without a value field, data-s/data-t for hover; straight with curveness 0', () => {
+test('edges: source color, width 1 without a value field, data-s/data-to for hover; straight with curveness 0', () => {
   const plain = plot({ type: 'network', data: [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }, { from: 'c', to: 'a' }] });
   const paths = [...plain.matchAll(/<path class="pa-m" d="[^"]+"([^>]*)>/g)].map((m) => m[1]);
   assert.equal(paths.length, 3);
-  for (const p of paths) { assert.ok(!/stroke-width/.test(p), 'sin valor: ancho heredado del grupo'); assert.match(p, /data-s="\w" data-t="\w"/); }
+  for (const p of paths) { assert.ok(!/stroke-width/.test(p), 'sin valor: ancho heredado del grupo'); assert.match(p, /data-s="\w" data-to="\w"/); }
   assert.match(plain, /<g class="pa-links"[^>]*stroke-width="1"/);
   const ws = [...plot({ type: 'network', data: [{ from: 'a', to: 'b', value: 1 }, { from: 'b', to: 'c', value: 100 }] }).matchAll(/<path class="pa-m"[^>]*stroke-width="([\d.]+)"/g)].map((m) => +m[1]);
   assert.ok(ws.length && Math.max(...ws) <= 3 && Math.min(...ws) >= 0.6, ws.join());
@@ -183,7 +184,7 @@ test('filled/hollow: a field or a list of ids; hollow nodes are rings of their g
 });
 
 test('edges: neutral or one ink, opacity and width fixed or by value, pinned edges on top', () => {
-  const paths = (svg) => [...svg.matchAll(/<path class="pa-m"[^>]*data-s="([^"]+)" data-t="([^"]+)"[^>]*>/g)].map((m) => m[0]);
+  const paths = (svg) => [...svg.matchAll(/<path class="pa-m"[^>]*data-s="([^"]+)" data-to="([^"]+)"[^>]*>/g)].map((m) => m[0]);
   const neutral = paths(plot({ ...knSpec, edgeColor: 'neutral', curveness: 0 }));
   assert.equal(new Set(neutral.map((p) => p.match(/stroke="([^"]+)"/)[1])).size, 1);
   const ink = paths(plot({ ...knSpec, edgeColor: '#e0d6c4', edgeOpacity: [0.35, 0.95], edgeWidth: 1.1 }));
@@ -194,7 +195,7 @@ test('edges: neutral or one ink, opacity and width fixed or by value, pinned edg
   assert.equal(Math.max(...paths(plot({ ...knSpec, edgeWidth: [0.5, 4] })).map((p) => +p.match(/stroke-width="([\d.]+)"/)[1])), 4);
   // Una arista fijada (en cualquier sentido) conserva su color y va al final.
   const last = paths(plot({ ...knSpec, edgeColor: 'neutral', colors: { 'bio1→hist': '#d52b1e' } })).at(-1);
-  assert.match(last, /data-s="hist" data-t="bio1"/);
+  assert.match(last, /data-s="hist" data-to="bio1"/);
   assert.match(last, /stroke="#d52b1e"/);
 });
 
@@ -232,7 +233,7 @@ const longName = 'Universidad con un nombre largo que no cabe en ciento cincuent
 const net = { type: 'network', data: [{ from: longName, to: 'B', value: 3 }, { from: 'B', to: 'C', value: 1 }, { from: 'C', to: 'A', value: 2 }], width: 700, height: 420, labels: true };
 
 test('network edgeTip: false (y tooltip: false) quitan los tooltips de aristas; los nodos conservan los suyos', () => {
-  const edgeTips = (svg) => (svg.match(/data-s="[^"]*" data-t="[^"]*" data-tip=/g) || []).length;
+  const edgeTips = (svg) => (svg.match(/data-s="[^"]*" data-to="[^"]*" data-tip=/g) || []).length;
   assert.equal(edgeTips(plot(net)), 3);
   assert.equal(edgeTips(plot({ ...net, edgeTip: false })), 0);
   assert.ok(tips(plot({ ...net, edgeTip: false })).length > 0);
@@ -268,4 +269,12 @@ test('una red de 3000 nodos queda dentro del lienzo y es determinista', () => {
   const a = plot({ type: 'network', data });
   assert.equal(a.replace(/pa[a-z0-9-]+/g, ''), plot({ type: 'network', data }).replace(/pa[a-z0-9-]+/g, ''));
   for (const m of a.matchAll(/cx="([^"]+)"/g)) assert.ok(+m[1] >= 0 && +m[1] <= 720, m[1]);
+});
+
+test('los tres nodos mayores llevan su nombre también en un lienzo angosto, rodeado de otros grandes', () => {
+  const { spec } = gallery.find((g) => g.id === 'red');
+  for (const width of [360, 560, 640]) {
+    const svg = plot({ ...spec, width });
+    for (const { id } of circles(svg).sort((a, b) => b.r - a.r).slice(0, 3)) assert.match(svg, new RegExp(`<text[^>]*data-node="${id}"`), `ancho ${width}: ${id}`);
+  }
 });

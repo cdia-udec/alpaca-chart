@@ -475,6 +475,11 @@
       },
       "description": "wordcloud: extra words to ignore when counting raw text."
     },
+    "minLength": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "wordcloud: shortest word counted from raw text (default 3 letters)."
+    },
     "minFont": {
       "type": "number",
       "description": "wordcloud: smallest font size (default 11)."
@@ -1776,6 +1781,10 @@
       "type": "string",
       "description": "dendrogram: field with the parent id of each row (empty for the root)."
     },
+    "id": {
+      "type": "string",
+      "description": "Field with the id of each node, in dendrogram rows and flowchart nodes (default \"id\")."
+    },
     "heightField": {
       "type": "string",
       "description": "dendrogram: field with the height at which a node joins its children (default \"height\"). With rows input, `series` colors each leaf by a field (a swatch at its end, no `cut` needed; legend unless `legend: false`), `size` weighs it, `sub` adds a second line and `xLabel` titles the height axis."
@@ -2072,6 +2081,10 @@
       "type": "boolean",
       "description": "spark: false hides the end dot."
     },
+    "lineWidth": {
+      "type": "number",
+      "description": "spark: line width in px (default 1.75). choropleth: width of rivers and roads (default 2.5)."
+    },
     "dotRadius": {
       "type": "number",
       "description": "spark: end dot radius in px. rail: the dot radius (default 4.5 at 18 px tall). dotplot: dot radius in px, not capped by the pixel width of a bin (a fine bin in a narrow box keeps readable dots; neighbours may touch). With an explicit `height` it still shrinks so the tallest stack fits."
@@ -2329,14 +2342,21 @@
         "linear",
         "log"
       ],
-      "description": "line/area/scatter/bubble/regplot/hist/hexbin/bump/box/violin/strip/swarm/point: \"log\" shows growth rates. Bars stay linear: their length must start at 0."
+      "description": "line/area/scatter/bubble/regplot/jointplot/hexbin/slope/bump/box/violin/strip/swarm/point: \"log\" shows growth rates. Bars stay linear: their length must start at 0."
     },
     "xDomain": {
       "type": "array",
       "items": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          }
+        ]
       },
-      "description": "Fixed x domain [min, max]. dumbbell: the value axis."
+      "description": "Fixed x domain [min, max]: two numbers, or two dates on a time axis (\"2024-01\"). dumbbell: the value axis."
     },
     "yDomain": {
       "type": "array",
@@ -2375,7 +2395,7 @@
       "description": "y-axis title (drawn horizontally above the axis)."
     },
     "format": {
-      "description": "Value format: \"number\" | \"compact\" | \"percent\" | \"currency\" | \"integer\", or { type, prefix, suffix, decimals (0–20), currency }.",
+      "description": "Value format: \"number\" | \"compact\" | \"percent\" | \"currency\" | \"integer\" | \"year\" (no thousands separator), or { type, prefix, suffix, decimals (0–20), currency }.",
       "anyOf": [
         {
           "type": "string",
@@ -2384,7 +2404,8 @@
             "compact",
             "percent",
             "currency",
-            "integer"
+            "integer",
+            "year"
           ]
         },
         {
@@ -2397,7 +2418,8 @@
                 "compact",
                 "percent",
                 "currency",
-                "integer"
+                "integer",
+                "year"
               ]
             },
             "prefix": {
@@ -2431,7 +2453,8 @@
             "compact",
             "percent",
             "currency",
-            "integer"
+            "integer",
+            "year"
           ]
         },
         {
@@ -2444,7 +2467,8 @@
                 "compact",
                 "percent",
                 "currency",
-                "integer"
+                "integer",
+                "year"
               ]
             },
             "prefix": {
@@ -2478,7 +2502,8 @@
             "compact",
             "percent",
             "currency",
-            "integer"
+            "integer",
+            "year"
           ]
         },
         {
@@ -2491,7 +2516,8 @@
                 "compact",
                 "percent",
                 "currency",
-                "integer"
+                "integer",
+                "year"
               ]
             },
             "prefix": {
@@ -2882,6 +2908,14 @@
       "type": "number",
       "description": "hist/dotplot: bin width."
     },
+    "element": {
+      "type": "string",
+      "enum": [
+        "bars",
+        "step"
+      ],
+      "description": "hist: \"step\" draws outlines instead of bars (the default with more than 4 overlaid groups)."
+    },
     "stat": {
       "type": "string",
       "enum": [
@@ -3166,6 +3200,18 @@
     "logx": {
       "type": "boolean",
       "description": "regplot: fit y ~ log(x) with a log x axis."
+    },
+    "frac": {
+      "type": "number",
+      "description": "regplot with `lowess`: share of the points used in each local fit (default 2/3; smaller follows the data more closely)."
+    },
+    "scatter": {
+      "type": "boolean",
+      "description": "regplot: false draws only the fit, without the points."
+    },
+    "truncate": {
+      "type": "boolean",
+      "description": "regplot: false carries the fit to the ends of the axis (default: only over the data)."
     },
     "trend": {
       "type": "boolean",
@@ -3526,7 +3572,8 @@
             "compact",
             "percent",
             "currency",
-            "integer"
+            "integer",
+            "year"
           ]
         },
         {
@@ -3539,7 +3586,8 @@
                 "compact",
                 "percent",
                 "currency",
-                "integer"
+                "integer",
+                "year"
               ]
             },
             "prefix": {
@@ -3687,14 +3735,21 @@
       "description": "heatmap/bar/strip: label every Nth category of the horizontal axis ({ every: 5 }); labels are still thinned further if they collide. line: \"data\" puts a tick at every x that holds a value (the census years) instead of round steps."
     },
     "yTicks": {
-      "type": "object",
-      "properties": {
-        "every": {
-          "type": "integer",
-          "minimum": 1
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "every": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "type": "boolean"
         }
-      },
-      "description": "heatmap: label every Nth row; bar/strip horizontal: every Nth category."
+      ],
+      "description": "heatmap: label every Nth row; bar/strip horizontal: every Nth category. kde: true shows the density axis, hidden by default."
     },
     "vars": {
       "type": "array",
@@ -3738,7 +3793,7 @@
       "type": "number",
       "exclusiveMinimum": 0,
       "exclusiveMaximum": 1,
-      "description": "corr: significance level (e.g. 0.05). Cells with p ≥ alpha are greyed out and a legend key explains it. p-values use Fisher's z."
+      "description": "corr: significance level (e.g. 0.05). Cells with p ≥ alpha are greyed out and a legend key explains it. p-values use Student's t with n − 2 degrees of freedom."
     },
     "cellSize": {
       "type": "number",

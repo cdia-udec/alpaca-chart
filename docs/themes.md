@@ -66,7 +66,7 @@ Both share the same eight hues, stepped separately for each surface and validate
 | `grid` | color or `{ color, dash, width }` | Gridlines (default 1 px, solid). `dash: '2 3'` draws dotted gridlines. |
 | `axis` | color or `{ color, width }` | Baselines. |
 | `tooltip` | `{ bg, ink }` | Tooltip card colors in the browser (default: white card on light themes, navy on dark). |
-| `radius`, `barRadius` | number | Corner radius of bars (default 4). `radius` sets it for every mark that has corners. |
+| `radius`, `barRadius` | number | Corner radius of bars (default 3). `radius` sets it for every mark that has corners. |
 | `tint`, `tint2` | color | Quiet fills: KPI tiles, slider tracks, meters. |
 | `dim` | color | Muted marks when `highlight` is used. |
 | `other` | color | The "Other" bucket and series past the 8th. |

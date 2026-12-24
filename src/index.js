@@ -16,8 +16,8 @@ import './geo/chile.js';
 import './geo/world.js';
 import './geo/usa.js';
 import { correlations } from './charts/corr.js';
-import { detectLocale, isEn } from './i18n.js';
-import { PlotError, toRows, packTable } from './data.js';
+import { detectLocale, autoLocale, isEn } from './i18n.js';
+import { PlotError, toRows, packTable, ensureData } from './data.js';
 import { TYPES, ALIASES } from './infer.js';
 import { lint, _setProbe } from './lint.js';
 import { schema, toolDefinition, dashboardSchema } from './schema.js';
@@ -69,20 +69,39 @@ function describeSvg(svg) {
   return m ? unesc(m[1]) : '';
 }
 
+// Lo que la página trae de fábrica; un tema o una geometría registrados viajan enteros en su spec.
+const STOCK_GEO = new Set(registeredGeo()), STOCK_THEME = new Set(['papel', 'noche', 'light', 'dark', 'alpaca', 'alpaca-noche']);
+/** ¿El spec trae funciones (format, tooltip…)? No viajan en JSON: ese gráfico queda como lo dibujó Node. */
+const hasFn = (v, k) => typeof v === 'function' || (v !== null && typeof v === 'object' && k !== 'data' && k !== 'geo' && !(v instanceof Date) && Object.entries(v).some(([n, x]) => hasFn(x, n)));
+/** El spec que se incrusta en una página: con lo de configure() y sin nombres que sólo conoce este proceso. */
+function portable(spec) {
+  const s = withDefaults(spec);
+  // Fechas de JS → texto: el JSON las pasaría a UTC y el navegador leería otro día.
+  const dated = (o) => (Array.isArray(o.data) && o.data.slice(0, 20).some((r) => r && typeof r === 'object' && Object.values(r).some((v) => v instanceof Date)) ? { ...o, data: ensureData(o) } : o);
+  s.data = dated(s).data;
+  if (s.data === undefined) delete s.data;
+  if (Array.isArray(s.plots)) s.plots = s.plots.map((p) => (p && typeof p === 'object' ? dated(p) : p));
+  if (typeof s.theme === 'string' && !STOCK_THEME.has(s.theme)) s.theme = themeFor(s);
+  if (typeof s.geo === 'string' && !isGeoUrl(s.geo) && !STOCK_GEO.has(s.geo.toLowerCase())) { try { s.geo = getGeo(s.geo); } catch { /* plot() ya dio el error */ } }
+  return s;
+}
+
 /**
  * Página HTML autónoma (un archivo) con uno o varios gráficos interactivos:
  * tooltips, slider temporal y navegación por niveles. Incluye la biblioteca
  * en línea (dist/alpaca-chart.js) cuando está disponible; si no, solo tooltips.
  */
-export function toHTML(specs, { title, lang = 'es', columns = 1 } = {}) {
+export function toHTML(specs, { title, lang, columns = 1 } = {}) {
   const list = Array.isArray(specs) ? specs : [specs];
+  // El idioma de la página: el pedido o el del primer gráfico.
+  if (lang === undefined) { const s = withDefaults(list[0] ?? {}); lang = s.locale === 'auto' ? autoLocale(s, Array.isArray(s.data) ? s.data : []) : s.locale ?? 'es'; }
   if (!list.length || list.some((s) => !s || typeof s !== 'object')) throw new PlotError(isEn(lang) ? 'toHTML() needs at least one spec.' : 'toHTML() necesita al menos un spec.', 'toHTML([{ type: "bar", data, x: "region", y: "ventas" }])');
   const themesOf = list.map((s) => themeFor(withDefaults(s)));
   const dark = themesOf.every((t) => t.mode === 'dark');
   // Fondo de la página = fondo del tema (también uno global de configure()).
   const same = themesOf.every((t) => t.surface === themesOf[0].surface);
   const page = same ? themesOf[0] : getTheme(dark ? 'noche' : 'papel'), bg = page.surface;
-  const bundle = pageScript(list);
+  const live = list.map(portable), bundle = pageScript(live);
   const safeJSON = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
   // Datos incrustados una sola vez por tabla (varios gráficos de la misma tabla
   // la comparten) y como encabezado + filas: los nombres de campo no se repiten.
@@ -111,10 +130,10 @@ export function toHTML(specs, { title, lang = 'es', columns = 1 } = {}) {
   // Cada gráfico: el SVG sin su <metadata> (el JSON-LD de todos va una vez en
   // el <head>) y su descripción en un <figcaption> que no se ve pero se lee.
   const drawn = list.map((s) => { const svg = plot(s); return { svg, ld: metaOf(svg, withDefaults(s)) }; });
-  const charts = drawn.map(({ svg, ld }, i) => `<figure class="pa" id="pa-${i}"><div class="pa-host">${stripMeta(svg)}</div>${ld?.description ? `<figcaption class="pa-sr">${esc(ld.description)}</figcaption>` : ''}</figure>` + (bundle ? `<script type="application/json" id="pa-spec-${i}">${safeJSON(embed(list[i]))}</script>` : '')).join('\n');
+  const charts = drawn.map(({ svg, ld }, i) => `<figure class="pa" id="pa-${i}"><div class="pa-host">${stripMeta(svg)}</div>${ld?.description ? `<figcaption class="pa-sr">${esc(ld.description)}</figcaption>` : ''}</figure>` + (bundle ? `<script type="application/json" id="pa-spec-${i}">${safeJSON(hasFn(list[i]) ? { _static: true } : embed(live[i]))}</script>` : '')).join('\n');
   const head = pageMeta(drawn.map((d) => d.ld), { title, fallback: en ? 'Charts' : 'Gráficos' });
   const boot = bundle
-    ? `<script>${bundle.replace(/<\/(script)/gi, '<\\/$1')}</script>\n<script type="application/json" id="pa-data">${safeJSON(tables)}</script>\n<script>(function(){var D=JSON.parse(document.getElementById('pa-data').textContent);document.querySelectorAll('figure.pa').forEach(function(f,i){var s=JSON.parse(document.getElementById('pa-spec-'+i).textContent);if(s._paData!=null){s.data=D[s._paData];delete s._paData;}alpacaChart.render(f.querySelector('.pa-host')||f,s);});})();</script>`
+    ? `<script>${bundle.replace(/<\/(script)/gi, '<\\/$1')}</script>\n<script type="application/json" id="pa-data">${safeJSON(tables)}</script>\n<script>(function(){var D=JSON.parse(document.getElementById('pa-data').textContent);document.querySelectorAll('figure.pa').forEach(function(f,i){var s=JSON.parse(document.getElementById('pa-spec-'+i).textContent);if(s._paData!=null){s.data=D[s._paData];delete s._paData;}var h=f.querySelector('.pa-host')||f,was=h.innerHTML;if(s._static)return alpacaChart.attach(h);try{alpacaChart.render(h,s);}catch(e){h.innerHTML=was;alpacaChart.attach(h);console.error(e);}});})();</script>`
     : `<script>document.querySelectorAll('figure.pa').forEach(function(f){(${attachSource})(f)});</script>`;
   return `<!doctype html>
 <html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -177,7 +196,7 @@ export function bundleSource(file = 'alpaca-chart.js') {
 
 _bind(plot, resolve);
 _bindRemote({ isGeoUrl, loader });
-_bindDashboard({ plot, resolve, lint, bundleSource, pageScript, resolveDefaults: withDefaults });
+_bindDashboard({ plot, resolve, lint, bundleSource, pageScript, resolveDefaults: withDefaults, configure, portable });
 _setProbe((s) => plot(s));
 export { render, loader, loaderSVG, FONT_CSS };
 

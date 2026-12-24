@@ -12,7 +12,7 @@ import { measure, truncate } from '../text.js';
 import { makeFormat } from '../format.js';
 import { ramp, textOn, colorMap, themeFor, halo, isColor, contrast } from '../theme.js';
 import { resolve } from '../base.js';
-import { ensureData, requireField, num, fieldsOf, fieldKind, humanize, aggregate, PlotError, push, pick, findField, LON_NAMES, LAT_NAMES } from '../data.js';
+import { ensureData, requireField, num, coord, fieldsOf, fieldKind, humanize, aggregate, PlotError, push, pick, findField, LON_NAMES, LAT_NAMES } from '../data.js';
 import { createFrame, hash, idBase, chartId, legendAsked, legendPosition } from '../frame.js';
 import { quantile } from '../stats.js';
 import { niceDown } from '../scale.js';
@@ -40,7 +40,7 @@ export function normKey(s) {
   return String(s ?? '')
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/^\s*([ivx]+|\d+)a?\s+region\s*$/, '$1') // «VIII Región»
+    .replace(/^\s*([ivx]+|\d+)(?:\.?ª|[rdtmnv]?a)?\s+region\s*$/, '$1') // «VIII Región»
     .replace(/^\s*(region|provincia|comuna)\s+(metropolitana\s+de\s+)?(de\s+la\s+|del\s+|de\s+los\s+|de\s+las\s+|de\s+)?/, (m, a, metro) => (metro ? 'metropolitana' : ''))
     .replace(/[^a-z0-9]/g, '')
     .replace(/^0+(?=\d)/, ''); // códigos con cero a la izquierda: "08" = 8, "004" = 4
@@ -108,6 +108,12 @@ function closestName(key, idx, locale) {
   return best && nameOf(best, locale);
 }
 
+/** ¿Lo que encuadra `fitTo` tiene partes a ambos lados del antimeridiano (Fiyi, Rusia)? */
+function splitBy180(features, fitTo) {
+  const want = [].concat(fitTo).map(normKey), b = boxOfFeatures(features.filter((f) => featureIndexHas(f, want)));
+  return b[2] - b[0] > 180;
+}
+
 /** Copia las features con `name` resuelto (nameKey explícito o adivinado). */
 function withNames(features, nameKey) {
   return features.map((f) => {
@@ -147,6 +153,9 @@ function roundBreaks(raw, range, min, max) {
   return clean(raw);
 }
 
+/** Los cortes dados en `scale` o `thresholds`: números, en orden y sin repetir. */
+const ownBreaks = (spec) => [...new Set([].concat(Array.isArray(spec.scale) ? spec.scale : spec.thresholds).map(num).filter(Number.isFinite))].sort((a, b) => a - b);
+
 /** Escala de color: clases (cuantiles, intervalos iguales o cortes dados) o continua. */
 export function colorScale(values, spec, theme) {
   const v = values.filter(Number.isFinite).sort((a, b) => a - b);
@@ -159,6 +168,12 @@ export function colorScale(values, spec, theme) {
   if (mid !== undefined) {
     const stops = theme.diverging;
     const dev = Math.max(Math.abs(max - mid), Math.abs(min - mid)) || 1;
+    if (mode === 'thresholds') {
+      // Cortes dados: mandan; el centro sólo decide qué clases van a cada lado (y la que lo contiene, neutra).
+      const bs = ownBreaks(spec), c = bs.filter((b) => b <= mid).length, on = bs.includes(mid) ? 0.5 : 0;
+      const side = Math.max(c, bs.length - c + (on ? 1 : 0)) + (on ? 0 : 0.5);
+      return { ...classed(bs, Array.from({ length: bs.length + 1 }, (_, i) => ramp(stops, 0.5 + (i - c + on) / side / 2)), min, max), mid };
+    }
     if (mode === 'continuous') return { mode, min: mid - dev, max: mid + dev, mid, color: (x) => ramp(stops, 0.5 + (x - mid) / dev / 2), stops };
     // Clases simétricas: el paso "bonito" más chico que cubre la desviación
     // con a lo más `classes/2` clases por lado (sin cortes fuera de los datos).
@@ -175,7 +190,7 @@ export function colorScale(values, spec, theme) {
   const stops = theme.sequential;
   if (mode === 'continuous') return { mode, min, max, color: (x) => ramp(stops.slice(1), (x - min) / (range || 1)), stops: stops.slice(1) };
   let breaks;
-  if (mode === 'thresholds') breaks = [...(Array.isArray(spec.scale) ? spec.scale : spec.thresholds)].map(Number).sort((a, b) => a - b);
+  if (mode === 'thresholds') breaks = ownBreaks(spec);
   else {
     const n = Math.max(2, Math.min(9, spec.classes ?? Math.min(5, v.length)));
     const raw = Array.from({ length: n - 1 }, (_, k) => (mode === 'equal' ? min + (range * (k + 1)) / n : quantile(v, (k + 1) / n)));
@@ -292,27 +307,14 @@ function prepare(spec, locale) {
   const fc = getGeo(spec.geo ?? 'chile', spec.geoObject, locale);
   const data = ensureData(spec);
   const fields = fieldsOf(data);
-  const key = spec.key ?? spec.region ?? spec.x ?? spec.label ?? fields.find((f) => fieldKind(data, f) === 'category');
-  const valueF = spec.value ?? spec.y ?? (typeof spec.size === 'string' ? spec.size : null) ?? fields.find((f) => f !== key && fieldKind(data, f) === 'number');
-  requireField(data, key, 'key');
-  requireField(data, valueF, 'value');
-  // Valores de texto ("Izquierda", "Derecha"…): un color por categoría.
-  const categorical = spec.scale === 'categorical' || (data.length > 0 && fieldKind(data, valueF) === 'category');
+  const asked = spec.key ?? spec.region ?? spec.x ?? spec.label;
+  const valueAsked = spec.value ?? spec.y ?? (typeof spec.size === 'string' ? spec.size : null);
   let features = fc.features.filter((f) => f && f.geometry && rings(f.geometry).length);
+  const covers = makeProjection(spec.projection)?.covers;
+  if (covers) features = features.filter((f) => covers(rings(f.geometry)[0][0]));
   if (!spec.antarctica) features = features.filter((f) => (f.properties || {}).iso3 !== 'ATA');
   // `microstates`: los países sin contorno a esta escala (Singapur, Malta…), como punto.
   if (spec.microstates) features = features.concat(microstateFeatures(features, spec.pointRadius ?? 2.5));
-  // `only`: dibuja sólo esas regiones (códigos o nombres). Con `sprite`, el
-  // encuadre del archivo sigue siendo el de todas: cada <use> cae donde debe.
-  // Las filas de las que quedan fuera no cuentan como sin coincidencia.
-  let outside = null;
-  if (spec.only !== undefined && spec.only !== null) {
-    const want = [].concat(spec.only).map(normKey);
-    const keep = features.filter((f) => featureIndexHas(f, want));
-    if (!keep.length) throw new PlotError(T(locale, `\`only\` no calza con ninguna región: ${want.slice(0, 4).join(', ')}.`, `\`only\` matches no region: ${want.slice(0, 4).join(', ')}.`), T(locale, 'Usa los códigos o nombres de las regiones del `geo`.', 'Use the codes or names of the regions in `geo`.'));
-    outside = new Set(features.filter((f) => !keep.includes(f)).flatMap(featureKeys));
-    features = keep;
-  }
   if (!features.length) throw new PlotError(T(locale, 'El `geo` no tiene geometrías para dibujar.', 'The `geo` has no geometries to draw.'), T(locale, 'Pasa un GeoJSON con al menos un Feature con geometría.', 'Pass a GeoJSON with at least one Feature that has a geometry.'));
   // Nombres: `nameKey` o la primera propiedad conocida (NOMBRE, NAME_1, ADMIN…).
   const hasName = (f) => { const p = f.properties || {}; return primitive(p.name) || primitive(p.nameEn) || primitive(p.NAME) || primitive(p.nombre); };
@@ -320,14 +322,27 @@ function prepare(spec, locale) {
   const nameKey = spec.nameKey ?? (features.length && !features.some(hasName) ? NAME_PROPS.find((k) => features.some((f) => primitive(f.properties?.[k]))) ?? spec.featureKey ?? firstText() : null);
   if (nameKey) features = withNames(features, nameKey);
   let idx = featureIndex(features, spec.featureKey);
+  // La clave de los datos: la pedida o, si no, el campo que más calza con el mapa (un CUT o un FIPS es un número, no una categoría).
+  const hits = (f) => new Set(data.map((r) => normKey(r[f])).filter((k) => idx.has(k))).size;
+  const key = asked ?? fields.filter((f) => f !== valueAsked).map((f) => [f, hits(f), fieldKind(data, f) === 'category']).sort((a, b) => b[1] - a[1] || b[2] - a[2])[0]?.[0];
+  const valueF = valueAsked ?? fields.find((f) => f !== key && fieldKind(data, f) === 'number');
+  requireField(data, key, 'key');
+  requireField(data, valueF, 'value');
+  // Valores de texto ("Izquierda", "Derecha"…): un color por categoría.
+  const categorical = spec.scale === 'categorical' || (data.length > 0 && fieldKind(data, valueF) === 'category');
   // Sin `featureKey`: si las filas no calzan con las claves de siempre, se busca la propiedad que sí calza.
   let autoKey = null;
   if (!spec.featureKey && data.length) {
     const keys = data.map((r) => r[key]).filter(primitive);
+    // Una propiedad con el nombre del campo de los datos (CUT_REG en ambos) manda sobre un `id` correlativo que calza por azar.
+    if (features.some((f) => primitive(f.properties?.[key]))) {
+      const same = featureIndex(features, key), n = (ix) => new Set(keys.map(normKey).filter((k) => ix.has(k))).size;
+      if (n(same) && n(same) >= n(idx)) idx = new Map([...idx, ...same]);
+    }
     const matched = keys.filter((k) => idx.has(normKey(k))).length;
     if (matched < new Set(keys.map(normKey)).size) {
       autoKey = bestProperty(features, keys, new Set(keys.filter((k) => idx.has(normKey(k))).map(normKey)).size);
-      if (autoKey) for (const [k, f] of featureIndex(features, autoKey)) if (!idx.has(k)) idx.set(k, f);
+      if (autoKey) for (const [k, f] of featureIndex(features, autoKey)) idx.set(k, f); // la que mejor calza manda: un `id` 0, 1, 2… no se queda con el código 1
       if (autoKey && !nameKey && !features.some(hasName)) features = withNames(features, autoKey), idx = new Map([...featureIndex(features, null), ...featureIndex(features, autoKey)]);
     }
   }
@@ -337,6 +352,20 @@ function prepare(spec, locale) {
     features = features.filter((f) => !f.properties?.optional || used.has(f) || spec.territories === true);
     idx = featureIndex(features, spec.featureKey ?? autoKey);
     if (!spec.featureKey && autoKey) for (const [k, f] of featureIndex(features, null)) if (!idx.has(k)) idx.set(k, f);
+  }
+  // Con las mismas claves se resuelven highlight, only, fitTo, labels y dashed.
+  ownKeys(idx);
+  // `only`: dibuja sólo esas regiones (códigos o nombres). Con `sprite`, el
+  // encuadre del archivo sigue siendo el de todas: cada <use> cae donde debe.
+  // Las filas de las que quedan fuera no cuentan como sin coincidencia.
+  let outside = null;
+  if (spec.only !== undefined && spec.only !== null) {
+    const want = [].concat(spec.only).map(normKey);
+    const keep = new Set(features.filter((f) => featureIndexHas(f, want)));
+    if (!keep.size) throw new PlotError(T(locale, `\`only\` no calza con ninguna región: ${want.slice(0, 4).join(', ')}.`, `\`only\` matches no region: ${want.slice(0, 4).join(', ')}.`), T(locale, 'Usa los códigos o nombres de las regiones del `geo`.', 'Use the codes or names of the regions in `geo`.'));
+    outside = new Set(features.filter((f) => !keep.has(f)).flatMap(featureKeys));
+    features = features.filter((f) => keep.has(f));
+    idx = new Map([...idx].filter(([, f]) => keep.has(f)));
   }
   const buckets = new Map();
   const unmatched = [];
@@ -372,7 +401,8 @@ function prepare(spec, locale) {
   for (const v of values.values()) count.set(v, (count.get(v) || 0) + 1);
   const categories = categorical ? spec._mapCats ?? (Array.isArray(spec.order) ? spec.order.map(String).filter((c) => count.has(c)).concat([...count.keys()].filter((c) => !spec.order.map(String).includes(c))) : [...count.keys()].sort((a, b) => count.get(b) - count.get(a))) : null;
   const ranked = categorical ? [] : [...values.entries()].sort((a, b) => b[1] - a[1]);
-  const rank = new Map(ranked.map(([f], i) => [f, i + 1]));
+  const rank = new Map();
+  ranked.forEach(([f, v], i) => rank.set(f, i && ranked[i - 1][1] === v ? rank.get(ranked[i - 1][0]) : i + 1)); // empate: el mismo lugar
   // Proyección: la pedida; si no, una según la geometría (coordenadas fuera de
   // lon/lat → plano cartesiano, p. ej. UTM; mundo → Equal Earth; resto → Mercator).
   const projName = typeof spec.projection === 'string' ? spec.projection : fc.projection ?? (/^(world|mundo|countries|paises|países)$/i.test(String(spec.geo)) ? 'equalEarth' : null);
@@ -384,7 +414,7 @@ function prepare(spec, locale) {
   if (spec.flipY && /^(identity|none|pixels)$/i.test(String(spec.projection))) raw = planar();
   // El mundo entero se corta en el estrecho de Bering. No con `fitTo` (su caja va
   // en longitudes corridas), un `sprite` (el archivo ya publicado) ni la Antártida.
-  if (fc.features.length > 100 && lon1 - lon0 > 350 && !spec.antarctica && !spec._sprite && !(spec.sprite || spec.fitTo) && (spec.projection === undefined || typeof spec.projection === 'string') && projections[projName] === equalEarth) raw = pacificCut(raw);
+  if (fc.features.length > 100 && lon1 - lon0 > 350 && !spec.antarctica && !spec._sprite && !spec.sprite && (!spec.fitTo || splitBy180(features, spec.fitTo)) && (spec.projection === undefined || typeof spec.projection === 'string') && projections[projName] === equalEarth) raw = pacificCut(raw);
   // Un cuarto de vuelta después de proyectar (Chile acostado): encuadre, zonas de
   // clic, marcadores y etiquetas quedan en el espacio de la pantalla y el texto, derecho.
   const raw0 = raw; // sin el giro: el espacio de un `sprite`
@@ -421,6 +451,7 @@ export function rotated(raw, deg) {
   const f = (p) => turn(raw(p));
   f.continuous = raw.continuous;
   f.wrap = raw.wrap;
+  f.inset = raw.inset;
   f.turn = deg;
   return f;
 }
@@ -473,7 +504,7 @@ function linkList(spec, m, theme, locale) {
   const end = (v, label) => {
     let e = null;
     if (Array.isArray(v) && v.length === 2 && v.every((x) => Number.isFinite(num(x)))) {
-      const [x, y] = [num(v[0]), num(v[1])];
+      const [x, y] = [coord(v[0]), coord(v[1])];
       e = { lonlat: [x, y], name: flat ? `${x}, ${y}` : `${y}, ${x}`, key: `${x},${y}` };
     } else {
       const f = v === undefined || v === null ? null : m.idx.get(normKey(v));
@@ -591,7 +622,7 @@ function markerList(spec, theme, locale = spec.locale || 'es') {
   const colorF = typeof o.color === 'string' && fields.includes(o.color) ? o.color : pick(fields, ['color']);
   const keyF = o.key ?? pick(fields, ['key', 'id', 'code', 'codigo', 'código']);
   if (!lonF || !latF) throw new PlotError(T(locale, 'Los marcadores necesitan longitud y latitud.', 'Markers need longitude and latitude.'), 'markers: [{ lon: -73.05, lat: -36.82, label: "Concepción" }]');
-  const items = rows.map((r) => ({ lon: num(r[lonF]), lat: num(r[latF]), label: labelF ? r[labelF] : undefined, size: sizeF ? num(r[sizeF]) : NaN, color: (colorF && r[colorF]) || (typeof o.color === 'string' && !fields.includes(o.color) ? o.color : null), row: r, key: keyF && r[keyF] !== undefined && r[keyF] !== null ? String(r[keyF]) : labelF && r[labelF] !== undefined ? String(r[labelF]) : null }))
+  const items = rows.map((r) => ({ lon: coord(r[lonF]), lat: coord(r[latF]), label: labelF ? r[labelF] : undefined, size: sizeF ? num(r[sizeF]) : NaN, color: (colorF && r[colorF]) || (typeof o.color === 'string' && !fields.includes(o.color) ? o.color : null), row: r, key: keyF && r[keyF] !== undefined && r[keyF] !== null ? String(r[keyF]) : labelF && r[labelF] !== undefined ? String(r[labelF]) : null }))
     .filter((m) => Number.isFinite(m.lon) && Number.isFinite(m.lat));
   const bad = (k, want, fix) => new PlotError(T(locale, `\`markers.${k}\` ${want[0]}: "${o[k]}".`, `\`markers.${k}\` ${want[1]}: "${o[k]}".`), fix);
   const pos = (k, d, zero = true) => {
@@ -879,7 +910,15 @@ function chooseLabeled(m, spec, locale, defaultN) {
   const top = m.ranked.slice(0, n).map(([f]) => f);
   return [...new Set([...m.features.filter(isHl), ...top])];
 }
+const OWN = new WeakMap();
+/** Las claves con que se indexó cada región (las de siempre, más `featureKey` o la propiedad detectada). */
+function ownKeys(idx) {
+  const by = new Map();
+  for (const [k, f] of idx) push(by, f, k);
+  for (const [f, ks] of by) OWN.set(f, ks);
+}
 function featureKeys(f) {
+  if (OWN.has(f)) return OWN.get(f);
   const p = f.properties || {};
   return [p.code, p.num, p.id, p.iso3, p.fips, p.name, p.nameEn, ...(p.aliases || []), p.iso2 ?? p.iso_a2 ?? ISO2[p.iso3 ?? p.iso_a3]].filter((v) => v !== undefined && v !== null).map(normKey);
 }
@@ -959,7 +998,7 @@ function baseChart(spec, theme, kind, views = null) {
   const locale = spec.locale || 'es';
   const m = prepare(spec, locale);
   // Vistas: cada una con sus valores, sobre las mismas formas (la primera es `m`).
-  if (views) views.forEach((v, i) => Object.assign(v, viewModel(v, i ? null : m, m, locale)));
+  if (views) views.forEach((v, i) => { Object.assign(v, viewModel(v, i ? null : m, m, locale)); v.hl = spotKeys(v.hl, m.features); });
   if (m.categorical && kind === 'symbol') throw new PlotError(T(locale, `"${m.valueF}" tiene texto, no números: un mapa de símbolos necesita cantidades.`, `"${m.valueF}" holds text, not numbers: a symbol map needs quantities.`), T(locale, 'Usa type: "choropleth" para colorear por categoría.', 'Use type: "choropleth" to color by category.'));
   const { vals, fmt } = valueFormat(m, spec, locale);
   const W = spec.width || 720;
@@ -977,14 +1016,21 @@ function baseChart(spec, theme, kind, views = null) {
     if (!frame0) {
       const want = [].concat(ft).map(normKey);
       const hit = m.features.filter((f) => featureIndexHas(f, want));
-      if (hit.length) frame0 = boxOfFeatures(hit);
+      if (hit.length && m.raw.inset) { fitFeats = hit; if (!fitPad.px) fitPad.px = fitPad.frac * (spec.width || 720); } // recuadros: se encuadran las formas, no las esquinas de su caja lon/lat
+      else if (hit.length) frame0 = boxOfFeatures(hit, m.raw.wrap ? ([x, y]) => [m.raw.wrap(x), y] : null);
     }
     // Un margen (`fitPadding`, 6 % por omisión) para que lo encuadrado no toque el borde.
     if (frame0) {
       const [a, b, c, d] = frame0;
       const k = fitPad.frac;
       const px = (c - a) * k || (c - a ? 0 : 0.5), py = (d - b) * k || (d - b ? 0 : 0.5);
-      fitFeats = [{ type: 'Feature', properties: {}, geometry: { type: 'MultiPoint', coordinates: [[a - px, b - py], [c + px, d + py], [a - px, d + py], [c + px, b - py]] } }];
+      let corners = [[a - px, b - py], [c + px, d + py], [a - px, d + py], [c + px, b - py]];
+      if (m.raw.inset) {
+        // Con recuadros, sólo los puntos de la caja que caen en el del centro (una esquina a 50° N saltaría al de Alaska).
+        const at = m.raw.inset([(a + c) / 2, (b + d) / 2]);
+        corners = Array.from({ length: 21 * 21 }, (_, i) => [a - px + ((c - a + 2 * px) * (i % 21)) / 20, b - py + ((d - b + 2 * py) * Math.floor(i / 21)) / 20]).filter((p) => m.raw.inset(p) === at);
+      }
+      fitFeats = [{ type: 'Feature', properties: {}, geometry: { type: 'MultiPoint', coordinates: corners } }];
     }
   }
   const aspect = aspectOf(fitFeats, m.raw);
@@ -1026,7 +1072,7 @@ function baseChart(spec, theme, kind, views = null) {
   // La barra de color de una escala numérica va bajo el mapa (como un eje),
   // salvo `legend: "top"`; la de categorías sigue arriba. Se dibuja en su
   // lugar cuando el alto del mapa está decidido (`legDown`).
-  const down = (one) => one && one.sc.mode !== 'categories' && one.lg.h > 0 && !(legendAsked(spec) && legendPosition(spec, W) === 'top');
+  const down = (one) => one && one.lg.h > 0 && (one.sc.mode === 'categories' ? legendAsked(spec) && legendPosition(spec, W) !== 'top' : !(legendAsked(spec) && legendPosition(spec, W) === 'top'));
   let legDown = null;
   const place = (svg, h, below) => {
     if (below) legDown = { at: body.length, y0: area.y, h: h + 2 };
@@ -1193,7 +1239,7 @@ function drawEdgeLabels(E, m, proj, box, area, theme, locale) {
   const taken = [];
   let shown = 0;
   const pos = (at) => {
-    if (Array.isArray(at) && at.length === 2 && at.every((x) => Number.isFinite(num(x)))) return proj([num(at[0]), num(at[1])]);
+    if (Array.isArray(at) && at.length === 2 && at.every((x) => Number.isFinite(num(x)))) return proj([coord(at[0]), coord(at[1])]);
     const f = m.idx.get(normKey(at));
     return f ? anchorOf(f, proj) : null;
   };
@@ -1385,6 +1431,12 @@ export function mapSprite(spec0) {
 
 const rankText = (r, n, locale) => (isEn(locale) ? `#${r} of ${n}` : `${r}.º de ${n}`);
 
+/** Las claves de `highlight`, o null si no nombra ninguna región (si no, todo quedaría atenuado). */
+function spotKeys(v, features) {
+  const keys = v === undefined || v === null ? [] : [].concat(v).map(normKey).filter(Boolean);
+  return keys.length && features.some((f) => featureIndexHas(f, keys)) ? keys : null;
+}
+
 /** `highlightWidth`: el ancho del anillo de lo destacado, en píxeles (1,5 por omisión). */
 function ringWidth(v, locale) {
   if (v === undefined || v === null) return 1.5;
@@ -1415,7 +1467,7 @@ export function choropleth(spec0, theme0) {
   const borderC = spec.borderColor ?? theme.surface, borderW = spec.borderWidth ?? 0.75;
   const ptR = spec.pointRadius ?? 5;
   const compact = compactOf(spec);
-  const hl = spec.highlight === undefined ? null : [].concat(spec.highlight).map(normKey);
+  const hl = spotKeys(spec.highlight, m.features);
   const isHl = (f) => hl && featureIndexHas(f, hl);
   // En la columna de rótulos, lo destacado va en tinta y lo demás se atenúa con su región.
   const spot = (keys, sp, f) => (keys && featureIndexHas(f, keys) ? { on: true } : { dim: !!keys && (sp.highlightMode ?? 'dim') === 'dim' });

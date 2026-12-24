@@ -32,8 +32,11 @@ export function radar(spec, theme) {
     axes.forEach((a) => requireField(data, a, 'axes'));
     const labelF = spec.label ?? series ?? fields.find((f) => kinds[f] === 'category' && !axes.includes(f));
     if (labelF) requireField(data, labelF, 'label');
-    seriesKeys = data.map((r, i) => (labelF ? String(r[labelF]) : `${T(locale, 'Serie', 'Series')} ${i + 1}`));
-    data.forEach((r, i) => values.set(seriesKeys[i], new Map(axes.map((a) => [a, num(r[a])]))));
+    const rowsOf = new Map();
+    data.forEach((r, i) => push(rowsOf, labelF ? String(r[labelF]) : `${T(locale, 'Serie', 'Series')} ${i + 1}`, r));
+    seriesKeys = [...rowsOf.keys()];
+    // Varias filas de una misma serie se agregan, como en el formato largo.
+    for (const [s, rows] of rowsOf) values.set(s, new Map(axes.map((a) => [a, aggregate(rows.map((r) => num(r[a])), spec.aggregate || 'mean')])));
     series = labelF;
   } else {
     axisF = spec.axis ?? spec.x ?? fields.find((f) => kinds[f] === 'category' && f !== series);
@@ -73,15 +76,15 @@ export function radar(spec, theme) {
   const TT = tipper(spec, data, locale);
   const tip = (s, ...lines) => TT(series ? { [series]: s } : [], s, ...lines);
 
-  // Normalización por eje (cada eje a 0–1 según su máximo).
-  const axisMax = new Map(axes.map((a) => [a, Math.max(...seriesKeys.map((s) => values.get(s).get(a)).filter(Number.isFinite), 0)]));
+  // Normalización por eje: cada eje sobre su mayor valor absoluto (0–1, o −1–1 con negativos).
+  const axisMax = new Map(axes.map((a) => [a, Math.max(...seriesKeys.map((s) => values.get(s).get(a)).filter(Number.isFinite).map(Math.abs), 0)]));
   const norm = !!spec.normalize;
   const val = (s, a) => { const v = values.get(s).get(a); return norm ? v / (axisMax.get(a) || 1) : v; };
   const vals = seriesKeys.flatMap((s) => axes.map((a) => val(s, a))).filter(Number.isFinite);
   let dom;
   const d = spec.domain || spec.valueDomain || spec.yDomain;
   if (Array.isArray(d) && Number.isFinite(d[0]) && d[1] > d[0]) { dom = { min: d[0], max: d[1], step: niceStep(d[1] - d[0], 5) }; }
-  else if (norm) dom = { min: 0, max: 1, step: 0.25 };
+  else if (norm) dom = { min: Math.min(0, Math.floor(Math.min(...vals) * 4) / 4), max: 1, step: 0.25 };
   else dom = niceDomain(Math.min(0, ...vals), Math.max(...vals), 4);
   const rings = linear(dom.min, dom.max, 0, 1).ticks(dom.step).filter((t) => t > dom.min + 1e-9 && t <= dom.max + 1e-9);
   if (!rings.length || Math.abs(rings[rings.length - 1] - dom.max) > 1e-9) rings.push(dom.max);
@@ -126,7 +129,7 @@ export function radar(spec, theme) {
   const cx = area.x + area.w / 2;
   const cy = area.y + padT + R + 2;
   const ang = (i) => -Math.PI / 2 + (2 * Math.PI * i) / n;
-  const rOf = (v) => Math.max(0, ((v - dom.min) / (dom.max - dom.min || 1)) * R);
+  const rOf = (v) => Math.max(0, Math.min(1, (v - dom.min) / (dom.max - dom.min || 1))) * R;
   const pt = (i, r) => [cx + r * Math.cos(ang(i)), cy + r * Math.sin(ang(i))];
   const shape = spec.grid === 'circle' ? 'circle' : 'polygon';
   const ringPath = (r) => (shape === 'circle' ? null : polyline(axes.map((_, i) => pt(i, r))) + 'Z');
