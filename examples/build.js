@@ -45,7 +45,7 @@ const head = `<title>alpaca-chart</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="${FONT_CSS}">
 <style>
-/* Estilo Alpaca: fondo blanco, tinta azul marino, sin tarjetas; el magenta sólo en lo destacado. Dos columnas que se apilan en el teléfono. */
+/* Estilo Cantaria: fondo blanco, tinta azul marino, sin tarjetas; el magenta sólo en lo destacado. Dos columnas que se apilan en el teléfono. */
 :root{
   --page:#FFFFFF; --card:#FFFFFF; --ink:#082959; --lede:#4A5975; --src:#66718A;
   --tint:#F4F3F1; --line:#D2CEC7; --accent:#082959;

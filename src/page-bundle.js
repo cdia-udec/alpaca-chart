@@ -71,7 +71,7 @@ export function pageBundle(specs, read, { dashboard = false } = {}) {
   for (const t of typeEntries) add(P.mods, t);
   for (const g of geoEntries) add(P.geoMods, g);
   const req = (id) => `__req(${JSON.stringify(id)})`;
-  const tail = [`global.alpacaChart = ${req(entry)};`];
+  const tail = [`global.cantariaChart = global.alpacaChart = ${req(entry)};`];
   // Con mapas: el registro de geometrías (las de dist/alpaca-chart-geo.js se
   // registran en window.alpacaChart). El loader, solo si algún `geo` es una URL.
   if (maps) {

@@ -70,7 +70,7 @@ function describeSvg(svg) {
 }
 
 // Lo que la página trae de fábrica; un tema o una geometría registrados viajan enteros en su spec.
-const STOCK_GEO = new Set(registeredGeo()), STOCK_THEME = new Set(['papel', 'noche', 'light', 'dark', 'alpaca', 'alpaca-noche']);
+const STOCK_GEO = new Set(registeredGeo()), STOCK_THEME = new Set(['papel', 'noche', 'light', 'dark', 'alpaca', 'alpaca-noche', 'cantaria', 'cantaria-noche']);
 /** ¿El spec trae funciones (format, tooltip…)? No viajan en JSON: ese gráfico queda como lo dibujó Node. */
 const hasFn = (v, k) => typeof v === 'function' || (v !== null && typeof v === 'object' && k !== 'data' && k !== 'geo' && !(v instanceof Date) && Object.entries(v).some(([n, x]) => hasFn(x, n)));
 /** El spec que se incrusta en una página: con lo de configure() y sin nombres que sólo conoce este proceso. */

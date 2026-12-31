@@ -1,8 +1,8 @@
-// Tema Alpaca de fábrica, familias de paletas (palette / palettes), highlight en magenta,
+// Tema Cantaria de fábrica (antes Alpaca), familias de paletas (palette / palettes), highlight en magenta,
 // el loader y baseCSS().
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plot, lint, toHTML, configure, safePlot, schema, themes, palettes, ramps, paletteFamilies, familyColors, themeFor, validatePalette, loader, loaderSVG, FONT_CSS, baseCSS, getTheme } from '../src/index.js';
+import { plot, lint, toHTML, configure, safePlot, schema, themes, palettes, ramps, paletteFamilies, familyColors, themeFor, registerTheme, validatePalette, loader, loaderSVG, FONT_CSS, baseCSS, getTheme } from '../src/index.js';
 import { floorRamp, contrast, textOn, scaleMap } from '../src/theme.js';
 import { toOklab } from '../src/rgb.js';
 import { baseCSS as fromCore } from '../src/types/bar.js';
@@ -47,6 +47,53 @@ test('alpaca: highlight de una sola cosa va en magenta y atenúa el resto; vario
   assert.ok(!plot({ ...bar, highlight: 'Ñuble', colors: { 'Ñuble': '#123456' } }).includes(ALPACA.accent));
   assert.ok(plot({ ...bar, highlight: 'Ñuble', highlightColor: '#0A7F5A' }).includes('#0A7F5A'));
   assert.ok(!plot(bar).includes(ALPACA.accent));
+});
+
+test('cantaria: los nombres nuevos del estilo dan el mismo dibujo que los de alpaca', () => {
+  assert.equal(themes.cantaria, themes.alpaca);
+  assert.equal(themes['cantaria-noche'], themes['alpaca-noche']);
+  assert.equal(palettes['cantaria-noche'], palettes['alpaca-noche']);
+  assert.equal(ramps['cantaria-diverging'], ramps['alpaca-diverging']);
+  assert.deepEqual(familyColors('Cantaria', 'dark'), familyColors('alpaca', 'dark'));
+  // El nombre escrito sale en los selectores [data-palette] y en el id que se calcula con ellos.
+  const same = (svg) => svg.replaceAll('cantaria', 'alpaca').replace(/pa-skin-\w+/g, 'pa-skin-');
+  for (const s of [
+    { ...byR, theme: 'alpaca' }, { ...hm, theme: 'alpaca-noche' },
+    { ...byR, theme: { extends: 'alpaca-noche', categorical: 'alpaca-noche', sequential: 'alpaca', diverging: 'alpaca-diverging' } },
+    { ...byR, palette: 'alpaca' }, { ...hm, palette: 'alpaca', theme: 'alpaca-noche' }, { ...byR, palette: 'alpaca-noche' },
+    { ...hm, ramp: 'alpaca' }, { ...hm, ramp: 'alpaca-diverging' },
+    { ...hm, colorScale: 'alpaca' }, { ...hm, colorScale: 'alpaca_r', theme: 'noche' }, { ...hm, colorScale: 'alpaca-diverging' },
+    { ...byR, palettes: ['alpaca', 'tinta'] }, { ...hm, palettes: ['tinta', 'alpaca'] }, { ...byR, palette: 'alpaca', palettes: true },
+  ]) {
+    const nuevo = JSON.parse(JSON.stringify(s).replaceAll('"alpaca', '"cantaria'));
+    const { data: _d, ...what } = s;
+    assert.equal(same(plot(nuevo)), same(plot(s)), JSON.stringify(what));
+    assert.deepEqual(lint(nuevo), lint(s), JSON.stringify(what));
+    assert.equal(same(toHTML([nuevo])).replace('>Cantaria<', '>Alpaca<'), same(toHTML([s])), JSON.stringify(what));
+  }
+  // Una sola vez en `palettes`, aunque se pida con los dos nombres; con el viejo, todo como antes.
+  assert.ok(!Object.keys(paletteFamilies).includes('cantaria'));
+  assert.equal(plot({ ...byR, palettes: ['alpaca', 'cantaria', 'tinta'] }), plot({ ...byR, palettes: ['alpaca', 'tinta'] }));
+  assert.match(toHTML([{ ...byR, palettes: ['cantaria', 'tinta'] }]), /data-palette="cantaria"[^>]*>.*?<span>Cantaria<.*?<span>Tinta</);
+  assert.match(toHTML([{ ...byR, palettes: ['alpaca', 'tinta'] }]), /data-palette="alpaca"[^>]*>.*?<span>Alpaca</);
+  assert.throws(() => registerTheme('cantaria', {}), /tema de fábrica/);
+});
+
+test('loader: kind "cantaria" es el escarabajo; "alpaca" sigue siendo el de siempre y el de por defecto', () => {
+  const c = loader({ kind: 'cantaria', label: 'Cargando datos' }), svg = loaderSVG({ kind: 'cantaria', size: 48 });
+  const ids = (s) => s.replace(/pa-ld\d+/g, 'pa-ld');
+  assert.equal(ids(loader()), ids(loader({ kind: 'alpaca' })));
+  assert.match(loaderSVG({ kind: 'alpaca' }), /viewBox="0 0 512 512"/);
+  assert.match(svg, /viewBox="0 0 64 64" width="48" height="48"/);
+  assert.equal((svg.match(/class="pa-ld-w[lr]"/g) || []).length, 2, 'las dos alas');
+  assert.match(svg, /prefers-reduced-motion:reduce\)\{\.pa-ld-wr,\.pa-ld-wl\{animation:none\}/);
+  assert.match(c, /role="status"/);
+  assert.match(c, /Cargando datos/);
+  // El cuerpo toma el color del texto; el magenta se lee sobre los dos fondos.
+  assert.deepEqual([...new Set(svg.match(/(?<=(?:fill|stroke)=")(?!none)[^"]+/g))].sort(), ['#dc008d', 'currentColor']);
+  for (const t of [themes.papel, themes.noche]) assert.ok(contrast('#dc008d', t.surface) >= 3, t.name);
+  assert.match(loader({ kind: 'cantaria', color: '#123456' }), /^<div [^>]*;color:#123456"/);
+  assert.ok(!loader({ kind: 'cantaria', color: 'red;background:url(x)' }).includes('url(x)'));
 });
 
 test('loader: el de la alpaca y el spinner, accesibles, con ids únicos y sin inyección', () => {

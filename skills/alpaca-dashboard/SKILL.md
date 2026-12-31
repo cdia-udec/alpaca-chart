@@ -1,6 +1,6 @@
 ---
 name: alpaca-dashboard
-description: Build a dashboard as a claude.ai Artifact with alpaca-chart, in the Alpaca style (white page, one ink line on top, Archivo, magenta only for what is highlighted, the Alpaca loader while data loads). Use this skill whenever the user asks for a dashboard, tablero, panel de indicadores, KPI page, scorecard, metrics or monitoring page, or a data report to view or share, from data in the conversation, a file, a database or a connected source, even if they do not say "artifact" or "skill". It covers the spec, the offline build, live data and publishing. Not for one chart (use the alpaca-chart skill) or a dashboard that belongs in the user's codebase.
+description: Build a dashboard as a claude.ai Artifact with alpaca-chart, in the Cantaria style (white page, one ink line on top, Archivo, magenta only for what is highlighted, the library's loader while data loads). Use this skill whenever the user asks for a dashboard, tablero, panel de indicadores, KPI page, scorecard, metrics or monitoring page, or a data report to view or share, from data in the conversation, a file, a database or a connected source, even if they do not say "artifact" or "skill". It covers the spec, the offline build, live data and publishing. Not for one chart (use the alpaca-chart skill) or a dashboard that belongs in the user's codebase.
 license: MIT
 metadata:
   version: "0.19.0"
@@ -9,7 +9,7 @@ metadata:
 
 # alpaca-dashboard
 
-Every dashboard comes out in the same Alpaca template: a headline under one ink line, a row of KPIs,
+Every dashboard comes out in the same Cantaria template: a headline under one ink line, a row of KPIs,
 the key findings, filter buttons, then the charts straight on the page, each with a Chart / Table / Sources
 switch and downloads, and the sources at the foot. You give it the data and a few sentences; the
 library picks the KPIs, the charts, the layout, the colors and the filters. Don't design the page:
@@ -118,7 +118,7 @@ sentence in a callout; 1–3 charts per section, 3–5 sections.
 Build with `--live`. Keep a few real sample rows in `data` (the build checks against them), load the
 `artifact-capabilities` skill, fill `window.loadData = async function () { … return rows; }` in the
 page with the call that reads the source (same fields as the sample; `null` keeps the sample), and
-publish with that capability. The Alpaca loader stays up until `loadData` resolves; anything else
+publish with that capability. The loader stays up until `loadData` resolves; anything else
 that waits uses `alpacaChart.loader()`, never a generic spinner.
 
 ## Examples

@@ -293,7 +293,7 @@ const NO_SPOT = new Set(['subplots', 'choropleth', 'table', 'kpi', 'heatmap', 'c
 
 /**
  * El destacado de la marca: cuando `highlight` nombra una sola cosa, esa
- * cosa va en el acento del tema (magenta en Alpaca) y el resto se atenúa.
+ * cosa va en el acento del tema (magenta en Cantaria) y el resto se atenúa.
  * Entra por `colors`, así lo respetan marcas, leyendas y etiquetas de todos
  * los tipos. Un color fijado en `colors` manda; `highlightColor` lo cambia.
  */

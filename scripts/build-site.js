@@ -278,7 +278,7 @@ const DOC_META = {
   charts: { seo: t('Chart reference: every type and option', 'Referencia de gráficos: cada tipo y opción'),
     desc: t('Every alpaca-chart type with its fields and options: bars, lines, maps, treemaps, sankeys, Gantt charts and seaborn-style plots.', 'Cada tipo de gráfico de alpaca-chart con sus campos y opciones: barras, líneas, mapas, treemaps, sankeys, cartas Gantt y gráficos estilo seaborn.') },
   themes: { seo: t('Themes, palettes and fonts', 'Temas, paletas y fuentes'),
-    desc: t('The Alpaca look and how to change it: themes, dark mode, palettes, fonts, text scale and a custom theme for every chart.', 'El estilo Alpaca y cómo cambiarlo: temas, modo oscuro, paletas, fuentes, tamaño del texto y un tema propio para todos los gráficos.') },
+    desc: t('The Cantaria look and how to change it: themes, dark mode, palettes, fonts, text scale and a custom theme for every chart.', 'El estilo Cantaria y cómo cambiarlo: temas, modo oscuro, paletas, fuentes, tamaño del texto y un tema propio para todos los gráficos.') },
   colorscales: { seo: t('Color scales for heatmaps and maps', 'Escalas de color para heatmaps y mapas'),
     desc: t('Sequential, diverging and cyclic color scales for heatmaps, maps and ramps, with every name you can pass to colorScale.', 'Escalas de color secuenciales, divergentes y cíclicas para heatmaps, mapas y rampas, con cada nombre que acepta colorScale.') },
   dashboards: { seo: t('Dashboards from one spec', 'Dashboards con un solo spec'),
@@ -518,7 +518,7 @@ const dashCode = codeBlock(`dashboard({
 // ── Dashboards: una galería y una página por ejemplo ───────────────────────
 // La galería muestra cada dashboard vivo en miniatura (la misma página, escalada); cada
 // ejemplo vive en su propia página, que baja su spec.json y lo dibuja en el navegador,
-// claro u oscuro según el tema, con el loader de Alpaca mientras tanto.
+// claro u oscuro según el tema, con el loader mientras tanto.
 {
   const story = salesStory(LANG);
   const boards = [
@@ -914,7 +914,7 @@ if (!ES) write('404.html', layout({
   const order = [DOCS.find((d) => d.slug === 'agents'), ...DOCS.filter((d) => d.slug !== 'agents')];
   write('llms.txt', `# alpaca-chart
 
-> ${t(pkg.description, 'La biblioteca de gráficos para artifacts de IA, con el estilo Alpaca: entra un spec JSON y sale un SVG, una página o un dashboard terminado y accesible. Barras, líneas, cartas Gantt, treemaps, sankeys, mapas desde cualquier GeoJSON/TopoJSON, redes y gráficos al estilo seaborn. Cero dependencias.')}
+> ${t(pkg.description, 'La biblioteca de gráficos para artifacts de IA, con el estilo Cantaria: entra un spec JSON y sale un SVG, una página o un dashboard terminado y accesible. Barras, líneas, cartas Gantt, treemaps, sankeys, mapas desde cualquier GeoJSON/TopoJSON, redes y gráficos al estilo seaborn. Cero dependencias.')}
 
 ${t('Install with `npm install alpaca-chart`. Call `safePlot(spec)`: it never throws and returns `{ ok, svg, description, errors, warnings, suggestions }`; when `ok` is false, apply each error\'s `fix` and call again. Start with the guide for AI agents.', 'Se instala con `npm install alpaca-chart`. Llama a `safePlot(spec)`: nunca lanza errores y devuelve `{ ok, svg, description, errors, warnings, suggestions }`; si `ok` es false, aplica el `fix` de cada error y vuelve a llamar. Empieza por la guía para agentes de IA.')}
 

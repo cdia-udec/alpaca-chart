@@ -1,5 +1,8 @@
 // Temas de alpaca-chart: las normas gráficas de la marca.
 //
+// El estilo se llama Cantaria; antes se llamaba Alpaca, y cada nombre viejo de
+// tema, paleta y rampa sigue valiendo y da lo mismo que el nuevo.
+//
 // Lana sin teñir para el contexto y un tinte para lo que importa: fondo blanco,
 // navy #082959 como tinta, grises de lana en cuadrícula y contexto, y la
 // cochinilla #DC008D sólo para destacar (`highlight`): nunca en ejes, texto ni
@@ -109,7 +112,7 @@ const noche = {
   ...STRUCT,
 };
 
-export const themes = { papel, noche, light: papel, dark: noche, alpaca: papel, 'alpaca-noche': noche };
+export const themes = { papel, noche, light: papel, dark: noche, alpaca: papel, 'alpaca-noche': noche, cantaria: papel, 'cantaria-noche': noche };
 
 /**
  * Las mismas paradas repartidas para que cada tramo cambie lo mismo a la vista
@@ -178,6 +181,10 @@ export const paletteFamilies = {
   ...FAMILIES,
 };
 for (const [k, f] of Object.entries(FAMILIES)) { palettes[k] = f.colors; palettes[k + '-noche'] = f.dark; }
+palettes.cantaria = palettes.alpaca;
+palettes['cantaria-noche'] = palettes['alpaca-noche'];
+// No enumerable: `palettes: true` recorre las familias y daría la misma dos veces.
+Object.defineProperty(paletteFamilies, 'cantaria', { value: { ...paletteFamilies.alpaca, label: { es: 'Cantaria', en: 'Cantaria' } } });
 
 // Rampas secuenciales (claro → oscuro; en fondo oscuro, al revés: lo alto es
 // lo que más resalta) y divergentes, por nombre: { light, dark, kind }.
@@ -201,6 +208,8 @@ for (const [k, f] of Object.entries(FAMILIES)) {
   RAMP_BOOK[k + '-diverging'] = { light: f.diverging, dark: f.divergingDark, kind: 'diverging' };
 }
 for (const r of Object.values(RAMP_BOOK)) for (const m of ['light', 'dark']) if (r[m]) r[m] = evenStops(r[m], r.kind === 'diverging');
+RAMP_BOOK.cantaria = RAMP_BOOK.alpaca;
+RAMP_BOOK['cantaria-diverging'] = RAMP_BOOK['alpaca-diverging'];
 export const ramps = Object.fromEntries(Object.entries(RAMP_BOOK).map(([k, r]) => [k, r.light]));
 // `colorScale: "laguna"` vale igual que `ramp: "laguna"`.
 registerScales(RAMP_BOOK);
@@ -315,7 +324,7 @@ function namedRamp(name, mode) {
  */
 export function registerTheme(name, theme) {
   if (!name || typeof name !== 'string') throw new TypeError('registerTheme(name, theme): falta el nombre.');
-  if (['papel', 'noche', 'light', 'dark', 'alpaca', 'alpaca-noche'].includes(name)) throw new TypeError(`"${name}" es un tema de fábrica: usa otro nombre o { extends: "${name}" }.`);
+  if (['papel', 'noche', 'light', 'dark', 'alpaca', 'alpaca-noche', 'cantaria', 'cantaria-noche'].includes(name)) throw new TypeError(`"${name}" es un tema de fábrica: usa otro nombre o { extends: "${name}" }.`);
   themes[name] = { ...getTheme(theme || {}, true), name };
   return themes[name];
 }

@@ -12,14 +12,29 @@ const skip = !marked && 'dist sin marcas de módulo (npm run build)';
 const rows = [{ region: 'Biobío', sales: 1240 }, { region: 'Ñuble', sales: 830 }, { region: 'Maule', sales: 610 }];
 const ts = Array.from({ length: 24 }, (_, i) => ({ m: `2024-${String((i % 12) + 1).padStart(2, '0')}`, s: i < 12 ? 'A' : 'B', v: 100 + i * 3 }));
 
-/** Ejecuta un script de página y devuelve su window.alpacaChart. */
-function run(src) {
-  const sandbox = { console };
+/** Ejecuta un script de página y devuelve su window (o el que se le pasa, con otro script encima). */
+function load(src, sandbox = { console }) {
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(src, sandbox);
-  return sandbox.alpacaChart;
+  return sandbox;
 }
+const run = (src) => load(src).alpacaChart;
+
+test('window.cantariaChart es el mismo objeto que window.alpacaChart; las geometrías se suman por el nombre de siempre', { skip }, () => {
+  const spec = { type: 'choropleth', geo: 'chile', data: rows, key: 'region', value: 'sales' };
+  const geo = bundleSource('alpaca-chart-geo.js');
+  for (const src of [lib, pageBundle([resolve(spec)], read), pageBundle([resolve(spec)], read, { dashboard: true })]) {
+    const w = load(src);
+    assert.ok(w.alpacaChart && w.cantariaChart === w.alpacaChart);
+  }
+  const w = load(geo, load(lib));
+  assert.equal(w.cantariaChart.plot(spec), plot(spec));
+  // Sirve también con una alpaca-chart.js anterior, que sólo define alpacaChart.
+  const old = load(lib);
+  delete old.cantariaChart;
+  assert.equal(load(geo, old).alpacaChart.plot(spec), plot(spec));
+});
 
 test('page bundle: only the modules of the page types, and the same SVG as the full library', { skip }, () => {
   const specs = [{ type: 'line', data: ts, x: 'm', y: 'v', series: 's' }, { type: 'bar', data: rows, x: 'region', y: 'sales' }];

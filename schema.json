@@ -785,7 +785,7 @@
       "description": "Maps with `highlight`: \"dim\" (default) outlines the highlighted regions and draws the rest at half opacity; \"outline\" only outlines them."
     },
     "loading": {
-      "description": "Browser, `geo` given as a URL: what shows while the map downloads. Default the Alpaca loader (the icon with light running over its facets); \"spinner\" for the six-triangle spinner, a text for a status line under the icon, or false for nothing.",
+      "description": "Browser, `geo` given as a URL: what shows while the map downloads. Default the library's loader (the alpaca icon with light running over its facets); \"spinner\" for the six-triangle spinner, a text for a status line under the icon, or false for nothing.",
       "anyOf": [
         {
           "type": "boolean"
@@ -797,7 +797,7 @@
     },
     "highlightColor": {
       "type": "string",
-      "description": "Maps: color of the outline around highlighted regions (default the theme ink). Other charts: color of the one highlighted series or category (default the theme accent, Alpaca magenta). A CSS variable with a fallback works, and a skin or a view can set its own."
+      "description": "Maps: color of the outline around highlighted regions (default the theme ink). Other charts: color of the one highlighted series or category (default the theme accent, Cantaria magenta). A CSS variable with a fallback works, and a skin or a view can set its own."
     },
     "highlightWidth": {
       "type": "number",
@@ -3948,7 +3948,7 @@
       ]
     },
     "palette": {
-      "description": "Categorical colors: a palette family that also brings matching ramps and a dark-mode variant of 8 colors, the 9th series on goes gray (\"alpaca\" default: navy, terracotta, lagoon, amber…; vivid \"fiesta\", \"joya\", \"cdia\"; warm \"tierra\", \"ocaso\", \"cobre\", \"arcilla\"; green \"bosque\", \"nordico\"; sea \"costa\", \"hielo\"; soft \"pastel\", \"tinta\"), a name (\"okabe-ito\", \"tableau10\", \"udec\"), a matplotlib qualitative palette (\"tab10\", \"tab20\", \"Set1\", \"Set2\", \"Set3\", \"Pastel1\", \"Pastel2\", \"Paired\", \"Accent\", \"Dark2\"), any colormap name (sampled, e.g. \"viridis\"), or a list of colors in fixed order.",
+      "description": "Categorical colors: a palette family that also brings matching ramps and a dark-mode variant of 8 colors, the 9th series on goes gray (\"alpaca\" default, also called \"cantaria\": navy, terracotta, lagoon, amber…; vivid \"fiesta\", \"joya\", \"cdia\"; warm \"tierra\", \"ocaso\", \"cobre\", \"arcilla\"; green \"bosque\", \"nordico\"; sea \"costa\", \"hielo\"; soft \"pastel\", \"tinta\"), a name (\"okabe-ito\", \"tableau10\", \"udec\"), a matplotlib qualitative palette (\"tab10\", \"tab20\", \"Set1\", \"Set2\", \"Set3\", \"Pastel1\", \"Pastel2\", \"Paired\", \"Accent\", \"Dark2\"), any colormap name (sampled, e.g. \"viridis\"), or a list of colors in fixed order.",
       "anyOf": [
         {
           "type": "string"
@@ -4129,7 +4129,7 @@
       ]
     },
     "theme": {
-      "description": "Theme: \"papel\" (light, default), \"noche\" (dark), a name registered with registerTheme(), or a JSON object deep-merged over `extends`. Simple tokens: background (alias of surface), text (alias of ink), accent (first series color), grid (a color or { color, dash, width }), axis, tooltip { bg, ink }, radius / barRadius (corner radius), font. Full keys: surface, ink, lede, muted, tint, dim, other, categorical (list, palette or colormap name), sequential, diverging, status {good, warning, critical}, font {family, mono, import}, type {title, subtitle, label, axis, legend, source, titleWeight}, marks {barRadius, barMax, lineWidth, pointRadius, gap, ring, areaOpacity, bandOpacity, dotOpacity}, axes {inside, grid}, layout {padding}. configure({ theme }) applies it to every chart.",
+      "description": "Theme: \"papel\" (light, default), \"noche\" (dark), a name registered with registerTheme(), or a JSON object deep-merged over `extends`. Simple tokens: background (alias of surface), text (alias of ink), accent (first series color), grid (a color or { color, dash, width }), axis, tooltip { bg, ink }, radius / barRadius (corner radius), font. Full keys: surface, ink, lede, muted, tint, dim, other, categorical (list, palette or colormap name), sequential, diverging, status {good, warning, critical}, font {family, mono, import}, type {title, subtitle, label, axis, legend, source, titleWeight}, marks {barRadius, barMax, lineWidth, pointRadius, gap, ring, areaOpacity, bandOpacity, dotOpacity}, axes {inside, grid}, layout {padding}. configure({ theme }) applies it to every chart. The default style is Cantaria, called Alpaca before: \"cantaria\" and \"alpaca\" are \"papel\", \"cantaria-noche\" and \"alpaca-noche\" are \"noche\".",
       "anyOf": [
         {
           "type": "string",
