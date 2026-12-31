@@ -19,9 +19,9 @@ export const LOADER_CHART = {
 };
 
 const TXT = {
-  en: { name: 'Loading', note: 'While data loads, `loader()` shows the Alpaca icon with light running over its facets (`kind: "alpaca"`) or six triangles (`kind: "spinner"`), on the light ground and in the dark theme. The button shows it for 1.5 s and then draws the chart in its place.',
+  en: { name: 'Loading', note: 'While data loads, `loader()` shows the Alpaca icon with light running over its facets (`kind: "alpaca"`) or six triangles (`kind: "spinner"`), on white and in the dark theme. The button shows it for 1.5 s and then draws the chart in its place.',
     label: 'Loading data…', light: 'Light', dark: 'Dark', button: 'Simulate loading', after: 'Then the chart takes its place' },
-  es: { name: 'Carga', note: 'Mientras llegan los datos, `loader()` muestra el ícono de la alpaca con la luz recorriendo sus facetas (`kind: "alpaca"`) o seis triángulos (`kind: "spinner"`), sobre el suelo claro y en el tema oscuro. El botón lo muestra 1,5 s y luego dibuja el gráfico en su lugar.',
+  es: { name: 'Carga', note: 'Mientras llegan los datos, `loader()` muestra el ícono de la alpaca con la luz recorriendo sus facetas (`kind: "alpaca"`) o seis triángulos (`kind: "spinner"`), sobre fondo claro y en el tema oscuro. El botón lo muestra 1,5 s y luego dibuja el gráfico en su lugar.',
     label: 'Cargando datos…', light: 'Claro', dark: 'Oscuro', button: 'Simular carga', after: 'Luego el gráfico ocupa su lugar' },
 };
 export const loaderText = (lang = 'en') => TXT[lang === 'es' ? 'es' : 'en'];
@@ -44,21 +44,21 @@ render(el, { type: 'bar', data, x: 'region', y: 'ventas' });`;
 const CSS = `<style>
 .pa-ldx{display:grid;gap:12px;margin:4px 0 6px}
 .pa-ldx-panes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
-.pa-ldx-pane{border-radius:12px;padding:12px 12px 14px;display:grid;gap:4px}
-.pa-ldx-pane.l{background:#F4F8F7;color:#082959;box-shadow:inset 0 0 0 1px rgba(8,41,89,.12)}
-.pa-ldx-pane.d{background:#051D4A;color:#E6EEF6;box-shadow:inset 0 0 0 1px rgba(230,238,246,.14)}
-.pa-ldx-cap{font:500 11px/14px 'Geist Mono',ui-monospace,Menlo,monospace;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
+.pa-ldx-pane{padding:16px;display:grid;gap:4px}
+.pa-ldx-pane.l{background:#F4F3F1;color:#082959}
+.pa-ldx-pane.d{background:#071D40;color:#F2F0EC}
+.pa-ldx-cap{font:600 15px/20px 'Archivo',system-ui,sans-serif}
 .pa-ldx-row{display:flex;align-items:center;justify-content:space-around;gap:12px;min-height:150px}
 .pa-ldx-it{display:grid;justify-items:center;gap:2px}
-.pa-ldx-k{font:11px/14px 'Geist Mono',ui-monospace,Menlo,monospace;opacity:.7}
+.pa-ldx-k{font:13px/18px 'Chivo Mono',ui-monospace,Menlo,monospace;opacity:.8}
 .pa-ldx-it .pa-loader{padding:6px 0!important}
-.pa-ldx-stage{border-radius:12px;min-height:120px}
+.pa-ldx-stage{min-height:120px}
 .pa-ldx-stage[aria-busy="true"]{display:grid;place-items:center}
 .pa-ldx-stage .pa-ctl[hidden]{display:none!important}
 .pa-ldx-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.pa-ldx-btn{font:500 13px/1 'Geist',system-ui,sans-serif;color:inherit;background:transparent;border:1px solid currentColor;border-radius:999px;padding:9px 14px;cursor:pointer;opacity:.9}
-.pa-ldx-btn:hover{opacity:1}
-.pa-ldx-btn:focus-visible{outline:2px solid #2E5297;outline-offset:2px}
+.pa-ldx-btn{font:600 15px/1 'Archivo',system-ui,sans-serif;min-height:44px;color:inherit;background:transparent;border:1px solid currentColor;border-radius:4px;padding:0 16px;cursor:pointer}
+.pa-ldx-btn:hover{text-decoration:underline;text-underline-offset:4px}
+.pa-ldx-btn:focus-visible{outline:3px solid #3A3DC1;outline-offset:3px}
 .pa-ldx-btn[aria-disabled="true"]{opacity:.45;cursor:progress}
 .pa-ldx-hint{font-size:12.5px;opacity:.65}
 </style>`;

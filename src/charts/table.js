@@ -12,7 +12,7 @@ import { makeFormat, formatDate, parseDate, currencyPrefix, signed, formatNumber
 import { ensureData, fieldsOf, fieldKind, num, uniq, humanize, PlotError, aggregate, aggregateName, isRateName } from '../data.js';
 import { createFrame } from '../frame.js';
 import { ctx } from '../context.js';
-import { ramp, textOn, readable, contrast, mix } from '../theme.js';
+import { ramp, textOn, readable, contrast, mix, signRamp } from '../theme.js';
 import { extent } from '../stats.js';
 import { dateUnit } from '../scale.js';
 import { resolveColorScale, sample, binnedScale } from '../colorscales.js';
@@ -551,7 +551,7 @@ export function table(spec, theme) {
   // al extremo más oscuro para que la tabla no se vuelva un tablero de bloques.
   const heatColor = (c, v) => {
     if (c.bins) return c.bins.color(v);
-    if (c.mid !== undefined) { const span = Math.max(c.hhi - c.mid, c.mid - c.hlo) || 1; return ramp(c.stops || theme.diverging, 0.5 + 0.85 * ((v - c.mid) / span / 2)); }
+    if (c.mid !== undefined) { const span = Math.max(c.hhi - c.mid, c.mid - c.hlo) || 1; return ramp(c.stops || signRamp(theme), 0.5 + 0.85 * ((v - c.mid) / span / 2)); }
     const t = (v - c.hlo) / (c.hhi - c.hlo || 1);
     return c.stops ? ramp(c.stops, 0.05 + 0.75 * t) : ramp(theme.sequential.slice(0, -1), 0.04 + 0.72 * t);
   };

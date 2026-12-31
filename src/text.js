@@ -1,5 +1,5 @@
 // Medición aproximada de texto sin DOM (Node, workers, SSR).
-// Calibrada para sans neogrotescas y humanistas (Geist, Inter, system-ui).
+// Calibrada para sans neogrotescas y humanistas (Archivo, Inter, system-ui).
 // Respeta la escala de texto global (textScale): el layout se calcula con el
 // tamaño real con que se dibuja el texto.
 import { ctx } from './context.js';
@@ -16,7 +16,7 @@ set('IÍ', 0.29);
 set('J', 0.58);
 set('M', 0.86);
 set('W', 0.92);
-// Los anchos medidos de Geist (400–700): el 0 es el más ancho, el 1 el más angosto.
+// Dígitos con holgura: el 0 es el más ancho, el 1 el más angosto.
 set('2345689', 0.6);
 set('0', 0.64);
 set('1', 0.45);
@@ -46,7 +46,7 @@ export function measure(str, size = 12, weight = 400) {
   let w = 0;
   for (const c of String(str ?? '')) w += W[c] ?? (c >= '\u2E80' ? 1 : 0.56); // ideogramas, kana, hangul y emoji: un em
   const bold = weight >= 600 ? 1.06 : weight >= 500 ? 1.03 : 1;
-  return w * size * ctx.textScale * bold * 1.05; // margen para fuentes un poco más anchas
+  return w * size * ctx.textScale * bold * 0.95; // Archivo al 90% de ancho, con margen para la letra de respaldo
 }
 
 /** Recorta con elipsis para caber en `max` px. */

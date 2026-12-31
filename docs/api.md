@@ -108,7 +108,7 @@ The HTML of the Alpaca loader (a `<div role="status">`, ready for `innerHTML`) f
 | Option | Meaning |
 |---|---|
 | `kind` | `"alpaca"` (default: the icon with light running over its facets) or `"spinner"` (six triangles, in the text color). |
-| `label` | A visible status line under it, in Geist Mono. Without it, "Cargando…" (or "Loading…" with `locale: "en"`) is there for screen readers only. |
+| `label` | A visible status line under it, in Archivo. Without it, "Cargando…" (or "Loading…" with `locale: "en"`) is there for screen readers only. |
 | `size` | Size in px (96 for the icon, 16 for the spinner). |
 | `color` | Tints the spinner and the status line. |
 

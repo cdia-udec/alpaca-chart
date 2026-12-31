@@ -24,15 +24,15 @@ Un solo diseño para cada tablero y cada informe:
 
 | Parte | Qué es |
 |---|---|
-| **Banda** | Una banda azul marino arriba: el antetítulo (Tablero o Informe, la fecha de actualización, el número de gráficos), el `title` como titular, el `subtitle` y la `source`. |
-| **KPIs** | Hasta 5 tarjetas montadas en el borde de la banda: etiqueta, cifra, variación en una píldora con flecha **y** signo (nunca solo color), el periodo de comparación y un minigráfico. |
-| **Intro y lo principal** | `intro` en una columna de lectura; lo principal en una tarjeta numerada, cada hallazgo enlazado a su gráfico. |
-| **Filtros** | Chips (una lista desplegable sobre 6 valores), fijos arriba al bajar por la página. |
-| **Tarjetas** | Cada gráfico es una tarjeta blanca sobre el fondo claro: su titular y bajada en HTML, un selector Gráfico / Tabla / Fuentes a la derecha (funciona sin JavaScript) y descargas SVG / CSV. |
-| **Secciones** | En un informe, secciones numeradas: un titular que dice un hallazgo, su texto, un recuadro opcional, sus KPIs y sus tarjetas. |
+| **Encabezado** | Bajo una línea de tinta de 3 px: el antetítulo (Tablero o Informe, la fecha de actualización, el número de gráficos), el `title` como titular, el `subtitle` y la `source`. |
+| **KPIs** | Hasta 5 en una fila bajo una línea de 1,5 px, sin cajas: etiqueta, cifra, variación con flecha **y** signo (nunca solo color), el periodo de comparación y un minigráfico. |
+| **Intro y lo principal** | `intro` en una columna de lectura; lo principal en una lista numerada sobre un tinte suave, cada hallazgo enlazado a su gráfico. |
+| **Filtros** | Botones de 44 px de alto (una lista desplegable sobre 6 valores), fijos arriba al bajar por la página. |
+| **Gráficos** | Directo sobre la página, sin tarjeta, borde ni sombra: su titular y bajada en HTML, un selector Gráfico / Tabla / Fuentes a la derecha (funciona sin JavaScript) y descargas SVG / CSV. |
+| **Secciones** | En un informe, secciones numeradas: un titular que dice un hallazgo, su texto, un recuadro opcional, sus KPIs y sus gráficos. |
 | **Pie** | Fuentes y notas, una vez. |
 
-Las filas se calculan solas en una grilla de 12 columnas: el gráfico principal (la primera serie de tiempo, o `primary: true`) va a todo el ancho; tablas, flujos, cartas Gantt, calendarios y treemaps de dos niveles van solos en su fila; el resto, en pares, o tres angostos juntos. La misma entidad conserva su color en todos los gráficos. En el teléfono es una columna, con los KPIs en dos; en papel, sin filtros ni selectores y con las tarjetas enteras. De noche el fondo es el azul Alpaca y las tarjetas, un azul más claro.
+Las filas se calculan solas en una grilla de 12 columnas: el gráfico principal (la primera serie de tiempo, o `primary: true`) va a todo el ancho; tablas, flujos, cartas Gantt, calendarios y treemaps de dos niveles van solos en su fila; el resto, en pares, o tres angostos juntos. La misma entidad conserva su color en todos los gráficos. En el teléfono es una columna, con los KPIs en dos; en papel, sin filtros ni selectores y con los gráficos enteros. De noche la página es azul marino profundo.
 
 ## El tablero automático
 
@@ -56,7 +56,7 @@ Con esos roles: un KPI por medida (el último periodo frente al anterior, con su
 | `kpis` | Fijos: `[{ label, value, delta, previous, period, note, trend, good, format, deltaFormat }]`. Calculados: `[{ label, field, agg, over, scale, compare, trendBy, format }]`. `agg`: `sum`, `mean`, `median`, `min`, `max`, `count`, `distinct`, `ratio` (con `over`). `compare: { field, current, previous }`; `trendBy: "mes"` dibuja el minigráfico. Una tasa con `deltaFormat: "points"` cambia en puntos ("+0,4 pts"); una variación que redondea a cero dice "sin cambio". |
 | `charts` | Specs de gráficos, como en `plot()`. `primary: true` marca el principal; `about` agrega una nota a su vista Fuentes; `tabs: false` lo deja sin selector. |
 | `filters` | `["region"]` o `[{ field, label, control: "buttons" \| "select", value }]`. |
-| `colors` | `{ "Biobío": "#2E5297" }` para todos los gráficos. También una medida, por el nombre de su campo: `{ "ventas": "#2E5297" }`. |
+| `colors` | `{ "Biobío": "#3A3DC1" }` para todos los gráficos. También una medida, por el nombre de su campo: `{ "ventas": "#3A3DC1" }`. |
 | `intro`, `sections` | Un informe: párrafos de apertura y `[{ title, text, insight, kpis, charts, note, id }]`. |
 | `insights` | `["oración", …]`, `true` (calculados) o `false`. |
 

@@ -155,6 +155,10 @@ export function facet(spec, theme, renderOne) {
   const over = spec.line || spec.pareto || spec.target ? (whole.legend || []).filter((it) => !legend || it.shape === 'line').map((it) => ({ ...it, label: String(it.label).replace(/ \(100% = .*$/, '') })) : [];
   if (!legend) legend = (whole.legend || []).filter((it) => it && it.type);
   legend = [...legend, ...over];
+  // Líneas de una serie en la misma escala: detrás de cada panel van las de los
+  // demás, en lana, para comparar sin saltar (`context: false` las quita).
+  const ghosts = /^(line|area)$/.test(spec.type) && spec.context !== false && !multiSeries && !cross && n > 1 && n <= 16 && (spec.sharey ?? spec.shareY ?? true) === true && spec.connect !== false && spec.mark !== 'column';
+  if (ghosts && spec.legend !== false && !legend.length) legend.push({ label: L('Los demás paneles', 'The other panels'), color: theme.dim, shape: 'line' });
   // Los títulos de los ejes son los mismos en todos los paneles: se dicen una
   // vez, sobre y bajo la grilla, y ningún trazado les cede alto.
   const titles = whole.titles || (LINE_TITLES.has(spec.type) ? { x: spec.xLabel, y: spec.yLabel } : {});
@@ -253,7 +257,7 @@ export function facet(spec, theme, renderOne) {
     if (shareX && !spec.xDomain) merge('x', shareX, xDom);
   }
 
-  const panelOf = (c, i) => ({ data: c.data, title: titleOf(c), subtitle: notes[i], yDomain: yDom[i], xDomain: xDom[i] });
+  const panelOf = (c, i) => ({ ...(ghosts ? { _ghosts: cells.filter((o) => o !== c && o.data.length).map((o) => o.data) } : {}), data: c.data, title: titleOf(c), subtitle: notes[i], yDomain: yDom[i], xDomain: xDom[i] });
 
   // Los rótulos de un eje compartido van sólo afuera: el y (o los nombres de
   // las filas) en la primera columna, el x en el último panel de cada columna.

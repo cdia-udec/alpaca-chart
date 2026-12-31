@@ -45,15 +45,15 @@ export function attach(root) {
   const ui = (svg.getAttribute('data-pa-ui') || '').split('|').map((c) => (/^[#\w\s(),.%-]+$/.test(c) ? c : ''));
   const surface = ui[0] || 'Canvas', ink = ui[1] || 'CanvasText', muted = ui[2] || ink;
   const veil = (c, k) => `color-mix(in srgb,${c} ${k}%,transparent)`;
-  // Tooltip como tarjeta: fondo del tema (o `theme.tooltip`), cabecera del color de la marca.
+  // Tooltip como tarjeta: fondo del tema (o `theme.tooltip`), con un cordón del color de la marca arriba.
   const custom = (svg.getAttribute('data-pa-tip') || '').split(',');
   const tipBg = custom[0] || (dark ? ui[3] || surface : '#FFFFFF');
   const tipInk = custom[1] || ink;
   tipEl.style.cssText = [
     'position:absolute', 'pointer-events:none', 'z-index:10', 'opacity:0', 'transition:opacity .12s',
-    'padding:9px 12px', 'border-radius:8px', 'font:12.5px/1.45 ' + (svg.getAttribute('font-family') || 'system-ui'),
+    'padding:9px 12px 10px', 'border-radius:4px', 'font:12.5px/1.45 ' + (svg.getAttribute('font-family') || 'system-ui'),
     // Holgado: un ancho mínimo cómodo (que la cifra no quede pegada a su nombre) y más tope.
-    'width:max-content', 'min-width:min(180px,calc(100% - 8px))', 'max-width:min(340px,max(240px,calc(100% - 8px)))', 'box-sizing:border-box', 'overflow:hidden', 'overflow-wrap:anywhere', 'font-variant-numeric:tabular-nums',
+    'width:max-content', 'min-width:min(136px,calc(100% - 8px))', 'max-width:min(340px,max(240px,calc(100% - 8px)))', 'box-sizing:border-box', 'overflow:hidden', 'overflow-wrap:anywhere', 'font-variant-numeric:tabular-nums',
     `background:${tipBg};color:${tipInk}`,
     'border:1px solid ' + veil(ink, dark ? 14 : 10),
     'box-shadow:0 8px 28px ' + (dark ? 'rgba(0,0,0,.45)' : veil(ink, 16)),
@@ -66,14 +66,16 @@ export function attach(root) {
   // El navegador rodea con un recuadro todo SVG enfocado, también con un clic:
   // el foco solo se marca al usar el teclado. En papel no van el tooltip, los
   // botones ni el atenuado que dejó el puntero (el de una clave fija, sí).
+  // Pasar por encima señala (el resto baja un poco); elegir en la leyenda separa.
   const sheet = document.createElementNS(NS, 'style');
-  sheet.textContent = '.pa-chart:focus:not(:focus-visible),.pa-chart :focus:not(:focus-visible){outline:none}@media print{.pa-tip,.pa-zoomctl{display:none!important}.pa-focus:not(.pa-pin) .pa-m{opacity:1!important}}';
+  sheet.textContent = '.pa-chart:focus:not(:focus-visible),.pa-chart :focus:not(:focus-visible){outline:none}.pa-hover .pa-m{opacity:.62}.pa-hover .pa-net .pa-m{opacity:.2}.pa-hover .pa-m.pa-on,.pa-hover .pa-net .pa-m.pa-on{opacity:1}@media print{.pa-tip,.pa-zoomctl{display:none!important}.pa-focus:not(.pa-pin) .pa-m{opacity:1!important}}';
   svg.appendChild(sheet);
   let on = null;
   let pinned = null;
   // Lo que el puntero tiene encima: la marca con su tooltip (`cur`) y, en
-  // crosshair y capas densas, el punto realzado (`overKey`) con su texto.
-  let cur = null, overKey = null, overHtml = '';
+  // crosshair y capas densas, el punto realzado (`overKey`) con su texto y la
+  // serie más cercana al puntero (`overNear`).
+  let cur = null, overKey = null, overNear = null, overHtml = '';
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   // Colores que llegan desde atributos de datos: solo hex o rgb() (nada que rompa el HTML).
@@ -105,6 +107,7 @@ export function attach(root) {
   const show = (html, ev, anchor, order) => {
     if (html !== tipHtml) { tipEl.innerHTML = tipHtml = html; tipSize = null; }
     tipEl.style.opacity = '1';
+    listen(true);
     const r = root.getBoundingClientRect();
     const [w, h] = tipSize || (tipSize = [tipEl.offsetWidth, tipEl.offsetHeight]);
     const G = 10, M = 4;
@@ -120,7 +123,9 @@ export function attach(root) {
     const head = headerBottom(r), minY = Math.min(Math.max(M, head + M), Math.max(M, r.height - h - M));
     const maxY = Math.max(minY, r.height - h - M), maxX = Math.max(M, r.width - w - M);
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-    const hx = clamp(cx, a.l, a.r) - w / 2, vy = clamp(cy, a.t, a.b) - h / 2;
+    // Una marca ancha (una barra horizontal): el tooltip no se sale por su izquierda, donde está su nombre.
+    const wide = a.r - a.l > a.b - a.t && a.r - a.l > 40;
+    const hx = Math.max(clamp(cx, a.l, a.r) - w / 2, wide ? a.l : -Infinity), vy = clamp(cy, a.t, a.b) - h / 2;
     // El primer lado que cabe entre (x0, y0) y (x1, y1).
     const fit = (sides, x0, y0, x1, y1) => {
       const C = {
@@ -132,7 +137,7 @@ export function attach(root) {
       const sd = x1 >= x0 && y1 >= y0 && sides.find((s) => s && C[s][0] >= x0 - 0.5 && C[s][0] <= x1 + 0.5 && C[s][1] >= y0 - 0.5 && C[s][1] <= y1 + 0.5);
       return sd ? [sd, ...C[sd]] : null;
     };
-    const sides = order || (a.r - a.l > a.b - a.t && a.r - a.l > 40 ? ['right', 'top', 'left', 'bottom'] : ['top', 'right', 'left', 'bottom']);
+    const sides = order || (wide ? ['right', 'top', 'bottom', 'left'] : ['top', 'right', 'left', 'bottom']);
     const [vl, vt, vR, vB] = visibleBox(r);
     let pick = fit([lastSide, ...sides], Math.max(M, vl + M), Math.max(minY, vt + M), Math.min(r.width, vR) - w - M, Math.min(r.height, vB) - h - M);
     if (!pick) {
@@ -176,7 +181,12 @@ export function attach(root) {
   };
   // El atenuado es del panel de la marca, no de toda la grilla.
   let dimmed = null;
-  const dim = (n) => { const f = n ? frameOf(n) : null; if (dimmed && dimmed !== f && !(pinned && frameOf(pinned) === dimmed)) dimmed.classList.remove('pa-focus'); dimmed = f; if (f) f.classList.add('pa-focus'); };
+  const dim = (n) => {
+    const f = n ? frameOf(n) : null;
+    if (dimmed && dimmed !== f && !(pinned && frameOf(pinned) === dimmed)) { dimmed.classList.remove('pa-focus'); dimmed.classList.remove('pa-hover'); }
+    dimmed = f;
+    if (f) { f.classList.add('pa-focus'); if (!pinned) f.classList.add('pa-hover'); }
+  };
   // Apaga la marca encendida (el tooltip y el realce de un punto, no).
   const unlight = () => {
     extraOn.forEach(off);
@@ -186,36 +196,36 @@ export function attach(root) {
     mapOverlay.innerHTML = '';
     dim(null);
   };
+  // Un clic en una marca deja fijo su tooltip (`held`), que entonces se puede
+  // seleccionar y copiar; lo sueltan otro clic en la marca, uno afuera o Esc.
+  let held = null, listening = false;
+  const hold = (what) => {
+    held = what;
+    tipEl.style.pointerEvents = what ? 'auto' : 'none';
+    tipEl.style.outline = what ? `1.5px solid ${tipInk}` : '';
+    tipEl.classList.toggle('pa-tip-held', !!what);
+  };
+  const onEsc = (ev) => { if (ev.key === 'Escape') { hold(null); hide(); } };
+  const onOutside = (ev) => { if (held && !root.contains(ev.target)) { hold(null); hide(); } };
+  // Estos dos, en el documento sólo mientras hay un tooltip a la vista.
+  const listen = (yes) => {
+    if (yes === listening || !document.addEventListener) return;
+    listening = yes;
+    const how = yes ? 'addEventListener' : 'removeEventListener';
+    document[how]('keydown', onEsc);
+    document[how]('pointerdown', onOutside, true);
+  };
   const hide = () => {
+    if (held) hold(null);
+    listen(false);
+    pointAt(null);
     tipEl.style.opacity = '0';
     tipSize = null; overKey = null;
     overlay.innerHTML = '';
     unlight();
   };
-  // Cabecera del tooltip con el color de la marca de fondo y texto blanco u
-  // oscuro según el contraste (≥ 4,5:1; si ninguno llega, se ajusta el fondo).
-  const rgb = (h) => { h = String(h).replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h.slice(0, 6), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-  const lum = (c) => { const [r, g, b] = rgb(c).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-  const hex = (a) => '#' + a.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
-  const toHex = (c) => {
-    c = String(c || '').trim();
-    if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)) return c;
-    const m = /^rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/i.exec(c);
-    return m ? hex([+m[1], +m[2], +m[3]]) : null;
-  };
-  const headerInk = (c) => {
-    let bg = toHex(c);
-    if (!bg) return null;
-    const DARK = toHex(dark ? surface : ink) || '#000000', LIGHT = '#FFFFFF';
-    const fg = ratio(LIGHT, bg) >= ratio(DARK, bg) ? LIGHT : DARK;
-    const to = fg === LIGHT ? [0, 0, 0] : [255, 255, 255];
-    const A = rgb(bg);
-    for (let t = 0.05; ratio(fg, bg) < 4.5 && t <= 1.001; t += 0.05) bg = hex(A.map((v, i) => v + (to[i] - v) * t));
-    return { bg, fg };
-  };
   // Con `skins`, el atributo trae la piel por defecto y el style la variable
-  // de la piel que rige: el encabezado lleva el color que el lector ve.
+  // de la piel que rige: el cordón lleva el color que el lector ve.
   const skinned = (n, attr) => {
     const st = n && n.getAttribute ? n.getAttribute('style') || '' : '';
     const m = st.match(new RegExp('(?:^|;)\\s*' + attr + ':var\\((--pa-s\\d+)\\)'));
@@ -230,7 +240,8 @@ export function attach(root) {
     const fc = node.closest && node.closest('.pa-fc');
     const pf = fc && /(?:^|\s)pf(\d+)(?:\s|$)/.exec(node.getAttribute('class') || '');
     if (pf) { try { const c = JSON.parse(fc.getAttribute('data-fills') || '[]')[+pf[1]]; if (isLit(c)) return c; } catch (e) {} if (typeof getComputedStyle === 'function') { const f = getComputedStyle(node).fill; if (isLit(f)) return f; } }
-    const cands = [node, ...node.querySelectorAll('[fill],[stroke]')];
+    // Un rótulo o una guía no dan el color de la marca.
+    const cands = [node, ...node.querySelectorAll('[fill],[stroke]')].filter((n) => !/^(text|tspan|line)$/i.test(n.tagName || ''));
     if (dc && /^#/.test(dc)) {
       for (const n of cands) if (norm(n.getAttribute && n.getAttribute('fill')) === norm(dc)) return skinned(n, 'fill') || dc;
       return dc;
@@ -268,32 +279,52 @@ export function attach(root) {
     }
     return m;
   };
-  const sep = veil(tipInk, dark ? 14 : 10);
+  const sep = veil(tipInk, dark ? 14 : 10), soft = veil(tipInk, 74);
   const dot = (c) => `<span style="flex:none;width:8px;height:8px;border-radius:50%;background:${col(c)}"></span>`;
-  const keyRow = (c, name, val) => `<div style="display:flex;gap:8px;align-items:center">${dot(c)}<span style="opacity:.86;flex:1">${esc(name)}</span><b style="font-weight:600;margin-left:16px">${esc(val)}</b></div>`;
+  // `near`: la serie más cercana al puntero (true), otra (false) o sin puntero (null).
+  // `change`: el cambio desde el punto anterior, en una columna de `w` caracteres.
+  const keyRow = (c, name, val, { near = null, change = null } = {}) => `<div style="display:flex;gap:8px;align-items:baseline${near === false ? `;color:${soft}` : ''}"><span style="flex:none;align-self:center;width:8px;height:8px;border-radius:50%;background:${col(c)}"></span><span style="flex:1${near ? ';font-weight:600' : ''}">${esc(name)}</span><b style="font-weight:${near === false ? 500 : 650};margin-left:16px${near ? ';font-size:15px;line-height:1.2' : ''}">${esc(val)}</b>${change === null ? '' : `<span style="min-width:${change.w}ch;text-align:right;font-size:11.5px;color:${soft}">${esc(change.t)}</span>`}</div>`;
   // El bloque de claves: al pie, con un filete que lo separa de lo de arriba.
   const keyBlock = (rows, after) => (rows.length ? `<div class="pa-tip-key" style="${after ? `margin-top:6px;padding-top:6px;border-top:1px solid ${sep};` : ''}display:grid;gap:2px">${rows.join('')}</div>` : '');
+  // Las piezas del tooltip: el cordón del color de la marca, su nombre, el valor en grande y una nota.
+  const cordHtml = (c) => (c ? `<div class="pa-tip-cord" style="height:4px;margin:-9px -12px 8px;background:${col(c)};box-shadow:0 1px 0 ${sep}"></div>` : '');
+  /** «Chile › Biobío»: el camino, chico, sobre el nombre. */
+  const nameHtml = (t) => {
+    const at = t.lastIndexOf(' › ');
+    return (at > 0 ? `<div style="font-size:11.5px;color:${soft}">${esc(t.slice(0, at))}</div>` : '') + `<div style="font-weight:600">${esc(at > 0 ? t.slice(at + 3) : t)}</div>`;
+  };
+  const valueHtml = (v) => `<div class="pa-tip-value" style="font-size:20px;line-height:1.2;font-weight:650;margin-top:2px">${esc(v)}</div>`;
+  const noteHtml = (t) => `<div style="color:${soft}">${esc(t)}</div>`;
   const linesHtml = (txt, color) => {
-    const hd = headerInk(color);
     const keys = keyColors();
+    const [name, ...rest] = String(txt).split('\n');
+    // "Etiqueta: valor" → etiqueta a la izquierda y valor en negrita a la derecha.
+    const pair = /^(.{1,40}?):\s+(.+)$/;
     const body = [], foot = [];
-    let head = '';
-    String(txt).split('\n').forEach((l, i) => {
-      if (i === 0) {
-        head = hd
-          ? `<div style="margin:-9px -12px 6px;padding:6px 12px;background:${hd.bg};color:${hd.fg};font-weight:600">${esc(l)}</div>`
-          : `<div style="font-weight:600;margin-bottom:2px">${esc(l)}</div>`;
+    let head = cordHtml(color) + (name ? nameHtml(name) : '');
+    // De una distribución, el valor grande es la mediana.
+    const med = rest.findIndex((l) => /^m[eé]dian[ae]?n?:\s/i.test(l));
+    if (med >= 0) { const m = pair.exec(rest.splice(med, 1)[0]); head += valueHtml(m[2]) + noteHtml(m[1]); }
+    rest.forEach((l, i) => {
+      const m = pair.exec(l);
+      // La primera línea sin etiqueta y con cifra es el valor; lo que sigue a « · », su nota.
+      if (!m && i === 0 && med < 0 && /\d/.test(l) && !/^n\s?=/.test(l) && l.length < 60) {
+        const [v, ...more] = l.split(' · ');
+        head += valueHtml(v);
+        if (more.length) body.push(noteHtml(more.join(' · ')));
         return;
       }
-      // "Etiqueta: valor" → etiqueta a la izquierda y valor en negrita a la derecha.
-      const m = /^(.{1,40}?):\s+(.+)$/.exec(l);
+      if (m && rest.length === 1 && m[2].length < 16) {
+        const c = keys.get(m[1].trim());
+        head += valueHtml(m[2]) + `<div style="display:flex;gap:7px;align-items:center;color:${soft}">${c ? dot(c) : ''}<span>${esc(m[1])}</span></div>`;
+        return;
+      }
       if (m && keys.has(m[1].trim())) { foot.push(keyRow(keys.get(m[1].trim()), m[1], m[2])); return; }
       body.push(m
-        ? `<div style="display:flex;gap:16px;justify-content:space-between"><span style="opacity:.78">${esc(m[1])}</span><b style="font-weight:600">${esc(m[2])}</b></div>`
-        : `<div style="opacity:.86">${esc(l)}</div>`);
+        ? `<div style="display:flex;gap:16px;justify-content:space-between"><span style="color:${soft}">${esc(m[1])}</span><b style="font-weight:600">${esc(m[2])}</b></div>`
+        : noteHtml(l));
     });
-    // Con una sola clave y nada más, no hace falta filete ni bloque aparte.
-    return head + body.join('') + keyBlock(foot, body.length > 0);
+    return head + (body.length ? `<div style="margin-top:3px">${body.join('')}</div>` : '') + keyBlock(foot, body.length > 0);
   };
 
   // Paneles (`facet`): cada panel es un <svg> anidado con su propio origen. Las
@@ -318,14 +349,27 @@ export function attach(root) {
   const showCross = (t, d, ev) => {
     const ref = frameOf(t), m = ref.getScreenCTM(), rr = root.getBoundingClientRect();
     overlayIn(ref);
-    if (overKey !== d) {
+    // Con varias series, la más cercana al puntero va en negrita y con el punto más grande.
+    const py = ev && d.v.length > 1 && typeof ev.clientY === 'number' ? toSvg(ev, ref).y : null;
+    const near = py === null ? null : d.v.reduce((a, b) => (Math.abs(b[2] - py) < Math.abs(a[2] - py) ? b : a));
+    if (overKey !== d || overNear !== near) {
       if (on) unlight();
-      overKey = d; cur = null;
+      overKey = d; overNear = near; cur = null;
       overlay.innerHTML =
         `<line x1="${+d.x}" x2="${+d.x}" y1="${+t.getAttribute('data-y0')}" y2="${+t.getAttribute('data-y1')}" stroke="${esc(muted)}" stroke-width="1"/>` +
-        d.v.map((v) => ringAt(d.x, v[2], 4.5, v[1])).join('');
-      // Las series (muestra de color, nombre y valor) son el bloque de claves, al pie.
-      overHtml = `<div style="font-weight:600;margin-bottom:4px">${esc(d.t)}</div>` + keyBlock([...d.v].sort((a, b) => a[2] - b[2]).map((v) => keyRow(v[1], v[0], v[3])), false);
+        [...d.v].sort((a, b) => (a === near) - (b === near)).map((v) => ringAt(d.x, v[2], v === near ? 6 : 4, v[1])).join('');
+      const rows = [...d.v].sort((a, b) => a[2] - b[2]);
+      if (rows.length === 1) {
+        const [name, c, , val, change] = rows[0];
+        overHtml = cordHtml(c) + nameHtml(String(d.t)) + valueHtml(val)
+          + (change || name ? noteHtml([change && d.p ? `${change} ${lang ? 'vs.' : 'desde'} ${d.p}` : '', name].filter(Boolean).join(' · ')) : '');
+      } else {
+        // Las series (muestra de color, nombre, valor y cambio) son el bloque de claves.
+        const w = Math.max(0, ...rows.map((v) => String(v[4] || '').length));
+        overHtml = `<div style="font-weight:600;margin-bottom:4px">${esc(d.t)}</div>`
+          + keyBlock(rows.map((v) => keyRow(v[1], v[0], v[3], { near: near ? v === near : null, change: w && d.p ? { t: v[4] || '', w } : null })), false)
+          + (w && d.p ? `<div style="margin-top:5px;font-size:11.5px;color:${soft}">${lang ? 'Change since' : 'Cambio desde'} ${esc(d.p)}</div>` : '');
+      }
     }
     if (!ev) ev = { clientX: d.x * m.a + m.e, clientY: (d.v[0] ? d.v[0][2] : +t.getAttribute('data-y0')) * m.d + m.f };
     const lx = m ? d.x * m.a + m.e - rr.left : ev.clientX - rr.left, ly = ev.clientY - rr.top;
@@ -345,10 +389,68 @@ export function attach(root) {
     if (q[2]) show(overHtml, ev || { clientX: px + rr.left, clientY: py + rr.top }, { l: px - 6, r: px + 6, t: py - 6, b: py + 6 });
     else tipEl.style.opacity = '0';
   };
+  // Un puntero sobre la barra de color de la leyenda: dónde cae la marca que se mira.
+  const pointer = document.createElementNS(NS, 'path');
+  pointer.setAttribute('pointer-events', 'none');
+  const ramps = new Map();
+  /** La barra de color de un marco (o sus clases): { bar, y, at: [[x, color]] }, o null. */
+  const rampIn = (ref) => {
+    if (ramps.has(ref)) return ramps.get(ref);
+    let out = null;
+    const bar = ref.querySelector('.pa-ramp');
+    if (bar) {
+      const id = (/url\(#(.+?)\)/.exec(bar.getAttribute('fill')) || [])[1];
+      const cs = id ? [...svg.querySelectorAll('stop')].filter((s) => s.parentNode.id === id).map((s) => shade(s.getAttribute('stop-color'))) : [];
+      const x = +bar.getAttribute('x'), w = +bar.getAttribute('width');
+      if (cs.length > 1 && cs.every(Boolean)) out = {
+        bar, y: +bar.getAttribute('y'),
+        at: Array.from({ length: 201 }, (_, i) => {
+          const p = (i / 200) * (cs.length - 1), k = Math.min(cs.length - 2, Math.floor(p)), f = p - k;
+          return [x + (w * i) / 200, cs[k].map((v, j) => v + (cs[k + 1][j] - v) * f)];
+        }),
+      };
+    } else {
+      const steps = [...ref.querySelectorAll('.pa-key[data-color]')].filter((k) => !k.textContent && k.lastElementChild);
+      if (steps.length > 2) out = {
+        bar: steps[0], y: +steps[0].lastElementChild.getAttribute('y'),
+        at: steps.map((k) => { const r = k.lastElementChild; return [+r.getAttribute('x') + r.getAttribute('width') / 2, shade(k.getAttribute('data-color'))]; }).filter((q) => q[1]),
+      };
+    }
+    ramps.set(ref, out);
+    return out;
+  };
+  /** Un color hex o rgb() en luz lineal (aprox.), para medir qué tan lejos queda de otro. */
+  const shade = (c) => {
+    c = String(c || '').trim();
+    const h = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c), m = /^rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/i.exec(c);
+    const x = h && (h[1].length === 3 ? h[1].replace(/./g, '$&$&') : h[1]);
+    const v = x ? [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16)) : m ? [+m[1], +m[2], +m[3]] : null;
+    return v && v.map((n) => (n / 255) ** 2.2);
+  };
+  const pointAt = (color, node) => {
+    if (pointer.parentNode && pointer.remove) pointer.remove();
+    const c = color && node && svg.querySelector('.pa-legend') ? shade(color) : null;
+    const sc = c && (rampIn(frameOf(node)) || (frameOf(node) !== svg ? rampIn(svg) : null));
+    if (!sc) return;
+    let x = null, bd = 0.0016;
+    for (const [px, q] of sc.at) { const d = (q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2 + (q[2] - c[2]) ** 2; if (d < bd) { bd = d; x = px; } }
+    if (x === null) return;
+    pointer.setAttribute('d', `M${x.toFixed(1)} ${sc.y + 3}l-5 -8h10z`);
+    pointer.setAttribute('fill', ink);
+    pointer.setAttribute('stroke', surface);
+    pointer.setAttribute('stroke-width', '1.5');
+    sc.bar.parentNode.appendChild(pointer);
+  };
+  /** De una marca con varias piezas (fila entera, barra, rótulo), la pintada: junto a ella va el tooltip. */
+  const anchorOf = (mark, color) => {
+    if (!mark || !mark.children || mark.children.length < 2) return mark;
+    const lit = [...mark.querySelectorAll('rect,path,circle,polygon')].filter((n) => isLit(n.getAttribute('fill')));
+    return lit.find((n) => color && norm(n.getAttribute('fill')) === norm(color)) || lit[0] || mark;
+  };
   /** Una marca con su `data-tip`: la enciende, atenúa el resto y muestra su texto. */
   const showMark = (tg, ev) => {
     // Sobre la misma marca, solo se mueve el tooltip: su marca, su color y su texto ya están.
-    if (cur && cur.tg === tg) { show(cur.html, ev, cur.mark || tg); return; }
+    if (cur && cur.tg === tg) { show(cur.html, ev, cur.at); return; }
     if (overKey) { overKey = null; overlay.innerHTML = ''; }
     const ms = isOf(tg, 'pa-m') ? [tg] : tg.querySelectorAll('.pa-m');
     const mark = ms.length === 1 ? ms[0] : null;
@@ -365,8 +467,10 @@ export function attach(root) {
         else if (on.tagName === 'circle') mapOverlay.innerHTML = `<circle cx="${+on.getAttribute('cx') || 0}" cy="${+on.getAttribute('cy') || 0}" r="${+on.getAttribute('r') || 0}" ${line}/>`;
       } else if (on) { on.classList.add('pa-on'); dim(on); adjacency(on); } else dim(null);
     }
-    cur = { tg, mark, html: linesHtml(tg.getAttribute('data-tip'), markColor(mark || tg)) };
-    show(cur.html, ev, mark || tg);
+    const color = markColor(mark || tg);
+    cur = { tg, mark, html: linesHtml(tg.getAttribute('data-tip'), color), at: anchorOf(mark || tg, color) };
+    pointAt(color, mark || tg);
+    show(cur.html, ev, cur.at);
   };
   /**
    * La marca chica (un punto, un cuadrado) más cercana al puntero, a `reach` px
@@ -409,7 +513,7 @@ export function attach(root) {
     return !!tg;
   };
   svg.addEventListener('pointermove', (ev) => {
-    if (ev.target && ev.target.closest && ev.target.closest('.pa-key')) return; // la leyenda maneja su propio foco
+    if (held || (ev.target && ev.target.closest && ev.target.closest('.pa-key'))) return; // la leyenda maneja su propio foco
     hover(ev, ev.pointerType === 'touch' ? 24 : 14);
   });
   // Táctil: un toque muestra el tooltip y lo deja abierto hasta otro toque fuera.
@@ -426,7 +530,18 @@ export function attach(root) {
     touchTip = hover(ev, 24);
     if (touchTip) document.addEventListener('pointerdown', away, true);
   });
-  svg.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'touch' && touchTip) return; hide(); });
+  svg.addEventListener('pointerleave', (ev) => { if (held || (ev.pointerType === 'touch' && touchTip)) return; hide(); });
+  // Clic: fija el tooltip de la marca. No en un mapa con zoom (ahí el clic acerca) ni sobre algo que ya responde al clic.
+  if (!zoomG) svg.addEventListener('click', (ev) => {
+    if (ev.pointerType === 'touch') return;
+    const t = ev.target;
+    if (t && t.closest && t.closest('a,.pa-key,[data-drill],[data-href],[role="button"]')) return;
+    const was = held;
+    if (was) hold(null);
+    if (!hover(ev, 14)) return;
+    const now = cur ? cur.tg : overKey;
+    if (now && now !== was) hold(now);
+  });
 
   // Teclado: Tab entra al gráfico; las flechas recorren las marcas con datos (y
   // los puntos de una línea o de una capa densa, por su x), Re Pág y Av Pág
@@ -500,6 +615,7 @@ export function attach(root) {
     kept = new Set();
     scope.querySelectorAll('.pa-m.pa-on').forEach((n) => n.classList.remove('pa-on'));
     scope.querySelectorAll('.pa-key').forEach((k) => (k.style.opacity = color && norm(k.getAttribute('data-color')) !== norm(color) ? '0.4' : ''));
+    scope.classList.remove('pa-hover');
     if (!color) { scope.classList.remove('pa-focus'); scope.classList.remove('pa-pin'); return; }
     const ms = marksOf(color, body);
     // Marcas sin clase pa-m (p. ej. etiquetas) no se atenúan: solo las que tienen datos.

@@ -56,7 +56,7 @@
   function draw(entry) {
     var s = Object.assign({}, entry.spec);
     if (!entry.fixed) s.theme = isDark() ? 'noche' : 'papel';
-    if (s.padding === undefined) s.padding = window.innerWidth <= 520 ? 12 : 18;
+    if (s.padding === undefined) s.padding = 0;
     if (entry.handle) entry.handle.destroy();
     try { entry.handle = alpacaChart.render(entry.fig, s); }
     catch (e) { entry.fig.innerHTML = '<p class="msg error">' + String(e.message).replace(/</g, '&lt;') + '</p>'; entry.handle = null; }
@@ -101,18 +101,56 @@
     });
   }
 
+  // Los dibujos de los ejemplos son archivos .svg. Dentro de un <img> no pueden usar las fuentes
+  // de la página, así que al acercarse a la pantalla cada uno se cambia por el mismo SVG en línea.
+  function inlinePics() {
+    if (!window.fetch || !('IntersectionObserver' in window) || location.protocol === 'file:') return;
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        var img = e.target;
+        io.unobserve(img);
+        fetch(img.src).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (txt) {
+          var svg = new DOMParser().parseFromString(txt, 'image/svg+xml').documentElement;
+          if (svg.nodeName !== 'svg' || !img.parentNode) return;
+          svg = document.importNode(svg, true);
+          svg.setAttribute('class', ((svg.getAttribute('class') || '') + ' ' + img.className).trim());
+          svg.removeAttribute('style');
+          svg.setAttribute('preserveAspectRatio', 'xMinYMin');
+          img.parentNode.replaceChild(svg, img);
+        }).catch(function () {});
+      });
+    }, { rootMargin: '500px' });
+    document.querySelectorAll('img.ph').forEach(function (i) { io.observe(i); });
+  }
+
+  // Dashboard embebido: el iframe toma el alto de su contenido (mismo origen).
+  function fitFrame(f) {
+    var ro = null;
+    function fit() { try { var h = f.contentDocument.body.offsetHeight; if (h > 200) f.style.height = h + 'px'; } catch (e) {} }
+    function ready() { fit(); try { if (ro) ro.disconnect(); ro = new ResizeObserver(fit); ro.observe(f.contentDocument.body); } catch (e) { setInterval(fit, 1500); } }
+    f.addEventListener('load', ready);
+    if (f.contentDocument && f.contentDocument.readyState === 'complete') ready();
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.dash-frame iframe').forEach(fitFrame);
     addCopyButtons();
+    inlinePics();
     document.querySelectorAll('[data-copy]').forEach(function (b) {
       b.addEventListener('click', function () { copyText(b.getAttribute('data-copy'), b); });
     });
     var tb = document.querySelector('.theme-btn');
-    if (tb) tb.addEventListener('click', function () {
-      var order = ['auto', 'light', 'dark'];
-      var next = order[(order.indexOf(getPref()) + 1) % 3];
-      setPref(next);
-      tb.setAttribute('aria-label', t('Theme: ', 'Tema: ') + next);
-    });
+    var MODES = { auto: t('Theme: automatic', 'Tema: automático'), light: t('Theme: light', 'Tema: claro'), dark: t('Theme: dark', 'Tema: oscuro') };
+    if (tb) {
+      tb.textContent = MODES[getPref()] || MODES.auto;
+      tb.addEventListener('click', function () {
+        var order = ['auto', 'light', 'dark'];
+        var next = order[(order.indexOf(getPref()) + 1) % 3];
+        setPref(next);
+        tb.textContent = MODES[next];
+      });
+    }
     // Elegir idioma a mano queda guardado (y desactiva el cambio automático).
     document.querySelectorAll('[data-lang]').forEach(function (a) {
       a.addEventListener('click', function () { try { localStorage.setItem('pa-lang', a.getAttribute('data-lang')); } catch (e) {} });

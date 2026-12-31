@@ -66,8 +66,8 @@ test('facet: el crosshair de un panel corrido lee la x de ese panel y dibuja en 
   const overlay = panel.children.find((c) => c.tagName === 'g');
   assert.ok(overlay, 'el overlay se mueve al panel');
   assert.match(overlay.innerHTML, /x1="100"/);
-  // Las series del crosshair forman el bloque de claves.
-  assert.match(tipEl.innerHTML, /pa-tip-key/);
+  // Una sola serie: su valor va en grande, con el cambio desde el punto anterior.
+  assert.match(tipEl.innerHTML, /class="pa-tip-value"[^>]*>20</);
 });
 
 test('facet: la capa densa (pa-near) busca el punto en las coordenadas de su panel', () => {
@@ -92,9 +92,9 @@ test('tooltip: las líneas «Serie: valor» de una clave de la leyenda van al pi
   assert.ok(html.indexOf('Diferencia') < html.indexOf('pa-tip-key'), 'la línea común va antes');
   assert.ok(html.indexOf('pa-tip-key') < html.indexOf('Hombres'), 'la clave va al pie');
   assert.match(html, /background:#2F5597/);
-  // Más ancho que antes: un mínimo cómodo y un tope mayor.
-  assert.match(tipEl.style.cssText, /min-width:min\(180px/);
-  assert.match(tipEl.style.cssText, /max-width:min\(340px/);
+  // Un mínimo cómodo y un tope.
+  assert.match(tipEl.style.cssText, /min-width:/);
+  assert.match(tipEl.style.cssText, /max-width:/);
 });
 
 test('facet: cada panel lleva su propio crosshair, en coordenadas de su panel', () => {

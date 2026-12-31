@@ -18,7 +18,7 @@ test('bar: la etiqueta de una barra negativa no pisa la de su categoría', () =>
 
 test('bar: highlight de una serie atenúa las demás en barras agrupadas', () => {
   const data = [{ a: 'x', s: 'p', v: 3 }, { a: 'y', s: 'p', v: 2 }, { a: 'x', s: 'q', v: 3 }];
-  assert.ok(plot({ type: 'bar', data, x: 'a', y: 'v', series: 's', highlight: 'q' }).includes('#D2DDE6'));
+  assert.ok(plot({ type: 'bar', data, x: 'a', y: 'v', series: 's', highlight: 'q' }).includes('#D2CEC7'));
 });
 
 test('bar: un valor que falta no es un cero (missingMark, missingLabel)', () => {
@@ -59,7 +59,7 @@ test('bar: con xTicks cada N las etiquetas usan el espacio de N categorías (no 
   const M = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const data = [24, 25].flatMap((yy) => M.map((m, i) => ({ m: `${m}. ${yy}`, v: 100 + i })));
   const svg = plot({ type: 'column', data, x: 'm', y: 'v', sort: 'none', width: 358, labels: false, xTicks: { every: 4 } });
-  const shown = [...svg.matchAll(/fill="#55657D" font-size="12"[^>]*>([^<]+)</g)].map((m) => m[1]);
+  const shown = [...svg.matchAll(/fill="#4A5975" font-size="12"[^>]*>([a-z][^<]+)</g)].map((m) => m[1]);
   assert.deepEqual(shown, ['ene. 24', 'may. 24', 'sep. 24', 'ene. 25', 'may. 25', 'sep. 25']);
 });
 
@@ -81,7 +81,7 @@ test('baseline: las columnas divergen desde una sola línea, proporcionales a la
 
 test('baseline: etiquetas, tooltips, eje y refLines en la escala original', () => {
   const svg = plot({ ...bbase, labels: false, refLines: [{ y: 120, label: 'Meta' }], baselineLabel: 'Chile' });
-  assert.match(svg, /data-tip="Antofagasta\n131"/);
+  assert.match(svg, /data-tip="Antofagasta\n131 · 1\.º de 4"/);
   assert.ok(!/>31</.test(svg) && !/>−22</.test(svg));
   for (const t of ['Meta · 120', 'Chile · 100', '140', '80']) assert.ok(svg.includes(`>${t}<`), t);
   assert.match(plot(bbase), />131</);
@@ -180,7 +180,7 @@ test('bump: slope con extremos, rangos dados, angosto, highlight, skins; necesit
   const ranked = plot({ type: 'bump', data: [{ t: 'a', s: 'X', r: 2 }, { t: 'a', s: 'Y', r: 1 }, { t: 'b', s: 'X', r: 1 }, { t: 'b', s: 'Y', r: 2 }], x: 't', rank: 'r', series: 's', locale: 'en' });
   assert.match(ranked, /data-tip="X\nb: #1"/);
   assert.match(plot({ ...bump, width: 358 }), />1\. Comercio</);
-  assert.match(plot({ ...bump, highlight: 'Turismo' }), /#D2DDE6/i);
+  assert.match(plot({ ...bump, highlight: 'Turismo' }), /#D2CEC7/i);
   const sk = plot({ ...bump, skins: [{ colors: { Turismo: '#d69a2e' } }, { when: 'html.classic', colors: { Turismo: '#7a6420' } }] });
   assert.match(sk, /html\.classic \.pa-skin-[a-z0-9]+\{[^}]*#7a6420/);
   assert.equal(safePlot({ type: 'bump', data: bumpData, x: 'y', y: 'v' }).ok, false);

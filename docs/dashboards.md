@@ -25,15 +25,15 @@ One layout for every dashboard and every report:
 
 | Part | What it is |
 |---|---|
-| **Band** | A navy band across the top: an eyebrow (Dashboard or Report, the update date, the number of charts), the `title` as a headline, the `subtitle` and the `source`. |
-| **KPIs** | Up to 5 cards that sit on the edge of the band: label, figure, change in a pill with an arrow **and** a sign (never color alone), the comparison period and a sparkline. |
-| **Intro and key insights** | `intro` in a reading column; the key insights as a numbered card, each one linked to its chart. |
-| **Filters** | Chips (a dropdown above 6 values), sticky at the top while you scroll. |
-| **Cards** | Every chart is a white card on the pale ground: its title and subtitle in HTML, a Chart / Table / Sources switch on the right (it works without JavaScript) and SVG / CSV downloads. |
-| **Sections** | In a report, numbered sections: a headline that states a finding, its text, an optional callout, its KPIs and its cards. |
+| **Header** | Under a 3 px ink line: an eyebrow (Dashboard or Report, the update date, the number of charts), the `title` as a headline, the `subtitle` and the `source`. |
+| **KPIs** | Up to 5 in a row under a 1.5 px line, without boxes: label, figure, change with an arrow **and** a sign (never color alone), the comparison period and a sparkline. |
+| **Intro and key insights** | `intro` in a reading column; the key insights as a numbered list on a quiet tint, each one linked to its chart. |
+| **Filters** | Buttons 44 px tall (a dropdown above 6 values), sticky at the top while you scroll. |
+| **Charts** | Straight on the page, with no card, border or shadow: its title and subtitle in HTML, a Chart / Table / Sources switch on the right (it works without JavaScript) and SVG / CSV downloads. |
+| **Sections** | In a report, numbered sections: a headline that states a finding, its text, an optional callout, its KPIs and its charts. |
 | **Footer** | Sources and notes, once. |
 
-Rows are worked out for you on a 12-column grid: the main chart (the first time series, or `primary: true`) goes full width; tables, flows, Gantt charts, calendars and two-level treemaps get a row of their own; the rest go in pairs, or three narrow ones together. The same entity keeps the same color in every chart. On phones it is one column with KPIs in two; on paper, no filters, no switches and cards kept whole. In the dark the ground is Alpaca navy and the cards a lighter blue.
+Rows are worked out for you on a 12-column grid: the main chart (the first time series, or `primary: true`) goes full width; tables, flows, Gantt charts, calendars and two-level treemaps get a row of their own; the rest go in pairs, or three narrow ones together. The same entity keeps the same color in every chart. On phones it is one column with KPIs in two; on paper, no filters, no switches and charts kept whole. In the dark the page is deep navy.
 
 ## The automatic dashboard
 
@@ -57,7 +57,7 @@ From those roles: one KPI per measure (the last period against the one before, w
 | `kpis` | Fixed: `[{ label, value, delta, previous, period, note, trend, good, format, deltaFormat }]`. Computed: `[{ label, field, agg, over, scale, compare, trendBy, format }]`. `agg`: `sum`, `mean`, `median`, `min`, `max`, `count`, `distinct`, `ratio` (with `over`). `compare: { field, current, previous }`; `trendBy: "month"` draws the sparkline. A rate compared with `deltaFormat: "points"` changes in points ("+0.4 pts"); a change that rounds to zero reads "no change". |
 | `charts` | Chart specs, as in `plot()`. `primary: true` marks the main one; `about` adds a note to its Sources view; `tabs: false` leaves it without the switch. |
 | `filters` | `["region"]` or `[{ field, label, control: "buttons" \| "select", value }]`. |
-| `colors` | `{ "Biobío": "#2E5297" }` for every chart. A measure by its field name too: `{ "sales": "#2E5297" }`. |
+| `colors` | `{ "Biobío": "#3A3DC1" }` for every chart. A measure by its field name too: `{ "sales": "#3A3DC1" }`. |
 | `intro`, `sections` | A report: opening paragraphs, and `[{ title, text, insight, kpis, charts, note, id }]`. |
 | `insights` | `["sentence", …]`, `true` (computed) or `false`. |
 

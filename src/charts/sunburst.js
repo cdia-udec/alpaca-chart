@@ -7,14 +7,13 @@ import { sum } from '../stats.js';
 import { el, g, text, tip, arcPath, circlePath, json, r2 } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat } from '../format.js';
-import { textOn, mix } from '../theme.js';
+import { textOn } from '../theme.js';
 import { highlightSet } from '../data.js';
 import { createFrame, legendAsked } from '../frame.js';
 import { ctx } from '../context.js';
 import { buildHierarchy, focusNode, assignColors, shareFmt, breadcrumb, height, familyLegend, skippedNote, skippedText, SEP } from '../hierarchy.js';
 import { esEn as T, isEn, say } from '../i18n.js';
 import { fieldName } from '../meta.js';
-import { isMixable } from '../rgb.js';
 import { tileLabel } from './treemap.js';
 
 /** El canal entre hermanas: una marca de 1 px no lleva (muchas finas se veían pálidas, como otro tono). */
@@ -48,6 +47,26 @@ function partition(focus, levels, len, en) {
   return out;
 }
 
+/** Radios de los anillos: el del hueco y el borde de cada nivel; el exterior, más delgado cuando hay muchos. */
+function ringsOf(area, spec, levels) {
+  const R = Math.max(40, Math.min(area.w, area.h) / 2 - 2), r0 = R * (spec.hole ?? 0.3);
+  const weights = Array.from({ length: levels }, (_, i) => (levels >= 3 && i === levels - 1 ? 0.62 : 1));
+  const wsum = sum(weights), radii = [r0];
+  weights.forEach((w) => radii.push(radii[radii.length - 1] + ((R - r0) * w) / wsum));
+  return radii;
+}
+
+/** ¿Caben enteros los nombres de todo el primer anillo? Entonces la leyenda sobra. */
+function ringNamed(focus, area, spec, levels) {
+  const [r0, r1] = ringsOf(area, spec, levels);
+  let a = 0;
+  return focus.children.every((c) => {
+    const f = c.value / (focus.value || 1), mid = (a + f / 2 - 0.25) * 2 * Math.PI;
+    a += f;
+    return !!arcLabel(c.name, mid, f * Math.PI, r0, r1, false);
+  });
+}
+
 export function sunburst(spec, theme) {
   const locale = spec.locale || 'es';
   const en = isEn(locale);
@@ -69,7 +88,8 @@ export function sunburst(spec, theme) {
   // En el icicle la primera columna ya nombra a cada familia sobre su color: la
   // leyenda va sólo si alguna caja es muy baja para su nombre, o si se pide.
   const named = icicle && (focus.path.length > 0 || focus.children.every((c) => (c.value / focus.value) * area.h - 2 >= 11 * ctx.textScale));
-  if (!named || legendAsked(spec) || spec.legend === true) area = frame.layout(legend);
+  const ringed = !icicle && ringNamed(focus, area, spec, levels);
+  if (!(named || ringed) || legendAsked(spec) || spec.legend === true) area = frame.layout(legend);
   const body = [];
   const bc = breadcrumb(focus, area.x, area.y, area.w, theme, locale);
   if (bc.h) { body.push(bc.svg); area = { ...area, y: area.y + bc.h, h: area.h - bc.h }; }
@@ -103,19 +123,20 @@ export function sunburst(spec, theme) {
     return done();
   }
 
-  const R = Math.max(40, Math.min(area.w, area.h) / 2 - 2);
   const cx = area.x + area.w / 2, cy = area.y + area.h / 2;
-  const r0 = R * (spec.hole ?? 0.3);
-  // Anillos: el exterior más delgado cuando hay muchos niveles.
-  const weights = Array.from({ length: levels }, (_, i) => (levels >= 3 && i === levels - 1 ? 0.62 : 1));
-  const wsum = sum(weights);
-  const radii = [r0];
-  weights.forEach((w) => radii.push(radii[radii.length - 1] + ((R - r0) * w) / wsum));
+  const radii = ringsOf(area, spec, levels), r0 = radii[0];
 
   const marks = partition(focus, levels, (d) => 2 * Math.PI * radii[d + 1], en);
   const labels = [];
+  // Entre familias, un canal de fondo de ancho parejo en todos los anillos.
+  const canal = focus.children.length > 1 ? 5 : 0;
+  const famOf = new Map(marks.filter((m) => m.d === 0).map(({ n, a, b }) => [n.path[focus.depth], [a, b]]));
   for (const { n, a, b, d } of marks) {
-    const a0 = (a - 0.25) * 2 * Math.PI, a1 = (b - 0.25) * 2 * Math.PI, ri = radii[d], ro = radii[d + 1];
+    const ri = radii[d], ro = radii[d + 1];
+    const [fa, fb] = famOf.get(n.path[focus.depth]) ?? [0, 1];
+    const cede = Math.min(canal / 2 / ((ri + ro) / 2), (b - a) * Math.PI * 0.5);
+    const c0 = a - fa < 1e-9 && fb - fa < 1 - 1e-6 ? cede : 0, c1 = fb - b < 1e-9 && fb - fa < 1 - 1e-6 ? cede : 0;
+    const a0 = (a - 0.25) * 2 * Math.PI + c0, a1 = (b - 0.25) * 2 * Math.PI - c1;
     const fill = fillOf(n);
     const full = b - a > 1 - 1e-6; // un solo hijo: el anillo entero, sin costura
     body.push(el('path', {
@@ -164,9 +185,13 @@ function arcLabel(name, mid, half, r0, r1, cut) {
     return at && { lines, size, ...at };
   };
   if ((r1 - r0) < 10 * X || 2 * r1 * Math.sin(Math.min(half, Math.PI / 2)) < 10 * X) return null;
-  for (const size of [12, 11, 10]) { const f = fit([name], size); if (f) return f; }
+  // La letra mide lo que su arco, de 20 a 10.
+  const sizes = [];
+  for (let s = Math.max(12, Math.min(20, Math.sqrt((r1 - r0) * Math.min(half, Math.PI / 2) * (r0 + r1)) / 7)); s > 10; s -= 1) sizes.push(s);
+  sizes.push(10);
+  for (const size of sizes) { const f = fit([name], size); if (f) return f; }
   const words = name.split(/\s+/);
-  if (words.length > 1) for (const size of [12, 11, 10]) {
+  if (words.length > 1) for (const size of sizes) {
     // El corte que deja las dos líneas más parejas.
     let best = null;
     for (let i = 1; i < words.length; i++) {
@@ -202,16 +227,18 @@ function drawIcicle({ body, area, theme, levels, marks, total, share, fmt, fillO
       text(area.x + (rootW - sep) / 2, cy + 17 * X, truncate(small, rootW - 14, 11.5), { fill: theme.lede, fontSize: 11.5, textAnchor: 'middle' }),
     ]));
   }
+  // Dónde termina cada familia: ahí el canal es más ancho, en todas las columnas.
+  const ends = new Map(marks.filter((m) => m.d === 0).map(({ n, b }) => [n.path[n.path.length - 1], b]));
   for (const { n, a, b, d } of marks) {
     const x = x0 + d * cw, full = (b - a) * area.h, y = area.y + a * area.h;
-    const h = full - slit(full, sep), w = cw - (d < levels - 1 ? sep : 0);
-    // Cada columna, un paso más suave que la anterior: el padre se distingue de
-    // sus hijos. Es opacidad del relleno: el color sigue siendo el de la familia.
-    const fill = fillOf(n), op = [1, 0.8, 0.55][Math.min(d, 2)], ink = textOn(op < 1 && isMixable(fill) ? mix(theme.surface, fill, op) : fill, theme);
+    const last = b < 1 - 1e-9 && Math.abs(b - ends.get(n.path[n.path.length - 1 - d])) < 1e-9;
+    const h = full - slit(full, sep + (last ? 4 : 0)), w = cw - (d < levels - 1 ? sep : 0);
+    // Toda la familia va en su color, sin matices: se lee como un solo bloque.
+    const fill = fillOf(n), ink = textOn(fill, theme);
     const sub = share(n.value, total);
-    const kids = [el('rect', { x: r2(x), y: r2(y), width: r2(w), height: r2(h), rx: r2(Math.min(rx, h / 4)), fill, 'fill-opacity': op < 1 ? op : undefined })];
+    const kids = [el('rect', { x: r2(x), y: r2(y), width: r2(w), height: r2(h), rx: r2(Math.min(rx, h / 4)), fill })];
     // Nombre y cifra en dos líneas sólo si salen a buen tamaño: una caja mayor no lleva letra más chica que sus vecinas.
-    if (h >= 44 * X && (Math.sqrt(w * h) >= 106 || measure(n.name, 12.5, 600) > w - 14)) kids.push(...tileLabel(n.name, [`${sub} · ${fmt(n.value)}`, sub], x, y, w, h, ink, null, d + 2));
+    if (h >= 44 * X && (Math.sqrt(w * h) >= 106 || measure(n.name, 12.5, 600) > w - 14)) kids.push(...tileLabel(n.name, [`${sub} · ${fmt(n.value)}`, sub], x, y, w, h, ink, null, d + 2, false, true));
     else if (h >= 11 * X) {
       // Una caja baja: nombre y participación en una sola línea, al medio.
       const size = Math.min(12.5, Math.max(9.5, h / X - 4)), room = w - 14;

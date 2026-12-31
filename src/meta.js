@@ -10,7 +10,7 @@
 //   meta: false            nada (ni aria-label generado ni datos en la página)
 import { esc, unesc } from './svg.js';
 import { toRows, hasField, humanize } from './data.js';
-import { langOf, say, noun } from './i18n.js';
+import { isEn, langOf, say, noun } from './i18n.js';
 
 const META_ROWS = 50;
 // Tope del CSV en caracteres: un mapa o una red no deben llevar más texto de
@@ -30,6 +30,9 @@ const NOT_FIELDS = new Set([...LINK_KEYS, 'data', 'type', 'title', 'subtitle', '
 
 /** Cómo se nombra un campo en la descripción: el rótulo dado (`xLabel`, `yLabel`: suele traer la unidad) o su nombre. */
 export const fieldName = (label, field, locale) => (typeof label === 'string' && label ? label : noun(humanize(field), locale));
+
+/** Lugar entre `n`, para un tooltip: «2.º de 6». */
+export const rankText = (r, n, locale) => (isEn(locale) ? `#${r} of ${n}` : `${r}.º de ${n}`);
 
 const cutList = (list, max, locale) => (list.length > max + 1
   ? say(locale, ['{0} y {1} más', '{0} and {1} more', '{0} e mais {1}', '{0} et {1} de plus', '{0} und {1} weitere'], list.slice(0, max).join(', '), list.length - max)

@@ -11,7 +11,9 @@ import { autoLocale, isEn, esEn } from './i18n.js';
 import { ensureData, PlotError, fieldKind, fieldsOf, uniq, num, toRows, blank, colorField, entityField, resetKinds, yearRole, yearFormat, inferXY, aggregateName, asColumn, humanize } from './data.js';
 import { facet, isFacet } from './facet.js';
 import { rampHue } from './axes.js';
-import { resolveIds } from './frame.js';
+import { resolveIds, createFrame } from './frame.js';
+import { el, text } from './svg.js';
+import { wrap } from './text.js';
 import { withMeta } from './meta.js';
 import { parseDate, isDateLike } from './format.js';
 import { inferType, inferSeries, inferWide, TYPES, normalizeType } from './infer.js';
@@ -259,6 +261,7 @@ function plotInner(spec, seen) {
   s = applyExclude(s);
   const theme = themeFor(s);
   s = spotlight(s, theme);
+  if (typeof s.empty === 'string' && s.empty && Array.isArray(s.data) && !s.data.length) return emptyChart(s, theme);
   const textScale = Math.max(0.5, Math.min(4, +(s.textScale ?? 1) || 1));
   const out = withContext({ textScale, locale: s.locale }, () => {
     // Cada dibujo (y cada panel) resuelve sus ids internos por su contenido.
@@ -268,6 +271,20 @@ function plotInner(spec, seen) {
   // Con `aspect`, la proporción es exacta aunque el contenido no haya cabido.
   const fitted = s._aspect ? fitAspect(out, s._aspect.width, s._aspect.height) : out;
   return s.inlineSize === false ? dropInlineSize(fitted) : fitted;
+}
+
+/** Cero filas con `empty: "…"`: título, línea base y una frase que dice qué pasó, en vez de un error. */
+function emptyChart(s, theme) {
+  return withContext({ textScale: 1, locale: s.locale }, () => {
+    const frame = createFrame({ ...s, height: s.height ?? 280 }, theme);
+    const area = frame.layout([]);
+    const lines = wrap(s.empty, Math.min(area.w * 0.8, 380), 15, 500, 3);
+    const y0 = area.y + area.h / 2 - (lines.length - 1) * 10;
+    return resolveIds(frame.finish([
+      el('line', { x1: area.x, x2: area.x + area.w, y1: area.y + area.h - 1, y2: area.y + area.h - 1, stroke: theme.axis, strokeWidth: 1.5 }),
+      ...lines.map((l, i) => text(area.x + area.w / 2, y0 + i * 20, l, { fill: theme.lede, fontSize: 15, fontWeight: 500, textAnchor: 'middle' })),
+    ], { desc: s.empty, type: s.type }));
+  });
 }
 
 // Tipos donde `highlight` no es un color de serie: en el coroplético es un anillo

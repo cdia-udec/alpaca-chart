@@ -134,11 +134,12 @@ export interface Theme {
   name: string;
   mode: 'light' | 'dark';
   surface: string; ink: string; lede: string; muted: string;
-  grid: string; axis: string; tint: string; tint2: string; dim: string; other: string;
+  grid: string; axis: string; baseline: string; tint: string; tint2: string; dim: string; other: string;
   link: number;
   categorical: string[]; sequential: string[]; diverging: string[];
   status: { good: string; warning: string; critical: string };
-  font: { family: string; mono: string; import: string };
+  /** stretch / titleStretch: width in % of labels and titles, for fonts with a width axis. */
+  font: { family: string; mono: string; import: string; stretch?: number; titleStretch?: number };
   type: { title: number; subtitle: number; label: number; axis: number; legend: number; source: number; titleWeight: number };
   marks: { barRadius: number; barMax: number; barMaxH: number; lineWidth: number; pointRadius: number; gap: number; ring: number; areaOpacity: number; bandOpacity: number; dotOpacity: number };
   axes: { inside: boolean; grid: boolean };
@@ -162,7 +163,7 @@ export interface ThemeTokens {
   /** Corner radius of bars and tiles. */
   radius?: number;
   barRadius?: number;
-  font?: string | { family?: string; mono?: string; import?: string };
+  font?: string | { family?: string; mono?: string; import?: string; stretch?: number; titleStretch?: number };
 }
 /** JSON theme: deep-merged over `extends` (default "papel"). Strings: built-in or registerTheme() names. */
 export type ThemeInput = 'papel' | 'noche' | 'light' | 'dark' | (string & {}) | (Omit<DeepPartial<Theme>, 'grid' | 'axis' | 'font'> & ThemeTokens & { extends?: 'papel' | 'noche' | (string & {}) })
@@ -394,6 +395,12 @@ export interface Spec {
   sort?: 'desc' | 'asc' | 'none' | 'alpha' | 'start' | 'gap' | 'median';
   top?: number;
   highlight?: string | string[];
+  /** Written in place of the marks when `data` has no rows ("No region passes 2,000"), instead of failing. */
+  empty?: string;
+  /** line/area with facet: the other panels' lines in gray behind each one (default true with one line per panel). */
+  context?: boolean;
+  /** treemap: gather tiles too small for their name into one "+5" tile (default true). */
+  foldSmall?: boolean;
   /** Dashed shapes (hatched fill + dashed outline): names, a data field, { field, equals } or true. */
   dashed?: string | string[] | boolean | { field: string; equals?: unknown };
   /** line/area/bar on a time axis: dashed from this x on (a projection). */
@@ -1050,7 +1057,7 @@ export interface LoaderOptions {
   kind?: 'alpaca' | 'spinner';
   /** Side in px (default 96 for the icon, 16 for the spinner). */
   size?: number;
-  /** Status line under the icon (Geist Mono). Without it, "Cargando…" / "Loading…" goes to screen readers only. */
+  /** Status line under the icon . Without it, "Cargando…" / "Loading…" goes to screen readers only. */
   label?: string;
   locale?: string;
   /** Tint of the spinner and the status line. */
@@ -1060,7 +1067,7 @@ export interface LoaderOptions {
 export declare function loader(opts?: LoaderOptions): string;
 /** Just the loader's SVG. */
 export declare function loaderSVG(opts?: Pick<LoaderOptions, 'kind' | 'size'>): string;
-/** Google Fonts stylesheet for Geist and Geist Mono, the Alpaca typefaces. */
+/** Google Fonts stylesheet for Archivo and Chivo Mono, the Alpaca typefaces. */
 export declare const FONT_CSS: string;
 export declare function toHTML(specs: Spec | Spec[], opts?: { title?: string; lang?: string; columns?: number }): string;
 /** Adds tooltips to a container that already holds an alpaca-chart SVG. */

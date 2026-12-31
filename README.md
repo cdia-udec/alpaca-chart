@@ -1,6 +1,8 @@
 # alpaca-chart
 
-**The basic building block for charts and dashboards in AI artifacts.** One JSON spec in, a finished, accessible chart out, in the Alpaca style: navy ink, eight distinct colors, Geist, and magenta only for what you highlight.
+**The basic building block for charts and dashboards in AI artifacts.** One JSON spec in, a finished, accessible chart out, in the Alpaca style: navy ink on white, eight wool dyes, Archivo, and magenta only for what you highlight.
+
+A project of CDIA, Faculty of Engineering, Universidad de Concepción.
 
 **[Documentation, live examples and playground →](https://cdia-udec.github.io/alpaca-chart/)**
 
@@ -238,10 +240,10 @@ npx alpaca-chart --tool                       # tool definition
 
 | Theme | Surface | Categorical (fixed order) |
 |---|---|---|
-| `papel` (alias `alpaca`) | `#F4F8F7` | `#2E5297` `#C15625` `#008671` `#E0A137` `#9486D6` `#9A9E48` `#8C452E` `#5EB4DD` |
-| `noche` (alias `alpaca-noche`) | `#082959` | `#4B70D7` `#CA4C27` `#069C82` `#B68E1E` `#9062B2` `#667C2A` `#C9796B` `#3C9FD1` |
+| `papel` (alias `alpaca`) | `#FFFFFF` | `#3A3DC1` `#F37255` `#B094E2` `#009399` `#E3A638` `#763E7F` `#5CBE96` `#AD5B33` |
+| `noche` (alias `alpaca-noche`) | `#071D40` | `#515FD5` `#E36445` `#A781CC` `#008F88` `#BE8A1D` `#91529B` `#3BA17B` `#A75A2F` |
 
-The Alpaca style: navy `#082959` ink, eight distinct colors for series, a ramp from sand to navy, and magenta `#DC008D` only for the one series or category you `highlight`, never in axes, text or controls. Both palettes pass the lightness, chroma, colorblind (adjacent ΔE OKLab ≥ 8) and normal-vision (≥ 15) checks; from the 9th series on, marks go gray. The order is part of the validation. Typefaces: Geist and Geist Mono, falling back to `system-ui`.
+The Alpaca style: navy `#082959` ink, eight wool dyes for series, a ramp from raw wool to indigo, and magenta `#DC008D` only for the one series or category you `highlight`, never in axes, text or controls. Both palettes pass the lightness, chroma, colorblind (adjacent ΔE OKLab ≥ 8) and normal-vision (≥ 15) checks; from the 9th series on, marks go gray. The order is part of the validation. Typefaces: Archivo (its width axis: wide for titles, narrow for labels) and Chivo Mono for code, falling back to `system-ui`.
 
 While something loads, show the Alpaca loader, never a generic spinner: `loader()` (the icon with light running over its facets) or `loader({ kind: 'spinner' })` (six triangles, in the text color).
 

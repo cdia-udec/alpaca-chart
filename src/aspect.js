@@ -67,8 +67,8 @@ export function applyAspect(s) {
     if (s.type === 'alluvial' && s.orientation === undefined) out.orientation = 'vertical';
     const lp = typeof s.legend === 'string' ? s.legend : s.legend && typeof s.legend === 'object' ? s.legend.position : s.legendPosition;
     if (/^(left|right|izquierda|derecha)$/i.test(String(lp || ''))) {
-      out.legend = typeof s.legend === 'object' && s.legend ? { ...s.legend, position: 'top' } : 'top';
-      if (s.legendPosition !== undefined) out.legendPosition = 'top';
+      out.legend = typeof s.legend === 'object' && s.legend ? { ...s.legend, position: 'bottom' } : 'bottom';
+      if (s.legendPosition !== undefined) out.legendPosition = 'bottom';
     }
   }
   return out;

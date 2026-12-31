@@ -18,18 +18,18 @@ const hm = { type: 'heatmap', data: heat, x: 'a', y: 'b', value: 'n' };
 const MUTED = ['arcilla', 'nordico', 'tinta'];
 const FAMILIES = [...MUTED, 'fiesta', 'tierra', 'bosque', 'joya', 'pastel', 'costa', 'ocaso', 'cobre', 'hielo'];
 
-test('alpaca: tema de fábrica (suelo, navy, Geist) y familias alpaca/cdia; el magenta no es color de serie', () => {
-  assert.equal(themes.papel.surface, ALPACA.ground);
+test('alpaca: tema de fábrica (blanco, navy, Archivo) y familias alpaca/cdia; el magenta no es color de serie', () => {
+  assert.equal(themes.papel.surface, '#FFFFFF');
   assert.equal(themes.papel.ink, ALPACA.navy);
-  assert.equal(themes.noche.surface, ALPACA.navy);
+  assert.equal(themes.noche.surface, '#071D40');
   assert.equal(themes.alpaca, themes.papel);
   assert.equal(themes['alpaca-noche'], themes.noche);
-  assert.match(themes.papel.font.family, /^'Geist'/);
-  assert.match(themes.papel.font.mono, /^'Geist Mono'/);
-  assert.match(FONT_CSS, /family=Geist:.*family=Geist\+Mono/);
+  assert.match(themes.papel.font.family, /^'Archivo'/);
+  assert.match(themes.papel.font.mono, /^'Chivo Mono'/);
+  assert.match(FONT_CSS, /family=Archivo:.*family=Chivo\+Mono/);
   const svg = plot(bar);
-  assert.match(svg, /font-family="&#39;Geist&#39;/);
-  assert.match(svg, new RegExp(`fill="${ALPACA.ground}"`));
+  assert.match(svg, /font-family="&#39;Archivo&#39;/);
+  assert.match(svg, new RegExp(`fill="${themes.papel.surface}"`));
   assert.ok(svg.includes(themes.papel.categorical[0]));
   assert.deepEqual(Object.keys(paletteFamilies).slice(0, 2), ['alpaca', 'cdia']);
   assert.equal(paletteFamilies.cdia.colors.length, 8);
@@ -202,7 +202,7 @@ test('tema JSON: fusión profunda y paletas con nombre', () => {
   assert.equal(t.surface, themes.noche.surface);
   assert.equal(t.categorical[0], palettes['okabe-ito'][0]);
   assert.equal(t.marks.lineWidth, 3);
-  assert.equal(t.marks.barRadius, 3);
+  assert.equal(t.marks.barRadius, themes.noche.marks.barRadius);
   const svg = plot({ data: [{ a: 'x', b: 1 }, { a: 'y', b: 2 }], title: 'Hola', theme: { type: { title: 30 } }, palette: ['#123456'] });
   assert.match(svg, /font-size="30"/);
   assert.match(svg, /#123456/);
@@ -284,7 +284,7 @@ test('textOn: todo rótulo sobre un relleno llega a 4,5:1, también en los tonos
 });
 
 test('líneas y puntos: los colores claros de la casa llegan a 3:1; el relleno y los colores fijados no cambian', () => {
-  const amber = themes.papel.categorical[3];
+  const amber = themes.papel.categorical[2]; // lila: clara sobre blanco
   const s4 = ['A', 'B', 'C', 'D'].flatMap((s, i) => [1, 2].map((x) => ({ s, x, y: x + i })));
   const l4 = { type: 'line', data: s4, x: 'x', y: 'y', series: 's' };
   for (const type of ['line', 'scatter']) assert.ok(!plot({ ...l4, type }).includes(amber), type);
@@ -316,10 +316,10 @@ test('familias: el magenta queda libre y la escala de respuestas no confunde el 
 
 test('paneles: el color repartido de la paleta también llega a 3:1 en líneas; el fijado por la persona no cambia', () => {
   const data = ['a', 'b', 'c', 'd'].flatMap((s, i) => [1, 2, 3].map((x) => ({ s, x, v: x * (i + 1), g: 'AB'[x % 2] })));
-  const amber = paletteFamilies.alpaca.colors[3], kid = { type: 'line', x: 'x', y: 'v', series: 's' };
+  const amber = paletteFamilies.alpaca.colors[2], kid = { type: 'line', x: 'x', y: 'v', series: 's' };
   const drawn = (o) => plot({ data, plots: [kid, kid], legend: false, meta: false, ...o }).includes(`stroke="${amber}"`);
   assert.equal(drawn({}), false);
-  assert.equal(drawn({ colors: { d: amber } }), true);
+  assert.equal(drawn({ colors: { c: amber } }), true);
 });
 
 test('los colores del tema aceptan nombres de CSS y el texto encima contrasta', () => {

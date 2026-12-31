@@ -2,7 +2,7 @@
 //
 //   loader()                                  // el ícono, con luz que recorre las facetas
 //   loader({ kind: 'spinner', size: 16 })     // seis triángulos, del color del texto
-//   loader({ label: 'Cargando datos' })       // con una línea de estado (Geist Mono)
+//   loader({ label: 'Cargando datos' })       // con una línea de estado (Archivo)
 //
 // Son los loaders de la guía de marca Alpaca tal cual ("light runs over the
 // facets" y "six triangles"): facetas planas, sin contornos ni degradados,
@@ -10,7 +10,7 @@
 // (un <div role="status">) listo para innerHTML; render() lo muestra solo
 // mientras descarga un mapa por URL.
 
-import { MONO, ALPACA } from './theme.js';
+import { FONT, ALPACA } from './theme.js';
 import { esc } from './svg.js';
 import { SHIMMER, SPINNER } from './loader-art.js';
 
@@ -49,7 +49,7 @@ export function loader({ kind = 'alpaca', size, label, locale = 'es', color } = 
   // Sin `color`, la línea hereda el color del texto de la página (legible en
   // el tema claro y en el oscuro); bajo el ícono va un poco más suave.
   const lab = label
-    ? `<span style="font:12px/16px ${MONO.replace(/"/g, "'")};color:${tint || 'inherit'}${tint || spin ? '' : ';opacity:.72'}">${esc(text)}</span>`
+    ? `<span style="font:14px/20px ${FONT};color:${tint || 'inherit'}${tint || spin ? '' : ';opacity:.72'}">${esc(text)}</span>`
     : `<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">${esc(text)}</span>`;
   const box = spin
     ? `display:inline-flex;align-items:center;gap:8px;position:relative${tint ? `;color:${tint}` : ''}`

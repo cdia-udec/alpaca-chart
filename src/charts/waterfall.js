@@ -95,7 +95,7 @@ export function waterfall(spec, theme) {
   const hl = highlightSet(spec);
   const cat = theme.categorical;
   const C = {
-    up: spec.colors?.up ?? cat[2] ?? theme.diverging[1],
+    up: spec.colors?.up ?? cat[0] ?? theme.diverging[1],
     down: spec.colors?.down ?? cat[1] ?? theme.diverging[theme.diverging.length - 2],
     total: spec.colors?.total ?? theme.ink,
   };
@@ -184,7 +184,7 @@ export function waterfall(spec, theme) {
     });
     if (turned) body.push(turned.draw(xb.center, area.y + area.h - padB + foot + 8 + 0.8 * lh, theme, { color: theme.lede }));
     const y0 = Math.round(yS(0)) + 0.5;
-    body.push(...links, ...marks, el('line', { x1: inner.x, x2: inner.x + inner.w, y1: y0, y2: y0, stroke: theme.axis, strokeWidth: 1 }));
+    body.push(...links, ...marks, el('line', { x1: inner.x, x2: inner.x + inner.w, y1: y0, y2: y0, stroke: theme.baseline ?? theme.axis, strokeWidth: theme.axisStyle?.width ?? 1 }));
     body.push(refLinesY(refs, yL, inner, theme, fmt));
   } else {
     const maxN = Math.max(...steps.map((s) => measure(s.label, NS, s.kind === 'total' ? 600 : 400)));
@@ -221,7 +221,7 @@ export function waterfall(spec, theme) {
       if (i < n - 1) { const lx = Math.round(b) + 0.5; link(pd`M${lx},${s.missing ? top : top + h}V${yb.center(i + 1) - h / 2}`); }
     });
     const zx = Math.round(xS(0)) + 0.5;
-    body.push(...links, ...marks, el('line', { x1: zx, x2: zx, y1: inner.y, y2: inner.y + inner.h, stroke: theme.axis, strokeWidth: 1 }));
+    body.push(...links, ...marks, el('line', { x1: zx, x2: zx, y1: inner.y, y2: inner.y + inner.h, stroke: theme.baseline ?? theme.axis, strokeWidth: theme.axisStyle?.width ?? 1 }));
     body.push(refLinesX(refs.map((r) => ({ ...r, x: r.y, y: undefined })), S, inner, theme, fmt));
   }
 

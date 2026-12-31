@@ -136,7 +136,7 @@ export function dotplot(spec, theme) {
 
   const body = [];
   // Eje.
-  body.push(el('line', { x1: inner.x - 6, x2: inner.x + inner.w + 6, y1: base + 0.5, y2: base + 0.5, stroke: theme.axis, strokeWidth: 1, shapeRendering: 'crispEdges' }));
+  body.push(el('line', { x1: inner.x - 6, x2: inner.x + inner.w + 6, y1: base + 0.5, y2: base + 0.5, stroke: theme.baseline ?? theme.axis, strokeWidth: theme.axisStyle?.width ?? 1, shapeRendering: 'crispEdges' }));
   if (categorical) {
     body.push(xLabels(bins.map((b, i) => ({ pos: xs(i), label: b })), inner, theme, { y: base + 18 }));
   } else if (custom) {

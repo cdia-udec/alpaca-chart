@@ -171,9 +171,11 @@ export function sankey(spec, theme) {
   const fixed = (n) => (spec.colors && (spec.colors[n.id] ?? spec.colors[n.name])) || meta.get(n.id)?.color;
   for (let i = 0; i < cc; i++) for (const n of cols[i]) n.color = fixed(n) || theme.ink;
   [...cols[cc]].sort((a, b) => b.value - a.value).forEach((n, i) => { n.color = fixed(n) || (i < theme.categorical.length ? theme.categorical[i] : othersOf(theme)[(i - theme.categorical.length) % othersOf(theme).length]); });
+  // Un nodo que mezcla colores ya no es de ninguno: va en tinta y lo que sale de él, en lana.
+  const mixed = (n) => new Set(n.in.map((l) => l.sn.color)).size > 1;
   for (let i = cc + 1; i < cols.length; i++) for (const n of cols[i]) {
     const big = [...n.in].sort((a, b) => b.v - a.v)[0];
-    n.color = fixed(n) || (n.in.length ? big.sn.color : theme.categorical[0]);
+    n.color = fixed(n) || (n.in.length ? (mixed(n) ? theme.ink : big.sn.color) : theme.categorical[0]);
   }
   // `highlight`: los flujos que tocan lo destacado van en su color; lo demás se atenúa.
   // Un vecino no hereda el acento: queda en tinta tenue.
@@ -193,6 +195,7 @@ export function sankey(spec, theme) {
     const how = lcOf(l);
     if (how === 'target') return l.tn.color;
     if (how === 'source') return l.sn.color;
+    if (l.sn.color === theme.ink && l.sn.depth > cc) return theme.other;
     return l.sn.depth < cc ? l.tn.color : l.sn.color;
   };
 

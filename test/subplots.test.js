@@ -76,8 +76,8 @@ test('subplots: un árbol pinta sus hojas con el color de su rama, no con el de 
 
 const REG = ['Biobío', 'Ñuble', 'Maule'];
 const ventas = REG.flatMap((r, i) => Array.from({ length: 12 }, (_, m) => ({ r, mes: `2024-${String(m + 1).padStart(2, '0')}`, v: 1200 - i * 350 + m * 30, c: 700 - i * 180 + m * 20 })));
-// Los paneles y, en cada uno, la línea horizontal más baja (la base del trazado) en px de la figura.
-const bases = (svg) => svg.split(/(?=<svg x=)/).slice(1).map((p) => +/ y="([\d.]+)"/.exec(p)[1] + Math.max(...[...p.matchAll(/<line x1="[\d.]+" x2="[\d.]+" y1="([\d.]+)" y2="\1"/g)].map((m) => +m[1])));
+// Los paneles y, en cada uno, la línea base (la única de 1,5 px en tinta) en px de la figura.
+const bases = (svg) => svg.split(/(?=<svg x=)/).slice(1).map((p) => +/ y="([\d.]+)"/.exec(p)[1] + Math.max(...[...p.matchAll(/<line x1="[\d.]+" x2="[\d.]+" y1="([\d.]+)" y2="\1" stroke="#082959" stroke-width="1.5"/g)].map((m) => +m[1])));
 
 test('subplots: las bases de una fila coinciden aunque un panel titule su eje x', () => {
   const b = bases(plot({ data: ventas, x: 'mes', series: 'r', width: 900, plots: [{ type: 'line', y: 'v' }, { type: 'bar', x: 'r', y: 'c' }, { type: 'scatter', x: 'v', y: 'c' }] }));

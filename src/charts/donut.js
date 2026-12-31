@@ -301,7 +301,10 @@ export function donut(spec, theme) {
     if (narrow) tx = area.x + (area.w - lw * tcols - colGap * (tcols - 1)) / 2;
     const tx0 = tx;
     // En dos columnas angostas el valor cede su lugar al nombre (queda en el tooltip).
-    const showVal = tcols === 1 || lw >= natW;
+    // Si el dato ya es un porcentaje, la segunda columna sólo lo repetiría.
+    const digits = (s) => s.replace(/[^\d.,]/g, '');
+    const twice = Math.abs(total - 100) < 0.5 && slices.every((s) => digits(fmt(s.v)) === digits(pct(s.v)));
+    const showVal = !twice && (tcols === 1 || lw >= natW);
     const vw = showVal ? valW + 14 : 0;
     slices.forEach((s, i) => {
       const y = ty + (i % rows()) * rowH + rowH / 2;

@@ -395,7 +395,7 @@ test('spriteBase deja aparte lo que tiene tooltip o enlace, y no aplica con only
 
 // ── Rótulos en el borde y tamaño ─────────────────────────────────────────
 test('edgeLabels: una banda bajo el mapa, una marca por lugar, en orden; los que chocan quedan ocultos', () => {
-  const items = [{ at: 'c0', label: 'Zero' }, { at: 'c9', label: 'Nine' }, { at: 'c1', label: 'Overlapping name' }, { at: [55, 5], label: 'Point', key: 'p' }];
+  const items = [{ at: 'c0', label: 'Zero' }, { at: 'c9', label: 'Nine' }, { at: 'c1', label: 'A much longer overlapping name' }, { at: [55, 5], label: 'Point', key: 'p' }];
   const svg = plot({ ...mb, edgeLabels: items });
   const h = (s) => +attr(s.match(/^<svg[^>]*>/)[0], 'height');
   assert.ok(h(svg) > h(plot(mb)));
@@ -422,7 +422,7 @@ test('edgeLabels: max, side y errores', () => {
 test('inlineSize: false quita max-width y height:auto del style raíz (también en otros tipos)', () => {
   const root = (svg) => svg.match(/^<svg[^>]*>/)[0];
   assert.match(attr(root(plot(mb)), 'style'), /max-width:100%;height:auto/);
-  assert.equal(attr(root(plot({ ...mb, inlineSize: false })), 'style'), 'font-variant-numeric:lining-nums');
+  assert.equal(attr(root(plot({ ...mb, inlineSize: false })), 'style'), 'font-variant-numeric:lining-nums tabular-nums;font-stretch:90%');
   const bar = root(plot({ type: 'bar', data: [{ a: 'x', b: 1 }], x: 'a', y: 'b', inlineSize: false }));
   assert.doesNotMatch(bar, /max-width/);
   assert.match(bar, /width="\d+" height="[\d.]+"/);

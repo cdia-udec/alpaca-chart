@@ -89,7 +89,7 @@ export function homeSpecs(lang = 'en') {
     subtitle: t('Main official language by country, with capitals', 'Principal idioma oficial por país, con sus capitales'),
     source: t('Natural Earth (public domain)', 'Natural Earth (dominio público)'),
     data: saGeo.features.map((f) => ({ country: f.properties.ADMIN, language: LANGS[f.properties.ADMIN] || t('Spanish', 'Español') })),
-    key: 'country', value: 'language',
+    key: 'country', value: 'language', colors: { [t('Spanish', 'Español')]: '#D2CEC7' },
     markers: { data: capitales.map((c) => ({ city: c.ciudad, lon: c.lon, lat: c.lat })), label: 'city', legend: t('Capital', 'Capital') },
     layers: [{ geo: tropico(capricorn), label: capricorn, dash: true, width: 1 }],
     locale: lang,
@@ -134,13 +134,59 @@ export function homeSpecs(lang = 'en') {
 
   /** Escenarios de la conversación en vivo de la portada. */
   const exchanges = [
-    { id: 'plan', label: t('A plan', 'Un plan'), ask: t('Here’s our rollout plan. Where are we, and what could slip?', 'Este es nuestro plan de implementación. ¿Dónde estamos y qué se podría atrasar?'), spec: ganttSpec, data: t('/* 10 tasks: phase, task, start, end, progress, after */', '/* 10 tareas: phase, task, start, end, progress, after */') },
-    { id: 'map', label: t('A map', 'Un mapa'), ask: t('Which South American countries don’t speak Spanish? Use this GeoJSON.', '¿Qué países de Sudamérica no hablan español? Usa este GeoJSON.'), spec: languageSpec, data: t('/* 12 rows: country, language */', '/* 12 filas: country, language */'), geo: t('southAmerica, // any GeoJSON or TopoJSON', 'southAmerica, // cualquier GeoJSON o TopoJSON'), omit: ['markers', 'layers'], extra: { markers: '{ data: capitals, label: "city" }' } },
-    { id: 'trend', label: t('A trend', 'Una tendencia'), ask: t('How did our three products grow since launch?', '¿Cómo crecieron nuestros tres productos desde el lanzamiento?'), spec: trendSpec, data: t('/* 72 rows: month, product, users */', '/* 72 filas: month, product, users */') },
-    { id: 'mix', label: t('A breakdown', 'Una composición'), ask: t('Break exports down by sector and product, year by year.', 'Desglosa las exportaciones por sector y producto, año a año.'), spec: heroSpec, data: t('/* 65 rows: year, sector, product, value */', '/* 65 filas: year, sector, product, value */') },
+    { id: 'plan', label: t('A plan', 'Un plan'), ask: t('Here’s our rollout plan. Where are we, and what could slip?', 'Este es nuestro plan de implementación. ¿Dónde estamos y qué se podría atrasar?'), spec: ganttSpec, data: t('/* 10 tasks */', '/* 10 tareas */') },
+    { id: 'map', label: t('A map', 'Un mapa'), ask: t('Which South American countries don’t speak Spanish? Use this GeoJSON.', '¿Qué países de Sudamérica no hablan español? Usa este GeoJSON.'), spec: languageSpec, data: t('/* 12 rows */', '/* 12 filas */'), geo: t('southAmerica', 'sudamerica'), omit: ['markers', 'layers'], extra: { markers: '{ data: capitals, label: "city" }' } },
+    { id: 'trend', label: t('A trend', 'Una tendencia'), ask: t('How did our three products grow since launch?', '¿Cómo crecieron nuestros tres productos desde el lanzamiento?'), spec: trendSpec, data: t('/* 72 rows */', '/* 72 filas */') },
+    { id: 'mix', label: t('A breakdown', 'Una composición'), ask: t('Break exports down by sector and product, year by year.', 'Desglosa las exportaciones por sector y producto, año a año.'), spec: heroSpec, data: t('/* 65 rows */', '/* 65 filas */') },
   ];
 
-  return { heroSpec, quickSpec, ganttSpec, languageSpec, trendSpec, badSpec, fixedSpec, exchanges, exportsRows, usersRows, storesRows };
+  // ── Las reglas, cada una con su gráfico (sin textos: sólo lo que se pide) ──
+  const monthly = (f) => months.map((month, i) => f(month, i));
+  const small = { locale: lang, height: 205 };
+  const [soldBy, clients] = [t('Sales', 'Ventas'), t('Customers', 'Clientes')];
+  const regions = [['Biobío', 118, 1.9, 0], ['Ñuble', 92, 2.6, 2], ['Maule', 104, 1.7, 4], ['Araucanía', 88, 2.2, 1]];
+  const mix = [[t('Store', 'Tienda'), [410, 398, 392, 380, 372, 360]], ['Web', [120, 165, 220, 290, 360, 430]]];
+  const mining = base[0][1].map(([p]) => p);
+  const latest = exportsRows.filter((r) => r.year === 2025 && r.value >= 20 && r.product !== mining[2]).map(({ product, value }) => ({ product, value }));
+  const ruleSpecs = {
+    only: [{ ...small, type: 'bar', data: quickSpec.data.slice(0, 5), x: 'region', y: 'sales' }],
+    axis: [{ ...small, type: 'line', index: true, x: 'month', y: 'value', series: 'measure',
+      data: monthly((month, i) => [{ month, measure: soldBy, value: Math.round(1200 * 1.021 ** i * (1 + 0.03 * Math.sin(i * 0.8))) }, { month, measure: clients, value: Math.round(86 * 1.009 ** i * (1 + 0.02 * Math.sin(i * 0.7 + 1)) * 10) / 10 }]).flat() }],
+    labels: [{ ...small, type: 'line', x: 'month', y: 'value', series: 'region',
+      data: regions.flatMap(([region, b, g, k]) => monthly((month, i) => ({ month, region, value: Math.round((b + g * i + 6 * Math.sin(i * 0.55 + k)) * 10) / 10 }))) }],
+    entity: [[], mining].map((exclude) => ({ ...small, height: 96, type: 'treemap', data: latest, path: ['product'], value: 'value', colorBy: 'label', exclude })),
+    doubt: [{ ...small, type: 'area', x: 'year', y: 'sales', series: 'channel', dashedFrom: 2025, dashedLabel: t('Estimate', 'Estimación'),
+      data: mix.flatMap(([channel, v]) => v.map((sales, i) => ({ year: 2021 + i, channel, sales }))) }],
+  };
+
+  // ── Ocho series en un streamgraph: ocho colores, lana cruda o una sola teñida ──
+  const genres = es ? ['Pop', 'Urbano', 'Rock', 'Cumbia', 'Electrónica', 'Folclor', 'Jazz', 'Clásica'] : ['Pop', 'Urban', 'Rock', 'Cumbia', 'Electronic', 'Folk', 'Jazz', 'Classical'];
+  const listening = genres.flatMap((genre, k) => Array.from({ length: 48 }, (_, i) => ({
+    month: `${2022 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`, genre,
+    hours: Math.round((26 - k * 1.6 + (k === 1 ? i * 0.7 : 0) + (9 - k * 0.5) * Math.sin(i * (0.16 + k * 0.021) + k * 1.7) + 4 * Math.sin(i * 0.43 + k)) * 10) / 10,
+  })));
+  const stream = { type: 'streamgraph', data: listening, x: 'month', y: 'hours', series: 'genre', height: 350, locale: lang };
+  const wool = ['#D2CEC7', '#C6C1B8', '#DDDAD4', '#BBB5AB', '#D2CEC7', '#C6C1B8', '#DDDAD4', '#BBB5AB'];
+  const dyeSpecs = { eight: stream, wool: { ...stream, palette: wool }, one: { ...stream, highlight: genres[1] } };
+
+  // ── Tres ejemplos de la galería, en el idioma de la página ──
+  const EN = {
+    crestas: [{ title: 'Daily highs fall from 24 to 12 degrees between February and July', subtitle: 'Days of 2025 by highest temperature', xLabel: 'Highest temperature, °C' },
+      { Enero: 'January', Febrero: 'February', Marzo: 'March', Abril: 'April', Mayo: 'May', Junio: 'June', Julio: 'July', Agosto: 'August', Septiembre: 'September', Octubre: 'October', Noviembre: 'November', Diciembre: 'December' }],
+    hexagonos: [{ title: 'The most common trip is 3 km in a quarter of an hour', subtitle: 'Trips per cell of distance and duration', xLabel: 'Distance, km', yLabel: 'Duration, minutes' }, {}],
+    sunburst: [{ title: 'Teaching takes 49% of the budget', subtitle: 'Budget by area, unit and item, CLP millions' },
+      { Docencia: 'Teaching', Pregrado: 'Undergraduate', Postgrado: 'Graduate', Investigación: 'Research', Proyectos: 'Grants', Centros: 'Centers', Gestión: 'Management', Administración: 'Administration', Tecnología: 'Technology', Vinculación: 'Outreach', Extensión: 'Extension', 'Educación continua': 'Continuing education',
+        Remuneraciones: 'Salaries', Operación: 'Operations', Becas: 'Scholarships', Equipamiento: 'Equipment', Licencias: 'Licenses' }],
+  };
+  const trioSpecs = (spec, id) => {
+    const s = { ...spec, locale: lang, height: 480 };
+    if (es) return s;
+    const [text, words] = EN[id];
+    const tr = (v) => (typeof v === 'string' ? words[v] ?? words[v[0].toUpperCase() + v.slice(1)] ?? v : v);
+    return { ...s, ...text, source: SRC, data: spec.data.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, tr(v)]))) };
+  };
+
+  return { ruleSpecs, dyeSpecs, trioSpecs, heroSpec, quickSpec, ganttSpec, languageSpec, trendSpec, badSpec, fixedSpec, exchanges, exportsRows, usersRows, storesRows };
 }
 
 // Exportaciones con nombre en inglés, como antes.

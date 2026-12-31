@@ -216,9 +216,6 @@ export function autoFill(spec) {
   return { ...spec, kpis, charts: charts.slice(0, 5), filters, insights: spec.insights ?? true, _auto: { time, measures, dimensions }, _titleKeys: [...keys] };
 }
 
-const STOCK = { papel: 'papel', light: 'papel', alpaca: 'papel', noche: 'noche', dark: 'noche', 'alpaca-noche': 'noche' };
-const CARD = { papel: '#FFFFFF', noche: '#0F3366' };
-const GROUND = { papel: '#F4F8F7', noche: '#082959' };
 
 /** Todos los gráficos de un spec ya ordenado por tidy(): los de arriba y los de cada sección. */
 export const allCharts = (spec) => [...(spec.charts || []), ...(spec.sections || []).flatMap((s) => s.charts || [])];
@@ -377,18 +374,13 @@ export function planDashboard(spec = {}) {
   const story = spec.sections.length > 0;
   const base = {};
   for (const k of ['locale', 'theme', 'font', 'palette', 'palettes', 'ramp', 'textScale']) if (spec[k] !== undefined) base[k] = spec[k];
-  // Tarjetas sobre el fondo de la página: con los temas de fábrica, cada gráfico
-  // se dibuja sobre la tarjeta (blanca, o un azul más claro de noche) y la página
-  // queda en el fondo Alpaca. Un tema propio se respeta tal cual (tarjeta = fondo).
-  const stock = spec.theme === undefined ? 'papel' : typeof spec.theme === 'string' ? STOCK[spec.theme] : null;
-  if (stock) base.theme = { extends: stock, surface: CARD[stock] };
   // Gráficos: heredan datos, idioma y tema; el tipo se resuelve para decidir su ancho.
   // `group`: -1 los de arriba, k los de la sección k (en el orden del texto).
   const groups = [spec.charts, ...spec.sections.map((s) => s.charts)];
   let n = 0;
   const all = groups.map((list, gi) => list.map((c) => {
     const s0 = { ...base, ...c, ...(c.data === undefined && shared ? { data: shared } : {}) };
-    if (spec.theme !== undefined && c.theme === undefined && !stock) s0.theme = spec.theme;
+    if (spec.theme !== undefined && c.theme === undefined) s0.theme = spec.theme;
     let s;
     try {
       s = core().resolve(s0);
@@ -558,7 +550,7 @@ export function planDashboard(spec = {}) {
   const uid = uidOf(JSON.stringify([spec.title ?? '', spec.subtitle ?? '', panels.length, sections.map((s) => s.title)]));
   return {
     title: spec.title ?? '', subtitle: spec.subtitle ?? '', source, updated: spec.updated ?? null, note: spec.note ?? null, kicker: spec.kicker ?? null, auto: spec._auto ?? null,
-    locale, base, theme: { mode: theme.mode, surface: theme.surface, ground: stock ? GROUND[stock] : theme.surface, stock: !!stock, ink: theme.ink, lede: theme.lede, muted: theme.muted, grid: theme.grid, axis: theme.axis, tint: theme.tint, accent: theme.categorical[0], good: theme.status.good, bad: theme.status.critical, font: theme.font?.family, fontImport: theme.font?.import },
+    locale, base, theme: { mode: theme.mode, surface: theme.surface, ink: theme.ink, lede: theme.lede, muted: theme.muted, grid: theme.grid, baseline: theme.baseline ?? theme.ink, dim: theme.dim, tint: theme.tint, accent: theme.categorical[0], good: theme.status.good, bad: theme.status.critical, font: theme.font?.family, fontImport: theme.font?.import },
     kpis, data: shared, panels, filters, colors, measureColors,
     ...(story || cards || insights.length ? { story, cards, uid, intro, sections, insights, insightsAuto: auto && insights.length > 0 } : {}),
   };
@@ -566,77 +558,59 @@ export function planDashboard(spec = {}) {
 
 // ── Marcado (HTML) ─────────────────────────────────────────────────────────
 // Una sola plantilla, la misma para un tablero y para un artículo:
-//   banda azul (antetítulo, titular con el hallazgo, bajada, fuente)
-//   → KPIs en tarjetas que montan la banda → intro → lo principal → filtros
-//   → tarjetas en filas de 12 → secciones numeradas → pie con fuentes.
-// Escala de espacios 4·8·12·16·24·32·48; radios de 14 px; Geist y Geist Mono.
+//   línea de 3 px (antetítulo, titular con el hallazgo, bajada, fuente)
+//   → KPIs → intro → lo principal → filtros → filas de 12
+//   → secciones numeradas → pie con fuentes.
+// Todo sobre el mismo fondo que los gráficos: separan el aire y los filetes, no
+// tarjetas ni sombras. Esquinas de 4 px sólo en controles; la interfaz, en tinta.
 export const DASH_CSS = `
-.pa-dash{--g:16px;--r:14px;--lift:0px;color:var(--d-ink);background:var(--d-ground);font-family:var(--d-font);font-variant-numeric:lining-nums tabular-nums;-webkit-font-smoothing:antialiased;min-height:100%}
-.pa-dash.pa-lift{--lift:56px}
+.pa-dash{--g:24px;color:var(--d-ink);background:var(--d-ground);font-family:var(--d-font);font-variant-numeric:lining-nums tabular-nums;-webkit-font-smoothing:antialiased;min-height:100%;border-top:3px solid var(--d-base)}
 .pa-dash *{box-sizing:border-box}
-.pa-wrap{max-width:1280px;margin:0 auto;padding-left:clamp(16px,3vw,40px);padding-right:clamp(16px,3vw,40px)}
-.pa-hero{position:relative;overflow:hidden;background:var(--d-band);color:var(--d-band-ink)}
-.pa-hero .pa-wrap{position:relative;padding-top:clamp(28px,4vw,48px);padding-bottom:calc(clamp(28px,3.4vw,40px) + var(--lift))}
-.pa-facets{position:absolute;right:0;top:0;height:100%;width:min(52%,640px);color:var(--d-band-ink);pointer-events:none}
-.pa-eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 16px;font:500 11.5px/16px 'Geist Mono',ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--d-band-lede)}
-.pa-eyebrow svg{width:14px;height:14px;flex:none}
-.pa-eyebrow span+span::before{content:'';display:inline-block;width:3px;height:3px;border-radius:50%;background:currentColor;margin:0 14px 2px 0;opacity:.7;vertical-align:middle}
-.pa-dash h1{font-size:clamp(28px,3.8vw,48px);line-height:1.06;letter-spacing:-.035em;font-weight:600;margin:0;max-width:26ch;text-wrap:balance}
-.pa-dsub{color:var(--d-band-lede);font-size:clamp(15px,1.4vw,18px);line-height:1.45;margin:14px 0 0;max-width:64ch}
-.pa-byline{color:var(--d-band-lede);font-size:12.5px;line-height:1.45;margin:16px 0 0;max-width:90ch;opacity:.9}
+.pa-wrap{max-width:1376px;margin:0 auto;padding-left:clamp(20px,3.4vw,48px);padding-right:clamp(20px,3.4vw,48px)}
+.pa-hero .pa-wrap{padding-top:clamp(28px,4vw,56px);padding-bottom:clamp(20px,2.4vw,32px)}
+.pa-eyebrow{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0 0 14px;font-size:15px;line-height:1.4;color:var(--d-lede)}
+.pa-dash h1{font-size:clamp(32px,4.2vw,60px);line-height:1.04;letter-spacing:-.02em;font-weight:600;font-stretch:112%;margin:0;max-width:22ch;text-wrap:balance}
+.pa-dsub{color:var(--d-lede);font-size:clamp(17px,1.4vw,20px);line-height:1.5;margin:16px 0 0;max-width:70ch}
+.pa-byline{color:var(--d-muted);font-size:14px;line-height:1.5;margin:12px 0 0;max-width:90ch}
 .pa-body{padding-bottom:48px}
-.pa-kslot[data-k=top]{position:relative;margin-top:calc(-1 * var(--lift))}
-.pa-kpis{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:var(--g);margin:0}
-.pa-kpi{min-width:0;padding:16px 18px 14px;background:var(--d-card);border:1px solid var(--d-line);border-radius:var(--r);box-shadow:var(--d-shadow);display:flex;flex-direction:column}
-.pa-kpi .l{font-size:13px;line-height:1.3;color:var(--d-lede);margin:0}
-.pa-kpi .v{font-size:clamp(26px,2.5vw,34px);font-weight:600;letter-spacing:-.03em;line-height:1.1;margin:8px 0 6px;white-space:nowrap}
-.pa-kpi .d{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:12.5px;margin:0}
-.pa-kpi .d small{color:var(--d-muted);font-size:12px}
-.pa-pill{display:inline-flex;align-items:center;gap:3px;font-weight:600;padding:2px 8px;border-radius:999px;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
-.pa-kpi svg{display:block;width:100%;height:30px;margin-top:auto;padding-top:10px;overflow:visible}
-.pa-dash .pa-dfilters{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;padding:12px 0;margin-top:24px;position:sticky;top:0;z-index:5;background:var(--d-ground);border-bottom:1px solid var(--d-line)}
-.pa-dfilter{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:13px}
-.pa-dfilter>span{font:500 11px/16px 'Geist Mono',ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--d-muted);margin-right:6px}
-.pa-dfilter button{font:inherit;font-size:13px;color:var(--d-lede);background:var(--d-card);border:1px solid var(--d-line);border-radius:999px;padding:4px 12px;cursor:pointer}
-.pa-dfilter button:hover{color:var(--d-ink);border-color:var(--d-axis)}
-.pa-dfilter button[aria-pressed=true]{color:var(--d-ground);background:var(--d-ink);border-color:var(--d-ink);font-weight:500}
-.pa-dfilter select{font:inherit;font-size:13px;color:var(--d-ink);background:var(--d-card);border:1px solid var(--d-line);border-radius:999px;padding:5px 12px}
-.pa-dfilter button:focus-visible,.pa-dfilter select:focus-visible{outline:2px solid var(--d-accent);outline-offset:2px}
-.pa-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--g);margin-top:var(--g)}
+.pa-kpis{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:32px var(--g);margin:0;padding-top:20px;border-top:1.5px solid var(--d-base)}
+.pa-kpi{min-width:0;display:flex;flex-direction:column}
+.pa-kpi .l{font-size:15px;line-height:1.35;color:var(--d-lede);margin:0}
+.pa-kpi .v{font-size:clamp(28px,2.7vw,38px);font-weight:600;font-stretch:108%;letter-spacing:-.015em;line-height:1.1;margin:6px 0 4px;white-space:nowrap}
+.pa-kpi .d{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:14px;margin:0}
+.pa-kpi .d small{color:var(--d-muted);font-size:13px}
+.pa-pill{font-weight:600;color:var(--c)}
+.pa-kpi svg{display:block;width:100%;height:34px;margin-top:auto;padding-top:10px;overflow:visible}
+.pa-dash .pa-dfilters{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;padding:12px 0;margin-top:32px;position:sticky;top:0;z-index:5;background:var(--d-ground);border-bottom:1px solid var(--d-line)}
+.pa-dfilter{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px}
+.pa-dfilter>span{color:var(--d-lede);margin-right:4px}
+.pa-dfilter button,.pa-dfilter select{font:inherit;min-height:44px;padding:0 16px;color:var(--d-ink);background:var(--d-ground);border:1px solid var(--d-ctl);border-radius:4px;cursor:pointer}
+.pa-dfilter button:hover,.pa-dfilter select:hover{border-color:var(--d-ink)}
+.pa-dfilter button[aria-pressed=true]{color:var(--d-ground);background:var(--d-ink);border-color:var(--d-ink);font-weight:600}
+.pa-dash :is(button,select,a,input):focus-visible{outline:3px solid var(--d-accent);outline-offset:3px}
+.pa-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:48px var(--g);margin-top:40px}
 .pa-panel{grid-column:span var(--s);min-width:0;display:flex}
 .pa-panel>*{flex:1 1 auto;min-width:0}
 .pa-panel figure{margin:0}
 .pa-panel figure svg{width:100%;height:auto;display:block}
-.pa-panel .pa-err{font-size:13px;color:var(--d-bad);padding:12px 0}
-.pa-dfoot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px 32px;font-size:12.5px;line-height:1.5;color:var(--d-muted);margin-top:48px;padding-top:16px;border-top:1px solid var(--d-line)}
-.pa-dfoot h2{font:500 11px/16px 'Geist Mono',ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--d-lede);margin:0 0 6px}
+.pa-panel .pa-err{font-size:14px;color:var(--d-bad);padding:12px 0}
+.pa-dfoot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px 32px;font-size:14px;line-height:1.5;color:var(--d-muted);margin-top:72px;padding-top:16px;border-top:1.5px solid var(--d-base)}
+.pa-dfoot h2{font-size:14px;font-weight:600;color:var(--d-ink);margin:0 0 4px}
 .pa-dfoot ul{margin:0;padding:0;list-style:none;max-width:90ch}
-.pa-made{display:inline-flex;align-items:center;gap:6px;margin:0;white-space:nowrap}
-.pa-made svg{width:12px;height:12px}
+.pa-made{margin:0;white-space:nowrap}
 @media (max-width:1000px){.pa-panel{grid-column:span var(--m,var(--s))}.pa-kpis[data-n='4'],.pa-kpis[data-n='5']{grid-template-columns:repeat(2,minmax(0,1fr))}.pa-kpis[data-n='5'] .pa-kpi:first-child{grid-column:1/-1}}
-@media (max-width:700px){.pa-dash.pa-lift{--lift:40px}.pa-grid{grid-template-columns:minmax(0,1fr)}.pa-panel{grid-column:auto}.pa-kpis,.pa-kpis[data-n]{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pa-kpis[data-n='1'] .pa-kpi,.pa-kpis[data-n='3'] .pa-kpi:first-child,.pa-kpis[data-n='5'] .pa-kpi:first-child{grid-column:1/-1}.pa-kpi{padding:12px 14px}.pa-kpi .v{font-size:24px}.pa-facets{width:90%;opacity:.6}.pa-eyebrow span+span::before{display:none}.pa-dash .pa-dfilters{position:static}}
-@media print{.pa-dash{background:#fff}.pa-hero{-webkit-print-color-adjust:exact;print-color-adjust:exact}.pa-dash .pa-dfilters{display:none}.pa-panel,.pa-kpi{break-inside:avoid}.pa-kpi,.pa-card{box-shadow:none}}
+@media (max-width:700px){.pa-grid{grid-template-columns:minmax(0,1fr);gap:40px}.pa-panel{grid-column:auto}.pa-kpis,.pa-kpis[data-n]{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 20px}.pa-kpis[data-n='1'] .pa-kpi,.pa-kpis[data-n='3'] .pa-kpi:first-child,.pa-kpis[data-n='5'] .pa-kpi:first-child{grid-column:1/-1}.pa-kpi .v{font-size:27px}.pa-dash .pa-dfilters{position:static}}
+@media print{.pa-dash{background:#fff}.pa-dash .pa-dfilters{display:none}.pa-panel,.pa-kpi{break-inside:avoid}}
 ${STORY_CSS}`;
 
 const cssVars = (t) => {
-  const dark = t.mode === 'dark';
-  const band = !t.stock ? t.ink : dark ? '#041A3D' : t.ink;
-  const bandInk = !t.stock ? t.surface : dark ? t.ink : t.ground;
   const vars = {
-    ground: t.ground || t.surface, card: t.surface, ink: t.ink, lede: t.lede, muted: t.muted, grid: t.grid, axis: t.axis, tint: dark ? t.ground || t.tint : t.tint,
-    accent: t.accent, good: t.good, bad: t.bad, line: t.grid, band, 'band-ink': bandInk,
-    'band-lede': `color-mix(in srgb,${bandInk} 74%,${band})`,
-    shadow: dark ? '0 12px 28px -20px rgba(0,0,0,.7)' : '0 1px 2px rgba(8,41,89,.05),0 12px 28px -20px rgba(8,41,89,.4)',
+    ground: t.surface, ink: t.ink, base: t.baseline, lede: t.lede, muted: t.muted, line: t.grid, ctl: t.dim, tint: t.tint,
+    accent: t.accent, good: t.good, bad: t.bad,
     font: (t.font || 'system-ui').replace(/"/g, "'"),
   };
   return Object.entries(vars).map(([k, v]) => `--d-${k}:${v}`).join(';') + `;--d-surface:${t.surface}`;
 };
-
-// La marca: facetas planas (bajo poligonal de Alpaca), sin contornos ni degradados.
-const MARK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 15 13H8z" fill="currentColor"/><path d="M8 1v12H1z" fill="currentColor" opacity=".55"/><path d="M1 13h14l-7 2z" fill="currentColor" opacity=".3"/></svg>';
-const FACETS = '<svg class="pa-facets" viewBox="0 0 640 320" preserveAspectRatio="xMaxYMin slice" aria-hidden="true">'
-  + [['640,0 470,0 600,120', .07], ['470,0 600,120 380,150', .045], ['600,120 640,0 640,210', .1], ['380,150 600,120 520,320', .06], ['600,120 640,210 520,320', .035], ['640,210 640,320 520,320', .08], ['470,0 380,150 300,0', .03], ['380,150 520,320 330,320', .025]]
-    .map(([pts, o]) => `<polygon points="${pts}" fill="currentColor" opacity="${o}"/>`).join('') + '</svg>';
 
 /** HTML del dashboard. `svgs` (opcional) trae los gráficos ya dibujados (servidor). */
 export function dashboardMarkup(plan, svgs = {}) {
@@ -663,7 +637,7 @@ export function dashboardMarkup(plan, svgs = {}) {
     const ps = plan.panels.filter((p) => p.section === k);
     const hid = `${plan.uid}-${s.id}`;
     return `<section class="pa-sec" id="${hid}"${s.title ? ` aria-labelledby="${hid}-h"` : ''}>
-<p class="pa-kick" aria-hidden="true">${String(k + 1).padStart(2, '0')}</p>${s.title ? `<h2 id="${hid}-h">${esc(s.title)}</h2>` : ''}
+<p class="pa-kick" aria-hidden="true">${k + 1}.</p>${s.title ? `<h2 id="${hid}-h">${esc(s.title)}</h2>` : ''}
 ${prose(s.text)}${s.insight ? `<aside class="pa-callout"><b>${esc(w.keyInsight)}</b><p>${esc(s.insight)}</p></aside>` : ''}
 ${slot(`s${k}`, s.kpis)}
 ${grid(ps)}${s.note ? `<p class="pa-tnote">${esc(s.note)}</p>` : ''}
@@ -676,8 +650,8 @@ ${grid(ps)}${s.note ? `<p class="pa-tnote">${esc(s.note)}</p>` : ''}
     ? `<div><h2>${esc(w.sourcesNotes)}</h2><ul>${srcs.map((x) => `<li>${esc(w.source)}: ${esc(x)}</li>`).join('')}${notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`
     : '<div></div>';
   const hasKpis = plan.kpis && plan.kpis.length;
-  return `<div class="pa-dash${story ? ' pa-story' : ''}${plan.cards ? ' pa-dcards' : ''}${hasKpis ? ' pa-lift' : ''}" style="${cssVars(plan.theme)}">
-<header class="pa-hero">${FACETS}<div class="pa-wrap"><p class="pa-eyebrow">${MARK}${eyebrow}</p>${plan.title ? `<h1>${esc(plan.title)}</h1>` : ''}${plan.subtitle ? `<p class="pa-dsub">${esc(plan.subtitle)}</p>` : ''}${plan.source ? `<p class="pa-byline">${esc(w.source)}: ${esc(plan.source)}</p>` : ''}</div></header>
+  return `<div class="pa-dash${story ? ' pa-story' : ''}${plan.cards ? ' pa-dcards' : ''}" style="${cssVars(plan.theme)}">
+<header class="pa-hero"><div class="pa-wrap"><p class="pa-eyebrow">${eyebrow}</p>${plan.title ? `<h1>${esc(plan.title)}</h1>` : ''}${plan.subtitle ? `<p class="pa-dsub">${esc(plan.subtitle)}</p>` : ''}${plan.source ? `<p class="pa-byline">${esc(w.source)}: ${esc(plan.source)}</p>` : ''}</div></header>
 <div class="pa-wrap pa-body">
 ${hasKpis ? slot('top', plan.kpis) : '<div class="pa-kslot" data-k="top"></div>'}
 ${prose(plan.intro, ' pa-intro')}
@@ -685,7 +659,7 @@ ${plan.insights && plan.insights.length ? insightsMarkup(plan) : ''}
 ${nav}
 ${grid(top)}
 ${secs}
-<footer class="pa-dfoot">${foot}<p class="pa-made">${MARK}alpaca-chart</p></footer>
+<footer class="pa-dfoot">${foot}<p class="pa-made">alpaca-chart</p></footer>
 </div>
 </div>`;
 }
@@ -817,7 +791,7 @@ function pageOf(plan) {
 <html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${head}
 ${fonts.map((u) => `<link rel="stylesheet" href="${esc(u)}">`).join('\n')}
-<style>:root{color-scheme:${plan.theme.mode === 'dark' ? 'dark' : 'light'}}body{margin:0;background:${plan.theme.ground || plan.theme.surface}}${DASH_CSS}</style>
+<style>:root{color-scheme:${plan.theme.mode === 'dark' ? 'dark' : 'light'}}body{margin:0;background:${plan.theme.surface}}${DASH_CSS}</style>
 </head><body>
 ${dashboardMarkup(plan, svgs)}
 ${bundle ? `<script>${bundle.replace(/<\/(script)/gi, '<\\/$1')}</script>

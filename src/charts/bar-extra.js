@@ -44,16 +44,12 @@ export function funnel(spec, theme, m) {
   area = frame.fit(top0 + headH + rows.length * step + 4, area);
   // Con un alto dado (`height`, `aspect`), las etapas lo llenan.
   const st = Math.max(18, (area.h - headH - 4) / rows.length), nameH = above ? 19 * X : 0, barH = Math.min((st - nameH) * (above ? 0.86 : 0.72), 64 * X);
-  const gapW = above ? 0 : 14, bx = area.x + nameW + gapW, bw = Math.max(40, area.w - nameW - gapW - colW[0] - colW[1] - (showPct ? 6 : 0)), cx = bx + bw / 2;
+  const gapW = above ? 0 : 14, bx = area.x + nameW + gapW, bw = Math.max(40, area.w - nameW - gapW - colW[0] - colW[1] - (showPct ? 6 : 0));
   const max = Math.max(0, ...rows.map((r) => r.v || 0)) || 1, first = rows[0]?.v;
   const width = (v) => (v > 0 ? Math.max(2, (v / max) * bw) : 0);
   const y0 = area.y + headH, yOf = (i) => y0 + i * st + nameH + (above ? 0 : (st - barH) / 2);
   const colX = [area.x + area.w - colW[1], area.x + area.w], body = [];
   if (showPct) heads.forEach((h, k) => body.push(text(colX[k], area.y + 11 * X, h, { fill: theme.muted, fontSize: 11, textAnchor: 'end' })));
-  rows.slice(1).forEach((r, k) => {
-    const a = width(rows[k].v) / 2, b = width(r.v) / 2, ya = yOf(k) + barH, yb = yOf(k + 1);
-    body.push(el('path', { d: `M${(cx - a).toFixed(1)},${ya.toFixed(1)}H${(cx + a).toFixed(1)}L${(cx + b).toFixed(1)},${yb.toFixed(1)}H${(cx - b).toFixed(1)}Z`, fill: theme.tint }));
-  });
   const one = colorLiteral(spec) ?? theme.categorical[0];
   rows.forEach((r, i) => {
     const strong = !hl || hl.has(r.c), w = width(r.v), y = yOf(i), my = y + barH / 2;
@@ -61,12 +57,18 @@ export function funnel(spec, theme, m) {
     const ofFirst = first ? r.v / first : NaN, ofPrev = i ? (rows[i - 1].v ? r.v / rows[i - 1].v : NaN) : NaN;
     const lab = m.isMissing(r.c, 0) ? spec.missingLabel ?? T(locale, 'sin dato', 'no data') : fmt(r.v);
     const fits = measure(lab, SIZES.label, 600) + 12 < w, ink = strong ? theme.ink : theme.muted;
+    // En lana, los que no pasaron de la etapa anterior, con su cifra si cabe.
+    const pw = i && Number.isFinite(rows[i - 1].v) ? width(rows[i - 1].v) : 0;
+    const lost = i && rows[i - 1].v > r.v ? `−${fmt(rows[i - 1].v - r.v)}` : '';
+    const lostLab = lost && spec.labels !== false && measure(lost, SIZES.label) + 16 + (fits ? 0 : 6 + measure(lab, SIZES.label, 600)) < pw - w ? lost : '';
     const parts = [
       el('rect', { x: area.x, y: y0 + i * st, width: area.w, height: st, fill: 'transparent' }),
-      ...(above ? [text(cx, y - 6 * X, truncate(r.c, bw, LS), { fill: ink, fontSize: LS, fontWeight: hl && strong ? 600 : 400, textAnchor: 'middle', ...halo(theme) })] : names[i].map((l, k) => text(bx - 14, my + 4.5 + (k - (names[i].length - 1) / 2) * lh, l, { fill: ink, fontSize: LS, fontWeight: hl && strong ? 600 : 400, textAnchor: 'end' }))),
-      w ? el('rect', { x: +(cx - w / 2).toFixed(2), y, width: w, height: barH, rx: Math.min(theme.marks?.barRadius ?? 3, w / 2), fill }) : '',
-      spec.labels === false ? '' : fits ? text(cx, my + 4.5, lab, { fill: textOn(fill, theme), fontSize: SIZES.label, fontWeight: 600, textAnchor: 'middle' })
-        : text(cx + w / 2 + 6, my + 4.5, lab, { fill: ink, fontSize: SIZES.label, fontWeight: 600 }),
+      ...(above ? [text(bx, y - 6 * X, truncate(r.c, bw, LS), { fill: ink, fontSize: LS, fontWeight: hl && strong ? 600 : 400 })] : names[i].map((l, k) => text(bx - 14, my + 4.5 + (k - (names[i].length - 1) / 2) * lh, l, { fill: ink, fontSize: LS, fontWeight: hl && strong ? 600 : 400, textAnchor: 'end' }))),
+      pw > w ? el('rect', { x: bx, y, width: +pw.toFixed(2), height: barH, rx: theme.marks?.barRadius ?? 3, fill: theme.tint2 }) : '',
+      w ? el('rect', { x: bx, y, width: +w.toFixed(2), height: barH, rx: Math.min(theme.marks?.barRadius ?? 3, w / 2), fill }) : '',
+      lostLab ? text(bx + pw - 8, my + 4.5, lostLab, { fill: theme.lede, fontSize: SIZES.label, textAnchor: 'end' }) : '',
+      spec.labels === false ? '' : fits ? text(bx + 8, my + 4.5, lab, { fill: textOn(fill, theme), fontSize: SIZES.label, fontWeight: 600 })
+        : text(bx + w + 6, my + 4.5, lab, { fill: ink, fontSize: SIZES.label, fontWeight: 600 }),
     ];
     if (showPct) {
       parts.push(text(colX[0], my + 4.5, short(ofFirst), { fill: ink, fontSize: SIZES.label, fontWeight: strong ? 600 : 400, textAnchor: 'end' }));

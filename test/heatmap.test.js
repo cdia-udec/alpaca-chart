@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { plot, safePlot, lint } from '../src/index.js';
 import { binnedScale } from '../src/colorscales.js';
+import { measure } from '../src/text.js';
 import { texts, tips, count } from './helpers.js';
 
 const skinned = (svg, color) => assert.match(svg, new RegExp(`html\\.classic \\.pa-skin-[a-z0-9]+\\{[^}]*${color}`));
@@ -305,11 +306,11 @@ test('heatmap groupLabels: false drops the group-name band and keeps the colored
 });
 
 test('heatmap rowLabelWidth caps the row-label column; yLabelPosition "above" writes the name over its row', () => {
-  const long = hmData.map((r) => ({ ...r, y: r.y + ' y Antártica Chilena, región' }));
+  const long = hmData.map((r) => ({ ...r, y: r.y + ' y Antártica Chilena, región del extremo sur del país' }));
   const base = { type: 'heatmap', data: long, x: 'x', y: 'y', value: 'v', width: 720 };
   const firstCell = (s) => +/<g class="pa-m"[^>]*><rect x="([\d.]+)"/.exec(s)[1];
   assert.ok(firstCell(plot({ ...base, rowLabelWidth: 0.45 })) > firstCell(plot(base)));
-  assert.equal(firstCell(plot({ ...base, rowLabelWidth: 0.45 })), firstCell(plot({ ...base, rowLabelWidth: 0.45 * 672 })));
+  assert.equal(firstCell(plot({ ...base, rowLabelWidth: 0.45 })), firstCell(plot({ ...base, rowLabelWidth: 0.45 * 720 })));
   const above = plot({ ...base, yLabelPosition: 'above' });
   assert.ok(firstCell(above) < 40);
   assert.match(above, new RegExp(`>${long[0].y}<`)); // whole name, full width
@@ -330,8 +331,8 @@ test('colorScale reads rgb() / rgba() colors instead of dropping them', () => {
 
 const cells = [];
 for (const d of ['Lun', 'Mar', 'Mié']) for (const h of ['08', '10', '12']) cells.push({ d, h, v: d.length * +h + (h === '12' ? 40 : 0) });
-const legendY = (svg) => +/<g class="pa-legend">[\s\S]*?<rect x="[\d.]+" y="([\d.]+)" width="([\d.]+)" height="10" rx="3" fill="url\(#/.exec(svg)[1];
-const rampW = (svg) => +/<rect x="[\d.]+" y="[\d.]+" width="([\d.]+)" height="10" rx="3" fill="url\(#/.exec(svg)[1];
+const legendY = (svg) => +/<g class="pa-legend">[\s\S]*?<rect class="pa-ramp" x="[\d.]+" y="([\d.]+)" width="([\d.]+)" height="10" rx="3" fill="url\(#/.exec(svg)[1];
+const rampW = (svg) => +/<rect class="pa-ramp" x="[\d.]+" y="[\d.]+" width="([\d.]+)" height="10" rx="3" fill="url\(#/.exec(svg)[1];
 const cellsTop = (svg) => Math.min(...[...svg.matchAll(/<rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="[\d.]+" rx="3" fill="#/g)].map((m) => +m[1]));
 
 test('heatmap: la barra de color va abajo por omisión, ancha y con marcas', () => {
@@ -342,9 +343,10 @@ test('heatmap: la barra de color va abajo por omisión, ancha y con marcas', () 
   const legend = /<g class="pa-legend">([\s\S]*?)<\/g>\s*(<text|<\/svg|<g)/.exec(svg)?.[1] ?? svg;
   const ticks = (legend.match(/<line /g) || []).length;
   assert.ok(ticks >= 3, `marcas: ${ticks}`);
-  // No choca con la fuente: la barra termina antes de la línea de fuente.
-  const srcY = +/<text x="[\d.]+" y="([\d.]+)"[^>]*text-anchor="end"[^>]*>Fuente/.exec(svg)[1];
-  assert.ok(legendY(svg) + 10 + 15 < srcY, 'la barra y sus marcas quedan sobre la fuente');
+  // No choca con la fuente: queda arriba de ella o, si caben, a su izquierda en la misma línea.
+  const [, srcX, srcY] = /<text x="([\d.]+)" y="([\d.]+)"[^>]*text-anchor="end"[^>]*>Fuente/.exec(svg).map(Number);
+  const rampX = +/class="pa-ramp" x="([\d.]+)"/.exec(svg)[1];
+  assert.ok(legendY(svg) + 10 + 15 < srcY || rampX + rampW(svg) + 20 < srcX - measure('Fuente: datos', 12), 'la barra y sus marcas no tocan la fuente');
 });
 
 test('heatmap y corr: `legend: "top"` sigue dejando la barra arriba', () => {

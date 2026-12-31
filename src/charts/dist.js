@@ -186,9 +186,9 @@ export function hist(spec, theme) {
     if (spec._measure) return frame.outline();
     body.push(el('clipPath', { id: clipId }, el('rect', { x: inner.x, y: inner.y - 2, width: inner.w, height: inner.h + 2 })));
     body.push(yGrid(vAx.ticks, yS, inner, theme));
-    body.push(g({ clipPath: `url(#${clipId})` }, drawBins({ binName, bins, H, base, K, multiple, element: spec.element ?? (multiple === 'layer' && K > 4 ? 'step' : undefined), xS, yS, theme, M, colorOf, single, inner, groups, fy, fx, stat, horizontal: false, statLabel, tip, locale })));
+    body.push(g({ clipPath: `url(#${clipId})` }, drawBins({ binName, bins, H, base, K, multiple, element: spec.element ?? (multiple === 'layer' && K > 1 ? 'step' : undefined), xS, yS, theme, M, colorOf, single, inner, groups, fy, fx, stat, horizontal: false, statLabel, tip, locale })));
     if (kdes) kdes.forEach((k, gi) => body.push(el('path', { d: polyline(k.map(([t, d]) => [xS(tr.inv(t)), yS(d)])), fill: 'none', stroke: single ? theme.ink : colorOf(gi), strokeWidth: M.lineWidth ?? 2, strokeLinejoin: 'round', strokeLinecap: 'round', opacity: single ? 0.8 : 1, clipPath: `url(#${clipId})` })));
-    body.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: Math.round(yS(0)) + 0.5, y2: Math.round(yS(0)) + 0.5, stroke: theme.axis, strokeWidth: 1 }));
+    body.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: Math.round(yS(0)) + 0.5, y2: Math.round(yS(0)) + 0.5, stroke: theme.baseline ?? theme.axis, strokeWidth: theme.axisStyle?.width ?? 1 }));
     if (refs.length) {
       const o = { avoid: bins.map((b, i) => [xS(b.x0), yS(Math.max(...H.map((h) => h[i]))), xS(b.x1), inner.y + inner.h]), placed: [] };
       body.push(refLinesX(refs, xS, inner, theme, fx, o), refLinesY(refs, yS, inner, theme, fy, o));
@@ -208,9 +208,9 @@ export function hist(spec, theme) {
     if (spec._measure) return frame.outline();
     body.push(el('clipPath', { id: clipId }, el('rect', { x: inner.x, y: inner.y, width: inner.w + 2, height: inner.h })));
     body.push(gridX(vAx.ticks, xS, inner, theme, tickFmt(fy, vAx), { lines: true }));
-    body.push(drawBins({ binName, bins, H, base, K, multiple, element: spec.element ?? (multiple === 'layer' && K > 4 ? 'step' : undefined), xS, yS, theme, M, colorOf, single, inner, groups, fy, fx, stat, horizontal: true, statLabel, tip, locale }));
+    body.push(drawBins({ binName, bins, H, base, K, multiple, element: spec.element ?? (multiple === 'layer' && K > 1 ? 'step' : undefined), xS, yS, theme, M, colorOf, single, inner, groups, fy, fx, stat, horizontal: true, statLabel, tip, locale }));
     if (kdes) kdes.forEach((k, gi) => body.push(el('path', { d: polyline(k.map(([t, d]) => [xS(d), yS(tr.inv(t))])), fill: 'none', stroke: single ? theme.ink : colorOf(gi), strokeWidth: M.lineWidth ?? 2, strokeLinejoin: 'round', opacity: single ? 0.8 : 1, clipPath: `url(#${clipId})` })));
-    body.push(el('line', { x1: Math.round(xS(0)) + 0.5, x2: Math.round(xS(0)) + 0.5, y1: inner.y, y2: inner.y + inner.h, stroke: theme.axis, strokeWidth: 1 }));
+    body.push(el('line', { x1: Math.round(xS(0)) + 0.5, x2: Math.round(xS(0)) + 0.5, y1: inner.y, y2: inner.y + inner.h, stroke: theme.baseline ?? theme.axis, strokeWidth: theme.axisStyle?.width ?? 1 }));
     if (refs.length) {
       const o = { avoid: bins.map((b, i) => [inner.x, yS(b.x1), xS(Math.max(...H.map((h) => h[i]))), yS(b.x0)]), placed: [] };
       body.push(refLinesY(refs, yS, inner, theme, fx, o), refLinesX(refs, xS, inner, theme, fy, o));
@@ -253,10 +253,18 @@ function drawBins({ binName, bins, H, base, K, multiple, element, xS, yS, theme,
       const area = line + 'L' + polyline(baseline).slice(1) + 'Z';
       out.push(g({ class: 'pa-m', 'data-tip': tip(groups[gi].key, groups[gi].key || statLabel, `n = ${formatNumber(groups[gi].values.length, 0, locale)}`) }, [
         // Muchos grupos superpuestos: casi sin lavado (los contornos se leen; nueve rellenos no).
-        el('path', { d: area, fill: c, fillOpacity: K > 4 ? 0.035 : (M.areaOpacity ?? 0.12) * 1.6 }),
+        el('path', { d: area, fill: c, fillOpacity: K > 4 ? 0.035 : (M.areaOpacity ?? 0.12) * 1.3 }),
         el('path', { d: line, fill: 'none', stroke: c, strokeWidth: M.lineWidth ?? 2, strokeLinejoin: 'round' }),
       ]));
     }
+    // Con pocos grupos, cada tramo da la cifra de todos.
+    if (K > 1 && K <= 4) bins.forEach((b, i) => {
+      const t = tip('', binName(b, fx), ...groups.map((gr, gi) => `${gr.key ? gr.key + ': ' : ''}${fy(H[gi][i])}`));
+      const [p0, p1] = horizontal ? [yS(b.x1), yS(b.x0)] : [xS(b.x0), xS(b.x1)];
+      out.push(g({ class: 'pa-m', 'data-tip': t }, [el('rect', horizontal
+        ? { x: inner.x, y: p0, width: inner.w, height: Math.max(0, p1 - p0), fill: 'transparent' }
+        : { x: p0, y: inner.y, width: Math.max(0, p1 - p0), height: inner.h, fill: 'transparent' })]));
+    });
     return g({}, out);
   }
   bins.forEach((b, i) => {
@@ -413,7 +421,7 @@ export function kde(spec, theme) {
     const vs = sortedNums(groups[k].values);
     body.push(g({ class: 'pa-m', clipPath, 'data-tip': tip(groups[k].key, groups[k].key || humanize(field), `n = ${formatNumber(vs.length, 0, locale)}`, `${T(locale, 'Mediana', 'Median')}: ${fx(quantile(vs, 0.5))}`, `P25–P75: ${fx(quantile(vs, 0.25))} – ${fx(quantile(vs, 0.75))}`) }, parts));
   }
-  body.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: Math.round(yS(0)) + 0.5, y2: Math.round(yS(0)) + 0.5, stroke: theme.axis, strokeWidth: 1 }));
+  body.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: Math.round(yS(0)) + 0.5, y2: Math.round(yS(0)) + 0.5, stroke: theme.baseline ?? theme.axis, strokeWidth: theme.axisStyle?.width ?? 1 }));
   if (spec.rug) {
     const ry = inner.y + inner.h + 3;
     groups.forEach((gr, k) => {
@@ -516,7 +524,7 @@ export function ecdf(spec, theme) {
   const body = [yGrid(vAx.ticks, yS, inner, theme)];
   // Mediana como referencia discreta.
   const py50 = Math.round(yS(0.5)) + 0.5;
-  body.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: py50, y2: py50, stroke: theme.axis, strokeWidth: 1 }));
+  body.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: py50, y2: py50, stroke: theme.baseline ?? theme.axis, strokeWidth: theme.axisStyle?.width ?? 1 }));
   const order = [...groups.keys()].sort((a, b) => (hl ? (hl.has(groups[a].key) ? 1 : 0) - (hl.has(groups[b].key) ? 1 : 0) : 0));
   for (const k of order) {
     const all01 = ecdfEst(groups[k].values);

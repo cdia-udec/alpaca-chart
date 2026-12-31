@@ -6,7 +6,7 @@ import { measure, truncate } from '../text.js';
 import { rowName, evenFormat } from '../labels.js';
 import { makeFormat, parseDate, dateNames } from '../format.js';
 import { dateUnit } from '../scale.js';
-import { ramp, textOn, isColor, mix } from '../theme.js';
+import { ramp, textOn, isColor, mix, signRamp } from '../theme.js';
 import { extent } from '../stats.js';
 import { ensureData, requireField, PlotError, uniq, num, fieldsOf, fieldKind, aggregate, humanize, push, ordinalOrder, isNoData, xValue } from '../data.js';
 import { xLabels, catLabels, groupRuns, groupBandX, groupBandY, groupBandWidth, GROUP_BAND, calendarSteps } from '../axes.js';
@@ -61,7 +61,7 @@ export function heatmap(spec, theme) {
   // Valores a los dos lados del cero (ninguno marginal): el cero es el medio, salvo `diverging: false` o una escala pedida.
   const crosses = vmin < 0 && vmax > 0 && Math.min(-vmin, vmax) >= 0.1 * (vmax - vmin) && (spec.colorScale ?? spec.cmap ?? spec.colormap ?? spec.ramp) == null;
   const mid = spec.midpoint ?? (spec.diverging === false ? undefined : spec.diverging || crosses ? 0 : undefined);
-  const stops = mid !== undefined ? theme.diverging : theme.sequential;
+  const stops = mid !== undefined ? signRamp(theme) : theme.sequential;
   // `midClass: 'neutral'`: con cortes divergentes, la clase que contiene el 0
   // (sin que el 0 sea un corte) va en el tinte neutro: lo que casi no se aparta
   // no se pinta. `midClass: { color }` da ese color (un parche de piel puede

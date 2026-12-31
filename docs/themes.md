@@ -50,10 +50,10 @@ configure({ theme: 'acme' });
 
 | Name | Mode | Surface | Use |
 |---|---|---|---|
-| `papel` (alias `light`, `alpaca`) | light | `#F4F8F7` Alpaca ground, navy ink | default |
-| `noche` (alias `dark`, `alpaca-noche`) | dark | `#082959` Alpaca navy, ice text | dark pages, slides |
+| `papel` (alias `light`, `alpaca`) | light | `#FFFFFF` white, navy ink | default |
+| `noche` (alias `dark`, `alpaca-noche`) | dark | `#071D40` deep navy, fleece text | dark pages, slides |
 
-Both share the same eight hues, stepped separately for each surface and validated on it. This is the **Alpaca** style: navy `#082959` ink on the pale ground `#F4F8F7`, eight distinct colors for series, ramps from sand to navy, Geist and Geist Mono, and magenta `#DC008D` only for the one thing you `highlight` (`highlightColor` changes it).
+Both share the same eight hues, stepped separately for each surface and validated on it. This is the **Alpaca** style, and its idea is wool: a series is dyed, what does not matter stays undyed. Navy `#082959` ink on white, eight dyes for series (indigo, coral, lilac, turquoise, amber, plum, sea green, copper), ramps from raw wool to indigo, and cochineal magenta `#DC008D` only for the one thing you `highlight` (`highlightColor` changes it): the rest goes back to wool `#D2CEC7`. One line carries weight, the 1.5 px base line in ink; the grid is hairlines. Text is Archivo, wide for titles and narrow for labels, never under 11.5 px; Chivo Mono is only for code.
 
 ## Keys
 
@@ -65,8 +65,9 @@ Both share the same eight hues, stepped separately for each surface and validate
 | `ink` (alias `text`), `lede`, `muted` | color | Primary text, secondary text, axis and source text. |
 | `grid` | color or `{ color, dash, width }` | Gridlines (default 1 px, solid). `dash: '2 3'` draws dotted gridlines. |
 | `axis` | color or `{ color, width }` | Baselines. |
+| `baseline` | color | The line bars and areas stand on (1.5 px, in ink). |
 | `tooltip` | `{ bg, ink }` | Tooltip card colors in the browser (default: white card on light themes, navy on dark). |
-| `radius`, `barRadius` | number | Corner radius of bars (default 3). `radius` sets it for every mark that has corners. |
+| `radius`, `barRadius` | number | Corner radius of bars (default 1.5). `radius` sets it for every mark that has corners. |
 | `tint`, `tint2` | color | Quiet fills: KPI tiles, slider tracks, meters. |
 | `dim` | color | Muted marks when `highlight` is used. |
 | `other` | color | The "Other" bucket and series past the 8th. |
@@ -74,7 +75,7 @@ Both share the same eight hues, stepped separately for each surface and validate
 | `sequential` | colors, ramp or colormap name | Light → dark, for heatmaps and maps. |
 | `diverging` | colors, ramp or colormap name | Two poles with a neutral midpoint. |
 | `status` | `{ good, warning, critical }` | KPI deltas and meters. Never used for series. |
-| `font` | `{ family, mono, import }` | Font stack and optional stylesheet URL (`fontImport: true` embeds it in the SVG). From a spec, `import` must be https on Google Fonts, Bunny Fonts, Adobe Fonts (Typekit) or cdnfonts; other hosts are dropped. Themes registered with `registerTheme()` keep any https URL, and `configure({ fontHosts: ['fonts.example.com'] })` allows more hosts. |
+| `font` | `{ family, mono, import, stretch, titleStretch }` | Font stack and optional stylesheet URL (`fontImport: true` embeds it in the SVG). From a spec, `import` must be https on Google Fonts, Bunny Fonts, Adobe Fonts (Typekit) or cdnfonts; other hosts are dropped. Themes registered with `registerTheme()` keep any https URL, and `configure({ fontHosts: ['fonts.example.com'] })` allows more hosts. `stretch` and `titleStretch` are the widths of labels and titles, in %, for variable fonts with a width axis (Archivo: 90 and 104). |
 | `type` | `{ title, subtitle, label, axis, legend, source, titleWeight }` | Type sizes in px. Titles shrink automatically on narrow widths. |
 | `marks` | `{ barRadius, barMax, barMaxH, lineWidth, pointRadius, gap, ring, areaOpacity, bandOpacity, dotOpacity }` | Mark geometry. |
 | `axes` | `{ inside, grid }` | `inside: true` puts y labels on their gridlines inside the plot (more width for data). |
@@ -92,7 +93,7 @@ configure({ palette: 'arcilla' });                        // every chart
 
 | Name | Family | Light (fixed order) |
 |---|---|---|
-| `alpaca` | Alpaca: the default | `#2E5297` `#C15625` `#008671` `#E0A137` `#9486D6` `#9A9E48` `#8C452E` `#5EB4DD` |
+| `alpaca` | Alpaca: the default | `#3A3DC1` `#F37255` `#B094E2` `#009399` `#E3A638` `#763E7F` `#5CBE96` `#AD5B33` |
 | `cdia` | CDIA: vivid | `#3A47B8` `#D42A5E` `#E8A33D` `#1E9C89` `#7B5CD6` `#B5562E` `#5BA3E0` `#8E9A2F` |
 | `arcilla` | Clay: warm, muted | `#A6603C` `#859C7B` `#6C4953` `#649CC2` `#D6A57E` `#526344` `#816E99` `#AB9117` |
 | `nordico` | Nordic: green and blue, muted | `#345481` `#B78C8C` `#3A725E` `#96B1D3` `#D2A863` `#72679B` `#A75B3E` `#7B9D66` |

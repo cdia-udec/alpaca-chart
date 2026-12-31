@@ -646,6 +646,13 @@ export function line(spec, theme, variant = 'line') {
   // El mismo trazo de derecha a izquierda, para cerrar una banda o la base de una capa.
   const back = curve === stepPath ? (pts) => pts.map(([x, y], i) => (i ? `V${r1(y)}H${r1(x)}` : `M${r1(x)},${r1(y)}`)).join('') : curve === monotonePath ? monotonePath : (pts) => polyline(pts);
   const drawOrder = stack ? [...m.lines].reverse() : ordered;
+  // Detrás de un panel, las líneas de los demás, en lana (facet.js).
+  if (spec._ghosts && m.kind !== 'category' && !stack && !loose) {
+    const others = spec._ghosts.flatMap((data) => prepareLine({ ...spec, data, _ghosts: undefined }).lines)
+      .flatMap((l) => splitGaps(l.points.filter((p) => p.x >= x0 && p.x <= x1), xS, yS)).filter((sg) => sg.length > 1)
+      .map((sg) => el('path', { d: curve(sg.map(([x, y]) => [x, y])), fill: 'none', stroke: theme.dim, strokeWidth: 1.25, strokeLinejoin: 'round' }));
+    body.push(g({ class: 'pa-ghosts', 'pointer-events': 'none', ...(spec.xDomain || spec.yDomain ? { 'clip-path': `url(#${chartId(spec, 'clip')})` } : {}) }, others));
+  }
   const lw = M.lineWidth ?? 2.25;
   const maxPts = Math.max(64, Math.round(2 * inner.w));
   const gid = chartId(spec, 'grad');
@@ -788,14 +795,20 @@ export function line(spec, theme, variant = 'line') {
     crossXs = [...byCol.values()];
   }
   const focusLines = m.lines.filter((l) => focus(l.key)).map((l) => ({ l, at: new Map(l.points.map((q) => [q.x, q])) }));
-  const cross = crossXs.map((xv) => ({
+  // El cambio desde el punto anterior, que el tooltip pone junto a cada valor.
+  const steps = !spec.compact && crossXs.length > 1 && crossXs.length <= 400;
+  const change = (now, was) => (Number.isFinite(now) && Number.isFinite(was) ? (Math.abs(now - was) < 1e-9 ? '=' : (now > was ? '+' : '') + fmt(now - was)) : undefined);
+  const cross = crossXs.map((xv, i) => ({
     x: +xS(xv).toFixed(1),
     t: xFmt(xv) + (fromT && fromT(xv) ? ` · ${dashedLabel}` : ''),
+    ...(steps && i ? { p: xFmt(crossXs[i - 1]) } : {}),
     v: focusLines.map(({ l, at }) => {
       const p = at.get(xv);
       if (!p || !Number.isFinite(stack ? p.v : p.y)) return null;
       const extra = Number.isFinite(p.lo) ? ` (${fmt(p.lo)}–${fmt(p.hi)})` : '';
-      return [multi ? l.key : m.seriesKeys[0], colorOf(l.key), +yS(p.y).toFixed(1), fmt(stack ? p.v : p.y) + extra];
+      const q = steps && i ? at.get(crossXs[i - 1]) : null;
+      const ch = q ? change(stack ? p.v : p.y, stack ? q.v : q.y) : undefined;
+      return [multi ? l.key : m.seriesKeys[0], colorOf(l.key), +yS(p.y).toFixed(1), fmt(stack ? p.v : p.y) + extra, ...(ch === undefined ? [] : [ch])];
     }).filter(Boolean),
   }));
   if (spec.crosshair === false || spec.tooltip !== undefined) {

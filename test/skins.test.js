@@ -29,9 +29,9 @@ test('skins: un SVG con todas las pieles; la primera en los atributos, las otras
 });
 
 test('skins: colores de entidad y tema por piel; una diferencia de contraste es otro color más', () => {
-  const svg = plot({ ...base, skins: [{ colors: { Minería: '#d69a2e' } }, { when: 'html.classic', colors: { Minería: '#7a6420' }, theme: { surface: '#ffffff' } }] });
+  const svg = plot({ ...base, skins: [{ colors: { Minería: '#d69a2e' } }, { when: 'html.classic', colors: { Minería: '#7a6420' }, theme: { surface: '#fffaf0' } }] });
   assert.match(svg, /html\.classic \.pa-skin-[a-z0-9]+\{[^}]*#7a6420/);
-  assert.match(svg, /html\.classic \.pa-skin-[a-z0-9]+\{[^}]*#ffffff/);
+  assert.match(svg, /html\.classic \.pa-skin-[a-z0-9]+\{[^}]*#fffaf0/);
   const pct = plot({
     type: 'bar', horizontal: true, stack: 'percent', width: 500, data: [{ c: 'X', s: 'a', v: 3 }, { c: 'X', s: 'b', v: 7 }], x: 'c', y: 'v', series: 's',
     skins: [{ palette: ['#f0e6c8', '#e8d8b0'], theme: { ink: 'var(--ink, #2f2a24)' } }, { when: 'html.classic', palette: ['#0b3f8c', '#10202f'], theme: { ink: 'var(--ink, #10202f)' } }],

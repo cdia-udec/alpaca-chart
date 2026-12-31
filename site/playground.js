@@ -13,6 +13,11 @@
   var entry = null;
   var lastSpec = null;
   var timer = 0;
+  var panel = document.getElementById('panel');
+  var modes = [].slice.call(document.querySelectorAll('#pg-theme button'));
+  var quick = [].slice.call(document.querySelectorAll('#quick button'));
+  // El panel elige claro u oscuro por su cuenta; parte como el sitio.
+  var dark = !!(window.site && site.isDark());
 
   /** JSON legible: las filas de datos van una por línea. */
   function flat(v) { return v === null || typeof v !== 'object' || (!Array.isArray(v) && Object.keys(v).every(function (k) { return v[k] === null || typeof v[k] !== 'object'; })); }
@@ -67,7 +72,7 @@
     }
     var spec = withFiles(p.spec);
     if (spec.__missing) {
-      msgs.innerHTML = '<div class="msg error"><b>' + t('Missing file', 'Falta un archivo') + '</b>' + esc(spec.__missing) + '<span class="fix">' + t('Drop the file on the editor (or use “Insert GeoJSON…”) to load it again.', 'Suelta el archivo sobre el editor (o usa “Insertar GeoJSON…”) para cargarlo de nuevo.') + '</span></div>';
+      msgs.innerHTML = '<div class="msg error"><b>' + t('Missing file', 'Falta un archivo') + '</b>' + esc(spec.__missing) + '<span class="fix">' + t('Drop the file on the editor (or use “Insert GeoJSON”) to load it again.', 'Suelta el archivo sobre el editor (o usa “Insertar GeoJSON”) para cargarlo de nuevo.') + '</span></div>';
       return;
     }
     var r = alpacaChart.safePlot(spec);
@@ -78,9 +83,19 @@
     if (!r.ok) return;
     lastSpec = spec;
     if (entry) site.unmount(entry);
-    var fixed = !!spec.theme;
-    entry = site.mount(fig, spec, { fixed: fixed });
+    panel.classList.toggle('dark', isNight(spec));
+    entry = site.mount(fig, withTheme(spec), { fixed: true });
   }
+  function isNight(spec) { var th = spec.theme; return th ? th === 'noche' || th === 'dark' || th.extends === 'noche' : dark; }
+  function withTheme(spec) { return spec.theme ? spec : Object.assign({}, spec, { theme: dark ? 'noche' : 'papel' }); }
+  function setMode(d) {
+    dark = d;
+    modes.forEach(function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-mode') === 'dark') === d)); });
+  }
+  modes.forEach(function (b) { b.addEventListener('click', function () { setMode(b.getAttribute('data-mode') === 'dark'); run(); }); });
+  setMode(dark);
+  function mark() { quick.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-ex') === sel.value)); }); }
+  quick.forEach(function (b) { b.addEventListener('click', function () { sel.value = b.getAttribute('data-ex'); sel.dispatchEvent(new Event('change')); }); });
   // geo: "file:x.geojson" → el objeto cargado en la página (también en `layers`).
   function withFiles(spec) {
     var miss = null;
@@ -146,12 +161,12 @@
 
   function schedule() { clearTimeout(timer); timer = setTimeout(run, 280); }
 
-  function load(spec) { ta.value = pretty(spec); run(); }
+  function load(spec) { ta.value = pretty(spec); mark(); run(); }
   function fromHash() {
     var h = location.hash.slice(1);
     if (h.indexOf('ex=') === 0 && byId[h.slice(3)]) { sel.value = h.slice(3); load(byId[h.slice(3)].spec); return true; }
     if (h.indexOf('spec=') === 0) {
-      try { load(JSON.parse(decodeURIComponent(escape(atob(h.slice(5).replace(/-/g, '+').replace(/_/g, '/')))))); sel.value = ''; return true; } catch (e) {}
+      try { load(JSON.parse(decodeURIComponent(escape(atob(h.slice(5).replace(/-/g, '+').replace(/_/g, '/')))))); sel.value = ''; mark(); return true; } catch (e) {}
     }
     return false;
   }
@@ -178,9 +193,7 @@
   });
   document.getElementById('download').addEventListener('click', function () {
     if (!lastSpec) return;
-    var s = Object.assign({}, lastSpec);
-    if (!s.theme) s.theme = site.isDark() ? 'noche' : 'papel';
-    var blob = new Blob([alpacaChart.plot(s)], { type: 'image/svg+xml' });
+    var blob = new Blob([alpacaChart.plot(withTheme(lastSpec))], { type: 'image/svg+xml' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = (sel.value || 'chart') + '.svg';

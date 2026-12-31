@@ -2,7 +2,7 @@
 // más la jerarquía y squarify. La galería completa está en gallery.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plot, safePlot, lint, resolve } from '../src/index.js';
+import { plot, safePlot, lint, resolve, themes } from '../src/index.js';
 import { squarify } from '../src/charts/treemap.js';
 import { buildHierarchy, findNode } from '../src/hierarchy.js';
 import { countWords } from '../src/charts/wordcloud.js';
@@ -67,7 +67,7 @@ test('treemap groupTitles: un título por grupo y áreas proporcionales entre gr
   const groups = { A: [40, 25, 10, 5], B: [30, 12, 8], C: [20, 6, 4, 3], D: [9, 6], E: [3, 2] };
   for (const [g, vals] of Object.entries(groups)) vals.forEach((v, i) => data.push({ g, m: `${g}${i}`, v }));
   const spec = { type: 'treemap', data, path: ['g', 'm'], value: 'v', width: 720, height: 480 };
-  assert.doesNotMatch(plot(spec), /class="pa-band"/);
+  assert.doesNotMatch(plot({ ...spec, groupTitles: false }), /class="pa-band"/);
   const svg = plot({ ...spec, groupTitles: true });
   assert.ok(count(svg, /class="pa-band"/g) >= 4);
   assert.match(svg, />A</);
@@ -81,13 +81,15 @@ test('treemap groupTitles: un título por grupo y áreas proporcionales entre gr
   assert.ok(k.length >= 4 && Math.max(...k) / Math.min(...k) < 1.12, `px² por unidad: ${k}`);
 });
 
-test('treemap groupTitles "auto" (por omisión): títulos sólo cuando el color no distingue a los grupos', () => {
+test('treemap groupTitles "auto" (por omisión): el primer nivel lleva título y ahorra la leyenda; false los apaga', () => {
   const data = [];
   const groups = { A: [40, 25, 10], B: [30, 12, 8], C: [20, 6, 4], D: [9, 6], E: [8, 2] };
   for (const [g, vals] of Object.entries(groups)) vals.forEach((v, i) => data.push({ g, m: `${g}${i}`, v }));
   const spec = { type: 'treemap', data, path: ['g', 'm'], value: 'v', width: 720, height: 480 };
   const bands = (s) => count(plot({ ...spec, ...s }), /class="pa-band"/g);
-  assert.equal(bands({}), 0, 'cinco grupos con su color y leyenda: sin títulos');
+  assert.ok(bands({}) >= 4, 'los grupos donde cabe, con su nombre');
+  assert.ok(!plot({ ...spec, data: data.filter((d) => 'AB'.includes(d.g)) }).includes('pa-legend'), 'todos nombrados: sin leyenda');
+  assert.ok(plot({ ...spec, groupTitles: false }).includes('pa-legend'), 'sin títulos vuelve la leyenda');
   assert.ok(bands({ highlight: 'A' }) >= 3, 'highlight: el resto va en gris');
   assert.ok(bands({ colorBy: 'change', compareData: data.map((d) => ({ ...d, v: d.v * 0.9 })) }) >= 3, 'color por variación');
   assert.ok(bands({ legend: false }) >= 3, 'sin leyenda');
@@ -159,7 +161,7 @@ test('waffle: columns, order, facet, highlight; sin valores es un error', () => 
   const ord = plot({ type: 'waffle', data: rows, series: 'k', order: ['B', 'A'] });
   assert.ok(ord.indexOf('data-tip="B') < ord.indexOf('data-tip="A'));
   assert.ok(count(plot({ type: 'waffle', data: rows, series: 'k', facet: 'g' }), /data-pa-type="waffle"/g) >= 2);
-  assert.match(plot({ ...wspec, highlight: 'Exact' }), /#D2DDE6/i);
+  assert.match(plot({ ...wspec, highlight: 'Exact' }), /#D2CEC7/i);
   assert.equal(safePlot({ type: 'waffle', data: [{ s: 'a', n: 0 }], series: 's', value: 'n' }).ok, false);
 });
 
@@ -189,7 +191,7 @@ const sq = { type: 'waffle', data: Array.from({ length: 37 }, (_, i) => ({ r: i 
 test('waffle perSquare: un <rect> por cuadro, liviano (menos bytes que los arcos de antes)', () => {
   const svg = plot({ ...sq, meta: false });
   assert.equal(count(svg, /<g class="pa-m"[^>]*><rect /g), 37);
-  assert.match(svg, /<rect x="[\d.]+" y="[\d.]+" width="9" height="9" rx="2.25" fill=/);
+  assert.match(svg, /<rect x="[\d.]+" y="[\d.]+" width="9" height="9" rx="1.5" fill=/);
   assert.ok(svg.length < 7000, String(svg.length));
 });
 
@@ -275,7 +277,7 @@ const tree = [
 const tm = { type: 'treemap', data: tree, path: ['fam', 'leaf'], value: 'v' };
 
 test('treemap: tileLabels "wrap" escribe nombres largos en varias líneas; auto por omisión; lint rechaza valores raros', () => {
-  const spec = { ...tm, width: 400, height: 420, legend: false };
+  const spec = { ...tm, width: 320, height: 420, legend: false };
   const auto = plot(spec);
   assert.doesNotMatch(auto, />Hierro y</);
   assert.match(plot({ ...spec, tileLabels: 'wrap' }), />Hierro y</);
@@ -419,7 +421,7 @@ test('treemap y sunburst: un nombre de más abajo no le quita el color a su fami
     assert.equal(count(plot({ type, ...fspec, colors: { 'Norte › Tienda': '#123456' } }), /fill="#123456"/g), 1, type);
     // con `highlight`, la leyenda de lo apagado va apagada
     const dim = plot({ type, ...fspec, highlight: 'Norte' });
-    assert.ok(count(dim, /#D2DDE6/gi) >= 2, type);
+    assert.ok(count(dim, /#D2CEC7/gi) >= 2, type);
   }
 });
 
@@ -472,7 +474,7 @@ test('ribbon: suma pares repetidos, highlight de una parte y filas en cero', () 
   assert.match(plot(s), /data-tip="x\n7 /);
   assert.ok(clean(plot(s)));
   const hl = plot({ ...s, highlight: 'y' });
-  assert.ok(!hl.includes('opacity="0.32"') && /#D2DDE6/i.test(hl));
+  assert.ok(!hl.includes('opacity="0.32"') && /#D2CEC7/i.test(hl));
   assert.equal(safePlot({ ...s, data: [data[3]] }).ok, false);
 });
 
@@ -493,14 +495,15 @@ const tspec = { data: tri, path: ['g', 'k', 'z'], value: 'v', width: 480 };
 
 test('treemap de tres niveles: el segundo lleva título por omisión; false lo quita', () => {
   const svg = plot({ type: 'treemap', ...tspec });
-  assert.equal(count(svg, /class="pa-band"/g), 4);
+  assert.equal(count(svg, /class="pa-band"/g), 6); // los dos grupos y sus cuatro ramas
   assert.match(svg, />Uno0</);
   assert.ok(!plot({ type: 'treemap', ...tspec, groupTitles: false }).includes('pa-band'));
 });
 
-test('icicle: sin leyenda si la primera columna nombra a todos; cada columna más suave', () => {
+test('icicle: sin leyenda si la primera columna nombra a todos; cada rama, el color de su familia', () => {
   const svg = plot({ type: 'icicle', ...tspec });
-  assert.ok(!svg.includes('pa-legend') && svg.includes('fill-opacity="0.8"') && svg.includes('fill-opacity="0.55"'));
+  assert.ok(!svg.includes('pa-legend') && !svg.includes('fill-opacity'));
+  assert.deepEqual([...new Set([...svg.matchAll(/<rect[^>]*rx=[^>]*fill="(#\w{6})"/g)].map((m) => m[1]))], themes.papel.categorical.slice(0, 2));
   assert.ok(plot({ type: 'icicle', ...tspec, legend: 'bottom' }).includes('pa-legend'));
   const low = [...tri, { g: 'Ínfimo', k: 'x', z: 'y', v: 0.5 }];
   assert.ok(plot({ type: 'icicle', ...tspec, data: low }).includes('pa-legend'), 'una caja sin nombre: la leyenda queda');
@@ -509,7 +512,7 @@ test('icicle: sin leyenda si la primera columna nombra a todos; cada columna má
 test('jerarquía con highlight de una hoja: una leyenda toda gris no va', () => {
   for (const type of ['treemap', 'sunburst']) {
     assert.ok(!plot({ type, ...tspec, highlight: 'Asia' }).includes('pa-legend'), type);
-    assert.ok(plot({ type, ...tspec, highlight: 'Forestal' }).includes('pa-legend'), type);
+    assert.ok(plot({ type, ...tspec, highlight: 'Forestal', groupTitles: false, legend: 'bottom' }).includes('pa-legend'), type);
   }
 });
 

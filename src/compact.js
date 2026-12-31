@@ -39,7 +39,7 @@ export const SKIN_CLASSES = 64;
 
 /** Las reglas de las clases de piel y de la raíz, una vez por página. */
 export function compactCSS(n = SKIN_CLASSES) {
-  return '.pa-chart{max-width:100%!important;height:auto!important;font-variant-numeric:lining-nums}' + skinRulesFor(n);
+  return '.pa-chart{max-width:100%!important;height:auto!important;font-variant-numeric:lining-nums tabular-nums;font-stretch:90%}' + skinRulesFor(n);
 }
 
 /** Opciones de `compact` normalizadas, o null. */
@@ -147,7 +147,7 @@ function skinClasses(node, used) {
 
 // ── Raíz ────────────────────────────────────────────────────────────────────
 
-const ROOT_STYLE = 'max-width:100%;height:auto;font-variant-numeric:lining-nums';
+const ROOT_STYLE = 'max-width:100%;height:auto;font-variant-numeric:lining-nums tabular-nums;font-stretch:90%';
 const RUNTIME_ATTRS = ['data-pa-mode', 'data-pa-lang', 'data-pa-top'];
 
 const textOf = (node) => (node ? node.kids.filter((k) => typeof k === 'string').join('') : '');
