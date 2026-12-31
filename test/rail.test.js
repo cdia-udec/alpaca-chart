@@ -102,7 +102,7 @@ test('rail: railWidth, colors.bandStroke (adentro de la banda) y halo: false', (
   assert.deepEqual([x - x0, y - y0, w0 - w, h0 - h], [0.5, 0.5, 1, 1]);
   assert.match(svg, /<rect [^>]*stroke="#334455" stroke-width="1"/);
   assert.match(svg, /<circle [^>]*fill="[^"]+"\/>/);
-  assert.match(plain, /<circle [^>]*stroke="#F4F8F7" stroke-width="1.5"/);
+  assert.match(plain, /<circle [^>]*stroke="#FFFFFF" stroke-width="1.5"/);
   assert.match(plot({ ...track, data: [{ ...prow, v: 40 }], halo: false }), /<path d="M[^"]+Z" fill="[^"]+"\/>/);
 });
 

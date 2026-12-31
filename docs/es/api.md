@@ -108,7 +108,7 @@ El HTML del loader de Alpaca (un `<div role="status">`, listo para `innerHTML`) 
 | Opción | Significado |
 |---|---|
 | `kind` | `"alpaca"` (por defecto: el ícono con la luz recorriendo sus facetas) o `"spinner"` (seis triángulos, del color del texto). |
-| `label` | Una línea de estado visible debajo, en Geist Mono. Sin ella, "Cargando…" (o "Loading…" con `locale: "en"`) queda solo para lectores de pantalla. |
+| `label` | Una línea de estado visible debajo, en Archivo. Sin ella, "Cargando…" (o "Loading…" con `locale: "en"`) queda solo para lectores de pantalla. |
 | `size` | Tamaño en px (96 el ícono, 16 el spinner). |
 | `color` | Tiñe el spinner y la línea de estado. |
 
@@ -116,7 +116,7 @@ El HTML del loader de Alpaca (un `<div role="status">`, listo para `innerHTML`) 
 
 #### Ejemplo en vivo
 
-El ícono (`kind: "alpaca"`) y el spinner sobre el suelo claro y en el tema oscuro. El botón muestra el loader 1,5 s y luego dibuja el gráfico en su lugar, como hace una página cuando llegan sus datos. El spinner y la línea de estado toman el color del texto de la página, así que se leen en ambos temas; con `prefers-reduced-motion` quedan quietos, y los lectores de pantalla oyen la etiqueta (`role="status"`). Fuera del sitio, míralo en la [galería de ejemplos](https://cdia-udec.github.io/alpaca-chart/es/examples/#loader).
+El ícono (`kind: "alpaca"`) y el spinner sobre fondo claro y en el tema oscuro. El botón muestra el loader 1,5 s y luego dibuja el gráfico en su lugar, como hace una página cuando llegan sus datos. El spinner y la línea de estado toman el color del texto de la página, así que se leen en ambos temas; con `prefers-reduced-motion` quedan quietos, y los lectores de pantalla oyen la etiqueta (`role="status"`). Fuera del sitio, míralo en la [galería de ejemplos](https://cdia-udec.github.io/alpaca-chart/es/examples/#loader).
 
 ```js
 const el = document.getElementById('chart');

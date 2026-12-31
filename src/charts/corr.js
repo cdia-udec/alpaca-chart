@@ -7,7 +7,7 @@
 import { el, g, text, barPath, dotLayer, polyline, pd } from '../svg.js';
 import { measure, truncate, wrapBalanced } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
-import { ramp, textOn, readable, halo, seriesColors } from '../theme.js';
+import { ramp, textOn, readable, halo, seriesColors, signRamp } from '../theme.js';
 import { parseRgb, rgbToHex, liftContrast } from '../rgb.js';
 import { ensureData, requireField, uniq, num, fieldsOf, fieldKind, humanize, PlotError, yearFormat, highlightSet } from '../data.js';
 import { createFrame } from '../frame.js';
@@ -182,7 +182,7 @@ export function corr(spec, theme) {
   // Escala: [-1, 1] para correlaciones; simétrica alrededor de 0 si la matriz trae otra cosa (covarianzas).
   const vals = R.flat().filter(Number.isFinite);
   const span = long ? Math.max(1, ...vals.map(Math.abs)) : 1;
-  const stops = theme.diverging;
+  const stops = signRamp(theme);
   const colorOf = (v) => (Number.isFinite(v) ? ramp(stops, 0.5 + v / span / 2) : theme.tint);
   const dec = (v) => formatNumber(v, span > 1 ? 1 : 2, locale);
   const fmt = long && span > 1 ? makeFormat(spec.format, locale, vals) : dec;
@@ -441,15 +441,15 @@ export function pairplot(spec, theme) {
   const corrPanel = (i, j) => {
     const v = R[i][j];
     const cx = px(j) + s / 2, cy = py(i) + s / 2;
-    const out = [el('rect', { x: px(j), y: py(i), width: s, height: s, fill: Number.isFinite(v) ? ramp(theme.diverging, 0.5 + v / 2) : theme.tint, fillOpacity: Number.isFinite(v) ? 0.08 + 0.32 * Math.abs(v) : 0.5 })];
+    const out = [el('rect', { x: px(j), y: py(i), width: s, height: s, fill: Number.isFinite(v) ? ramp(signRamp(theme), 0.5 + v / 2) : theme.tint, fillOpacity: Number.isFinite(v) ? 0.08 + 0.32 * Math.abs(v) : 0.5 })];
     if (Number.isFinite(v)) {
       const size = Math.min(s * 0.24, 13 + 15 * Math.abs(v));
       const showGroups = K > 1 && K <= 4 && s >= 110;
       // El color de cada grupo se mide contra el panel teñido (no contra el fondo).
-      const pa = 0.08 + 0.32 * Math.abs(v), pc = parseRgb(ramp(theme.diverging, 0.5 + v / 2)), ps = parseRgb(theme.surface);
+      const pa = 0.08 + 0.32 * Math.abs(v), pc = parseRgb(ramp(signRamp(theme), 0.5 + v / 2)), ps = parseRgb(theme.surface);
       const panelBg = rgbToHex(pc.map((c, t) => c * pa + ps[t] * (1 - pa)));
       const y0 = showGroups ? cy - (K * 14) / 2 + 2 : cy + size * 0.36;
-      out.push(text(cx, y0, formatNumber(v, 2, locale), { fill: readable(ramp(theme.diverging, 0.5 + v / 2), theme, 4.5), fontSize: size, fontWeight: 600, textAnchor: 'middle' }));
+      out.push(text(cx, y0, formatNumber(v, 2, locale), { fill: readable(ramp(signRamp(theme), 0.5 + v / 2), theme, 4.5), fontSize: size, fontWeight: 600, textAnchor: 'middle' }));
       if (showGroups) {
         keys.forEach((key, gi) => {
           const sub = correlations(data.filter((_, t) => hk[t] === key), [vars[i], vars[j]]).r[0][1];

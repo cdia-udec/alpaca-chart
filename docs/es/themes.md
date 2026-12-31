@@ -50,10 +50,10 @@ configure({ theme: 'acme' });
 
 | Nombre | Modo | Superficie | Uso |
 |---|---|---|---|
-| `papel` (alias `light`, `alpaca`) | claro | `#F4F8F7` suelo Alpaca, tinta navy | por defecto |
-| `noche` (alias `dark`, `alpaca-noche`) | oscuro | `#082959` navy Alpaca, texto hielo | páginas oscuras, presentaciones |
+| `papel` (alias `light`, `alpaca`) | claro | `#FFFFFF` blanco, tinta azul marino | por defecto |
+| `noche` (alias `dark`, `alpaca-noche`) | oscuro | `#071D40` azul marino profundo, texto vellón | páginas oscuras, presentaciones |
 
-Ambos comparten los mismos ocho tonos, escalonados por separado para cada superficie y validados sobre ella. Es el estilo **Alpaca**: tinta navy `#082959` sobre el suelo pálido `#F4F8F7`, ocho colores distintos para las series, rampas de arena a azul marino, Geist y Geist Mono, y magenta `#DC008D` sólo para lo que destacas con `highlight` (`highlightColor` lo cambia).
+Ambos comparten los mismos ocho tonos, escalonados por separado para cada superficie y validados sobre ella. Es el estilo **Alpaca**, y su idea es la lana: una serie se tiñe y lo que no importa queda sin teñir. Tinta azul marino `#082959` sobre blanco, ocho tintes para las series (índigo, coral, lila, turquesa, ámbar, ciruela, verde agua, cobre), rampas de lana cruda a índigo, y magenta cochinilla `#DC008D` sólo para lo que destacas con `highlight` (`highlightColor` lo cambia): el resto vuelve a la lana `#D2CEC7`. Una sola línea tiene peso, la base de 1,5 px en tinta; la grilla son filetes finos. El texto va en Archivo, ancha para los títulos y angosta para los rótulos, nunca bajo 11,5 px; Chivo Mono es sólo para código.
 
 ## Claves
 
@@ -65,8 +65,9 @@ Ambos comparten los mismos ocho tonos, escalonados por separado para cada superf
 | `ink` (alias `text`), `lede`, `muted` | color | Texto principal, texto secundario, texto de ejes y de la fuente. |
 | `grid` | color o `{ color, dash, width }` | Líneas de cuadrícula (por defecto 1 px, continuas). `dash: '2 3'` dibuja líneas de cuadrícula punteadas. |
 | `axis` | color o `{ color, width }` | Líneas base. |
+| `baseline` | color | La línea donde se apoyan barras y áreas (1,5 px, en tinta). |
 | `tooltip` | `{ bg, ink }` | Colores de la tarjeta del tooltip en el navegador (por defecto: tarjeta blanca en temas claros, azul marino en oscuros). |
-| `radius`, `barRadius` | número | Radio de las esquinas de las barras (por defecto 3). `radius` lo fija para todas las marcas que tienen esquinas. |
+| `radius`, `barRadius` | número | Radio de las esquinas de las barras (por defecto 1,5). `radius` lo fija para todas las marcas que tienen esquinas. |
 | `tint`, `tint2` | color | Rellenos discretos: tarjetas KPI, rieles de deslizadores, medidores. |
 | `dim` | color | Marcas atenuadas cuando se usa `highlight`. |
 | `other` | color | El grupo "Otros" y las series desde la novena. |
@@ -74,7 +75,7 @@ Ambos comparten los mismos ocho tonos, escalonados por separado para cada superf
 | `sequential` | colores, rampa o nombre de mapa de colores | De claro → oscuro, para mapas de calor y mapas. |
 | `diverging` | colores, rampa o nombre de mapa de colores | Dos polos con un punto medio neutro. |
 | `status` | `{ good, warning, critical }` | Deltas y medidores de KPI. Nunca se usa para series. |
-| `font` | `{ family, mono, import }` | Pila de fuentes y URL opcional de su hoja de estilos (`fontImport: true` la incrusta en el SVG). Desde un spec, `import` debe ser https en Google Fonts, Bunny Fonts, Adobe Fonts (Typekit) o cdnfonts; otros hosts se descartan. Los temas registrados con `registerTheme()` conservan cualquier URL https, y `configure({ fontHosts: ['fonts.ejemplo.com'] })` permite más hosts. |
+| `font` | `{ family, mono, import, stretch, titleStretch }` | Pila de fuentes y URL opcional de su hoja de estilos (`fontImport: true` la incrusta en el SVG). Desde un spec, `import` debe ser https en Google Fonts, Bunny Fonts, Adobe Fonts (Typekit) o cdnfonts; otros hosts se descartan. Los temas registrados con `registerTheme()` conservan cualquier URL https, y `configure({ fontHosts: ['fonts.ejemplo.com'] })` permite más hosts. `stretch` y `titleStretch` son el ancho de rótulos y títulos, en %, para fuentes variables con eje de ancho (Archivo: 90 y 104). |
 | `type` | `{ title, subtitle, label, axis, legend, source, titleWeight }` | Tamaños de letra en px. Los títulos se achican de forma automática en anchos angostos. |
 | `marks` | `{ barRadius, barMax, barMaxH, lineWidth, pointRadius, gap, ring, areaOpacity, bandOpacity, dotOpacity }` | Geometría de las marcas. |
 | `axes` | `{ inside, grid }` | `inside: true` pone las etiquetas de y sobre sus líneas de cuadrícula, dentro del gráfico (más ancho para los datos). |
@@ -92,7 +93,7 @@ configure({ palette: 'arcilla' });                        // todos los gráficos
 
 | Nombre | Familia | Claro (orden fijo) |
 |---|---|---|
-| `alpaca` | Alpaca: la de fábrica | `#2E5297` `#C15625` `#008671` `#E0A137` `#9486D6` `#9A9E48` `#8C452E` `#5EB4DD` |
+| `alpaca` | Alpaca: la de fábrica | `#3A3DC1` `#F37255` `#B094E2` `#009399` `#E3A638` `#763E7F` `#5CBE96` `#AD5B33` |
 | `cdia` | CDIA: viva | `#3A47B8` `#D42A5E` `#E8A33D` `#1E9C89` `#7B5CD6` `#B5562E` `#5BA3E0` `#8E9A2F` |
 | `arcilla` | Arcilla: cálida y apagada | `#A6603C` `#859C7B` `#6C4953` `#649CC2` `#D6A57E` `#526344` `#816E99` `#AB9117` |
 | `nordico` | Nórdico: verdes y azules apagados | `#345481` `#B78C8C` `#3A725E` `#96B1D3` `#D2A863` `#72679B` `#A75B3E` `#7B9D66` |

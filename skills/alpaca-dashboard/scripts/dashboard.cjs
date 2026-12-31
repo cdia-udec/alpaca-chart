@@ -98,14 +98,14 @@ const html = `<!doctype html>
 <title>${esc(pageTitle)}</title>
 <link rel="stylesheet" href="${esc(ac.FONT_CSS)}">
 <style>
-:root{--ground:#F4F8F7;--ink:#082959;--ink-soft:#55657D;--alert:#C9531A;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ground:#082959;--ink:#E6EEF6;--ink-soft:#9FB4CC;--alert:#E8743F;color-scheme:dark}}
-:root[data-theme="dark"]{--ground:#082959;--ink:#E6EEF6;--ink-soft:#9FB4CC;--alert:#E8743F;color-scheme:dark}
-html,body{margin:0;background:var(--ground);color:var(--ink);font-family:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif}
+:root{--ground:#FFFFFF;--ink:#082959;--ink-soft:#4A5975;--alert:#B3192B;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ground:#071D40;--ink:#F2F0EC;--ink-soft:#B3BED0;--alert:#FF9C94;color-scheme:dark}}
+:root[data-theme="dark"]{--ground:#071D40;--ink:#F2F0EC;--ink-soft:#B3BED0;--alert:#FF9C94;color-scheme:dark}
+html,body{margin:0;background:var(--ground);color:var(--ink);font-family:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif}
 #board{box-sizing:border-box;min-height:100vh;overflow-x:hidden}
 #board>.pa-loader{min-height:70vh}
 #board>.pa-loader span{color:var(--ink-soft)!important}
-.board-error{font:14px/20px 'Geist',system-ui,sans-serif;color:var(--alert);padding:24px 0}
+.board-error{font:16px/24px 'Archivo',system-ui,sans-serif;color:var(--alert);padding:24px 0}
 </style>
 </head><body>
 <main id="board" aria-busy="true">${loading}</main>

@@ -1,6 +1,6 @@
 # alpaca-chart · guide for AI agents
 
-One function, one JSON object: you give the data and say which field goes where; the library draws it (layout, colors, labels, number formats, accessibility). Every chart comes out in the **Alpaca** style (eight distinct colors on a pale ground, Geist, magenta only for what you `highlight`): leave colors and fonts alone unless the person asks.
+One function, one JSON object: you give the data and say which field goes where; the library draws it (layout, colors, labels, number formats, accessibility). Every chart comes out in the **Alpaca** style (eight wool dyes on white, Archivo, magenta only for what you `highlight` while the rest goes undyed): leave colors and fonts alone unless the person asks.
 
 ```js
 import { plot, safePlot } from 'alpaca-chart';

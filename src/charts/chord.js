@@ -86,15 +86,6 @@ export function chord(spec, theme) {
   const radial = spec.labelOrientation ? spec.labelOrientation === 'radial' : order.length > 10;
   const small = W < 560;
   const nLines = small ? 3 : 2;
-  // Angosto y con nombres que ni en tres líneas caben junto al círculo: van a la
-  // leyenda (enteros) y alrededor quedan solo las cifras.
-  const side = W * (narrow ? 0.21 : 0.2) - 27;
-  const cutName = (i) => wrap(names[i], side, labelSize, 600, nLines).some((l) => measure(l, labelSize, 600) > side + 1 || (l.endsWith('…') && !names[i].endsWith('…')));
-  const listed = small && !radial && spec.legend !== false && order.some(cutName);
-  const legend = listed || spec.legend === true || (spec.legend && typeof spec.legend !== 'boolean') ? sizeOrder.map((i) => ({ label: names[i], color: colorOf(i) })) : [];
-  const frame = createFrame(spec, theme, { height: W < 560 ? Math.round(Math.min(600, W * 1.15)) : 600 });
-  const area = frame.layout(legend);
-
   // Ángulos: arcos proporcionales al total, con separación.
   const pad = Math.min(0.04, (TAU * 0.18) / order.length);
   const k = (TAU - pad * order.length) / grand;
@@ -121,28 +112,53 @@ export function chord(spec, theme) {
 
   // Etiquetas: horizontales si son pocas; radiales si son muchas.
   const valueOf = (i) => fmt(totals[i]);
-  const thick = Math.max(8, Math.min(14, Math.min(area.w, area.h) * 0.03));
   const gapL = 10;
   const LH = labelSize * 1.15;
-  // `nl`: líneas de nombre (más la de la cifra) que piden lugar arriba y abajo.
-  const radiusFor = (lw, nl = listed ? 0 : 1) => radial
-    ? Math.min(area.w, area.h) / 2 - thick - gapL - lw - 4
-    : Math.min(area.w / 2 - (lw + thick + gapL + 6), area.h / 2 - thick - gapL - LH * (nl + 1) - 2);
-  // Nombres completos si el círculo conserva un buen tamaño; si no, se acortan.
-  const full = Math.max(...order.map((i) => Math.max(listed ? 0 : measure(names[i], labelSize, 600), radial ? 0 : measure(valueOf(i), labelSize - 1.5))));
-  // Angosto: los nombres se parten en dos líneas antes de achicar el círculo.
-  const minR = Math.min(area.w, area.h) * (radial && small ? 0.27 : narrow ? 0.29 : 0.3);
-  let maxLabel = full;
-  if (radiusFor(full) < minR) {
-    maxLabel = Math.max(48, radial ? Math.min(area.w, area.h) / 2 - thick - gapL - 4 - minR : area.w / 2 - thick - gapL - 6 - minR);
+  const full = Math.max(...order.map((i) => measure(names[i], labelSize, 600)));
+  const asked = spec.legend === true || (spec.legend && typeof spec.legend !== 'boolean');
+  const legend = sizeOrder.map((i) => ({ label: names[i], color: colorOf(i) }));
+  const size = { height: W < 560 ? Math.round(Math.min(600, W * 1.02)) : 600 };
+  let thick, minR, R, linesOf, frame = createFrame(spec, theme, size), area = frame.layout(asked ? legend : []);
+  let listed = false; // los nombres, en la leyenda, y alrededor sólo las cifras
+  // El radio que dejan los nombres partidos a `maxLabel` px: cada uno pide lugar sólo en su ángulo.
+  const radiusAt = (maxLabel) => {
+    const arcLen = (i) => (arc.get(i).a1 - arc.get(i).a0) * (minR + thick + gapL);
+    // Si no caben en una línea, se parten en dos o tres; los radiales, en dos si su arco lo permite.
+    linesOf = (i) => (listed ? [] : wrap(names[i], maxLabel, labelSize, 600, radial ? (arcLen(i) >= 2 * LH ? 2 : 1) : nLines).map((s) => truncate(s, maxLabel, labelSize, 600)));
+    const widthOf = (i) => Math.max(0, ...linesOf(i).map((l) => measure(l, labelSize, 600)), radial ? 0 : measure(valueOf(i), labelSize - 1.5));
+    if (radial) return Math.min(area.w, area.h) / 2 - thick - gapL - Math.max(...order.map(widthOf)) - 4;
+    return Math.min(area.w / 2, area.h / 2, ...order.map((i) => {
+      const { mid } = arc.get(i), ca = Math.abs(Math.cos(mid)), sa = Math.abs(Math.sin(mid)), n = linesOf(i).length + 1;
+      const side = ca < 0.25 ? Infinity : (area.w / 2 - widthOf(i) - 2) / ca;
+      return Math.min(side, (area.h / 2 - LH * n - 2) / Math.max(sa, 0.2));
+    })) - thick - gapL;
+  };
+  const cut = () => order.some((i) => linesOf(i).some((l) => l.endsWith('…') && !names[i].endsWith('…')));
+  // Nombres enteros si el círculo conserva un buen tamaño; si no, el corte que lo deja más grande.
+  const place = () => {
+    thick = Math.max(8, Math.min(14, Math.min(area.w, area.h) * 0.03));
+    minR = Math.min(area.w, area.h) * (radial && small ? 0.27 : narrow ? 0.29 : 0.3);
+    const tries = radial ? [full, Math.max(48, Math.min(area.w, area.h) / 2 - thick - gapL - 4 - minR)] : [full, full * 0.75, full * 0.6, full * 0.5].map((v) => Math.max(48, v));
+    let best = null;
+    for (const t of tries) {
+      const r = radiusAt(t), c = !listed && cut();
+      if (!best || (best.cut && !c) || (best.cut === c && r > best.r + 6)) best = { r, t, cut: c };
+      if (!best.cut && best.r >= minR) break;
+    }
+    R = Math.max(60, radiusAt(best.t));
+    return best;
+  };
+  const got = place();
+  // Angosto y sin lugar para los nombres junto al círculo: van a la leyenda, enteros.
+  if (small && !radial && spec.legend !== false && (got.r < minR * 0.78 || cut())) {
+    listed = true;
+    frame = createFrame(spec, theme, size);
+    area = frame.layout(legend);
+    place();
   }
-  // Si no caben en una línea, se parten en dos o tres; los radiales, en dos si su arco lo permite.
-  const arcOf = (i) => (arc.get(i).a1 - arc.get(i).a0) * (minR + thick + gapL);
-  const linesOf = (i) => (listed ? [] : wrap(names[i], maxLabel, labelSize, 600, radial ? (arcOf(i) >= 2 * LH ? 2 : 1) : nLines).map((s) => truncate(s, maxLabel, labelSize, 600)));
-  const lw = Math.max(...order.map((i) => Math.max(0, ...linesOf(i).map((l) => measure(l, labelSize, 600)), radial ? 0 : measure(valueOf(i), labelSize - 1.5))));
-  const R = Math.max(60, radiusFor(lw, Math.max(...order.map((i) => linesOf(i).length))));
   // Un `height` más bajo que el círculo mínimo con sus nombres: el SVG crece, no los deja afuera.
   const nl = Math.max(...order.map((i) => linesOf(i).length));
+  const lw = radial ? Math.max(0, ...order.flatMap((i) => linesOf(i).map((l) => measure(l, labelSize, 600)))) : 0;
   const need = Math.ceil(2 * (radial ? R + thick + gapL + lw + 4 : R + thick + gapL + LH * (nl + 1) + 2));
   if (need > area.h + 1) { frame.setHeight(frame.height + need - area.h); area.h = need; }
   const cx = area.x + area.w / 2, cy = area.y + area.h / 2;

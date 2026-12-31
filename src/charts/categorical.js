@@ -169,7 +169,7 @@ function setup(spec, theme, m, extent, { type, zero = false, dodge = true, rowSt
       }
       if (runs) body.post.push(groupBandX(runs, (i) => [catS.center(m.cats[i]) - catS.step / 2 + 1, catS.center(m.cats[i]) + catS.step / 2 - 1], inner.y + inner.h + 24 + (xTitle ? 18 : 0), theme, inner.y));
     }
-    body.pre.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: inner.y + inner.h + 0.5, y2: inner.y + inner.h + 0.5, stroke: theme.axis, strokeWidth: 1 }));
+    body.pre.push(el('line', { x1: inner.x, x2: inner.x + inner.w, y1: inner.y + inner.h + 0.5, y2: inner.y + inner.h + 0.5, stroke: theme.baseline ?? theme.axis, strokeWidth: theme.axisStyle?.width ?? 1 }));
     if (spec._domains) spec._domains.xBand = bottom;
     if (xTitle && !ctx.noX) body.post.push(text(inner.x + inner.w, inner.y + inner.h + 22 + (wrap2 ? lineH : 0) + 18 * ctx.textScale, xTitle, { fill: theme.lede, fontSize: axisSize, fontWeight: 500, textAnchor: 'end' }));
   } else {

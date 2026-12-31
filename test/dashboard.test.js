@@ -76,7 +76,7 @@ test('colores (regresión): un color fijado para un gráfico no deja en gris las
   const line = plan.panels.find((p) => p.spec.type === 'line');
   assert.deepEqual(Object.keys(line.spec.colors), []);
   const svg = plot(line.spec);
-  assert.ok(svg.includes(themes.papel.categorical[0]) && svg.includes(themes.papel.categorical[1]));
+  assert.ok(svg.includes(themes.papel.categorical[0]) && !svg.includes(themes.papel.other) && !svg.includes(themes.papel.dim));
 });
 
 test('HTML autónomo: KPIs calculados con variación, deltaFormat absoluto y nota; la plantilla única (banda, tarjetas)', () => {
@@ -164,7 +164,7 @@ test('pestañas sin JavaScript: radios por tarjeta, el gráfico primero, la tabl
 });
 
 test('teléfono: una columna, paneles que encogen y ningún ancho fijo fuera de los SVG', () => {
-  assert.match(DASH_CSS, /@media \(max-width:700px\)\{[^@]*\.pa-grid\{grid-template-columns:minmax\(0,1fr\)\}/);
+  assert.match(DASH_CSS, /@media \(max-width:700px\)\{[^@]*\.pa-grid\{grid-template-columns:minmax\(0,1fr\)[;}]/);
   assert.match(DASH_CSS, /\.pa-panel\{grid-column:span var\(--s\);min-width:0/);
   assert.match(DASH_CSS, /\.pa-v-table\{max-height:440px;overflow:auto/);
   const html = noScript(dashboard(story())).replace(/<svg[\s\S]*?<\/svg>/g, '');
@@ -386,22 +386,22 @@ test('automático: las pistas mandan; lo explícito apaga lo automático; sin ti
   assert.equal(lintDashboard({ data: pts }).ok, true);
 });
 
-test('plantilla: tarjetas blancas sobre el fondo Alpaca; de noche, un azul más claro; un tema propio se respeta', () => {
+test('plantilla: página y gráficos sobre el mismo fondo, sin tarjetas; un tema propio se respeta', () => {
   const base = { data: rows, charts: [{ type: 'bar', x: 'region', y: 'sales' }] };
   const day = planDashboard(base);
-  assert.equal(day.theme.surface, '#FFFFFF');
-  assert.equal(day.theme.ground, themes.papel.surface);
+  assert.equal(day.theme.surface, themes.papel.surface);
   assert.ok(plot(day.panels[0].spec).includes('fill="#FFFFFF"'));
   const night = planDashboard({ ...base, theme: 'noche' });
-  assert.equal(night.theme.ground, themes.noche.surface);
-  assert.notEqual(night.theme.surface, themes.noche.surface);
+  assert.equal(night.theme.surface, themes.noche.surface);
   const custom = planDashboard({ ...base, theme: { extends: 'papel', surface: '#FAF7F0' } });
   assert.equal(custom.theme.surface, '#FAF7F0');
-  assert.equal(custom.theme.stock, false);
   const html = noScript(dashboard({ ...base, title: 'T', subtitle: 'S', source: 'Src', updated: '2026-01-01', kpis: [{ label: 'k', value: 1 }] }));
-  assert.match(html, /<div class="pa-dash pa-dcards pa-lift"/);
+  assert.match(html, /<div class="pa-dash pa-dcards"/);
   assert.match(html, /<p class="pa-eyebrow">.*<span>Tablero<\/span><span>Actualizado 2026-01-01<\/span><span>1 gráfico<\/span><\/p><h1>T<\/h1><p class="pa-dsub">S<\/p><p class="pa-byline">Fuente: Src<\/p>/);
   assert.match(html, /<p class="pa-made">/);
+  // Normas: 4 px sólo en controles, sin sombras ni píldoras, y controles de 44 px.
+  assert.doesNotMatch(DASH_CSS, /box-shadow|999px|border-radius:(?!4px)/);
+  assert.match(DASH_CSS, /\.pa-dfilter button,[^{]*\{[^}]*min-height:44px/);
 });
 
 test('filas: lo que pide todo el ancho va solo; pares a la mitad; 8 + 4 solo con uno angosto', () => {

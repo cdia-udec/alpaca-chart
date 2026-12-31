@@ -17,7 +17,7 @@ import { createFrame, SIZES, chartId } from '../frame.js';
 import { dashedMatcher, fromTest, hatcher, dashedAttrs, dashedDefaultLabel } from '../dashed.js';
 import { ctx } from '../context.js';
 import { esEn as T, say } from '../i18n.js';
-import { fieldName, listText, extremesText, dashedText, refsText } from '../meta.js';
+import { rankText, fieldName, listText, extremesText, dashedText, refsText } from '../meta.js';
 import { aspectTicks } from '../aspect.js';
 import { funnel, marimekko, sideLegend } from './bar-extra.js';
 
@@ -133,7 +133,7 @@ function prepareBar(spec) {
     for (const r of data) { const c = catOf(r), v = num(r[f]); if (Number.isFinite(v)) push(by, foldedSet.has(c) ? otherName : c, v); }
     return cats.map((c) => { const v = by.get(c); return !v ? NaN : series && uniq(v).length === 1 ? v[0] : aggregate(v, how === 'count' ? 'sum' : how); });
   };
-  return { data, x, y, series, seriesKeys, cats, values, kind, nominal, natural, folded, hidden, otherName, additive, total, errs, errorbar, errName, isMissing, perCat, byValue: nominal && !shared && (sort === 'desc' || sort === 'asc') ? sort : null };
+  return { ranked: nominal && !natural && !ordered, data, x, y, series, seriesKeys, cats, values, kind, nominal, natural, folded, hidden, otherName, additive, total, errs, errorbar, errName, isMissing, perCat, byValue: nominal && !shared && (sort === 'desc' || sort === 'asc') ? sort : null };
 }
 
 /**
@@ -341,6 +341,14 @@ export function bar(spec, theme) {
   const dm = dashedMatcher(spec, m.data, m.x, m.series);
   // Tooltip: las filas de la marca (su categoría y, si hay, su serie).
   const TT = tipper(spec, m.data, locale);
+  // El lugar entre todas («2.º de 6»), sólo si dice algo: una medida, cuatro
+  // categorías o más y sin orden propio (fechas, niveles, un `order` pedido).
+  const rivals = m.ranked && !multi && cats.length + (m.hidden || 0) >= 4 ? cats.filter((c) => c !== m.otherName && Number.isFinite(values.get(c)?.[0])) : [];
+  const rankOf = (c) => {
+    if (!rivals.includes(c)) return '';
+    const v = values.get(c)[0], N = rivals.length + (m.hidden || 0);
+    return ` · ${rankText(rivals.filter((o) => values.get(o)[0] > v).length + 1, N, locale)}`;
+  };
   // `href: "campo"` (barras horizontales): el nombre de cada categoría enlaza.
   const hrefOf = (c) => (spec.href ? (m.data.find((r) => String(r[m.x]) === c) || {})[spec.href] : undefined);
   const key = (c, i) => ({ [m.x]: c, ...(m.series && i !== undefined ? { [m.series]: seriesKeys[i] } : {}) });
@@ -375,7 +383,8 @@ export function bar(spec, theme) {
   const hideAxis = spec.axis === false || (div && spec.axis !== true) || (showLabels && !multi && !refs0.length && !lines.length && spec.axis !== true);
   const maxBar = spec.barWidth || (horizontal ? (div ? 1.25 : 1) * (theme.marks?.barMaxH ?? 22) : theme.marks?.barMax ?? 36);
 
-  let area = frame.layout(legend);
+  // Con más de 24 filas el pie queda lejos de las primeras: la leyenda va arriba.
+  let area = frame.layout(legend, { tall: horizontal && spec.height === undefined && cats.length > 24 });
   const RAD = theme.marks?.barRadius ?? 4;
   // Grupos del eje de categorías (xGroup / yGroup: en barras, cualquiera de los dos
   // agrupa las categorías, sea cual sea la orientación). Sin reordenar.
@@ -531,7 +540,7 @@ export function bar(spec, theme) {
         // entero, por ejemplo) va una vez, en el grupo.
         const tipsOf = vs.map((v, i) => {
           const er0 = m.errs.get(c)?.[i];
-          const label = (multi ? `${seriesKeys[i]}: ${vf(c, i, v)}` : vf(c, i, v)) + (er0 ? ` (${m.errName}: ${fmt(er0[0])}–${fmt(er0[1])})` : '');
+          const label = (multi ? `${seriesKeys[i]}: ${vf(c, i, v)}` : vf(c, i, v) + (er0 ? '' : rankOf(c))) + (er0 ? ` (${m.errName}: ${fmt(er0[0])}–${fmt(er0[1])})` : '');
           return TT(key(c, i), c, label, ...extraTip(j), dl(c, i));
         });
         const shared = vs.length > 1 && tipsOf.every((t) => t === tipsOf[0]) ? tipsOf[0] : null;
@@ -579,7 +588,7 @@ export function bar(spec, theme) {
       if (targets && Number.isFinite(targets[j])) body.push(tick(xb.center(c) - Math.min(bw, capW * k) / 2 - 3, xb.center(c) + Math.min(bw, capW * k) / 2 + 3, yS(targets[j]), true));
     });
     // Línea base (en una escala de acuerdo, detrás: no tacha la respuesta neutra)
-    body[div ? 'unshift' : 'push'](el('line', { x1: inner.x, x2: inner.x + inner.w, y1: Math.round(y0) + 0.5, y2: Math.round(y0) + 0.5, stroke: theme.axis, strokeWidth: 1 }));
+    body[div ? 'unshift' : 'push'](el('line', { x1: inner.x, x2: inner.x + inner.w, y1: Math.round(y0) + 0.5, y2: Math.round(y0) + 0.5, stroke: theme.baseline ?? theme.axis, strokeWidth: theme.axisStyle?.width ?? 1 }));
     // Categorías
     const dUnit = m.kind === 'date' ? dateUnit(cats.map((c) => parseDate(c))) : null;
     // `full`: el nombre entero, para cuando se muestra uno de cada k (cabe en k pasos).
@@ -749,7 +758,7 @@ export function bar(spec, theme) {
           const er = m.errs.get(c)?.[i];
           const erTxt = er ? ` (${m.errName}: ${fmt(er[0])}–${fmt(er[1])})` : '';
           if (spec.missingMark && m.isMissing(c, i) && (multi || !showLabels)) parts.push(text(x0 + 5, yy + h / 2 + 4, String(spec.missingMark), { fill: theme.muted, fontSize: 10.5 }));
-          parts.push(g({ class: 'pa-m', 'data-tip': TT(key(c, i), c, (multi ? `${seriesKeys[i]}: ` : '') + vf(c, i, v) + erTxt, ...extraTip(j), dl(c, i)) }, [mark(Math.min(xv, x0), yy, Math.abs(xv - x0), h, v >= 0 ? 'right' : 'left', c, i), errBar(er, (e) => [xS(e), yy + h / 2], false, theme)]));
+          parts.push(g({ class: 'pa-m', 'data-tip': TT(key(c, i), c, (multi ? `${seriesKeys[i]}: ` : '') + vf(c, i, v) + erTxt + (multi || er ? '' : rankOf(c)), ...extraTip(j), dl(c, i)) }, [mark(Math.min(xv, x0), yy, Math.abs(xv - x0), h, v >= 0 ? 'right' : 'left', c, i), errBar(er, (e) => [xS(e), yy + h / 2], false, theme)]));
           if (showLabels && !(multi && m.isMissing(c, i))) {
             const t = lf(c, i, v), s = v >= 0 ? 1 : -1, size = multi ? 11 : SIZES.label;
             const tw = measure(t, size, 600);
@@ -768,7 +777,7 @@ export function bar(spec, theme) {
         over.push(ls.some((l) => l.endsWith('…')) ? g({ 'data-tip': String(p.label) }, node) : node);
       }
     });
-    body[div ? 'unshift' : 'push'](el('line', { x1: Math.round(x0) + 0.5, x2: Math.round(x0) + 0.5, y1: inner.y, y2: inner.y + inner.h, stroke: theme.axis, strokeWidth: 1 }));
+    body[div ? 'unshift' : 'push'](el('line', { x1: Math.round(x0) + 0.5, x2: Math.round(x0) + 0.5, y1: inner.y, y2: inner.y + inner.h, stroke: theme.baseline ?? theme.axis, strokeWidth: theme.axisStyle?.width ?? 1 }));
     if (runs) body.push(groupBandY(runs, (i) => [yb.center(cats[i]) - yb.step / 2 + 1, yb.center(cats[i]) + yb.step / 2 - 1], area.x - gW, gW, theme, inner.x + inner.w));
     if (caps.length) {
       const S = ctx.textScale, yOf = (q) => inner.y - 5 - q.row * 16 * S;

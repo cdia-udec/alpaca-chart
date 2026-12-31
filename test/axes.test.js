@@ -219,8 +219,8 @@ test('ejes y texto: marcas suficientes, sin encimarse, y el SVG crece antes que 
   assert.deepEqual(marks({ decimals: 0 }, [2], [0, 0.5, 1]), ['0', '0,5', '1']);
   assert.equal(makeFormat('currency', 'en', [0.00025, 0.003])(0.00025), '$0.00025');
   assert.equal(makeFormat(undefined, 'es', [1521000, 1551000])(1551000), '1,551 M');
-  // Geist: el 0, la J y las cifras en negrita miden al menos lo que se dibuja.
-  assert.ok(measure('0', 100) >= 66 && measure('60', 100, 700) >= 132 && measure('J', 100) >= 59);
+  // Archivo al 90%: las cifras son tabulares y las en negrita miden más.
+  assert.ok(measure('0', 100) >= 54 && measure('60', 100, 700) > measure('60', 100) && measure('J', 100) >= 50);
   // Un alto pedido muy bajo: las marcas del eje y no se enciman y las filas no se cortan.
   const pts = Array.from({ length: 9 }, (_, i) => ({ a: i, v: i * i }));
   const ys = [...plot({ type: 'ecdf', data: pts, x: 'v', height: 180, title: 'T', source: 'S' }).match(/<g class="pa-axis pa-axis-y">.*?<\/g>/)[0].matchAll(/ y="([\d.]+)"/g)].map((m) => +m[1]);

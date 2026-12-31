@@ -696,6 +696,10 @@
       "type": "string",
       "description": "choropleth: feature property with the display name (default: name, NOMBRE, NAME_1, ADMIN…)."
     },
+    "context": {
+      "type": "boolean",
+      "description": "line/area with facet: draw the other panels' lines in gray behind each one, to compare on the shared scale (default true with one line per panel; false removes them)."
+    },
     "fitTo": {
       "description": "Map framing: zoom to some regions (names or codes), a bounding box [lonMin, latMin, lonMax, latMax] (in the geometry's own coordinates), \"markers\", or \"mainland\" (leave out far islands and claims found by the sea gap that separates them: Rapa Nui, Juan Fernández, Antarctica). The rest of the map stays as context, clipped.",
       "anyOf": [
@@ -2225,7 +2229,7 @@
       "description": "Browser: milliseconds per period while playing."
     },
     "legend": {
-      "description": "Legend: true/false, or its position \"top\" (default; a color bar for heatmaps, corr, maps and treemaps by change defaults to \"bottom\"), \"bottom\", \"left\", \"right\" (left/right fall back to bottom under 520px wide), or { position }.",
+      "description": "Legend: true/false, or its position \"bottom\" (default), \"top\", \"left\", \"right\" (left/right fall back to bottom under 520px wide), or { position }.",
       "anyOf": [
         {
           "type": "boolean"
@@ -3117,6 +3121,10 @@
       ],
       "description": "bar with { lower, upper }: error bars from two fields. line/area: an interval that comes already computed (a model's 80% interval, a published range), drawn as is with no estimator. `label` names it in the legend. Combines with `dashedFrom`. point: the interval of each estimate. rail: [lo, hi] fields (or numbers) of the shaded band, e.g. the quartiles."
     },
+    "empty": {
+      "type": "string",
+      "description": "What to write when `data` has no rows (\"No region passes 2,000\"): the chart keeps its title and base line and shows this sentence instead of failing. Useful with filters."
+    },
     "missingLabel": {
       "type": "string",
       "description": "bar: what the tooltip says for a value that is missing (default \"sin dato\" / \"no data\"). A missing value is never drawn as 0. heatmap: what the tooltip of a cell without a value says (default \"—\"). table: what a cell (and its tooltip) prints for a missing value (default \"—\"). waterfall/calendar: what a step or day without a value says."
@@ -3367,8 +3375,12 @@
       ],
       "description": "treemap: \"auto\" (default) writes a name only when it fits whole with its share; \"wrap\" also writes it on two or three lines without the share, and as a last resort truncated with \"…\"."
     },
+    "foldSmall": {
+      "type": "boolean",
+      "description": "treemap: gather the tiles of a group that are too small for their name into one \"+5\" tile with the area of all of them (default true; its tooltip lists them). false draws every tile."
+    },
     "groupTitles": {
-      "description": "treemap: a title (name and share) on top of each group: true for the first visible level, a list of depths (1 = first level), or false. Default \"auto\": second-level titles when there are three or more levels, and first-level titles only when color alone cannot tell the groups apart (colorBy \"change\", highlight, groups folded into gray, legend false, or inside a focused group). The band is added to the group's area, so tiles stay exact; a group too small for it gets its name inside.",
+      "description": "treemap: a title (name and share) on top of each group: true for the first visible level, a list of depths (1 = first level), or false. Default \"auto\": first-level titles always (they replace the legend when every group has room for its name), and second-level titles when there are three or more levels and they fit. The band is added to the group's area, so tiles stay exact; a group too small for it gets its name inside.",
       "anyOf": [
         {
           "type": "boolean"
@@ -3842,7 +3854,7 @@
       "additionalProperties": {
         "type": "string"
       },
-      "description": "Pin colors to entities: { \"Biobío\": \"#2E5297\" }. Any color may be a CSS variable with a fallback, \"var(--accent, #2E5297)\": the page decides it, the fallback is used for contrast and tints."
+      "description": "Pin colors to entities: { \"Biobío\": \"#3A3DC1\" }. Any color may be a CSS variable with a fallback, \"var(--accent, #3A3DC1)\": the page decides it, the fallback is used for contrast and tints."
     },
     "regionKeys": {
       "type": "boolean",

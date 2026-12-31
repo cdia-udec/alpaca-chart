@@ -20,6 +20,7 @@ export const SIZES = {
 };
 
 const MAX_SIDE = 10000;
+const MAX_FOOT = 720; // px: con un alto pedido mayor, la leyenda de abajo queda fuera de la vista
 const MIN_AREA = 120; // px: trazado más su eje x
 const MIN_ASPECT = 80; // con `aspect` manda la proporción, hasta que el trazado no cabe
 
@@ -70,13 +71,14 @@ export function createFrame(spec, theme, defaults = {}) {
   let y = padT;
 
   const tw = T.titleWeight ?? 600;
-  const titleLines = chrome && spec.title ? wrapBalanced(spec.title, innerW, T.title, tw, 5) : [];
+  // El título va más ancho que los rótulos (font-stretch): se mide con un 10% más.
+  const titleLines = chrome && spec.title ? wrapBalanced(spec.title, innerW, T.title * 1.1, tw, 5) : [];
   const subLines = chrome && spec.subtitle ? wrapBalanced(spec.subtitle, innerW, T.subtitle, 400, 5) : [];
   const header = [];
   const X = ctx.textScale; // alturas de línea crecen con la escala de texto
   const tlh = Math.round(T.title * X * 1.3), slh = Math.round(T.subtitle * X * 1.42);
   titleLines.forEach((l, i) => {
-    header.push(text(pad, y + T.title * X * 0.9 + i * tlh, l, { fill: spec._titleColor ?? theme.ink, fontSize: T.title, fontWeight: tw, letterSpacing: '-0.01em' }));
+    header.push(text(pad, y + T.title * X * 0.9 + i * tlh, l, { fill: spec._titleColor ?? theme.ink, fontSize: T.title, fontWeight: tw, letterSpacing: '-0.005em', style: theme.font?.titleStretch ? `font-stretch:${+theme.font.titleStretch}%` : null }));
   });
   if (titleLines.length) y += titleLines.length * tlh + 2;
   subLines.forEach((l, i) => {
@@ -90,13 +92,15 @@ export function createFrame(spec, theme, defaults = {}) {
 
   const srcText = chrome && spec.source ? (/^(fuente|source|fonte|quelle)/i.test(spec.source) ? spec.source : words(spec.locale).source + spec.source) : '';
   // Una fuente larga salta a una segunda línea en vez de salirse por la izquierda.
-  // (con holgura: en 11 px la letra del sistema es algo más ancha que Geist)
+  // (con holgura: en 11,5 px la letra del sistema es algo más ancha que Archivo)
   const srcLines = srcText ? wrap(srcText, innerW * 0.96, T.source, 400, 2) : [];
   const srcLH = Math.round(T.source * X * 1.35);
   const sourceH = srcText ? Math.round(18 * Math.max(1, X * 0.95)) + (srcLines.length - 1) * srcLH : 0;
   if (auto) height += y + sourceH + padB;
   let legendPos = legendPosition(spec, width);
   let legendBottom = null; // leyenda inferior: se dibuja en finish(), cuando el alto es definitivo
+  // Alto del pie: la fuente y la leyenda de abajo, en una misma línea (`share`) si caben.
+  const footH = () => (!legendBottom ? sourceH : legendBottom.share ? Math.max(sourceH, legendBottom.h + 14) : sourceH + legendBottom.h + 12);
 
   const frame = {
     width,
@@ -106,13 +110,15 @@ export function createFrame(spec, theme, defaults = {}) {
     legendPosition: legendPos,
     get height() { return height; },
     top: y,
-    get bottom() { return height - padB - sourceH - (legendBottom ? legendBottom.h + 12 : 0); },
+    get bottom() { return height - padB - footH(); },
     /** Alto extra fuera del área de trazado (pie + margen + leyenda inferior). */
-    get chrome() { return padB + sourceH + (legendBottom ? legendBottom.h + 12 : 0); },
+    get chrome() { return padB + footH(); },
     /**
      * Dibuja la leyenda y devuelve el área de trazado restante. La leyenda va
-     * arriba por defecto (una barra de color, abajo); `legend: "top" | "bottom" | "left" | "right"` la mueve
-     * y `legend: false` la quita (cada gráfico arma la suya sin preguntar).
+     * abajo por defecto, en la línea de la fuente si cabe, y arriba en un gráfico
+     * que no cabe en la pantalla (`tall`, o más de 720 px de alto pedido), donde el
+     * pie queda lejos; `legend: "top" | "bottom" | "left" | "right"` la mueve y
+     * `legend: false` la quita (cada gráfico arma la suya sin preguntar).
      */
     layout(legend = [], opts0 = {}) {
       const a = this._area(legend, opts0);
@@ -138,9 +144,10 @@ export function createFrame(spec, theme, defaults = {}) {
       if (spec._domains) spec._domains.legend = legend;
       const items = spec.legend === false ? [] : withExcluded(legend, spec, theme);
       const extraBottom = Math.max(0, (XS - 1) * 22);
-      // Una barra de color (continua o por clases) va abajo si nadie pidió otro
-      // lugar: se lee después del dibujo, como un eje, y no empuja el trazado.
-      if (items.some((it) => it.type === 'ramp' || it.type === 'steps') && !legendAsked(spec)) frame.legendPosition = legendPos = 'bottom';
+      // Una barra de color (continua o por clases) se queda siempre abajo: se lee
+      // después del dibujo, como un eje.
+      const bar = items.some((it) => it.type === 'ramp' || it.type === 'steps');
+      if (!legendAsked(spec) && !bar && legendPos === 'bottom' && !panel && (opts0.tall || (!auto && height > MAX_FOOT))) frame.legendPosition = legendPos = 'top';
       if (items.length && (legendPos === 'left' || legendPos === 'right')) {
         const colW = Math.min(innerW * 0.32, Math.max(90, legendWidth(items, T.legend)));
         const { svg, h } = drawLegend(items, legendPos === 'left' ? pad : width - padR - colW, ly + 2, colW, theme, { ...opts, size: T.legend, vertical: true });
@@ -152,8 +159,9 @@ export function createFrame(spec, theme, defaults = {}) {
       }
       if (items.length && legendPos === 'bottom') {
         const probe = drawLegend(items, pad, 0, innerW, theme, { ...opts, size: T.legend });
-        legendBottom = { items, opts, h: probe.h };
-        if (auto) height += probe.h + 12;
+        const before = sourceH;
+        legendBottom = { items, opts, h: probe.h, base: probe.base, share: srcLines.length === 1 && probe.w + 1.04 * measure(srcLines[0], T.source) + 20 <= innerW };
+        if (auto) height += footH() - before;
         room();
         return { x: pad, y: ly, w: innerW, h: Math.max(40, frame.bottom - ly - extraBottom) };
       }
@@ -185,7 +193,7 @@ export function createFrame(spec, theme, defaults = {}) {
     },
     finish(body, { desc = '', type = 'chart', defs = '', role = 'img', css = '', root = null } = {}) {
       if (legendBottom) {
-        const { svg } = drawLegend(legendBottom.items, pad, height - padB - sourceH - legendBottom.h - 2, innerW, theme, { ...legendBottom.opts, size: T.legend });
+        const { svg } = drawLegend(legendBottom.items, pad, legendBottom.share ? height - padB - 2 - legendBottom.base : height - padB - sourceH - legendBottom.h - 2, innerW, theme, { ...legendBottom.opts, size: T.legend });
         header.push(svg);
       }
       srcLines.forEach((l, i) => parts.push(text(width - padR, height - padB - 2 - (srcLines.length - 1 - i) * srcLH, l, { fill: theme.muted, fontSize: T.source, textAnchor: 'end' })));
@@ -221,7 +229,7 @@ export function createFrame(spec, theme, defaults = {}) {
           // Los colores que usa la capa del navegador (tooltip, crosshair, contornos).
           'data-pa-ui': [theme.surface, theme.ink, theme.muted, theme.tint].join('|'),
           'data-pa-tip': theme.tooltip && (theme.tooltip.bg || theme.tooltip.ink) ? `${theme.tooltip.bg || ''},${theme.tooltip.ink || ''}` : null,
-          style: 'max-width:100%;height:auto;font-variant-numeric:lining-nums',
+          style: 'max-width:100%;height:auto;' + textStyle(theme),
           ...(root ? Object.fromEntries(Object.entries(root).filter(([k]) => k !== 'class')) : {}),
         },
         [
@@ -307,11 +315,14 @@ function bareSvg({ spec, theme, width, height, header, body, parts, defs, css, r
     'aria-hidden': 'true',
     class: 'pa-chart' + (cls ? ' ' + cls : ''),
     fontFamily: hasText && family !== 'inherit' ? family : null,
-    style: hasText ? 'font-variant-numeric:lining-nums' : null,
+    style: hasText ? textStyle(theme) : null,
     'data-pa-tip': theme.tooltip && (theme.tooltip.bg || theme.tooltip.ink) ? `${theme.tooltip.bg || ''},${theme.tooltip.ink || ''}` : null,
     ...rest,
   }, (css ? el('style', {}, css) : '') + inner);
 }
+
+/** Cifras tabulares y ancho de la letra: con ellos se midió el texto (src/text.js). */
+const textStyle = (theme) => 'font-variant-numeric:lining-nums tabular-nums' + (theme.font?.stretch ? `;font-stretch:${+theme.font.stretch}%` : '');
 
 /** Posición de la leyenda: `legend: "top" | "bottom" | "left" | "right"` (o { position }). */
 /** ¿Pidió el spec un lugar para la leyenda (`legend: "top"`, `{ position }` o `legendPosition`)? */
@@ -321,9 +332,9 @@ export function legendAsked(spec) {
 
 export function legendPosition(spec, width = 720) {
   const v = typeof spec.legend === 'string' ? spec.legend : spec.legend && typeof spec.legend === 'object' ? spec.legend.position : spec.legendPosition;
-  const p = String(v || 'top').toLowerCase();
+  const p = String(v || 'bottom').toLowerCase();
   const pos = { arriba: 'top', abajo: 'bottom', izquierda: 'left', derecha: 'right' }[p] || p;
-  if (!['top', 'bottom', 'left', 'right'].includes(pos)) return 'top';
+  if (!['top', 'bottom', 'left', 'right'].includes(pos)) return 'bottom';
   // En pantallas angostas una columna lateral roba demasiado ancho: va abajo.
   if ((pos === 'left' || pos === 'right') && width < 520) return 'bottom';
   return pos;
@@ -352,11 +363,11 @@ function drawLegend(items, x0, y0, maxW, theme, opts) {
   const X = ctx.textScale;
   const rowH = Math.round((opts.vertical ? 22 : 20) * X);
   const vertical = !!opts.vertical;
-  let x = x0, y = y0, rows = 1, ramps = 0;
+  let x = x0, y = y0, ramps = 0, wide = 0;
   // Una fila con una barra de color lleva sus marcas debajo: la que sigue baja más.
   const TICK_ROW = 15;
   let tallRow = false;
-  const newRow = () => { x = x0; y += rowH + (tallRow ? TICK_ROW : 0); rows++; tallRow = false; };
+  const newRow = () => { wide = Math.max(wide, x - x0 - 18); x = x0; y += rowH + (tallRow ? TICK_ROW : 0); tallRow = false; };
   // El degradado de una rampa (en <defs>); devuelve su id.
   const gradient = (it) => {
     const gid = (opts.rampId || 'pa-ramp-' + Math.abs(hash(it.stops.join(''))).toString(36)) + (ramps++ ? '-' + ramps : '');
@@ -389,7 +400,7 @@ function drawLegend(items, x0, y0, maxW, theme, opts) {
         out.push(text(cx, y + 11 + rowH * 0.8, lab, { fill: theme.muted, fontSize: SIZES.axis, textAnchor: 'middle' }));
         last = cx + lw / 2;
       });
-      y += rowH; rows++;
+      y += rowH;
       x = x0 + maxW; // lo que siga empieza en una fila nueva
       continue;
     }
@@ -402,7 +413,7 @@ function drawLegend(items, x0, y0, maxW, theme, opts) {
       if (it.title) title(it, 0.35, 12);
       const free = x0 + maxW - x;
       const rw = Math.max(Math.min(160, free), Math.min(free, 440, Math.max(200, free * 0.62)));
-      out.push(el('rect', { x, y: y + 1, width: rw, height: 10, rx: 3, fill: `url(#${gid})` }));
+      out.push(el('rect', { class: 'pa-ramp', x, y: y + 1, width: rw, height: 10, rx: 3, fill: `url(#${gid})` }));
       for (const [t, lab, anchor] of rampTicks(it, rw)) {
         const tx = x + t * rw;
         out.push(el('line', { x1: tx, x2: tx, y1: y + 11, y2: y + 14, stroke: theme.muted, strokeWidth: 1, strokeOpacity: 0.6 }));
@@ -413,12 +424,12 @@ function drawLegend(items, x0, y0, maxW, theme, opts) {
       continue;
     }
     if (it.type === 'ramp') {
-      if (vertical && x > x0) { x = x0; y += rowH; rows++; }
+      if (vertical && x > x0) { x = x0; y += rowH; }
       const w = Math.min(220, maxW);
       const gid = gradient(it);
       if (it.title) {
         out.push(text(x, y + 10, it.title, { fill: theme.lede, fontSize: size }));
-        if (vertical) { y += rowH; rows++; } else x += measure(it.title, size) + 10;
+        if (vertical) y += rowH; else x += measure(it.title, size) + 10;
       }
       out.push(text(x, y + 10, it.min, { fill: theme.muted, fontSize: SIZES.axis }));
       x += measure(it.min, SIZES.axis) + 6;
@@ -453,7 +464,8 @@ function drawLegend(items, x0, y0, maxW, theme, opts) {
     out.push('</g>');
     x += w;
   }
-  return { svg: g({ class: 'pa-legend' }, out), h: rows * rowH - 6 * X + (tallRow ? TICK_ROW : 0) };
+  // `w`: ancho ocupado; `base`: del borde superior a la línea de su último texto (para ponerla en la línea de la fuente).
+  return { svg: g({ class: 'pa-legend' }, out), h: y - y0 + rowH - 6 * X + (tallRow ? TICK_ROW : 0), w: Math.max(wide, x - x0 - 18), base: y - y0 + (tallRow ? TICK_ROW + 10 : 11 * X) };
 }
 
 /**

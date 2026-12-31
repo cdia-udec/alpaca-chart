@@ -1,7 +1,7 @@
 // Líneas, áreas, dispersión (recortes y tendencias), marcas sueltas y spark.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plot, safePlot, lint } from '../src/index.js';
+import { plot, safePlot, lint, themes } from '../src/index.js';
 import { measure } from '../src/text.js';
 import { texts, tips, count, clean } from './helpers.js';
 
@@ -174,7 +174,7 @@ test('scatter: la tendencia usa un clipPath de id único; puntos huecos con fill
   const b = plot({ type: 'scatter', data: d, x: 'x', y: 'y', trend: true, title: 'B' });
   assert.ok(id(a) !== 'pa-clip-trend' && id(a) !== id(b) && a.includes(`url(#${id(a)})`));
   const hollow = plot({ type: 'scatter', data: [{ x: 1, y: 1, f: true }, { x: 2, y: 3, f: false }], x: 'x', y: 'y', filled: 'f' });
-  assert.ok(hollow.match(/<circle[^>]*class="pa-m"[^>]*>/g).some((c) => /fill="#F4F8F7"/.test(c) && /stroke="#2E5297"/.test(c)));
+  assert.ok(hollow.match(/<circle[^>]*class="pa-m"[^>]*>/g).some((c) => c.includes(`fill="${themes.papel.surface}"`) && c.includes(`stroke="${themes.papel.categorical[0]}"`)));
   const bub = [10, 40, 90, 160, 330].map((p, i) => ({ x: i, y: i * i, p }));
   const n = count(plot({ type: 'bubble', data: bub, x: 'x', y: 'y', size: 'p' }).match(/<g class="pa-sizekey">.*?<\/g>/)[0], /<circle/g);
   assert.ok(n >= 2 && n <= 3);

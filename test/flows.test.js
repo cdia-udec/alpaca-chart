@@ -97,7 +97,7 @@ test('sankey midLabels: "side" cuts on a phone; "center" writes the name whole, 
   assert.match(side, />Prod[^<]*…</);
   const svg = plot({ ...midSpec, midLabels: 'center' });
   assert.match(tags(svg).find((t) => t.includes('>Metales comunes<')), /text-anchor="middle"/);
-  assert.match(texts(svg).join('|'), /Alimentos,( bebidas\|y|\|bebidas y) tabaco/); // entero, en dos líneas
+  assert.match(texts(svg).join('|'), /Alimentos,( bebidas\|y| bebidas y\||\|bebidas y) ?tabaco/); // entero, en dos líneas
   assert.ok(!texts(svg).some((t) => t.includes('…')));
   // Los extremos no cambian.
   assert.match(tags(svg).find((t) => t.includes('>Antofagasta<')), /text-anchor="end"/);
@@ -362,7 +362,7 @@ test('dendrograma: sub con "\\n" escribe varias líneas bajo el nombre y la fila
 });
 
 test('dendrograma labelWidth / treeWidth: la columna de nombres pasa el 30 % o el árbol toma un ancho fijo', () => {
-  const full = 'Una hoja con un nombre muy largo, de esos que el treinta por ciento corta';
+  const full = 'Una hoja con un nombre muy largo, de esos que el treinta por ciento de un dibujo ancho corta';
   const d = { type: 'dendrogram', data: [{ id: 'r' }, { id: 'a', parent: 'r', height: 1 }, { id: full, parent: 'a' }, { id: 'c', parent: 'a' }, { id: 'd', parent: 'r' }], width: 1236, padding: 0 };
   const leaf = (svg) => texts(svg).find((t) => t.startsWith('Una hoja'));
   assert.match(leaf(plot(d)), /…$/);
@@ -449,7 +449,7 @@ test('flowchart: un id fuera de nodes avisa con sugerencia; las palabras no se s
   assert.match(w[0].fix, /pagar/);
   assert.ok(!safePlot({ type: 'flowchart', nodes, edges: [{ from: 'comprar', to: 'pagar' }] }).warnings.some((x) => x.code === 'edge-node'));
   const svg = plot({ type: 'flowchart', width: 360, nodes: [{ id: 'z', label: '¿Responsabilidad extracontractual?', type: 'decision' }, ...[0, 1, 2, 3].map((i) => ({ id: i, label: 'Internacionalización' }))], edges: [0, 1, 2, 3].map((i) => ({ from: 'z', to: i })) });
-  assert.match(svg, />Internacio-</); // se parte entre sílabas
+  assert.match(svg, />Internacio(na)?-</); // se parte entre sílabas
 });
 
 test('very deep trees and long chains draw without exhausting the stack', () => {

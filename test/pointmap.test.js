@@ -115,7 +115,7 @@ test('sin teselas: agua del tema y, si el mundo está registrado, el contorno ve
 test('color: hue con leyenda, value con rampa, hue numérico → rampa, highlight atenúa', () => {
   const t = getTheme();
   const hue = render({ type: 'pointmap', data: ciudadesChile, hue: 'macrozona' });
-  assert.match(hue, /class="pa-key"[^>]*data-color="#2E5297"/);
+  assert.match(hue, new RegExp(`class="pa-key"[^>]*data-color="${t.categorical[0]}"`));
   for (const z of ['Norte', 'Sur', 'Centro', 'Austral']) assert.match(hue, new RegExp(`>${z}</text>`));
   const val = render({ type: 'pointmap', data: ciudadesChile, value: 'variacion' });
   assert.match(val, /<linearGradient id="pa-ramp-/);

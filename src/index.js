@@ -141,13 +141,13 @@ ${head}
 ${[...new Set([FONT_CSS, ...list.map((s) => themeFor(withDefaults(s)).font?.import).filter(Boolean)])].map((u) => `<link rel="stylesheet" href="${esc(u)}">`).join('\n')}
 <style>
 :root{color-scheme:${dark ? 'dark' : 'light'}}
-body{margin:0;background:${cssText(bg)};font-family:${cssText(themeFor(withDefaults(list[0])).font?.family || "'Geist',system-ui,sans-serif")}}
+body{margin:0;background:${cssText(bg)};font-family:${cssText(themeFor(withDefaults(list[0])).font?.family || "'Archivo',system-ui,sans-serif")}}
 main{max-width:${columns > 1 ? 1500 : 820}px;margin:0 auto;padding:24px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,${columns > 1 ? 560 : 320}px),1fr));gap:24px}
 figure.pa{margin:0;min-width:0;break-inside:avoid}
 figure.pa svg{width:100%;height:auto;display:block}
 .pa-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}${switcher ? `
 .pa-palettes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
-.pa-palettes button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid ${cssText(page.axis)};border-radius:999px;padding:4px 10px 4px 6px;cursor:pointer}
+.pa-palettes button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:15px;min-height:44px;color:inherit;background:transparent;border:1px solid ${cssText(page.axis)};border-radius:4px;padding:0 14px 0 10px;cursor:pointer}
 .pa-palettes button[aria-pressed="true"]{border-color:currentColor}
 .pa-palettes i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:-3px}
 .pa-palettes span{margin-left:5px}` : ''}

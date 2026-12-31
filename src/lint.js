@@ -82,7 +82,7 @@ function lintSpec(spec = {}) {
     check(spec.x, 'x'); check(spec.y, 'y'); check(seriesField(spec), 'series'); if (type !== 'network') check(spec.size, 'size');
     if (!(type === 'rail' && typeof spec.value !== 'string')) check(spec.value, 'value'); check(spec.label, 'label'); if (!['network', 'flowchart'].includes(type)) check(spec.group, 'group'); check(spec.path, 'path');
     check(spec.from, 'from'); check(spec.to, 'to'); if (type === 'dendrogram') check(spec.sub, 'sub');
-  } else if (type !== 'kpi' && !rawWords && !linkageOnly && !railOnly && !matrixOnly && !errors.length && !(type === 'network' && Array.isArray(spec.nodes) && spec.nodes.length && /^(preset|fixed|fija|posiciones)$/i.test(String(spec.layout ?? '')))) err('empty', 'No hay filas en `data`.', 'Entrega al menos una fila.');
+  } else if (type !== 'kpi' && !rawWords && !linkageOnly && !railOnly && !matrixOnly && !errors.length && !(typeof spec.empty === 'string' && spec.empty) && !(type === 'network' && Array.isArray(spec.nodes) && spec.nodes.length && /^(preset|fixed|fija|posiciones)$/i.test(String(spec.layout ?? '')))) err('empty', 'No hay filas en `data`.', 'Entrega al menos una fila, o `empty: "…"` con lo que se escribe cuando no hay.');
   if (typeof spec.kind === 'string' && /^(cat|rel|dis)plot$/i.test(String(spec.type))) { const { kind, ...rest } = spec; spec = rest; }
 
   // Título, bajada y fuente son opcionales y libres: lint no opina sobre ellos.

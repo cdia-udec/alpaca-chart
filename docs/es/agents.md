@@ -1,6 +1,6 @@
 # alpaca-chart · guía para agentes de IA
 
-Una función, un objeto JSON: tú das los datos y dices qué campo va dónde; la biblioteca lo dibuja (disposición, colores, rótulos, formato de cifras, accesibilidad). Todos los gráficos salen con el estilo **Alpaca** (ocho colores distintos sobre un fondo pálido, Geist, magenta sólo para lo que destacas con `highlight`): no toques colores ni fuentes salvo que la persona lo pida.
+Una función, un objeto JSON: tú das los datos y dices qué campo va dónde; la biblioteca lo dibuja (disposición, colores, rótulos, formato de cifras, accesibilidad). Todos los gráficos salen con el estilo **Alpaca** (ocho tintes de lana sobre blanco, Archivo, magenta sólo para lo que destacas mientras el resto queda sin teñir, con `highlight`): no toques colores ni fuentes salvo que la persona lo pida.
 
 ```js
 import { plot, safePlot } from 'alpaca-chart';

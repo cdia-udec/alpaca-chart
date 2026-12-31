@@ -1,7 +1,7 @@
 // Composición: facetas, formatos (aspect), refLines/annotations/xBands y lienzos extremos.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plot, lint } from '../src/index.js';
+import { plot, lint, safePlot } from '../src/index.js';
 import { parseAspect, fitAspect } from '../src/aspect.js';
 import { measure } from '../src/text.js';
 import { clean } from './helpers.js';
@@ -204,7 +204,7 @@ test('aspect: los formatos verticales se adaptan al teléfono (texto, etiquetas,
   const reel = plot({ ...SPECS.barLong, aspect: 'reel' });
   assert.match(reel, />Atención telefónica sin respuesta</);
   assert.doesNotMatch(reel, /…</);
-  assert.equal(plot({ ...SPECS.line, aspect: 'reel', legend: 'right', labels: false }), plot({ ...SPECS.line, aspect: 'reel', legend: 'top', labels: false }));
+  assert.equal(plot({ ...SPECS.line, aspect: 'reel', legend: 'right', labels: false }), plot({ ...SPECS.line, aspect: 'reel', legend: 'bottom', labels: false }));
   const many = plot({ type: 'bar', data: Array.from({ length: 8 }, (_, i) => ({ c: 'C' + i, v: 10 + i })), x: 'c', y: 'v', aspect: 'reel' });
   assert.equal(new Set([...many.matchAll(/<text x="[\d.]+" y="([\d.]+)"[^>]*>C\d</g)].map((m) => +m[1])).size, 8, 'una fila por categoría');
   const al = { type: 'alluvial', data: ['2010', '2015', '2020'].flatMap((x, i) => ['A', 'B', 'C'].map((s, j) => ({ x, s, v: 10 + i * j }))), x: 'x', y: 'v', series: 's' };
@@ -342,4 +342,28 @@ test('barras horizontales: el nombre destacado, en negrita, cabe entero o se cor
     const m = /<text x="([\d.]+)"[^>]*font-size="([\d.]+)" font-weight="600" text-anchor="end"[^>]*>([^<]+)</.exec(svg.slice(svg.indexOf('pa-body')));
     assert.ok(+m[1] - measure(m[3], +m[2], 600) >= -0.6, `${m[3]}: parte en ${+m[1] - measure(m[3], +m[2], 600)}`);
   }
+});
+
+test('empty: a title and one sentence instead of an error when there are no rows', () => {
+  const spec = { type: 'bar', data: [], x: 'region', y: 'v', title: 'Regions over 2,000', locale: 'en' };
+  assert.equal(safePlot(spec).ok, false);
+  const r = safePlot({ ...spec, empty: 'No region passes 2,000' });
+  assert.equal(r.ok, true);
+  assert.match(r.svg, /Regions over 2,000/);
+  assert.match(r.svg, /No region passes 2,000/);
+  assert.equal(r.description, 'No region passes 2,000');
+});
+
+test('context: facet panels draw the other lines behind, false removes them', () => {
+  const data = ['a', 'b', 'c'].flatMap((s, k) => [2021, 2022, 2023].map((year, i) => ({ s, year, v: (i + 1) * (k + 2) })));
+  const spec = { type: 'line', data, x: 'year', y: 'v', facet: 's' };
+  const paths = (svg) => (svg.match(/<path/g) || []).length;
+  assert.ok(paths(plot(spec)) > paths(plot({ ...spec, context: false })));
+});
+
+test('foldSmall: tiles with no room for a name share one "+n" tile', () => {
+  const data = [['A', 'x', 50], ['A', 'y', 30], ...Array.from({ length: 14 }, (_, i) => ['A', `n${i}`, 1]), ['B', 'z', 40]].map(([g, p, v]) => ({ g, p, v }));
+  const spec = { type: 'treemap', data, path: ['g', 'p'], value: 'v', width: 400, height: 260 };
+  assert.match(plot(spec), />\+\d+</);
+  assert.doesNotMatch(plot({ ...spec, foldSmall: false }), />\+\d+</);
 });

@@ -10,7 +10,7 @@ import { binnedScale } from '../colorscales.js';
 import { el, g, text, linkWrap, hitsAny, r1 } from '../svg.js';
 import { measure, truncate } from '../text.js';
 import { makeFormat } from '../format.js';
-import { ramp, textOn, colorMap, themeFor, halo, isColor, contrast } from '../theme.js';
+import { ramp, textOn, colorMap, themeFor, halo, isColor, contrast, signRamp } from '../theme.js';
 import { resolve } from '../base.js';
 import { ensureData, requireField, num, coord, fieldsOf, fieldKind, humanize, aggregate, PlotError, push, pick, findField, LON_NAMES, LAT_NAMES } from '../data.js';
 import { createFrame, hash, idBase, chartId, legendAsked, legendPosition } from '../frame.js';
@@ -21,7 +21,7 @@ import { ISO2, microstateFeatures } from '../geo/iso.js';
 import { mercator, equalEarth, planar, projections, makeProjection, pacificCut, chordAt, fit, aspectOf, boxOf, boxOfFeatures, pathD, centroid, rings, polygonsOf, isPointGeom, isLineGeom } from '../geo/projection.js';
 import { dashedMatcher, hatcher, dashedAttrs, dashedDefaultLabel, DASH } from '../dashed.js';
 import { esEn as T, isEn, say } from '../i18n.js';
-import { fieldName, listText, extremesText } from '../meta.js';
+import { rankText, fieldName, listText, extremesText } from '../meta.js';
 import { viewSelectorOf, viewCSS, checkViews } from '../viewcss.js';
 import { dodge1D } from '../labels.js';
 
@@ -166,7 +166,7 @@ export function colorScale(values, spec, theme) {
   const mid = spec.midpoint ?? (spec.diverging ? 0 : undefined);
   const mode = Array.isArray(spec.scale) || Array.isArray(spec.thresholds) ? 'thresholds' : spec.scale || 'quantile';
   if (mid !== undefined) {
-    const stops = theme.diverging;
+    const stops = signRamp(theme);
     const dev = Math.max(Math.abs(max - mid), Math.abs(min - mid)) || 1;
     if (mode === 'thresholds') {
       // Cortes dados: mandan; el centro sólo decide qué clases van a cada lado (y la que lo contiene, neutra).
@@ -281,7 +281,7 @@ function legendBar(sc, x, y, maxW, theme, fmt, { title, missing, locale, gid, gr
     const id = gradId ?? gid + '-grad';
     const stops = rampOf(sc).map((c, i) => el('stop', { offset: `${i * 12.5}%`, stopColor: c }));
     out.push(el('defs', {}, el('linearGradient', { id }, stops)));
-    out.push(el('rect', { x: lx, y: by, width: barW, height: 10, rx: 3, fill: `url(#${id})` }));
+    out.push(el('rect', { class: 'pa-ramp', x: lx, y: by, width: barW, height: 10, rx: 3, fill: `url(#${id})` }));
     out.push(text(lx, by + 24, fmt(sc.min), { fill: theme.muted, fontSize: size }));
     if (sc.mid !== undefined) out.push(text(lx + barW / 2, by + 24, fmt(sc.mid), { fill: theme.muted, fontSize: size, textAnchor: 'middle' }));
     out.push(text(lx + barW, by + 24, fmt(sc.max), { fill: theme.muted, fontSize: size, textAnchor: 'end' }));
@@ -1428,8 +1428,6 @@ export function mapSprite(spec0) {
   // una región sigue encontrando su <path id> ahí dentro.
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SPRITE_SIDE} ${SPRITE_SIDE}"><defs><g id="${SPRITE_ALL}">${out.join('')}</g>${lines.join('')}</defs></svg>`;
 }
-
-const rankText = (r, n, locale) => (isEn(locale) ? `#${r} of ${n}` : `${r}.º de ${n}`);
 
 /** Las claves de `highlight`, o null si no nombra ninguna región (si no, todo quedaría atenuado). */
 function spotKeys(v, features) {

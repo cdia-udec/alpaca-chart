@@ -2,7 +2,7 @@
 import { el, g, text, linkWrap } from './svg.js';
 import { measure, truncate, wrapBalanced } from './text.js';
 import { SIZES } from './frame.js';
-import { isColor, halo, ramp } from './theme.js';
+import { isColor, halo, ramp, signRamp } from './theme.js';
 import { binnedScale } from './colorscales.js';
 import { ctx } from './context.js';
 import { niceDomain, niceStep, linear, log, logDomain, intStep } from './scale.js';
@@ -27,7 +27,7 @@ export function gridY(ticks, y, area, theme, fmt, { labels = true, baseline = 0 
   for (const t of ticks) {
     const py = Math.round(y(t)) + 0.5;
     const isBase = t === baseline;
-    out.push(el('line', { x1: area.x, x2: area.x + area.w, y1: py, y2: py, stroke: isBase ? theme.axis : theme.grid, ...gridAttrs(theme, isBase) }));
+    out.push(el('line', { x1: area.x, x2: area.x + area.w, y1: py, y2: py, stroke: isBase ? theme.baseline ?? theme.axis : theme.grid, ...gridAttrs(theme, isBase) }));
     if (labels && !ctx.noY && shown.has(t)) out.push(text(area.x - 8, py + 4, fmt(t), { fill: theme.muted, fontSize: SIZES.axis, textAnchor: 'end' }));
   }
   return g({ class: 'pa-axis pa-axis-y' }, out);
@@ -38,7 +38,7 @@ export function gridX(ticks, x, area, theme, fmt, { labels = true, baseline = 0,
   const out = [];
   const items = ticks.map((t) => ({ pos: Math.round(x(t)) + 0.5, label: fmt(t), t }));
   for (const it of items) {
-    if (lines) out.push(el('line', { x1: it.pos, x2: it.pos, y1: area.y, y2: area.y + area.h, stroke: it.t === baseline ? theme.axis : theme.grid, ...gridAttrs(theme, it.t === baseline) }));
+    if (lines) out.push(el('line', { x1: it.pos, x2: it.pos, y1: area.y, y2: area.y + area.h, stroke: it.t === baseline ? theme.baseline ?? theme.axis : theme.grid, ...gridAttrs(theme, it.t === baseline) }));
   }
   // Un eje de valores siempre rotula su última marca: el primer valor redondo
   // sobre el máximo es lo que dice hasta dónde llega la escala.
@@ -211,7 +211,7 @@ export const yAxisTop = (theme, inside) => (isInside(theme, inside) ? 14 * ctx.t
 export function yGrid(ticks, y, area, theme, { baseline = 0 } = {}) {
   return g({ class: 'pa-grid' }, ticks.map((t) => {
     const py = Math.round(y(t)) + 0.5;
-    return el('line', { x1: area.x, x2: area.x + area.w, y1: py, y2: py, stroke: t === baseline ? theme.axis : theme.grid, ...gridAttrs(theme, t === baseline) });
+    return el('line', { x1: area.x, x2: area.x + area.w, y1: py, y2: py, stroke: t === baseline ? theme.baseline ?? theme.axis : theme.grid, ...gridAttrs(theme, t === baseline) });
   }));
 }
 
@@ -357,7 +357,10 @@ export function quietCorner(points, inner, w, h = 14, pad = 8) {
 }
 
 /** Línea base inferior del área `inner` (eje x de un gráfico con ejes propios). */
-export const xBaseline = (inner, theme) => el('line', { x1: inner.x, x2: inner.x + inner.w, y1: inner.y + inner.h + 0.5, y2: inner.y + inner.h + 0.5, stroke: theme.axis });
+export const xBaseline = (inner, theme) => el('line', { x1: inner.x, x2: inner.x + inner.w, y1: inner.y + inner.h + 0.5, y2: inner.y + inner.h + 0.5, stroke: theme.baseline ?? theme.axis, strokeWidth: baseWidth(theme) });
+
+/** Grosor de la línea base del tema (theme.axis { width }). */
+export const baseWidth = (theme) => (Number.isFinite(+theme.axisStyle?.width) ? +theme.axisStyle.width : 1);
 
 /** Trazo de grilla y base según el tema (theme.grid { dash, width }, theme.axis { width }). */
 function gridAttrs(theme, base = false) {
@@ -540,7 +543,7 @@ export function colorAxis(spec, theme, [vmin, vmax], { fmt, title, gamma = 1, au
   const mid = spec.midpoint ?? (spec.diverging || crosses ? 0 : undefined);
   const dev = mid !== undefined ? Math.max(vmax - mid, mid - vmin) : 0;
   const [lo, hi] = mid !== undefined ? [mid - dev, mid + dev] : [vmin, vmax];
-  const stops = mid !== undefined ? theme.diverging : theme.sequential.slice(1);
+  const stops = mid !== undefined ? signRamp(theme) : theme.sequential.slice(1);
   const k = mid !== undefined ? 1 : gamma;
   const at = (t) => ramp(stops, k === 1 ? t : t ** k);
   // Un solo valor no hace una escala: tono medio y sin leyenda.

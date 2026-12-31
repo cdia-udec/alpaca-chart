@@ -12,7 +12,7 @@ import { el, g, text, dotLayer, esc, unesc, hitsAny, pd } from '../svg.js';
 import { tipper } from '../tooltip.js';
 import { measure } from '../text.js';
 import { makeFormat, formatNumber } from '../format.js';
-import { colorMap, ramp, mix } from '../theme.js';
+import { colorMap, ramp, mix, signRamp } from '../theme.js';
 import { isHex, parseRgb } from '../rgb.js';
 import { ensureData, requireField, num, coord, fieldsOf, fieldKind, humanize, PlotError, highlightSet, findField, LON_NAMES, LAT_NAMES, blank } from '../data.js';
 import { createFrame, chartId } from '../frame.js';
@@ -119,7 +119,7 @@ export function tileUrl(p, z, x, y) {
  */
 function tileFilter(id, theme, provider, box) {
   const dark = theme.mode === 'dark';
-  const surface = isHex(theme.surface) ? theme.surface : dark ? '#082959' : '#F4F8F7';
+  const surface = isHex(theme.surface) ? theme.surface : dark ? '#071D40' : '#FFFFFF';
   const ink = isHex(theme.ink) ? theme.ink : dark ? '#E6EEF6' : '#082959';
   const tint = isHex(theme.tint) ? theme.tint : surface;
   // base: lo que toma el fondo de la tesela; mark: lo que toma su trazo más intenso.
@@ -260,7 +260,7 @@ export function pointmap(spec, theme) {
     let stops, at;
     if (mid !== undefined) {
       const dev = Math.max(Math.abs(vmax - mid), Math.abs(vmin - mid)) || 1;
-      stops = theme.diverging;
+      stops = signRamp(theme);
       at = (v) => 0.5 + (v - mid) / dev / 2;
       legend = [{ type: 'ramp', stops, min: fv(mid - dev), max: fv(mid + dev), domain: [mid - dev, mid + dev], format: fv, title: spec.legendTitle ?? humanize(valueF) }];
     } else {

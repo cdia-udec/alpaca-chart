@@ -178,7 +178,7 @@ test('truncate es lineal (200 000 letras no cuelgan) y conserva lo que cabe just
   const big = 'ab '.repeat(70000);
   assert.ok(plot({ type: 'bar', data: [{ region: big, sales: 1 }, { region: 'x', sales: 2 }], x: 'region', y: 'sales', title: big, source: big }).length > 0);
   assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`);
-  assert.equal(truncate('Programa de mejoramiento', 60, 12), 'Program…');
+  assert.equal(truncate('Programa de mejoramiento', 60, 12), 'Programa…');
   assert.equal(truncate('corto', 200, 12), 'corto');
   assert.ok(truncate('x'.repeat(50), 1, 12).endsWith('…'));
   // Un texto cuyo ancho es justo el espacio (salvo redondeo) no se corta.
