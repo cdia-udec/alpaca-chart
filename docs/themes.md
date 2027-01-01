@@ -50,10 +50,10 @@ configure({ theme: 'acme' });
 
 | Name | Mode | Surface | Use |
 |---|---|---|---|
-| `papel` (alias `light`, `alpaca`) | light | `#FFFFFF` white, navy ink | default |
-| `noche` (alias `dark`, `alpaca-noche`) | dark | `#071D40` deep navy, fleece text | dark pages, slides |
+| `papel` (alias `light`, `cantaria`, `alpaca`) | light | `#FFFFFF` white, navy ink | default |
+| `noche` (alias `dark`, `cantaria-noche`, `alpaca-noche`) | dark | `#071D40` deep navy, fleece text | dark pages, slides |
 
-Both share the same eight hues, stepped separately for each surface and validated on it. This is the **Alpaca** style, and its idea is wool: a series is dyed, what does not matter stays undyed. Navy `#082959` ink on white, eight dyes for series (indigo, coral, lilac, turquoise, amber, plum, sea green, copper), ramps from raw wool to indigo, and cochineal magenta `#DC008D` only for the one thing you `highlight` (`highlightColor` changes it): the rest goes back to wool `#D2CEC7`. One line carries weight, the 1.5 px base line in ink; the grid is hairlines. Text is Archivo, wide for titles and narrow for labels, never under 11.5 px; Chivo Mono is only for code.
+Both share the same eight hues, stepped separately for each surface and validated on it. This is the **Cantaria** style. It was called Alpaca until 0.19.0, and the old names keep working: a theme, palette or ramp named `alpaca` is the same one as `cantaria` (which needs a release after 0.19.0). Its idea is wool: a series is dyed, what does not matter stays undyed. Navy `#082959` ink on white, eight dyes for series (indigo, coral, lilac, turquoise, amber, plum, sea green, copper), ramps from raw wool to indigo, and cochineal magenta `#DC008D` only for the one thing you `highlight` (`highlightColor` changes it): the rest goes back to wool `#D2CEC7`. One line carries weight, the 1.5 px base line in ink; the grid is hairlines. Text is Archivo, wide for titles and narrow for labels, never under 11.5 px; Chivo Mono is only for code.
 
 ## Keys
 
@@ -93,7 +93,7 @@ configure({ palette: 'arcilla' });                        // every chart
 
 | Name | Family | Light (fixed order) |
 |---|---|---|
-| `alpaca` | Alpaca: the default | `#3A3DC1` `#F37255` `#B094E2` `#009399` `#E3A638` `#763E7F` `#5CBE96` `#AD5B33` |
+| `alpaca`, `cantaria` | Cantaria: the default | `#3A3DC1` `#F37255` `#B094E2` `#009399` `#E3A638` `#763E7F` `#5CBE96` `#AD5B33` |
 | `cdia` | CDIA: vivid | `#3A47B8` `#D42A5E` `#E8A33D` `#1E9C89` `#7B5CD6` `#B5562E` `#5BA3E0` `#8E9A2F` |
 | `arcilla` | Clay: warm, muted | `#A6603C` `#859C7B` `#6C4953` `#649CC2` `#D6A57E` `#526344` `#816E99` `#AB9117` |
 | `nordico` | Nordic: green and blue, muted | `#345481` `#B78C8C` `#3A725E` `#96B1D3` `#D2A863` `#72679B` `#A75B3E` `#7B9D66` |
@@ -124,13 +124,13 @@ plot({ ...spec, palettes: ['alpaca', 'arcilla', 'nordico', 'tinta'] });   // or 
 <html data-palette="nordico">   <!-- any ancestor works; without it, the first palette shows -->
 ```
 
-The first name (or `palette`, when set) is the default, written in the attributes, so an `<img>` shows it. Every other one is a [skin](#skins-several-color-sets-in-one-svg) under `[data-palette="name"]`; heatmaps, maps and treemaps switch their ramps too. `toHTML()` adds a row of buttons that sets `data-palette` on the page, dashboards pass `palettes` to every chart, and `configure({ palettes })` turns it on everywhere (`palettes: null` turns it off for one chart).
+The first name (or `palette`, when set) is the default, written in the attributes, so an `<img>` shows it. Every other one is a [skin](#skins-several-color-sets-in-one-svg) under `[data-palette="name"]`; heatmaps, maps and treemaps switch their ramps too. `toHTML()` adds a row of buttons that sets `data-palette` on the page, dashboards pass `palettes` to every chart, and `configure({ palettes })` turns it on everywhere (`palettes: null` turns it off for one chart). `data-palette` takes the name you wrote in the list; `palettes: true` lists the default family as `alpaca`.
 
 ## Named palettes and ramps
 
 | Palettes (`categorical`) | Ramps (`sequential` / `diverging`) |
 |---|---|
-| the 14 families above, `alpaca` by default, and each `-noche`, `okabe-ito`, `tableau10`, `udec`, plus matplotlib's `tab10`, `tab20`, `tab20b`, `tab20c`, `Set1`, `Set2`, `Set3`, `Pastel1`, `Pastel2`, `Paired`, `Accent`, `Dark2` | `alpaca`, `laguna`, `verde`, `teal`, `ciruela`, `terracota`, `miel`, `amber`, `oliva`, `indigo`, `magenta`, `gris`, `indigo-magenta`, `teal-rust`, `laguna-terracota`, `verde-ciruela`, `ciruela-miel`, `oliva-violeta`, `gris-terracota`, each family and `<family>-diverging`, plus every matplotlib colormap (see [Color scales](colorscales.md)) |
+| the 14 families above, `alpaca` by default, and each `-noche`, `okabe-ito`, `tableau10`, `udec`, plus matplotlib's `tab10`, `tab20`, `tab20b`, `tab20c`, `Set1`, `Set2`, `Set3`, `Pastel1`, `Pastel2`, `Paired`, `Accent`, `Dark2` | `alpaca` (also `cantaria`), `laguna`, `verde`, `teal`, `ciruela`, `terracota`, `miel`, `amber`, `oliva`, `indigo`, `magenta`, `gris`, `indigo-magenta`, `teal-rust`, `laguna-terracota`, `verde-ciruela`, `ciruela-miel`, `oliva-violeta`, `gris-terracota`, each family and `<family>-diverging`, plus every matplotlib colormap (see [Color scales](colorscales.md)) |
 
 ## Validating a palette
 

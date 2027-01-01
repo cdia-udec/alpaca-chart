@@ -166,7 +166,7 @@ export interface ThemeTokens {
   font?: string | { family?: string; mono?: string; import?: string; stretch?: number; titleStretch?: number };
 }
 /** JSON theme: deep-merged over `extends` (default "papel"). Strings: built-in or registerTheme() names. */
-export type ThemeInput = 'papel' | 'noche' | 'light' | 'dark' | (string & {}) | (Omit<DeepPartial<Theme>, 'grid' | 'axis' | 'font'> & ThemeTokens & { extends?: 'papel' | 'noche' | (string & {}) })
+export type ThemeInput = 'papel' | 'noche' | 'light' | 'dark' | 'cantaria' | 'cantaria-noche' | (string & {}) | (Omit<DeepPartial<Theme>, 'grid' | 'axis' | 'font'> & ThemeTokens & { extends?: 'papel' | 'noche' | (string & {}) })
 
 /** matplotlib colormap name (case-insensitive, `_r` reverses), a list of hex colors, or { name | colors, reverse, mid }. */
 /**
@@ -656,9 +656,9 @@ export interface Spec {
   fitPadding?: number | `${number}px`;
   /** Maps with `highlight`: "dim" (default) outlines it and draws the rest at half opacity; "outline" only outlines it. */
   highlightMode?: 'dim' | 'outline';
-  /** Maps: outline color of highlighted regions (default the theme ink; CSS var with fallback, skins and views welcome). Other charts: color of the one highlighted series or category (default the theme accent, Alpaca magenta #DC008D). */
+  /** Maps: outline color of highlighted regions (default the theme ink; CSS var with fallback, skins and views welcome). Other charts: color of the one highlighted series or category (default the theme accent, Cantaria magenta #DC008D). */
   highlightColor?: string;
-  /** Browser, `geo` as a URL: what shows while the map downloads. Default the Alpaca loader; "spinner", a status text, or false. */
+  /** Browser, `geo` as a URL: what shows while the map downloads. Default the library's loader; "spinner", a status text, or false. */
   loading?: boolean | 'spinner' | string;
   /** Maps: outline width of highlighted regions, in px (default 1.5). */
   highlightWidth?: number;
@@ -1053,21 +1053,21 @@ export interface ChartHandle {
 export declare function render(target: string | Element, spec: Spec, opts?: { controls?: boolean }): ChartHandle;
 /** Self-contained HTML page with one or more interactive charts. */
 export interface LoaderOptions {
-  /** "alpaca" (default): the icon with light running over its facets. "spinner": six triangles in the text color. */
-  kind?: 'alpaca' | 'spinner';
-  /** Side in px (default 96 for the icon, 16 for the spinner). */
+  /** "alpaca" (default): the icon with light running over its facets. "cantaria": the beetle beating its wings, in the text color. "spinner": six triangles in the text color. */
+  kind?: 'alpaca' | 'cantaria' | 'spinner';
+  /** Side in px (default 96, or 16 for the spinner). */
   size?: number;
   /** Status line under the icon . Without it, "Cargando…" / "Loading…" goes to screen readers only. */
   label?: string;
   locale?: string;
-  /** Tint of the spinner and the status line. */
+  /** Tint of the spinner, the beetle's body and the status line. */
   color?: string;
 }
-/** The Alpaca loader as HTML (a `<div role="status">`), for any wait. */
+/** The library's loader as HTML (a `<div role="status">`), for any wait. */
 export declare function loader(opts?: LoaderOptions): string;
 /** Just the loader's SVG. */
 export declare function loaderSVG(opts?: Pick<LoaderOptions, 'kind' | 'size'>): string;
-/** Google Fonts stylesheet for Archivo and Chivo Mono, the Alpaca typefaces. */
+/** Google Fonts stylesheet for Archivo and Chivo Mono, the typefaces of the Cantaria style. */
 export declare const FONT_CSS: string;
 export declare function toHTML(specs: Spec | Spec[], opts?: { title?: string; lang?: string; columns?: number }): string;
 /** Adds tooltips to a container that already holds an alpaca-chart SVG. */
@@ -1136,7 +1136,7 @@ export declare function mapSprite(spec: Spec): string;
 export declare function loadGeo(url: string): Promise<object>;
 export declare const palettes: Record<string, string[]>;
 /** Built-in palette families. */
-export type PaletteFamily = 'alpaca' | 'cdia' | 'arcilla' | 'nordico' | 'tinta' | 'fiesta' | 'tierra' | 'bosque' | 'joya' | 'pastel' | 'costa' | 'ocaso' | 'cobre' | 'hielo';
+export type PaletteFamily = 'alpaca' | 'cantaria' | 'cdia' | 'arcilla' | 'nordico' | 'tinta' | 'fiesta' | 'tierra' | 'bosque' | 'joya' | 'pastel' | 'costa' | 'ocaso' | 'cobre' | 'hielo';
 /** A palette family: validated categorical colors for light and dark surfaces, plus matching ramps. */
 export interface PaletteFamilyDef { label: { es: string; en: string }; minChroma?: number; colors: string[]; dark: string[]; sequential: string[]; sequentialDark: string[]; diverging: string[]; divergingDark: string[] }
 export declare const paletteFamilies: Record<PaletteFamily, PaletteFamilyDef> & Record<string, PaletteFamilyDef>;
@@ -1149,7 +1149,7 @@ export declare function validatePalette(colors: string[], opts?: { mode?: 'light
 export declare function bundleSource(file?: string): string | null;
 /** `compact: true`: a small schema (about 2k tokens) with the options agents use most; the rest still work. */
 export declare function toolDefinition(opts?: { name?: string; flavor?: 'anthropic' | 'openai'; kind?: 'chart' | 'dashboard'; compact?: boolean }): Record<string, unknown>;
-export declare const themes: Record<'papel' | 'noche' | 'light' | 'dark' | 'alpaca' | 'alpaca-noche', Theme> & Record<string, Theme>;
+export declare const themes: Record<'papel' | 'noche' | 'light' | 'dark' | 'alpaca' | 'alpaca-noche' | 'cantaria' | 'cantaria-noche', Theme> & Record<string, Theme>;
 export declare function getTheme(t?: Spec['theme']): Theme;
 /** Registers a named theme (merged over `extends`, default papel); use it as theme: "name" or configure({ theme: "name" }). */
 export declare function registerTheme(name: string, theme: ThemeInput): Theme;

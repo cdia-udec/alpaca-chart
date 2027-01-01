@@ -103,20 +103,20 @@ Agrega tooltips a un contenedor que ya tiene un SVG de alpaca-chart, por ejemplo
 
 ### `loader(opts?)`
 
-El HTML del loader de Alpaca (un `<div role="status">`, listo para `innerHTML`) para cualquier espera: datos que todavía cargan, un gráfico por dibujarse. Úsalo en vez de un spinner genérico. Respeta `prefers-reduced-motion`.
+El HTML del loader de la biblioteca (un `<div role="status">`, listo para `innerHTML`) para cualquier espera: datos que todavía cargan, un gráfico por dibujarse. Úsalo en vez de un spinner genérico. Respeta `prefers-reduced-motion`.
 
 | Opción | Significado |
 |---|---|
-| `kind` | `"alpaca"` (por defecto: el ícono con la luz recorriendo sus facetas) o `"spinner"` (seis triángulos, del color del texto). |
+| `kind` | `"alpaca"` (por defecto: el ícono con la luz recorriendo sus facetas), `"cantaria"` (la cantaria, un ciervo volante chileno, batiendo las alas) o `"spinner"` (seis triángulos, del color del texto). |
 | `label` | Una línea de estado visible debajo, en Archivo. Sin ella, "Cargando…" (o "Loading…" con `locale: "en"`) queda solo para lectores de pantalla. |
-| `size` | Tamaño en px (96 el ícono, 16 el spinner). |
-| `color` | Tiñe el spinner y la línea de estado. |
+| `size` | Tamaño en px (96, o 16 el spinner). |
+| `color` | Tiñe el spinner, el cuerpo del escarabajo y la línea de estado. |
 
 `render()` lo muestra solo mientras descarga un mapa por URL; `loading: false` en el spec lo apaga (`loading: "spinner"` o un texto eligen el tipo o la etiqueta).
 
 #### Ejemplo en vivo
 
-El ícono (`kind: "alpaca"`) y el spinner sobre fondo claro y en el tema oscuro. El botón muestra el loader 1,5 s y luego dibuja el gráfico en su lugar, como hace una página cuando llegan sus datos. El spinner y la línea de estado toman el color del texto de la página, así que se leen en ambos temas; con `prefers-reduced-motion` quedan quietos, y los lectores de pantalla oyen la etiqueta (`role="status"`). Fuera del sitio, míralo en la [galería de ejemplos](https://cdia-udec.github.io/alpaca-chart/es/examples/#loader).
+El ícono (`kind: "alpaca"`), el escarabajo (`kind: "cantaria"`) y el spinner sobre fondo claro y en el tema oscuro. El botón muestra el loader 1,5 s y luego dibuja el gráfico en su lugar, como hace una página cuando llegan sus datos. El escarabajo, el spinner y la línea de estado toman el color del texto de la página, así que se leen en ambos temas; con `prefers-reduced-motion` quedan quietos, y los lectores de pantalla oyen la etiqueta (`role="status"`). Fuera del sitio, míralo en la [galería de ejemplos](https://cdia-udec.github.io/alpaca-chart/es/examples/#loader).
 
 ```js
 const el = document.getElementById('chart');
@@ -228,6 +228,6 @@ El JSON Schema de un spec, publicado también como [`schema.json`](../schema.jso
 | `alpaca-chart/maps` | La base más `choropleth`, `symbolmap`, `pointmap` y `registerGeo()`, sin las geometrías incluidas: pasa tu propio GeoJSON/TopoJSON. |
 | `alpaca-chart/table` | La base más `table`. |
 | `alpaca-chart/schema.json` | El JSON Schema. |
-| `alpaca-chart/browser` | `dist/alpaca-chart.js`: un `<script>` que define `window.alpacaChart`. |
+| `alpaca-chart/browser` | `dist/alpaca-chart.js`: un `<script>` que define `window.alpacaChart`, y `window.cantariaChart` para el mismo objeto. |
 | `alpaca-chart/browser/geo` | `dist/alpaca-chart-geo.js`: geometrías de Chile y del mundo para la versión de navegador. |
 | `alpaca-chart/geo/chile`, `alpaca-chart/geo/world` | Las geometrías como módulos ES. |

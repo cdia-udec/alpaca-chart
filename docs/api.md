@@ -103,20 +103,20 @@ Adds tooltips to a container that already holds an alpaca-chart SVG, for example
 
 ### `loader(opts?)`
 
-The HTML of the Alpaca loader (a `<div role="status">`, ready for `innerHTML`) for any wait: data that is still loading, a chart about to render. Use it instead of a generic spinner. It respects `prefers-reduced-motion`.
+The HTML of the library's loader (a `<div role="status">`, ready for `innerHTML`) for any wait: data that is still loading, a chart about to render. Use it instead of a generic spinner. It respects `prefers-reduced-motion`.
 
 | Option | Meaning |
 |---|---|
-| `kind` | `"alpaca"` (default: the icon with light running over its facets) or `"spinner"` (six triangles, in the text color). |
+| `kind` | `"alpaca"` (default: the icon with light running over its facets), `"cantaria"` (the cantaria, a Chilean stag beetle, beating its wings) or `"spinner"` (six triangles, in the text color). |
 | `label` | A visible status line under it, in Archivo. Without it, "Cargando…" (or "Loading…" with `locale: "en"`) is there for screen readers only. |
-| `size` | Size in px (96 for the icon, 16 for the spinner). |
-| `color` | Tints the spinner and the status line. |
+| `size` | Size in px (96, or 16 for the spinner). |
+| `color` | Tints the spinner, the beetle's body and the status line. |
 
 `render()` shows it on its own while a map downloads by URL; the spec's `loading: false` turns that off (`loading: "spinner"` or a text picks the kind or the label).
 
 #### Live example
 
-The icon (`kind: "alpaca"`) and the spinner on the light ground and in the dark theme. The button shows the loader for 1.5 s and then draws the chart in its place, as a page does once its data arrives. The spinner and the status line take the page's text color, so they read in either theme; with `prefers-reduced-motion` they stand still, and screen readers hear the label (`role="status"`). Outside the site, see it in the [examples gallery](https://cdia-udec.github.io/alpaca-chart/examples/#loader).
+The icon (`kind: "alpaca"`), the beetle (`kind: "cantaria"`) and the spinner on the light ground and in the dark theme. The button shows the loader for 1.5 s and then draws the chart in its place, as a page does once its data arrives. The beetle, the spinner and the status line take the page's text color, so they read in either theme; with `prefers-reduced-motion` they stand still, and screen readers hear the label (`role="status"`). Outside the site, see it in the [examples gallery](https://cdia-udec.github.io/alpaca-chart/examples/#loader).
 
 ```js
 const el = document.getElementById('chart');
@@ -228,6 +228,6 @@ The JSON Schema of a spec, also published as [`schema.json`](../schema.json) and
 | `alpaca-chart/maps` | The base plus `choropleth`, `symbolmap`, `pointmap` and `registerGeo()`, without the bundled geometries: pass your own GeoJSON/TopoJSON. |
 | `alpaca-chart/table` | The base plus `table`. |
 | `alpaca-chart/schema.json` | The JSON Schema. |
-| `alpaca-chart/browser` | `dist/alpaca-chart.js`: a `<script>` that defines `window.alpacaChart`. |
+| `alpaca-chart/browser` | `dist/alpaca-chart.js`: a `<script>` that defines `window.alpacaChart`, and `window.cantariaChart` for the same object. |
 | `alpaca-chart/browser/geo` | `dist/alpaca-chart-geo.js`: Chile and world geometries for the browser build. |
 | `alpaca-chart/geo/chile`, `alpaca-chart/geo/world` | The geometries as ES modules. |

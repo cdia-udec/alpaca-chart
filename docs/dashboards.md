@@ -1,6 +1,6 @@
 # Dashboards
 
-`dashboard(spec)` turns data into a finished, self-contained HTML dashboard. Every dashboard comes out in the same Alpaca template, so they all look alike and all work the same way: you bring the data and a few sentences, and the library decides the rest.
+`dashboard(spec)` turns data into a finished, self-contained HTML dashboard. Every dashboard comes out in the same Cantaria template, so they all look alike and all work the same way: you bring the data and a few sentences, and the library decides the rest.
 
 ```js
 import { dashboard } from 'alpaca-chart';

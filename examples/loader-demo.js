@@ -1,4 +1,4 @@
-// La demo del loader: los dos tipos (el ícono de la alpaca y el spinner) en
+// La demo del loader: los tres tipos (la alpaca, la cantaria y el spinner) en
 // el tema claro y el oscuro, animados en vivo, y un botón que muestra el
 // loader 1,5 s y luego dibuja un gráfico en su lugar (el traspaso real).
 // La usan la galería del repo (examples/build.js), la del sitio y la página
@@ -19,9 +19,9 @@ export const LOADER_CHART = {
 };
 
 const TXT = {
-  en: { name: 'Loading', note: 'While data loads, `loader()` shows the Alpaca icon with light running over its facets (`kind: "alpaca"`) or six triangles (`kind: "spinner"`), on white and in the dark theme. The button shows it for 1.5 s and then draws the chart in its place.',
+  en: { name: 'Loading', note: 'While data loads, `loader()` shows the alpaca icon with light running over its facets (`kind: "alpaca"`), the cantaria beetle beating its wings (`kind: "cantaria"`) or six triangles (`kind: "spinner"`), on white and in the dark theme. The button shows it for 1.5 s and then draws the chart in its place.',
     label: 'Loading data…', light: 'Light', dark: 'Dark', button: 'Simulate loading', after: 'Then the chart takes its place' },
-  es: { name: 'Carga', note: 'Mientras llegan los datos, `loader()` muestra el ícono de la alpaca con la luz recorriendo sus facetas (`kind: "alpaca"`) o seis triángulos (`kind: "spinner"`), sobre fondo claro y en el tema oscuro. El botón lo muestra 1,5 s y luego dibuja el gráfico en su lugar.',
+  es: { name: 'Carga', note: 'Mientras llegan los datos, `loader()` muestra el ícono de la alpaca con la luz recorriendo sus facetas (`kind: "alpaca"`), la cantaria batiendo las alas (`kind: "cantaria"`) o seis triángulos (`kind: "spinner"`), sobre fondo claro y en el tema oscuro. El botón lo muestra 1,5 s y luego dibuja el gráfico en su lugar.',
     label: 'Cargando datos…', light: 'Claro', dark: 'Oscuro', button: 'Simular carga', after: 'Luego el gráfico ocupa su lugar' },
 };
 export const loaderText = (lang = 'en') => TXT[lang === 'es' ? 'es' : 'en'];
@@ -48,7 +48,7 @@ const CSS = `<style>
 .pa-ldx-pane.l{background:#F4F3F1;color:#082959}
 .pa-ldx-pane.d{background:#071D40;color:#F2F0EC}
 .pa-ldx-cap{font:600 15px/20px 'Archivo',system-ui,sans-serif}
-.pa-ldx-row{display:flex;align-items:center;justify-content:space-around;gap:12px;min-height:150px}
+.pa-ldx-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-around;gap:12px;min-height:150px}
 .pa-ldx-it{display:grid;justify-items:center;gap:2px}
 .pa-ldx-k{font:13px/18px 'Chivo Mono',ui-monospace,Menlo,monospace;opacity:.8}
 .pa-ldx-it .pa-loader{padding:6px 0!important}
@@ -71,7 +71,7 @@ export function loaderDemo(lang = 'en') {
   const t = loaderText(lang);
   const locale = lang === 'es' ? 'es' : 'en';
   const item = (kind) => `<div class="pa-ldx-it">${loader({ kind, size: kind === 'spinner' ? 22 : 72, label: t.label, locale })}<span class="pa-ldx-k">kind: "${kind}"</span></div>`;
-  const pane = (cls, cap) => `<div class="pa-ldx-pane ${cls}"><span class="pa-ldx-cap">${esc(cap)}</span><div class="pa-ldx-row">${item('alpaca')}${item('spinner')}</div></div>`;
+  const pane = (cls, cap) => `<div class="pa-ldx-pane ${cls}"><span class="pa-ldx-cap">${esc(cap)}</span><div class="pa-ldx-row">${item('alpaca')}${item('cantaria')}${item('spinner')}</div></div>`;
   return `${CSS}<div class="pa-ldx" data-loader-demo data-label="${esc(t.label)}" data-locale="${locale}">
 <div class="pa-ldx-panes">${pane('l', t.light)}${pane('d', t.dark)}</div>
 <div class="pa-ldx-bar"><button type="button" class="pa-ldx-btn" data-simulate>${esc(t.button)}</button><span class="pa-ldx-hint">${esc(t.after)}</span></div>

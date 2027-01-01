@@ -1,6 +1,6 @@
 # alpaca-chart · guía para agentes de IA
 
-Una función, un objeto JSON: tú das los datos y dices qué campo va dónde; la biblioteca lo dibuja (disposición, colores, rótulos, formato de cifras, accesibilidad). Todos los gráficos salen con el estilo **Alpaca** (ocho tintes de lana sobre blanco, Archivo, magenta sólo para lo que destacas mientras el resto queda sin teñir, con `highlight`): no toques colores ni fuentes salvo que la persona lo pida.
+Una función, un objeto JSON: tú das los datos y dices qué campo va dónde; la biblioteca lo dibuja (disposición, colores, rótulos, formato de cifras, accesibilidad). Todos los gráficos salen con el estilo **Cantaria** (ocho tintes de lana sobre blanco, Archivo, magenta sólo para lo que destacas mientras el resto queda sin teñir, con `highlight`): no toques colores ni fuentes salvo que la persona lo pida. El estilo se llamaba Alpaca hasta la 0.19.0: `alpaca` y `cantaria` nombran el mismo tema y la misma paleta, y los nombres viejos siguen funcionando.
 
 ```js
 import { plot, safePlot } from 'alpaca-chart';
@@ -77,7 +77,7 @@ Llama a `safeDashboard({ data, kpis, charts, filters })` (herramienta: `toolDefi
 ## Salidas
 
 - `plot(spec)` → SVG en texto; `toHTML([specs])` → página autocontenida con tooltips y controles; `describe(spec)` → texto alternativo.
-- `loader()` → el loader de Alpaca para cualquier espera, nunca un spinner genérico.
+- `loader()` → el loader de la biblioteca para cualquier espera, nunca un spinner genérico.
 - CLI: `npx alpaca-chart spec.json -o chart.svg`.
 
 Todo lo demás (cada opción de cada tipo, mapas, tablas, temas, metadatos para LLM): https://cdia-udec.github.io/alpaca-chart/es/docs/ (`docs/es/charts.md`, `docs/es/api.md`, `docs/es/dashboards.md`, `docs/es/themes.md`), y el JSON Schema completo vía `schema` / `toolDefinition()`.

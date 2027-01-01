@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds a dashboard page for a claude.ai Artifact with alpaca-chart, in the Alpaca style.
+// Builds a dashboard page for a claude.ai Artifact with alpaca-chart, in the Cantaria style.
 // Needs only Node: no npm install, no network.
 //   node dashboard.cjs board.json -o board.html --title "Ventas regionales"
 //   node dashboard.cjs board.json -o board.html --title "Ventas en vivo" --live
@@ -7,7 +7,7 @@
 //   node dashboard.cjs --schema                  JSON Schema of the dashboard spec
 // board.json is a safeDashboard spec. { title, data } is enough: KPIs, charts and filters
 // are worked out from the data; anything you write (kpis, charts, filters) takes over.
-// The page shows the Alpaca loader, then draws the dashboard light or dark to match the viewer.
+// The page shows the library's loader, then draws the dashboard light or dark to match the viewer.
 // --live adds an empty `window.loadData = async () => rows` to fill with a runtime capability.
 'use strict';
 const fs = require('node:fs');
@@ -85,7 +85,7 @@ const loading = ac.loader({ label: en ? 'loading data' : 'cargando datos', local
 
 const live = flag('--live') ? `<script>
 // Live data: return the rows (same fields as the sample in "data"). Use a runtime
-// capability here (load the artifact-capabilities skill first). The Alpaca loader
+// capability here (load the artifact-capabilities skill first). The loader
 // stays up until this resolves.
 window.loadData = async function () {
   return null; // null keeps the sample rows from the spec

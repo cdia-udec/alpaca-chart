@@ -50,10 +50,10 @@ configure({ theme: 'acme' });
 
 | Nombre | Modo | Superficie | Uso |
 |---|---|---|---|
-| `papel` (alias `light`, `alpaca`) | claro | `#FFFFFF` blanco, tinta azul marino | por defecto |
-| `noche` (alias `dark`, `alpaca-noche`) | oscuro | `#071D40` azul marino profundo, texto vellón | páginas oscuras, presentaciones |
+| `papel` (alias `light`, `cantaria`, `alpaca`) | claro | `#FFFFFF` blanco, tinta azul marino | por defecto |
+| `noche` (alias `dark`, `cantaria-noche`, `alpaca-noche`) | oscuro | `#071D40` azul marino profundo, texto vellón | páginas oscuras, presentaciones |
 
-Ambos comparten los mismos ocho tonos, escalonados por separado para cada superficie y validados sobre ella. Es el estilo **Alpaca**, y su idea es la lana: una serie se tiñe y lo que no importa queda sin teñir. Tinta azul marino `#082959` sobre blanco, ocho tintes para las series (índigo, coral, lila, turquesa, ámbar, ciruela, verde agua, cobre), rampas de lana cruda a índigo, y magenta cochinilla `#DC008D` sólo para lo que destacas con `highlight` (`highlightColor` lo cambia): el resto vuelve a la lana `#D2CEC7`. Una sola línea tiene peso, la base de 1,5 px en tinta; la grilla son filetes finos. El texto va en Archivo, ancha para los títulos y angosta para los rótulos, nunca bajo 11,5 px; Chivo Mono es sólo para código.
+Ambos comparten los mismos ocho tonos, escalonados por separado para cada superficie y validados sobre ella. Es el estilo **Cantaria**. Se llamaba Alpaca hasta la 0.19.0, y los nombres viejos siguen funcionando: el tema, la paleta o la rampa `alpaca` es el mismo que `cantaria` (que necesita una versión posterior a la 0.19.0). Su idea es la lana: una serie se tiñe y lo que no importa queda sin teñir. Tinta azul marino `#082959` sobre blanco, ocho tintes para las series (índigo, coral, lila, turquesa, ámbar, ciruela, verde agua, cobre), rampas de lana cruda a índigo, y magenta cochinilla `#DC008D` sólo para lo que destacas con `highlight` (`highlightColor` lo cambia): el resto vuelve a la lana `#D2CEC7`. Una sola línea tiene peso, la base de 1,5 px en tinta; la grilla son filetes finos. El texto va en Archivo, ancha para los títulos y angosta para los rótulos, nunca bajo 11,5 px; Chivo Mono es sólo para código.
 
 ## Claves
 
@@ -93,7 +93,7 @@ configure({ palette: 'arcilla' });                        // todos los gráficos
 
 | Nombre | Familia | Claro (orden fijo) |
 |---|---|---|
-| `alpaca` | Alpaca: la de fábrica | `#3A3DC1` `#F37255` `#B094E2` `#009399` `#E3A638` `#763E7F` `#5CBE96` `#AD5B33` |
+| `alpaca`, `cantaria` | Cantaria: la de fábrica | `#3A3DC1` `#F37255` `#B094E2` `#009399` `#E3A638` `#763E7F` `#5CBE96` `#AD5B33` |
 | `cdia` | CDIA: viva | `#3A47B8` `#D42A5E` `#E8A33D` `#1E9C89` `#7B5CD6` `#B5562E` `#5BA3E0` `#8E9A2F` |
 | `arcilla` | Arcilla: cálida y apagada | `#A6603C` `#859C7B` `#6C4953` `#649CC2` `#D6A57E` `#526344` `#816E99` `#AB9117` |
 | `nordico` | Nórdico: verdes y azules apagados | `#345481` `#B78C8C` `#3A725E` `#96B1D3` `#D2A863` `#72679B` `#A75B3E` `#7B9D66` |
@@ -124,13 +124,13 @@ plot({ ...spec, palettes: ['alpaca', 'arcilla', 'nordico', 'tinta'] });   // o p
 <html data-palette="nordico">   <!-- sirve cualquier ancestro; sin el atributo se ve la primera -->
 ```
 
-El primer nombre (o `palette`, si viene) es la de por defecto y va en los atributos, así que un `<img>` la muestra. Cada una de las otras es una [piel](#pieles-varios-juegos-de-colores-en-un-svg) bajo `[data-palette="nombre"]`; los mapas de calor, mapas y treemaps cambian también sus rampas. `toHTML()` agrega una fila de botones que pone `data-palette` en la página, los dashboards pasan `palettes` a cada gráfico y `configure({ palettes })` lo activa en todos (`palettes: null` lo apaga en uno).
+El primer nombre (o `palette`, si viene) es la de por defecto y va en los atributos, así que un `<img>` la muestra. Cada una de las otras es una [piel](#pieles-varios-juegos-de-colores-en-un-svg) bajo `[data-palette="nombre"]`; los mapas de calor, mapas y treemaps cambian también sus rampas. `toHTML()` agrega una fila de botones que pone `data-palette` en la página, los dashboards pasan `palettes` a cada gráfico y `configure({ palettes })` lo activa en todos (`palettes: null` lo apaga en uno). `data-palette` lleva el nombre que escribiste en la lista; con `palettes: true`, la familia de fábrica va como `alpaca`.
 
 ## Paletas y rampas con nombre
 
 | Paletas (`categorical`) | Rampas (`sequential` / `diverging`) |
 |---|---|
-| las 14 familias de arriba (`alpaca` por defecto) y cada `-noche`, `okabe-ito`, `tableau10`, `udec`, más las de matplotlib `tab10`, `tab20`, `tab20b`, `tab20c`, `Set1`, `Set2`, `Set3`, `Pastel1`, `Pastel2`, `Paired`, `Accent`, `Dark2` | `alpaca`, `laguna`, `verde`, `teal`, `ciruela`, `terracota`, `miel`, `amber`, `oliva`, `indigo`, `magenta`, `gris`, `indigo-magenta`, `teal-rust`, `laguna-terracota`, `verde-ciruela`, `ciruela-miel`, `oliva-violeta`, `gris-terracota`, cada familia y `<familia>-diverging`, más todos los mapas de colores de matplotlib (consulta [Escalas de color](colorscales.md)) |
+| las 14 familias de arriba (`alpaca` por defecto) y cada `-noche`, `okabe-ito`, `tableau10`, `udec`, más las de matplotlib `tab10`, `tab20`, `tab20b`, `tab20c`, `Set1`, `Set2`, `Set3`, `Pastel1`, `Pastel2`, `Paired`, `Accent`, `Dark2` | `alpaca` (también `cantaria`), `laguna`, `verde`, `teal`, `ciruela`, `terracota`, `miel`, `amber`, `oliva`, `indigo`, `magenta`, `gris`, `indigo-magenta`, `teal-rust`, `laguna-terracota`, `verde-ciruela`, `ciruela-miel`, `oliva-violeta`, `gris-terracota`, cada familia y `<familia>-diverging`, más todos los mapas de colores de matplotlib (consulta [Escalas de color](colorscales.md)) |
 
 ## Validar una paleta
 

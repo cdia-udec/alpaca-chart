@@ -1,5 +1,5 @@
 // Empaqueta src/ para el navegador, sin dependencias:
-//   dist/alpaca-chart.js      → <script> que define window.alpacaChart (sin mapas)
+//   dist/alpaca-chart.js      → <script> que define window.alpacaChart y window.cantariaChart, el mismo objeto (sin mapas)
 //   dist/alpaca-chart-geo.js  → registra Chile, EE. UU. y el mundo en window.alpacaChart
 // Cada módulo queda en su propio ámbito; los import/export se reescriben.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
@@ -139,13 +139,14 @@ mkdirSync(join(root, 'dist'), { recursive: true });
 async function buildCore() {
   const mods = build(['src/index.js', 'src/page.js', 'src/page-dashboard.js', ...TYPE_ENTRIES], { exclude: new Set(GEO) });
   await minifyAll(mods);
-  return [mods, wrap(mods, `global.alpacaChart = __req("index");`, `//#pa-types ${JSON.stringify(typeMap)}\n`)];
+  return [mods, wrap(mods, `global.cantariaChart = global.alpacaChart = __req("index");`, `//#pa-types ${JSON.stringify(typeMap)}\n`)];
 }
 const [core, coreOut] = await buildCore();
 slim = false;
 const [, skillOut] = await buildCore();
 writeFileSync(join(root, 'dist/alpaca-chart.js'), coreOut);
 
+// Las geometrías se registran en el nombre de siempre: así sirven también con una alpaca-chart.js anterior.
 const geo = build(GEO, { external: { 'src/geo/registry.js': 'global.alpacaChart' } });
 await minifyAll(geo);
 const geoOut = wrap(geo, GEO.map((g) => `__req(${JSON.stringify(modId(g))});`).join('\n'), `//#pa-geo ${JSON.stringify(geoMap)}\n`);

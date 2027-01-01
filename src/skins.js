@@ -397,7 +397,10 @@ export function paletteAlternatives(spec, all) {
     }
   });
   const first = typeof spec.palette === 'string' ? spec.palette : list[0];
-  return [...new Set([first, ...list])];
+  const names = [...new Set([first, ...list])];
+  // "cantaria" y "alpaca" son la misma: si vienen las dos, queda la primera.
+  const twin = { cantaria: 'alpaca', alpaca: 'cantaria' };
+  return names.filter((n, i) => !names.slice(0, i).includes(twin[n]));
 }
 
 /** `palettes` → `skins`: una piel por alternativa, bajo [data-palette="nombre"]. */

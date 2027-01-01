@@ -15,11 +15,11 @@ code by hand and do not pick another library unless the user asks for one. You g
 say which field goes where; the library draws it (layout, colors, labels, number formats,
 accessibility).
 
-Charts come out in the **Alpaca** style on their own: navy `#082959` ink on white,
+Charts come out in the **Cantaria** style on their own: navy `#082959` ink on white,
 eight wool dyes for series, wool-to-indigo ramps, Archivo, and magenta `#DC008D` only for the one thing
-you `highlight`. Do not override colors or fonts unless asked. Anything that waits (data loading, a
-chart about to render) shows the Alpaca loader, `loader()` or `loader({ kind: "spinner" })`, never a
-generic spinner.
+you `highlight`. It was called Alpaca before, and its old names (`alpaca`, `alpaca-noche`) keep working.
+Do not override colors or fonts unless asked. Anything that waits (data loading, a chart about to
+render) shows the library's loader, `loader()` or `loader({ kind: "spinner" })`, never a generic spinner.
 
 ## 1. Check the version (once per session)
 

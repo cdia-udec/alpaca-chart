@@ -1,6 +1,6 @@
 # alpaca-chart
 
-**The basic building block for charts and dashboards in AI artifacts.** One JSON spec in, a finished, accessible chart out, in the Alpaca style: navy ink on white, eight wool dyes, Archivo, and magenta only for what you highlight.
+**The basic building block for charts and dashboards in AI artifacts.** One JSON spec in, a finished, accessible chart out, in the Cantaria style: navy ink on white, eight wool dyes, Archivo, and magenta only for what you highlight. The style was called Alpaca until 0.19.0, and the old names keep working.
 
 A project of CDIA, Faculty of Engineering, Universidad de Concepción.
 
@@ -31,7 +31,7 @@ const svg = plot({
 
 ## Artifacts
 
-alpaca-chart is made to be the base of an artifact: every chart is a self-contained SVG, `toHTML()` and `dashboard()` return one page with the library inline (no CDN, no build), and anything that waits shows the Alpaca loader (`loader()`), never a generic spinner. Two Agent Skills ship with it:
+alpaca-chart is made to be the base of an artifact: every chart is a self-contained SVG, `toHTML()` and `dashboard()` return one page with the library inline (no CDN, no build), and anything that waits shows the library's loader (`loader()`), never a generic spinner. Two Agent Skills ship with it:
 
 - [`skills/alpaca-chart`](skills/alpaca-chart/SKILL.md): any chart, in any output.
 - [`skills/alpaca-dashboard`](skills/alpaca-dashboard/SKILL.md): a dashboard published as a claude.ai Artifact, from one spec. `node skills/alpaca-dashboard/scripts/dashboard.cjs board.json -o board.html --title "Ventas regionales"` builds a page that shows the loader, then draws the dashboard light or dark to match the viewer; `--live` adds a `loadData()` hook for data that must stay current. Three examples with real data (the 2026 US midterms, youth unemployment in Chile, NeurIPS 2026) are in [`skills/alpaca-dashboard/examples`](skills/alpaca-dashboard/examples) and [live on the site](https://cdia-udec.github.io/alpaca-chart/dashboard/#alpaca-dashboard). To install it in Claude Code:
@@ -189,7 +189,7 @@ import { plot, safePlot, lint, describe, render, toHTML, schema, toolDefinition,
 | `schema` / `toolDefinition({ flavor, compact })` | JSON Schema of the spec and a tool definition for Claude (`anthropic`) or OpenAI (`openai`); `compact: true` takes about 9,000 characters instead of 109,000. |
 | `validatePalette(colors, opts)` | `{ ok, checks }`. |
 
-In the browser without a bundler, `<script src="dist/alpaca-chart.js"></script>` defines `window.alpacaChart`. Full types are in [`index.d.ts`](index.d.ts) and every option in [`schema.json`](schema.json).
+In the browser without a bundler, `<script src="dist/alpaca-chart.js"></script>` defines `window.alpacaChart` (`window.cantariaChart` is the same object). Full types are in [`index.d.ts`](index.d.ts) and every option in [`schema.json`](schema.json).
 
 ## Teach your AI to use it (Agent Skill)
 
@@ -240,16 +240,16 @@ npx alpaca-chart --tool                       # tool definition
 
 | Theme | Surface | Categorical (fixed order) |
 |---|---|---|
-| `papel` (alias `alpaca`) | `#FFFFFF` | `#3A3DC1` `#F37255` `#B094E2` `#009399` `#E3A638` `#763E7F` `#5CBE96` `#AD5B33` |
-| `noche` (alias `alpaca-noche`) | `#071D40` | `#515FD5` `#E36445` `#A781CC` `#008F88` `#BE8A1D` `#91529B` `#3BA17B` `#A75A2F` |
+| `papel` (alias `cantaria`, `alpaca`) | `#FFFFFF` | `#3A3DC1` `#F37255` `#B094E2` `#009399` `#E3A638` `#763E7F` `#5CBE96` `#AD5B33` |
+| `noche` (alias `cantaria-noche`, `alpaca-noche`) | `#071D40` | `#515FD5` `#E36445` `#A781CC` `#008F88` `#BE8A1D` `#91529B` `#3BA17B` `#A75A2F` |
 
-The Alpaca style: navy `#082959` ink, eight wool dyes for series, a ramp from raw wool to indigo, and magenta `#DC008D` only for the one series or category you `highlight`, never in axes, text or controls. Both palettes pass the lightness, chroma, colorblind (adjacent ΔE OKLab ≥ 8) and normal-vision (≥ 15) checks; from the 9th series on, marks go gray. The order is part of the validation. Typefaces: Archivo (its width axis: wide for titles, narrow for labels) and Chivo Mono for code, falling back to `system-ui`.
+The Cantaria style: navy `#082959` ink, eight wool dyes for series, a ramp from raw wool to indigo, and magenta `#DC008D` only for the one series or category you `highlight`, never in axes, text or controls. Both palettes pass the lightness, chroma, colorblind (adjacent ΔE OKLab ≥ 8) and normal-vision (≥ 15) checks; from the 9th series on, marks go gray. The order is part of the validation. Typefaces: Archivo (its width axis: wide for titles, narrow for labels) and Chivo Mono for code, falling back to `system-ui`.
 
-While something loads, show the Alpaca loader, never a generic spinner: `loader()` (the icon with light running over its facets) or `loader({ kind: 'spinner' })` (six triangles, in the text color).
+While something loads, show the library's loader, never a generic spinner: `loader()` (the alpaca icon with light running over its facets), `loader({ kind: 'cantaria' })` (the cantaria, a Chilean stag beetle, beating its wings) or `loader({ kind: 'spinner' })` (six triangles, in the text color).
 
 ### Palette families
 
-Fourteen families of eight colors, each with a dark variant and its own sequential and diverging ramps: `alpaca` (default), `cdia`, `arcilla`, `nordico`, `tinta`, `fiesta`, `tierra`, `bosque`, `joya`, `pastel`, `costa`, `ocaso`, `cobre` and `hielo`.
+Fourteen families of eight colors, each with a dark variant and its own sequential and diverging ramps: `alpaca` (default, also `cantaria`), `cdia`, `arcilla`, `nordico`, `tinta`, `fiesta`, `tierra`, `bosque`, `joya`, `pastel`, `costa`, `ocaso`, `cobre` and `hielo`.
 
 ```js
 plot({ ...spec, palette: 'nordico' });                               // one family (dark variant under theme: 'noche')

@@ -1,6 +1,6 @@
 # Tableros
 
-`dashboard(spec)` convierte datos en un tablero HTML terminado y autónomo. Todos los tableros salen en la misma plantilla Alpaca, así que se ven parecidos y funcionan igual: tú pones los datos y unas pocas frases, y la biblioteca decide el resto.
+`dashboard(spec)` convierte datos en un tablero HTML terminado y autónomo. Todos los tableros salen en la misma plantilla Cantaria, así que se ven parecidos y funcionan igual: tú pones los datos y unas pocas frases, y la biblioteca decide el resto.
 
 ```js
 import { dashboard } from 'alpaca-chart';
